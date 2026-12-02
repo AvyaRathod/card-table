@@ -32,7 +32,13 @@ describe('hint: what to do now', () => {
     expect(hint(bluff, 's1')).toMatchObject({ endTurn: false, glow: ['hand@s1'] });
     expect(hint(bluff, 's1').text).toMatch(/drag them onto the pile as Kings \(you may lie\), or Pass/);
     expect(hint({ ...bluff, rules: { ...bluff.rules!, claim: null } }, 's1').text).toMatch(/New round.*any rank/);
-    expect(hint({ ...bluff, rules: { ...bluff.rules!, winners: ['s3'] } }, 's1').text).toBe('Meera won!');
+    // Play to the last player: someone else finishing doesn't stop you; finishing yourself means watching.
+    expect(hint({ ...bluff, rules: { ...bluff.rules!, winners: ['s3'] } }, 's1').text).toMatch(/drag them onto the pile as Kings/);
+    expect(hint({ ...bluff, rules: { ...bluff.rules!, winners: ['s3', 's1'] } }, 's1')).toMatchObject({ turn: 'Watching', text: 'You finished 2nd! Watching…' });
+    const over = { ...bluff, phase: 'ended' as const, rules: { ...bluff.rules!, phase: 'over' as const, winners: ['s3', 's1', 's5', 's2'] } };
+    expect(hint(over, 's1').text).toBe('Game over. You finished 2nd.');
+    expect(hint(over, 's4').text).toBe('Game over. You are last.');
+    expect(hint({ ...bluffClaim, rules: { ...bluffClaim.rules!, winners: ['s3'] } }, 's5').text).toMatch(/Waiting for Ravi, Dev to pass/);
   });
 
   it('Solitaire: no turns; points at the Stock', () => {

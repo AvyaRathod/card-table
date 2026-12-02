@@ -288,6 +288,41 @@ describe('Bluff (rules game)', () => {
     }
   });
 
+  it('play to the last player: finished players get a place badge, you watch once you finish, no bluff popup', () => {
+    const fin = fixtures.find((f) => f.name === 'Bluff: you finished')!;
+    setup(fin);
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('You finished 2nd! Watching…');
+    const meera = [...document.querySelectorAll('.opponent')].find((o) => o.textContent?.includes('Meera'))!;
+    expect(meera.className).toMatch(/finished/);
+    expect(within(meera as HTMLElement).getByText('Finished 1st')).toBeTruthy();
+    expect(screen.queryByText('Last')).toBeNull();
+    cleanup();
+    // A claim while you are out: no Call bluff popup for you.
+    const snap = { ...fin.snapshot, rules: { ...fin.snapshot.rules!, phase: 'window' as const, claim: { seat: 's5', rank: '7' as const, count: 1 } } };
+    setup(fin, 's1', snap);
+    expect(screen.queryByRole('dialog', { name: 'Call bluff?' })).toBeNull();
+    expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Kabir played 1 card as 7/);
+  });
+
+  it('at the end: standings 1st…last with the loser marked; the log says who finished', () => {
+    const end = fixtures.find((f) => f.name === 'Bluff: game over')!;
+    setup(end);
+    const s = screen.getByRole('dialog', { name: 'Standings' });
+    expect([...s.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '1stMeeraWinner',
+      '2ndYou',
+      '3rdKabir',
+      '4thAsha',
+      '5thDevLoser: still had cards',
+    ]);
+    expect(s.querySelector('li.loser')?.textContent).toMatch(/Dev/);
+    const dev = [...document.querySelectorAll('.opponent')].find((o) => o.textContent?.includes('Dev'))!;
+    expect(within(dev as HTMLElement).getByText('Last')).toBeTruthy();
+    expect(document.querySelector('.log-last')?.textContent).toBe('Meera finished 1st! You finished 2nd! Kabir finished 3rd! Asha finished 4th! Game over: Dev is last.');
+    fireEvent.click(within(s).getByRole('button', { name: 'See the table' }));
+    expect(screen.queryByRole('dialog', { name: 'Standings' })).toBeNull();
+  });
+
   it('you may pass instead of playing; End turn is not shown (turns move by themselves)', () => {
     const { sendRules } = setup(bluff);
     expect(screen.queryByRole('button', { name: 'End turn' })).toBeNull();

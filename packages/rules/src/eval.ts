@@ -90,12 +90,32 @@ export function turnOrder(state: GameState): SeatId[] {
   return state.def.turns.order === 'clockwise' ? p : p.reverse();
 }
 
-/** The seat `n` steps from `seat` in rules direction (`dir`). */
+/** Shedding games that play on until one player is left (play-and-claim: Bluff): a `win` finishes that player, not the round. */
+export const playsToLast = (def: GameDef) => (typeof def.turn === 'object' ? def.turn.pattern : def.turn) === 'play-and-claim';
+
+/** Seats still in play: turn order minus finished seats (rs.winners, in finishing order) in play-to-last games. */
+export function activeOrder(state: GameState, rs: RulesState): SeatId[] {
+  const order = turnOrder(state);
+  return playsToLast(state.def) ? order.filter((s) => !rs.winners.includes(s)) : order;
+}
+
+/** The seat `n` steps from `seat` in rules direction (`dir`), counting only active seats (`seat` itself may have finished). */
 export function stepSeat(state: GameState, rs: RulesState, seat: SeatId, n: number): SeatId {
   const order = turnOrder(state);
-  const i = order.indexOf(seat);
-  const k = (((i + n * rs.dir) % order.length) + order.length) % order.length;
-  return order[k]!;
+  const live = activeOrder(state, rs);
+  if (live.length === order.length) {
+    const i = order.indexOf(seat);
+    const k = (((i + n * rs.dir) % order.length) + order.length) % order.length;
+    return order[k]!;
+  }
+  if (!live.length) return seat;
+  const step = (n < 0 ? -1 : 1) * rs.dir;
+  let i = order.indexOf(seat);
+  for (let left = Math.abs(n); left > 0; ) {
+    i = (i + step + order.length) % order.length;
+    if (live.includes(order[i]!)) left--;
+  }
+  return order[i]!;
 }
 
 /** Team id of a seat with `teams: "opposite"`: "team1" for the 1st, 3rd, … playing seat in seat order. */
@@ -373,8 +393,13 @@ export function effect(run: Run, c: Ctx, e: Effect) {
     if (delta) for (const r of refs.values()) emit(run, { type: 'counter', counter: r, delta });
   } else if ('endRound' in e) run.roundOver = true;
   else if ('win' in e) {
-    rs.winners = players(c, e.win);
-    run.roundOver = true;
+    if (playsToLast(run.def)) {
+      for (const s of players(c, e.win)) if (!rs.winners.includes(s)) rs.winners.push(s);
+      if (activeOrder(run.state, rs).length <= 1) run.roundOver = true;
+    } else {
+      rs.winners = players(c, e.win);
+      run.roundOver = true;
+    }
   } else if ('endGame' in e) {
     rs.gameWinners = players(c, e.endGame);
     run.roundOver = true;

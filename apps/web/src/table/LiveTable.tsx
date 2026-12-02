@@ -1,7 +1,7 @@
 'use client';
 import type { GameIntent, Snapshot } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
-import { plainReason, toPick } from './model';
+import { claimPattern, plainReason, toPick } from './model';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
 
@@ -71,7 +71,8 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
         turnSound={online ? 'mine' : 'any'}
         hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined}
       />
-      {snap.phase !== 'playing' && (
+      {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
+      {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
           <div className="overlay-box">
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>

@@ -28,8 +28,8 @@
       "then": { "move": { "from": "centre", "to": { "zone": "hand", "of": "claimer" }, "count": "all" } } },
     { "when": "turnStart", "if": { "cmp": [ { "count": { "zone": "hand", "of": "prev" } }, "eq", 0 ] },
       "then": { "win": "prev" } },
-    { "when": "turnStart", "if": { "cmp": [ { "count": { "zone": "hand", "of": "self" } }, "eq", 0 ] },
-      "then": { "win": "self" } }
+    { "when": "challenge", "if": { "cmp": [ { "count": { "zone": "hand", "of": "claimer" } }, "eq", 0 ] },
+      "then": { "win": "claimer" } }
   ]
 }
 ```
@@ -38,9 +38,9 @@
 | --- | --- | --- | --- |
 | R1 | When challenged, if the cards match the claim, the challenger takes the centre | warn | `challenge` trigger, `matchesClaim`, `challenger` |
 | R2 | When challenged, if not, the claimer takes the centre | warn | same |
-| R3 | When a turn starts, if the previous player's hand is empty (the challenge window passed), they win | warn | `prev` ref |
-| R4 | When a turn starts with your own hand empty (your true last claim was wrongly called, so you lead), you win | warn | `self` ref |
+| R3 | When a turn starts, if the previous player's hand is empty (the challenge window passed), they finish | warn | `prev` ref |
+| R4 | When challenged, if the claimer's hand is still empty (a true last claim, wrongly called), they finish | warn | `claimer` ref |
 
-Pattern does the rest: claim same rank until all pass, then centre → `out`, last player to play leads a new rank. After a challenge the round is fresh (any rank): a caught liar → the challenger leads; a wrong call → the claimer leads. `"count": "all"` in setup deals round-robin until the draw pile is empty.
+Play goes on until one player is left: `win` in a play-and-claim game finishes that player (`winners` is the finishing order) and takes them out of turns and bluff calls; the game ends when one player still holds cards (the loser). A finished player never leads: the next active one does. Pattern does the rest: claim same rank until all pass, then centre → `out`, last player to play leads a new rank. After a challenge the round is fresh (any rank): a caught liar → the challenger leads; a wrong call → the claimer leads. `"count": "all"` in setup deals round-robin until the draw pile is empty.
 
 **Blocks 4 · Notes 0 (PRD-only: 1: challenge outcome) · PASS**

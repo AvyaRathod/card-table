@@ -140,14 +140,17 @@ describe('play-and-claim (Bluff)', () => {
     expect(r.rs.claim).toBeNull();
   });
 
-  it('last cards: unchallenged → wins at the next turn start; truly claimed but called → still wins; a caught lie → picks up', () => {
+  it('last cards: unchallenged → finishes at the next turn start; truly claimed but called → still finishes; a caught lie → picks up', () => {
     const quiet = start();
     quiet.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS'], 'hand@s3': ['3C'], centre: [] });
     quiet.rule('s1', { type: 'claim', cards: [id('AS')], rank: '4' });
     quiet.rule('s2', { type: 'pass' });
     quiet.rule('s3', { type: 'pass' });
     expect(quiet.rs.winners).toEqual(['s1']);
-    expect(quiet.state.phase).toBe('ended');
+    // Two still hold cards: play goes on, the claim stands.
+    expect(quiet.state.phase).toBe('playing');
+    expect(quiet.state.turn).toBe('s2');
+    expect(quiet.rs.claim).toMatchObject({ seat: 's1', rank: '4' });
 
     const truth = start();
     truth.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS'], 'hand@s3': ['3C'], centre: [] });
@@ -155,7 +158,7 @@ describe('play-and-claim (Bluff)', () => {
     truth.rule('s2', { type: 'challenge' });
     expect(truth.hand('s2')).toContain(id('AS'));
     expect(truth.rs.winners).toEqual(['s1']);
-    expect(truth.state.phase).toBe('ended');
+    expect(truth.state.turn).toBe('s2'); // s1 would lead but has finished
 
     const lie = start();
     lie.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS'], 'hand@s3': ['3C'], centre: [] });
@@ -164,6 +167,58 @@ describe('play-and-claim (Bluff)', () => {
     expect(lie.hand('s1')).toEqual([id('AS')]);
     expect(lie.rs.winners).toEqual([]);
     expect(lie.state.turn).toBe('s2');
+  });
+
+  it('plays to the last player: finished players drop out of turns and calls; the last one holding cards loses', () => {
+    const r = room(bluff, 4);
+    r.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS'], 'hand@s3': ['3C'], 'hand@s4': ['5D', '6D'], centre: [] });
+    r.rule('s1', { type: 'claim', cards: [id('AS')], rank: 'A' });
+    for (const s of ['s2', 's3', 's4']) r.rule(s, { type: 'pass' });
+    expect(r.rs.winners).toEqual(['s1']);
+    expect(r.state.turn).toBe('s2');
+
+    r.rule('s2', { type: 'claim', cards: [id('KS')], rank: 'A' }); // a lie, and nobody catches it
+    expect(allowedIntents(r.def, r.state, r.rs, 's1')).toEqual([]); // finished: no bluff call
+    expect(r.rule('s1', { type: 'challenge' }).ok).toBe(false);
+    r.rule('s3', { type: 'pass' });
+    r.rule('s4', { type: 'pass' }); // the window closes without s1
+    expect(r.rs.winners).toEqual(['s1', 's2']);
+    expect(r.state.turn).toBe('s3');
+    expect(r.state.phase).toBe('playing');
+
+    r.rule('s3', { type: 'claim', cards: [id('3C')], rank: 'A' });
+    r.rule('s4', { type: 'pass' });
+    expect(r.rs.winners).toEqual(['s1', 's2', 's3']);
+    expect(r.state.phase).toBe('ended');
+    expect(r.rs.phase).toBe('over');
+    expect(r.hand('s4')).toHaveLength(2); // s4 is last
+  });
+
+  it('a finished player never leads: the next active player in turn order does', () => {
+    // Everyone passes after a finish: the last player (finished) would lead, so the next one does.
+    const r = room(bluff, 4);
+    r.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS', 'KH'], 'hand@s3': ['3C'], 'hand@s4': ['5D'], centre: [] });
+    r.rule('s1', { type: 'claim', cards: [id('AS')], rank: 'A' });
+    for (const s of ['s2', 's3', 's4']) r.rule(s, { type: 'pass' });
+    expect(r.rs.winners).toEqual(['s1']);
+    r.rule('s2', { type: 'pass' });
+    r.rule('s3', { type: 'pass' });
+    expect(r.state.zones.centre!.cards).toHaveLength(1); // s4 hasn't answered yet
+    expect(r.state.turn).toBe('s4');
+    r.rule('s4', { type: 'pass' });
+    expect(r.state.zones.centre!.cards).toEqual([]);
+    expect(r.state.turn).toBe('s2');
+    expect(r.rs.claim).toBeNull();
+
+    // Wrong call on the last cards: the claimer would lead but has finished, so the next active player leads.
+    const w = room(bluff, 4);
+    w.rig({ 'hand@s1': ['AS'], 'hand@s2': ['KS'], 'hand@s3': ['3C'], 'hand@s4': ['5D'], centre: [] });
+    w.rule('s1', { type: 'claim', cards: [id('AS')], rank: 'A' });
+    w.rule('s3', { type: 'challenge' });
+    expect(w.hand('s3')).toContain(id('AS'));
+    expect(w.rs.winners).toEqual(['s1']);
+    expect(w.state.turn).toBe('s2');
+    expect(w.rs.phase).toBe('play');
   });
 });
 
