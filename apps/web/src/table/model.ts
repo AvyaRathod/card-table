@@ -12,7 +12,10 @@ import {
   type ZoneRef,
   parseCardId,
   zoneKey,
+  type GameIntent,
+  type Rank,
 } from '@cardtable/schema';
+import { type ZoneHelp, rulesFor } from '@cardtable/templates';
 
 export const isVisible = (c: ViewCard): c is Exclude<ViewCard, { hidden: true }> => !('hidden' in c);
 
@@ -33,8 +36,9 @@ export function can(
   ref: ZoneRef,
   action: 'take' | 'put' | 'look' | 'shuffle' | 'reorder',
   positions?: number[],
+  gmPasses = true,
 ): boolean {
-  if (snap.seats.find((s) => s.id === viewer)?.role === 'gm') return true;
+  if (gmPasses && snap.seats.find((s) => s.id === viewer)?.role === 'gm') return true;
   const who: PermWho | TakeWho = zoneDef(snap.def, ref).perms[action] ?? 'gm';
   if (who === 'any') return true;
   if (who === 'owner') return ref.seat === viewer;
@@ -87,11 +91,15 @@ export const seatName = (snap: Snapshot, viewer: SeatId, seat: SeatId | null | u
 
 const possessive = (name: string) => (name === 'You' ? 'your' : `${name}'s`);
 
-/** "Draw pile", "Discard pile", "your hand", "Asha's melds". */
+/** Plain-language help for a zone of this game (name, purpose, button verb), if the template has it. */
+export const zoneHelp = (def: GameDef, zone: string): ZoneHelp | undefined => rulesFor(def)?.zones[zone];
+
+/** "Draw pile", "Discard pile", "your hand", "Asha's melds", "Column 3". */
 export function zoneLabel(snap: Snapshot, viewer: SeatId, ref: ZoneRef): string {
   const z = snap.def.zones.find((z) => z.id === ref.zone);
-  if (ref.seat) return `${possessive(seatName(snap, viewer, ref.seat))} ${ref.zone}`;
-  return z?.layout === 'stack' ? `${cap(ref.zone)} pile` : cap(ref.zone);
+  const name = zoneHelp(snap.def, ref.zone)?.name;
+  if (ref.seat) return `${possessive(seatName(snap, viewer, ref.seat))} ${name ?? ref.zone}`;
+  return name ?? (z?.layout === 'stack' ? `${cap(ref.zone)} pile` : cap(ref.zone));
 }
 
 /** "7♥, 8♥ and 2 hidden cards" / "1 card". */
@@ -142,10 +150,159 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): str
       return `${who} asked to undo move #${ev.target}`;
     case 'undone':
       return `${who} undid move #${ev.target}`;
-    // shortcut: placeholder text so the schema's new rules events compile; the web lane owns their real UI.
-    case 'ruleFlag':
-      return `${ev.verdict === 'warn' ? 'Rule broken: ' : ''}${ev.messages.join('; ')}`;
-    case 'rules':
-      return ev.action ? `${who}: ${ev.action.type}` : 'Rules updated';
+    case 'ruleFlag': {
+      const text = ev.messages.map((m) => namesIn(m, snap, viewer)).join('; ');
+      return ev.verdict === 'warn' ? `⚠ Not allowed by the rules: ${text}. The host can undo it.` : text;
+    }
+    case 'rules': {
+      const a = ev.action;
+      if (!a) return ev.view.winners.length ? `${ev.view.winners.map((s) => seatName(snap, viewer, s)).join(' and ')} won!` : '';
+      if (a.type === 'claim') return `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and says: ${claimText(a.count, a.rank)}`;
+      if (a.type === 'challenge') return `${who} called bluff!`;
+      if (a.type === 'pass') return `${who} passed`;
+      return `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+    }
   }
+}
+
+/** Rules log lines name seats by id ("s2 chose H"); show names instead. */
+const namesIn = (text: string, snap: Snapshot, viewer: SeatId) =>
+  text.replace(/\b(s\d+)\b/g, (id) => (snap.seats.some((s) => s.id === id) ? seatName(snap, viewer, id) : id));
+
+const RANK_NAME: Record<Rank, string> = { A: 'Ace', J: 'Jack', Q: 'Queen', K: 'King', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10' };
+/** "King" / "Kings", "7" / "7s". */
+export const rankName = (rank: Rank, n = 1) => `${RANK_NAME[rank]}${n === 1 ? '' : 's'}`;
+/** "3 Kings", "1 Ace". */
+export const claimText = (count: number, rank: Rank | null) => (rank ? `${count} ${rankName(rank, count)}` : `${count} card${count > 1 ? 's' : ''}`);
+
+// ---- actions offered for a selection or a pile (named buttons instead of abstract gestures) ----
+
+export type Selection = { ref: ZoneRef; positions: number[] };
+/** One named button: a game intent, or `claim` (Bluff: pick a rank next). */
+export interface Action {
+  label: string;
+  intent?: GameIntent;
+  claim?: true;
+  /** Host-only or rarely needed: shown less prominently. */
+  secondary?: true;
+  /** Destination zone, so tap-a-zone can reuse the same action. */
+  to?: ZoneRef;
+}
+
+export const sameZone = (a: ZoneRef, b: ZoneRef) => a.zone === b.zone && a.seat === b.seat;
+/** The viewer's hand: the `each` fan zone (or first `each` zone), if they play. */
+export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
+  const each = snap.def.zones.filter((z) => z.owner === 'each');
+  const z = each.find((z) => z.layout === 'fan') ?? each[0];
+  return z && snap.seats.some((s) => s.id === viewer && s.plays) ? { zone: z.id, seat: viewer } : null;
+}
+/** The play-and-claim turn pattern (Bluff), if this game uses it. */
+export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
+/**
+ * Buttons use the player's permissions, not the GM's pass-everything (so the GM isn't offered "put in Asha's hand").
+ * Single-player games are the exception: you are the whole table.
+ */
+const asGm = (def: GameDef) => def.players.max === 1;
+
+/** Every legal thing to do with the selected cards, in game words, from the permission mirror `can`. */
+export function cardActions(snap: Snapshot, viewer: SeatId, sel: Selection): Action[] {
+  const def = snap.def;
+  const cards = snap.zones[zoneKey(sel.ref)]?.cards ?? [];
+  const picked = sel.positions.map((p) => cards[p]!).filter(Boolean);
+  const gm = asGm(def);
+  const pick = toPick(cards, sel.positions);
+  const hand = handRef(snap, viewer);
+  const claim = claimPattern(def);
+  if (claim && hand && sameZone(hand, sel.ref)) {
+    const r = snap.rules;
+    return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true }] : [];
+  }
+  const out: Action[] = [];
+  const onlyTo = zoneHelp(def, sel.ref.zone)?.onlyTo;
+  if (can(snap, viewer, sel.ref, 'take', sel.positions, gm)) {
+    const targets: ZoneRef[] = def.zones.flatMap((z) => (z.owner === 'table' ? [{ zone: z.id }] : hand ? [{ zone: z.id, seat: viewer }] : []));
+    for (const to of targets) {
+      if (sameZone(to, sel.ref) || (onlyTo && !onlyTo.includes(to.zone)) || !can(snap, viewer, to, 'put', undefined, gm)) continue;
+      const label = hand && sameZone(to, hand) ? 'Take into hand' : (zoneHelp(def, to.zone)?.putVerb ?? `Move to ${zoneLabel(snap, viewer, to)}`);
+      out.push({ label, to, intent: { type: 'move', from: sel.ref, to, cards: pick } });
+    }
+    // Per-card flip in your own hand is never a move in these games ("Show my cards" covers it), nor in a pile whose cards have one destination (Stock).
+    // Only "Turn face up" is offered: none of these games turns a card back down by hand. A pile whose cards must go
+    // elsewhere (the Stock) is not flipped in place.
+    const flipsHere = !onlyTo || onlyTo.includes(sel.ref.zone);
+    if (!(hand && sameZone(hand, sel.ref)) && flipsHere && !picked.every((c) => isVisible(c) && c.faceUp))
+      out.push({ label: 'Turn face up', intent: { type: 'flip', zone: sel.ref, cards: pick } });
+  }
+  if (picked.some((c) => !isVisible(c)) && can(snap, viewer, sel.ref, 'look', undefined, gm))
+    out.push({ label: 'Peek (only you see)', intent: { type: 'peek', zone: sel.ref, cards: pick } });
+  return out;
+}
+
+/** What tapping a pile offers when nothing is selected: draw / take the top card, pick it all up, turn the waste back over, shuffle. */
+export function pileActions(snap: Snapshot, viewer: SeatId, ref: ZoneRef): Action[] {
+  const def = snap.def;
+  const cards = snap.zones[zoneKey(ref)]?.cards ?? [];
+  const top = cards.length - 1;
+  const all = [...cards.keys()];
+  const gm = asGm(def);
+  const hand = handRef(snap, viewer);
+  const claim = claimPattern(def);
+  const out: Action[] = [];
+  // In a claim game the rules move the centre pile; offering it by hand would only be refused.
+  const ruled = !!claim && [claim.playTo ?? 'centre', claim.clearTo].includes(ref.zone);
+  const toHand = !ruled && !!hand && can(snap, viewer, hand, 'put', undefined, gm);
+  if (toHand && top >= 0 && can(snap, viewer, ref, 'take', [top], gm)) {
+    const c = cards[top]!;
+    out.push({ label: isVisible(c) && c.faceUp ? `Take the top card (${cardText(c.id)})` : 'Draw a card', to: hand!, intent: { type: 'move', from: ref, to: hand!, cards: { top: 1 } } });
+  }
+  if (toHand && cards.length > 1 && can(snap, viewer, ref, 'take', all, gm))
+    out.push({ label: `Pick up all ${cards.length} cards`, intent: { type: 'move', from: ref, to: hand!, cards: toPick(cards, all) } });
+  // Solitaire: an empty Stock (whose cards may only go here) is refilled by turning this pile back over.
+  for (const z of def.zones) {
+    if (z.owner !== 'table' || !zoneHelp(def, z.id)?.onlyTo?.includes(ref.zone) || (snap.zones[z.id]?.cards.length ?? 0) > 0 || !cards.length) continue;
+    if (can(snap, viewer, ref, 'take', all, gm) && can(snap, viewer, { zone: z.id }, 'put', undefined, gm))
+      out.push({ label: `Turn the ${zoneLabel(snap, viewer, ref)} back over`, intent: { type: 'move', from: ref, to: { zone: z.id }, cards: toPick(cards, [...all].reverse()), faceUp: false } });
+  }
+  if (cards.length > 1 && can(snap, viewer, ref, 'shuffle')) out.push({ label: 'Shuffle (host)', secondary: true, intent: { type: 'shuffle', zone: ref } });
+  return out;
+}
+
+/** A refusal from the room, engine or rules, said plainly. */
+export function plainReason(reason: string, snap: Snapshot | null, viewer: SeatId | null): string {
+  const label = (key: string) => {
+    if (!snap || !viewer) return key;
+    const [zone, seat] = key.split('@');
+    return zoneLabel(snap, viewer, seat ? { zone: zone!, seat } : { zone: zone! });
+  };
+  const perm = /^no (\w+) permission on (.+)$/.exec(reason);
+  if (perm) {
+    const where = label(perm[2]!);
+    const text: Record<string, string> = {
+      take: `You can't take cards from ${where}.`,
+      put: `You can't put cards on ${where}.`,
+      look: `You can't look at cards in ${where}.`,
+      shuffle: `Only the host can shuffle ${where}.`,
+      reorder: `You can't rearrange ${where}.`,
+    };
+    return text[perm[1]!] ?? `You can't do that with ${where}.`;
+  }
+  const stay = /^the claim must stay (\w+)$/.exec(reason);
+  if (stay) return `This round is ${rankName(stay[1] as Rank, 2)}: you must claim ${rankName(stay[1] as Rank, 2)} (or pass).`;
+  const turn = snap?.turn && viewer && snap.turn !== viewer ? ` It's ${seatName(snap, viewer, snap.turn)}'s turn.` : '';
+  const known: Record<string, string> = {
+    'not your turn': `It's not your turn yet.${turn}`,
+    'only the top card may be taken': 'You can only take the top card of that pile.',
+    'game is paused': 'The game is paused.',
+    'game over': 'The game is over.',
+    'GM only': 'Only the host can do that.',
+    'play with a claim': 'Select your cards, tap Play face down, then pick the rank you claim.',
+    'turns pass automatically in this game': 'Turns move on by themselves in this game.',
+    'draw first': 'Draw a card first.',
+    'discard one card': 'Now discard one card.',
+    'nothing to reveal': 'Your cards are already face up.',
+    'same zone': 'The cards are already there.',
+  };
+  if (known[reason]) return known[reason]!;
+  if (/^you can't \w+ now$/.test(reason)) return `You can't do that right now.${turn}`;
+  return cap(snap && viewer ? namesIn(reason, snap, viewer) : reason);
 }

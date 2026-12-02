@@ -1,5 +1,5 @@
 'use client';
-import type { Engine, ErrorCode, GameIntent, RedactedEvent, Role, RoomIntent, SeatId, ServerMsg, Snapshot, Transport, TransportStatus } from '@cardtable/schema';
+import type { Engine, ErrorCode, GameIntent, RedactedEvent, Role, RoomIntent, RulesIntent, SeatId, ServerMsg, Snapshot, Transport, TransportStatus } from '@cardtable/schema';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { predict } from '../net/predict';
 
@@ -91,6 +91,8 @@ export function useRoom(transport: Transport | null, engine: Pick<Engine, 'reduc
     [transport],
   );
   const sendRoom = useCallback((intent: RoomIntent) => transport?.send({ type: 'intent', reqId: nextReqId(), intent }), [transport]);
+  // Rules answers (claim, challenge, pass…) are not predicted: the room's reply (rules + moved events) is the feedback.
+  const sendRules = useCallback((intent: RulesIntent) => transport?.send({ type: 'intent', reqId: nextReqId(), intent }), [transport]);
   const snapshot = useMemo(() => shown(engine, room), [engine, room]);
-  return { ...room, snapshot, status, send, sendRoom };
+  return { ...room, snapshot, status, send, sendRoom, sendRules };
 }

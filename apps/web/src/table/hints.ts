@@ -1,0 +1,134 @@
+import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
+import { claimPattern, claimText, handRef, isVisible, rankName, seatName } from './model';
+
+/** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
+export interface Hint {
+  /** "Your turn", "Asha's turn", or null when the game has no turns (Solitaire). */
+  turn: string | null;
+  text: string;
+  glow: string[];
+  /** Show the End turn button (your turn in a game where turns don't pass by themselves). */
+  endTurn: boolean;
+  /** You've done your move: End turn becomes the main button. */
+  done?: boolean;
+}
+
+/** Events since the viewer's current turn started (the last `turn` event that gave it to them). */
+function sinceMyTurn(log: RedactedEvent[], viewer: SeatId): RedactedEvent[] {
+  const i = log.findLastIndex((e) => e.kind === 'turn' && e.seat === viewer);
+  return i < 0 ? log : log.slice(i + 1);
+}
+
+/** Cards dealt to each hand at setup (13 in Rummy). */
+const dealt = (snap: Snapshot, zone: string) =>
+  snap.def.setup.reduce((n, s) => n + ('deal' in s && s.deal.to === zone ? s.deal.count : 0), 0);
+
+/**
+ * Derived from the rules view when the game has one (the server's truth), else from the template id and simple
+ * state: hand size vs the deal, the turn marker, and what the viewer did since their turn started.
+ */
+export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []): Hint {
+  const name = (s: SeatId) => seatName(snap, viewer, s);
+  const mine = snap.turn === viewer;
+  const turn = snap.turn ? (mine ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
+  const plays = snap.seats.some((s) => s.id === viewer && s.plays);
+  const base = { turn, glow: [] as string[], endTurn: false };
+  const id = snap.def.id;
+  const r = snap.rules;
+
+  if (snap.phase === 'ended') return { ...base, turn: null, text: 'Game over.' };
+  if (snap.phase === 'paused') return { ...base, text: 'Paused by the host.' };
+
+  if (r) {
+    if (r.winners.length) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
+    if (r.prompt)
+      return r.prompt.seat === viewer
+        ? { ...base, text: `Choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'} below.` }
+        : { ...base, text: `Waiting for ${name(r.prompt.seat)} to choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'}.` };
+    const claim = claimPattern(snap.def);
+    if (claim) {
+      const centre = [claim.playTo ?? 'centre'];
+      if (r.phase === 'window' && r.claim) {
+        const waiting = snap.seats.filter((s) => s.plays && s.id !== r.claim!.seat && !r.passes.includes(s.id)).map((s) => name(s.id));
+        if (r.claim.seat === viewer) return { ...base, turn: 'Your play', text: `Waiting for ${waiting.join(', ')} to believe you or call bluff.`, glow: centre };
+        if (r.passes.includes(viewer) || !plays) return { ...base, turn: 'Waiting', text: `Waiting for ${waiting.join(', ')} to decide.`, glow: centre };
+        return { ...base, turn: 'Your call', text: `Do you believe ${name(r.claim.seat)}? Tap Believe it or Call bluff!`, glow: centre };
+      }
+      if (!mine) return { ...base, text: snap.turn ? `Waiting for ${name(snap.turn)} to play.` : 'Waiting.' };
+      const hand = handRef(snap, viewer);
+      const glow = hand ? [zoneKey(hand)] : [];
+      if (r.claim?.rank)
+        return { ...base, text: `Play 1–${claim.maxCards ?? 4} cards and claim ${rankName(r.claim.rank, 2)} (you may lie), or Pass.`, glow };
+      // The last rules step was a pass and the claim is gone: everyone passed and the rules cleared the pile.
+      const last = log.findLast((e): e is Extract<RedactedEvent, { kind: 'rules' }> => e.kind === 'rules');
+      const cleared = last?.action?.type === 'pass' ? 'Everyone passed, so the pile was cleared. ' : '';
+      return { ...base, text: `${cleared}You start a new round: tap 1–${claim.maxCards ?? 4} cards, tap Play face down, then pick any rank.`, glow };
+    }
+    if (mine && r.phase === 'draw') return { ...base, text: 'Draw 1 card.', glow: [] };
+    if (mine && r.phase === 'discard') return { ...base, text: 'Now discard 1 card: tap it, then Discard.', glow: [] };
+    if (mine) return { ...base, text: 'Play a card.' };
+    return { ...base, text: snap.turn ? `Waiting for ${name(snap.turn)}.` : 'Waiting.' };
+  }
+
+  if (id === 'klondike' || !snap.turn)
+    return { ...base, text: id === 'klondike' ? 'Tap a card to see where it can go. Stuck? Tap the Stock.' : 'Move cards as your group agrees.', glow: id === 'klondike' ? ['stock'] : [] };
+
+  if (!mine || !plays) {
+    const watch = id === 'rummy-13' ? ' Watch the Discard pile: on your turn you may take its top card.' : '';
+    return { ...base, text: `Waiting for ${name(snap.turn)}.${watch}` };
+  }
+
+  const since = sinceMyTurn(log, viewer).filter((e) => e.actor === viewer);
+  const hand = handRef(snap, viewer);
+  const end = { ...base, endTurn: true };
+  if (id === 'rummy-13' && hand) {
+    const held = (snap.zones[zoneKey(hand)]?.cards.length ?? 0) + (snap.zones[zoneKey({ zone: 'melds', seat: viewer })]?.cards.length ?? 0);
+    const start = dealt(snap, hand.zone);
+    if (held > start) return { ...end, text: 'Now discard 1 card: tap it in your hand, then Discard.', glow: [zoneKey(hand)] };
+    if (since.some((e) => e.kind === 'moved' && e.to.zone === 'discard')) return { ...end, text: 'Done. Tap End turn to pass to the next player.', done: true };
+    return { ...end, text: 'Draw 1 card: tap the Draw pile, or the Discard pile to take its top card.', glow: ['draw', 'discard'] };
+  }
+  if (id.startsWith('teen-patti')) {
+    if (since.some((e) => e.kind === 'counter' || (e.kind === 'moved' && !e.to.seat))) return { ...end, text: 'Done. Tap End turn.', done: true };
+    return { ...end, text: 'Say your bet out loud and tap Bet, or tap Fold my cards.' };
+  }
+  return { ...end, text: 'Make your move, then tap End turn.' };
+}
+
+/** The last bluff call, told plainly: who called on whom, the cards turned over, who picked up the pile. */
+export interface Challenge {
+  caller: SeatId;
+  claimer: SeatId;
+  claim: string;
+  cards: CardId[];
+  lied: boolean;
+  takerCount: number;
+  taker: SeatId;
+}
+
+/**
+ * Read from the log: the `rules` event whose action is `challenge`, the claim before it, the `flipped` event that
+ * showed the cards and the `moved` that took the pile. Null once a newer claim was made (the result is old news).
+ */
+export function lastChallenge(log: RedactedEvent[]): Challenge | null {
+  const at = log.findLastIndex((e) => e.kind === 'rules' && e.action?.type === 'challenge');
+  if (at < 0 || log.slice(at + 1).some((e) => e.kind === 'rules' && e.action?.type === 'claim')) return null;
+  const ev = log[at] as Extract<RedactedEvent, { kind: 'rules' }>;
+  const prev = log.slice(0, at).findLast((e): e is Extract<RedactedEvent, { kind: 'rules' }> => e.kind === 'rules' && !!e.view.claim);
+  const claim = prev?.view.claim;
+  if (!claim || !ev.actor) return null;
+  const from = log.slice(0, at).findLastIndex((e) => e === prev);
+  const between = log.slice(from + 1, at);
+  const shown = between.find((e): e is Extract<RedactedEvent, { kind: 'flipped' }> => e.kind === 'flipped' && e.cards.some(isVisible));
+  const took = between.findLast((e): e is Extract<RedactedEvent, { kind: 'moved' }> => e.kind === 'moved' && !e.from.seat && !!e.to.seat);
+  const taker = took?.to.seat ?? ev.actor;
+  return {
+    caller: ev.actor,
+    claimer: claim.seat,
+    claim: claimText(claim.count, claim.rank),
+    cards: shown ? shown.cards.filter(isVisible).map((c) => c.id) : [],
+    lied: taker === claim.seat,
+    taker,
+    takerCount: took?.cards.length ?? 0,
+  };
+}

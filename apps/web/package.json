@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@cardtable/engine": "workspace:*",
+    "@cardtable/rules": "workspace:*",
     "@cardtable/schema": "workspace:*",
     "@cardtable/templates": "workspace:*",
     "dexie": "4.4.7",

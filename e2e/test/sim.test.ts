@@ -1,6 +1,6 @@
 import { engine, seededRng, verifyDeck } from '@cardtable/engine';
 import { type CardSlot, type GameDef, type GameIntent, type GameState, type RedactedEvent, type ServerMsg, type ViewCard, zoneKey } from '@cardtable/schema';
-import { bluff, rummy } from '@cardtable/templates';
+import { bluffPlain as bluff, rummy } from '@cardtable/templates';
 import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { BASE, Client, waitFor, tick } from './client';

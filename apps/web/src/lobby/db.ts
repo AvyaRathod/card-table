@@ -5,6 +5,8 @@ export interface SeatRecord {
   code: string;
   name: string;
   token?: string;
+  /** Template id of the game, when this phone knows it (the GM's), for the lobby's how-to-play. */
+  game?: string;
 }
 
 // shortcut: lastSeq/snapshot are not persisted (phones keep nothing that matters, PRD): a cold load asks for a full snapshot (hello lastSeq 0) and in-memory reconnects resume from the transport's lastSeq; persist both together if cold-load bandwidth matters.

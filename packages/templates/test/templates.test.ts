@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { bluff, rummy, solitaire, teenPatti, templates } from '../src';
+import { bluff, bluffPlain, howToPlay, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -53,5 +53,28 @@ describe('templates', () => {
     for (let n = 1; n <= 7; n++) expect(s.zones[`t${n}`]!.cards.map((c) => c.faceUp)).toEqual([...Array(n - 1).fill(false), true]);
     expect(count(s, 'stock')).toBe(24);
     expect(count(s, 'waste')).toBe(0);
+  });
+
+  it('Bluff is a rules game (play-and-claim, enforced turns); bluffPlain keeps the old plain table', () => {
+    expect(bluff.turn).toMatchObject({ pattern: 'play-and-claim', playTo: 'centre', clearTo: 'out' });
+    expect(bluff.turns.enforce).toBe(true);
+    expect(bluff.rules).toHaveLength(3);
+    expect(GameDef.parse(bluffPlain)).toEqual(bluffPlain);
+    expect(bluffPlain.turn).toBeUndefined();
+  });
+});
+
+describe('how to play', () => {
+  it('every template has help, with a plain name for every zone', () => {
+    for (const t of templates) {
+      const h = howToPlay[t.id]!;
+      expect(h.summary && h.goal && h.onYourTurn.length && h.winning.length && h.appChecks).toBeTruthy();
+      for (const z of t.zones) expect(h.zones[z.id]?.name, `${t.id}.${z.id}`).toBeTruthy();
+    }
+  });
+  it('rulesFor matches variants by prefix and falls back to notes', () => {
+    expect(rulesFor({ id: 'teen-patti-blind' })).toBe(howToPlay['teen-patti']);
+    expect(rulesFor({ id: 'x', notes: ['Play fair'] })?.onYourTurn).toEqual(['Play fair']);
+    expect(rulesFor({ id: 'x' })).toBeNull();
   });
 });
