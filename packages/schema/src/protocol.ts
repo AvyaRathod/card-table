@@ -31,7 +31,7 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 
 /** Messages the room sends to a phone. Every event/snapshot is already redacted for that phone's seat. */
 export const ServerMsg = z.discriminatedUnion('type', [
-  /** Seat confirmed (rejoin or GM approval). Store `seatToken` to rejoin later. `snapshot` is null before the game starts. */
+  /** Seat confirmed (rejoin or GM approval). Store `seatToken` to rejoin later. `snapshot` is null before the game starts, and also on a resume where the missed events follow as `event` messages (treat null + lastSeq > 0 as "events follow"). */
   z.strictObject({
     type: z.literal('welcome'),
     seat: SeatId,

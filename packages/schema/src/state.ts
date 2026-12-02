@@ -94,7 +94,7 @@ export const GameIntent = z.discriminatedUnion('type', [
 ]);
 export type GameIntent = z.infer<typeof GameIntent>;
 
-/** GM intents handled by the room itself, never passed to the engine. `start` calls Engine.init. */
+/** GM intents handled by the room itself, never passed to the engine. `start` calls Engine.init. They emit no events, so no `event` with their reqId comes back; the `lobby` update is the acknowledgement. The GameDef is sent in the `POST /rooms` body, not on `start`. */
 export const RoomIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start') }),
   /** Seat a pending joiner. `plays` defaults to true. */
