@@ -1,0 +1,6 @@
+// Shared contracts for every lane. Frozen after Wave 0: changes go through the orchestrator.
+export * from './cards';
+export * from './gamedef';
+export * from './state';
+export * from './protocol';
+export type * from './interfaces';
