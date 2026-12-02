@@ -102,6 +102,14 @@ const act = (reqId: string, intent: Intent): ClientMsg => ({ type: 'intent', req
 const bump = (reqId: string, seat = 's2') => act(reqId, { type: 'counter', counter: { counter: 'points', seat }, delta: 1 });
 const head = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (_, s) => s.storage.get<number>('head'));
 const alarm = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (_, s) => s.storage.getAlarm());
+/** Pretend the turn deadline has passed (the alarm handler checks which deadline is due). */
+const expireTurn = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (room) => void (room.turnAt = Date.now() - 1));
+const lobbyWhere = async (c: Client, ok: (m: Msg<'lobby'>) => boolean) => {
+  for (;;) {
+    const m = await c.next('lobby');
+    if (ok(m)) return m;
+  }
+};
 
 /** Independent rule (not the engine's): a face is visible to `viewer` if face up, in an `all` zone, or in their own `owner` zone. */
 function mayView(key: string, faceUp: boolean, viewer: string) {
@@ -339,6 +347,7 @@ describe('turn timer', () => {
     const { gm, p, stub } = await started(1, { turnSeconds: 30 });
     const at = await alarm(stub);
     expect(at).toBeGreaterThan(Date.now() + 25_000);
+    await expireTurn(stub);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     const ev = await p.until('turn');
     expect(ev).toMatchObject({ seat: 's2', actor: null });
@@ -355,6 +364,74 @@ describe('turn timer', () => {
     gm.send(act('end', { type: 'end' }));
     await gm.next('event');
     expect(await alarm(stub)).toBeNull();
+  });
+});
+
+describe('GM successor', () => {
+  const gmAway = (c: Client) => lobbyWhere(c, (m) => m.seats[0]?.connected === false);
+
+  it('only the GM sets it, to another seat; lobby carries it; GM back before the timeout cancels the takeover', async () => {
+    const { code, gm, p, gmWelcome, stub } = await started(1);
+    p.send(act('s0', { type: 'setSuccessor', seat: 's2' }));
+    expect(await p.next('reject')).toMatchObject({ reason: 'GM only' });
+    gm.send(act('s1', { type: 'setSuccessor', seat: 's1' }));
+    expect(await gm.next('reject')).toMatchObject({ reason: 'cannot pick that seat' });
+    gm.send(act('s2', { type: 'setSuccessor', seat: 's2' }));
+    expect(await lobbyWhere(p, (m) => m.successor === 's2')).toMatchObject({ successor: 's2', votes: {} });
+    expect(await alarm(stub)).toBeNull();
+
+    gm.close();
+    await gmAway(p);
+    const at = await alarm(stub);
+    expect(at).toBeGreaterThan(Date.now() + 55_000); // default 60s
+    const back = await connect(code);
+    back.send({ type: 'hello', roomCode: code, seatToken: gmWelcome.seatToken, lastSeq: 0 });
+    await back.next('welcome');
+    await lobbyWhere(p, (m) => m.seats[0]?.connected === true);
+    expect(await alarm(stub)).toBeNull();
+    expect(await runDurableObjectAlarm(stub)).toBe(false);
+    expect(p.inbox.some((m) => m.type === 'event' && m.event.kind === 'gmChanged')).toBe(false);
+  });
+
+  it('GM gone past the timeout → alarm makes the successor GM (actor null) and clears the successor', async () => {
+    const { gm, p, stub } = await started(1, { gmTimeoutSeconds: 0 });
+    gm.send(act('s', { type: 'setSuccessor', seat: 's2' }));
+    await lobbyWhere(p, (m) => m.successor === 's2');
+    gm.close();
+    await gmAway(p);
+    await runDurableObjectAlarm(stub); // may already have fired on its own: the deadline is now
+    expect(await p.until('gmChanged')).toMatchObject({ seat: 's2', actor: null });
+    expect(await lobbyWhere(p, (m) => m.seats[1]?.role === 'gm')).toMatchObject({ successor: null });
+    expect(await alarm(stub)).toBeNull();
+  });
+
+  it('coexists with the turn timer: one alarm at the earliest deadline, each fires its own action', async () => {
+    const { gm, p, stub } = await started(1, { turnSeconds: 30, gmTimeoutSeconds: 10 });
+    gm.send(act('s', { type: 'setSuccessor', seat: 's2' }));
+    await lobbyWhere(p, (m) => m.successor === 's2');
+    gm.close();
+    await gmAway(p);
+    const [turnAt, handAt] = await runInDurableObject(stub, (room) => [room.turnAt!, room.handoverAt()!]);
+    expect(handAt).toBeLessThan(turnAt);
+    expect(await alarm(stub)).toBe(handAt);
+
+    await expireTurn(stub); // turn first: skip only, takeover still pending
+    await runDurableObjectAlarm(stub);
+    expect(await p.until('turn')).toMatchObject({ seat: 's2', actor: null });
+    expect(await alarm(stub)).toBe(handAt);
+
+    await runInDurableObject(stub, (room) => void (room.gmGoneAt = Date.now() - 11_000)); // now the takeover is due
+    await runDurableObjectAlarm(stub);
+    expect(await p.until('gmChanged')).toMatchObject({ seat: 's2', actor: null });
+    expect(await alarm(stub)).toBe(await runInDurableObject(stub, (room) => room.turnAt));
+  });
+
+  it('removing the successor clears it', async () => {
+    const { gm, players } = await started(2);
+    gm.send(act('s', { type: 'setSuccessor', seat: 's3' }));
+    await lobbyWhere(gm, (m) => m.successor === 's3');
+    gm.send(act('rm', { type: 'remove', seat: 's3' }));
+    expect(await lobbyWhere(players[0]!, (m) => m.seats.length === 2)).toMatchObject({ successor: null });
   });
 });
 
@@ -388,6 +465,7 @@ describe('GM handover', () => {
     while (seats[0]?.connected !== false) seats = (await p2.next('lobby')).seats;
     p2.send(act('v1', { type: 'handover', seat: 's3' }));
     expect(await p2.next('reject')).toMatchObject({ reason: 'vote recorded (1/2)' });
+    expect(await lobbyWhere(p3, (m) => !!m.votes?.s3)).toMatchObject({ votes: { s3: 1 } });
     await evictDurableObject(stub); // votes survive a restart
     p3.send(act('v2', { type: 'handover', seat: 's3' }));
     expect(await p3.next('event')).toMatchObject({ reqId: 'v2', event: { kind: 'gmChanged', seat: 's3', actor: null } });
