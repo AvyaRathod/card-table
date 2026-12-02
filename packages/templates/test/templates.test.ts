@@ -58,7 +58,7 @@ describe('templates', () => {
   it('Bluff is a rules game (play-and-claim, enforced turns); bluffPlain keeps the old plain table', () => {
     expect(bluff.turn).toMatchObject({ pattern: 'play-and-claim', playTo: 'centre', clearTo: 'out' });
     expect(bluff.turns.enforce).toBe(true);
-    expect(bluff.rules).toHaveLength(3);
+    expect(bluff.rules).toHaveLength(4);
     expect(GameDef.parse(bluffPlain)).toEqual(bluffPlain);
     expect(bluffPlain.turn).toBeUndefined();
   });

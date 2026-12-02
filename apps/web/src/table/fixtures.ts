@@ -55,9 +55,11 @@ const bluffZones = {
   'hand@s5': hidden(9),
 };
 const bluffRules = (v: Partial<RulesView>): RulesView => ({ phase: 'play', round: 1, dealer: 's5', dir: 1, trump: null, chosenSuit: null, prompt: null, claim: null, passes: [], winners: [], ...v });
+// The claim is stamped at load time so /fixtures shows a running challenge countdown.
+const loaded = Date.now();
 const bluffLog: RedactedEvent[] = [
-  { seq: 1, at: 0, actor: 's5', kind: 'moved', from: { zone: 'hand', seat: 's5' }, to: { zone: 'centre' }, positions: [0, 1], cards: hidden(2) },
-  { seq: 2, at: 0, actor: 's5', kind: 'rules', view: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 } }), action: { type: 'claim', count: 2, rank: 'K' } },
+  { seq: 1, at: loaded, actor: 's5', kind: 'moved', from: { zone: 'hand', seat: 's5' }, to: { zone: 'centre' }, positions: [0, 1], cards: hidden(2) },
+  { seq: 2, at: loaded, actor: 's5', kind: 'rules', view: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 } }), action: { type: 'claim', count: 2, rank: 'K' } },
   { seq: 3, at: 0, actor: null, kind: 'turn', seat: 's1' },
 ];
 
@@ -151,5 +153,23 @@ export const fixtures: Fixture[] = [
       rules: bluffRules({ phase: 'play' }),
     },
     log: [],
+  },
+  {
+    // Asha called bluff on Kabir's "2 Kings": K♠ 4♦ were turned over, Kabir took the 11-card pile.
+    name: 'Bluff: bluff called',
+    def: bluff,
+    viewer: 's3',
+    snapshot: {
+      ...snap(bluff, bluffSeats, { ...bluffZones, centre: [], 'hand@s5': hidden(20) }, 's1', 7),
+      rules: bluffRules({ phase: 'play' }),
+    },
+    log: [
+      ...bluffLog.slice(0, 2),
+      { seq: 3, at: loaded, actor: null, kind: 'flipped', zone: { zone: 'centre' }, positions: [9, 10], cards: [up('KS#0'), up('4D#0')] },
+      { seq: 4, at: loaded, actor: null, kind: 'flipped', zone: { zone: 'centre' }, positions: [9, 10], cards: hidden(2) },
+      { seq: 5, at: loaded, actor: null, kind: 'moved', from: { zone: 'centre' }, to: { zone: 'hand', seat: 's5' }, positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], cards: hidden(11) },
+      { seq: 6, at: loaded, actor: 's2', kind: 'rules', view: bluffRules({ phase: 'play' }), action: { type: 'challenge' } },
+      { seq: 7, at: loaded, actor: null, kind: 'turn', seat: 's1' },
+    ],
   },
 ];

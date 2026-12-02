@@ -157,7 +157,7 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): str
     case 'rules': {
       const a = ev.action;
       if (!a) return ev.view.winners.length ? `${ev.view.winners.map((s) => seatName(snap, viewer, s)).join(' and ')} won!` : '';
-      if (a.type === 'claim') return `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and says: ${claimText(a.count, a.rank)}`;
+      if (a.type === 'claim') return `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`;
       if (a.type === 'challenge') return `${who} called bluff!`;
       if (a.type === 'pass') return `${who} passed`;
       return `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
@@ -215,7 +215,8 @@ export function cardActions(snap: Snapshot, viewer: SeatId, sel: Selection): Act
   const claim = claimPattern(def);
   if (claim && hand && sameZone(hand, sel.ref)) {
     const r = snap.rules;
-    return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true }] : [];
+    const to = { zone: claim.playTo ?? 'centre' };
+    return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true, to }] : [];
   }
   const out: Action[] = [];
   const onlyTo = zoneHelp(def, sel.ref.zone)?.onlyTo;
@@ -295,7 +296,7 @@ export function plainReason(reason: string, snap: Snapshot | null, viewer: SeatI
     'game is paused': 'The game is paused.',
     'game over': 'The game is over.',
     'GM only': 'Only the host can do that.',
-    'play with a claim': 'Select your cards, tap Play face down, then pick the rank you claim.',
+    'play with a claim': 'Tap your cards, then drag them onto the Centre pile.',
     'turns pass automatically in this game': 'Turns move on by themselves in this game.',
     'draw first': 'Draw a card first.',
     'discard one card': 'Now discard one card.',

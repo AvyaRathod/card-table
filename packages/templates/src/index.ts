@@ -62,6 +62,8 @@ export const bluff: GameDef = {
     { when: 'challenge', if: { matchesClaim: true }, then: { move: { from: 'centre', to: { zone: 'hand', of: 'challenger' }, count: 'all' } } },
     { when: 'challenge', if: { not: { matchesClaim: true } }, then: { move: { from: 'centre', to: { zone: 'hand', of: 'claimer' }, count: 'all' } } },
     { when: 'turnStart', if: { cmp: [{ count: { zone: 'hand', of: 'prev' } }, 'eq', 0] }, then: { win: 'prev' } },
+    // A true claim of your last cards, wrongly called: you lead the next round with nothing left, so you win.
+    { when: 'turnStart', if: { cmp: [{ count: { zone: 'hand', of: 'self' } }, 'eq', 0] }, then: { win: 'self' } },
   ],
 };
 

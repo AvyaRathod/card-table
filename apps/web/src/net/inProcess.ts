@@ -1,7 +1,7 @@
 import type { ClientMsg, Engine, Event, EventBody, GameDef, GameIntent, GameState, Rng, RulesAction, Seat, SeatId, ServerMsg, Transport } from '@cardtable/schema';
 import { GameIntent as GameIntentSchema, RulesIntent as RulesIntentSchema } from '@cardtable/schema';
 import { cryptoRng } from '@cardtable/engine';
-import { type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, startRules, viewOf } from '@cardtable/rules';
+import { CHALLENGE_SECONDS, type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, skipTurn, startRules, viewOf } from '@cardtable/rules';
 
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
@@ -23,6 +23,8 @@ export class InProcessTransport implements Transport {
   private rs: RulesState | null = null;
   /** Last REPLAY committed events with the state before each, for actAs. */
   private history: [Event, GameState][] = [];
+  /** Open challenge window's deadline, as the room's alarm: on expiry the claim stands (skipTurn). */
+  private windowTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private engine: Engine,
@@ -83,6 +85,21 @@ export class InProcessTransport implements Transport {
 
   close(): void {
     this.listeners.clear();
+    clearTimeout(this.windowTimer);
+  }
+
+  /** Arm the challenge deadline when a window opens, drop it once the window closes (as Room.armTimer). */
+  private armWindow() {
+    const open = this.rs?.phase === 'window';
+    if (open && !this.windowTimer)
+      this.windowTimer = setTimeout(() => {
+        this.windowTimer = undefined;
+        if (this.rs?.phase === 'window') this.commit([], null, undefined, { out: skipTurn(this.state.def, this.state, this.rs) });
+      }, CHALLENGE_SECONDS * 1000);
+    if (!open && this.windowTimer) {
+      clearTimeout(this.windowTimer);
+      this.windowTimer = undefined;
+    }
   }
 
   private welcome(at: GameState = this.state) {
@@ -129,6 +146,7 @@ export class InProcessTransport implements Transport {
       const view = viewOf(this.rs);
       if (step?.action || JSON.stringify(view) !== JSON.stringify(this.state.rules))
         push({ kind: 'rules', view, ...(step?.action ? { action: step.action } : {}) }, step?.action ? actor : null);
+      this.armWindow();
     }
   }
 

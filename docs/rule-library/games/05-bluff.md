@@ -27,7 +27,9 @@
     { "when": "challenge", "if": { "not": { "matchesClaim": true } },
       "then": { "move": { "from": "centre", "to": { "zone": "hand", "of": "claimer" }, "count": "all" } } },
     { "when": "turnStart", "if": { "cmp": [ { "count": { "zone": "hand", "of": "prev" } }, "eq", 0 ] },
-      "then": { "win": "prev" } }
+      "then": { "win": "prev" } },
+    { "when": "turnStart", "if": { "cmp": [ { "count": { "zone": "hand", "of": "self" } }, "eq", 0 ] },
+      "then": { "win": "self" } }
   ]
 }
 ```
@@ -37,7 +39,8 @@
 | R1 | When challenged, if the cards match the claim, the challenger takes the centre | warn | `challenge` trigger, `matchesClaim`, `challenger` |
 | R2 | When challenged, if not, the claimer takes the centre | warn | same |
 | R3 | When a turn starts, if the previous player's hand is empty (the challenge window passed), they win | warn | `prev` ref |
+| R4 | When a turn starts with your own hand empty (your true last claim was wrongly called, so you lead), you win | warn | `self` ref |
 
-Pattern does the rest: claim same rank until all pass, then centre → `out`, last player to play leads a new rank. `"count": "all"` in setup deals round-robin until the draw pile is empty.
+Pattern does the rest: claim same rank until all pass, then centre → `out`, last player to play leads a new rank. After a challenge the round is fresh (any rank): a caught liar → the challenger leads; a wrong call → the claimer leads. `"count": "all"` in setup deals round-robin until the draw pile is empty.
 
-**Blocks 3 · Notes 0 (PRD-only: 1: challenge outcome) · PASS**
+**Blocks 4 · Notes 0 (PRD-only: 1: challenge outcome) · PASS**

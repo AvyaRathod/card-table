@@ -1,6 +1,7 @@
 import type { GameIntent, RulesIntent } from '@cardtable/schema';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type Fixture, fixtures } from './fixtures';
 import { Table } from './Table';
 
@@ -148,16 +149,24 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
 });
 
 describe('what to do now', () => {
-  it('names whose turn it is and what you should do', () => {
-    setup(rummy);
-    const guide = screen.getByRole('status', { name: 'What to do now' });
-    expect(guide.textContent).toMatch(/Dev's turn.*Waiting for Dev/);
+  it('names whose turn it is in a toast that fades, and says what you should do', () => {
+    vi.useFakeTimers();
+    try {
+      setup(rummy);
+      expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe("Dev's turn");
+      expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Waiting for Dev/);
+      act(() => void vi.advanceTimersByTime(2500));
+      expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(screen.queryByRole('button', { name: 'End turn' })).toBeNull();
   });
 
   it('on your turn: hint, glowing piles and an End turn button', () => {
     const { send, zone } = setup(rummy, 's1', { ...rummy.snapshot, turn: 's1' });
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Your turn.*Draw 1 card/);
+    expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe('Your turn');
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Draw 1 card/);
     expect(zone('Draw pile').classList).toContain('glow');
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }));
     expect(send).toHaveBeenCalledWith({ type: 'endTurn' });
@@ -165,33 +174,118 @@ describe('what to do now', () => {
 });
 
 describe('Bluff (rules game)', () => {
-  it('a claim: big banner with Call bluff! / Believe it, and who believed so far', () => {
-    const { sendRules } = setup(bluffClaim);
-    const claim = screen.getByRole('region', { name: 'Claim' });
-    expect(claim.textContent).toMatch(/Kabir says: 2 Kings/);
-    expect(claim.textContent).toMatch(/Believed so far: Asha/);
-    fireEvent.click(within(claim).getByRole('button', { name: 'Call bluff!' }));
+  const pile = () => screen.getByRole('region', { name: 'Centre pile' });
+  /** Drag from a hand card to the pile with pointer events; jsdom has no layout, so the pile is "under the finger". */
+  function dragToPile(card: string, under: () => Element | null = pile) {
+    document.elementFromPoint = () => under();
+    const el = within(screen.getByRole('region', { name: 'your hand' })).getByRole('img', { name: card }).closest('button')!;
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 100, clientY: 300 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 120, clientY: 200 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 200, clientY: 120 });
+  }
+  const release = () => fireEvent.pointerUp(window, { pointerId: 1, clientX: 200, clientY: 120 });
+
+  it('shows only the centre pile on the table: the cleared cards are hidden', () => {
+    setup(bluff);
+    expect(pile()).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Cleared cards' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Deck' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'your hand' })).toBeTruthy();
+    expect(screen.getAllByText(/\d+ cards/).length).toBeGreaterThanOrEqual(4); // opponents: name + count
+  });
+
+  it('select two cards, drag one onto the pile: both are played with the round’s fixed rank, no prompt', () => {
+    const { sendRules, tapCard } = setup(bluff);
+    expect(within(pile()).getByText('This round: Kings')).toBeTruthy();
+    tapCard('your hand', '2♠');
+    tapCard('your hand', '6♣');
+    expect(screen.queryByRole('toolbar')).toBeNull(); // no button bar in Bluff
+    dragToPile('6♣');
+    expect(pile().classList).toContain('over');
+    expect(document.querySelector('.drag-ghost')!.querySelectorAll('.card')).toHaveLength(2);
+    release();
+    expect(sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['2S#0', '6C#0'], rank: 'K' });
+    expect(screen.queryByRole('dialog', { name: 'Claim a rank' })).toBeNull();
+  });
+
+  it('dragging an unselected card adds it to the selection; dropping elsewhere cancels', () => {
+    const { sendRules, tapCard } = setup(bluff);
+    tapCard('your hand', '2♠');
+    dragToPile('Q♠', () => document.querySelector('.log'));
+    expect(document.querySelector('.drag-ghost')!.querySelectorAll('.card')).toHaveLength(2);
+    release();
+    expect(sendRules).not.toHaveBeenCalled();
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+  });
+
+  it('leading a new round: after the drop a row of rank chips asks what they are', () => {
+    const { sendRules } = setup(bluff, 's1', { ...bluff.snapshot, rules: { ...bluff.snapshot.rules!, claim: null } });
+    dragToPile('Q♠');
+    release();
+    expect(sendRules).not.toHaveBeenCalled();
+    const picker = screen.getByRole('dialog', { name: 'Claim a rank' });
+    expect(within(picker).getAllByRole('button', { name: /^Claim / })).toHaveLength(13);
+    fireEvent.click(within(picker).getByRole('button', { name: 'Claim 1 Queen' }));
+    expect(sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['QS#0'], rank: 'Q' });
+  });
+
+  it('no drag needed: with cards selected, tapping the pile (or the screen-reader button) plays them', () => {
+    const { sendRules, tapCard } = setup(bluff);
+    tapCard('your hand', 'K♦');
+    fireEvent.click(screen.getByRole('button', { name: 'Play the selected cards on the Centre pile' }));
+    expect(sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['KD#0'], rank: 'K' });
+    cleanup();
+    const again = setup(bluff);
+    again.tapCard('your hand', 'K♦');
+    fireEvent.click(pile());
+    expect(again.sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['KD#0'], rank: 'K' });
+  });
+
+  it('not your turn: dropping on the pile explains why and sends nothing', () => {
+    const { sendRules } = setup(bluff, 's1', { ...bluff.snapshot, turn: 's3' });
+    dragToPile('2♠');
+    expect(pile().classList).not.toContain('over');
+    release();
+    expect(sendRules).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe("Wait for your turn. It's Meera's turn.");
+  });
+
+  it('a claim: every other player gets the Call bluff / Pass popup with a 20s countdown', () => {
+    const now = Date.now();
+    const log = bluffClaim.log.map((e) => ({ ...e, at: now - 5_000 }));
+    const sendRules = vi.fn();
+    render(<Table def={bluffClaim.def} snapshot={bluffClaim.snapshot} viewer="s1" send={() => {}} sendRules={sendRules} log={log} coach={false} />);
+    const pop = screen.getByRole('dialog', { name: 'Call bluff?' });
+    expect(pop.textContent).toMatch(/Kabir played 2 cards as Kings — call bluff\?/);
+    expect(within(pop).getByLabelText(`${CHALLENGE_SECONDS - 5} seconds left`)).toBeTruthy();
+    fireEvent.click(within(pop).getByRole('button', { name: 'Call bluff' }));
     expect(sendRules).toHaveBeenCalledWith({ type: 'challenge' });
-    fireEvent.click(within(claim).getByRole('button', { name: 'Believe it' }));
+    fireEvent.click(within(pop).getByRole('button', { name: 'Pass' }));
     expect(sendRules).toHaveBeenLastCalledWith({ type: 'pass' });
   });
 
-  it('your turn: select cards → Play face down → the round’s rank is fixed → claim sent', () => {
-    const { sendRules, bar, tapCard, zone } = setup(bluff);
-    expect(within(zone('Centre pile')).getByText('This round: Kings')).toBeTruthy();
-    tapCard('your hand', '2♠');
-    tapCard('your hand', '6♣');
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Play face down' }));
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Play 2 as Kings' }));
-    expect(sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['2S#0', '6C#0'], rank: 'K' });
+  it('the claimer (and anyone who already passed) sees only a small waiting pill', () => {
+    for (const viewer of ['s5', 's2']) {
+      setup(bluffClaim, viewer);
+      expect(screen.queryByRole('dialog', { name: 'Call bluff?' })).toBeNull();
+      expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Waiting for others… \d+s/);
+      cleanup();
+    }
   });
 
-  it('new round: pick any rank', () => {
-    const { sendRules, bar, tapCard } = setup(bluff, 's1', { ...bluff.snapshot, rules: { ...bluff.snapshot.rules!, claim: null } });
-    tapCard('your hand', 'Q♠');
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Play face down' }));
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Claim 1 Queen' }));
-    expect(sendRules).toHaveBeenCalledWith({ type: 'claim', cards: ['QS#0'], rank: 'Q' });
+  it('after a bluff call the played cards are revealed to everyone with who takes the pile, then it fades', () => {
+    vi.useFakeTimers();
+    try {
+      const called = fixtures.find((f) => f.name === 'Bluff: bluff called')!;
+      setup(called, 's3');
+      const r = screen.getByRole('alertdialog', { name: 'Bluff call result' });
+      expect(r.textContent).toMatch(/^Bluff! Kabir takes the pileAsha plays first, any rank/);
+      expect(within(r).getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['K♠', '4♦']);
+      act(() => void vi.advanceTimersByTime(4500));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('you may pass instead of playing; End turn is not shown (turns move by themselves)', () => {

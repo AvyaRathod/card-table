@@ -1,3 +1,4 @@
+import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
 import { claimPattern, claimText, handRef, isVisible, rankName, seatName } from './model';
 
@@ -50,19 +51,19 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       const centre = [claim.playTo ?? 'centre'];
       if (r.phase === 'window' && r.claim) {
         const waiting = snap.seats.filter((s) => s.plays && s.id !== r.claim!.seat && !r.passes.includes(s.id)).map((s) => name(s.id));
-        if (r.claim.seat === viewer) return { ...base, turn: 'Your play', text: `Waiting for ${waiting.join(', ')} to believe you or call bluff.`, glow: centre };
+        if (r.claim.seat === viewer) return { ...base, turn: 'Your play', text: `Waiting for ${waiting.join(', ')} to pass or call bluff.`, glow: centre };
         if (r.passes.includes(viewer) || !plays) return { ...base, turn: 'Waiting', text: `Waiting for ${waiting.join(', ')} to decide.`, glow: centre };
-        return { ...base, turn: 'Your call', text: `Do you believe ${name(r.claim.seat)}? Tap Believe it or Call bluff!`, glow: centre };
+        return { ...base, turn: 'Your call', text: `Do you believe ${name(r.claim.seat)}? Call bluff or Pass.`, glow: centre };
       }
       if (!mine) return { ...base, text: snap.turn ? `Waiting for ${name(snap.turn)} to play.` : 'Waiting.' };
       const hand = handRef(snap, viewer);
       const glow = hand ? [zoneKey(hand)] : [];
       if (r.claim?.rank)
-        return { ...base, text: `Play 1–${claim.maxCards ?? 4} cards and claim ${rankName(r.claim.rank, 2)} (you may lie), or Pass.`, glow };
+        return { ...base, text: `Tap 1–${claim.maxCards ?? 4} cards, drag them onto the pile as ${rankName(r.claim.rank, 2)} (you may lie), or Pass.`, glow };
       // The last rules step was a pass and the claim is gone: everyone passed and the rules cleared the pile.
       const last = log.findLast((e): e is Extract<RedactedEvent, { kind: 'rules' }> => e.kind === 'rules');
       const cleared = last?.action?.type === 'pass' ? 'Everyone passed, so the pile was cleared. ' : '';
-      return { ...base, text: `${cleared}You start a new round: tap 1–${claim.maxCards ?? 4} cards, tap Play face down, then pick any rank.`, glow };
+      return { ...base, text: `${cleared}New round: tap 1–${claim.maxCards ?? 4} cards, drag them onto the pile, then pick any rank.`, glow };
     }
     if (mine && r.phase === 'draw') return { ...base, text: 'Draw 1 card.', glow: [] };
     if (mine && r.phase === 'discard') return { ...base, text: 'Now discard 1 card: tap it, then Discard.', glow: [] };
@@ -97,6 +98,8 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
 
 /** The last bluff call, told plainly: who called on whom, the cards turned over, who picked up the pile. */
 export interface Challenge {
+  /** seq of the challenge's `rules` event, to show each reveal once. */
+  seq: number;
   caller: SeatId;
   claimer: SeatId;
   claim: string;
@@ -123,6 +126,7 @@ export function lastChallenge(log: RedactedEvent[]): Challenge | null {
   const took = between.findLast((e): e is Extract<RedactedEvent, { kind: 'moved' }> => e.kind === 'moved' && !e.from.seat && !!e.to.seat);
   const taker = took?.to.seat ?? ev.actor;
   return {
+    seq: ev.seq,
     caller: ev.actor,
     claimer: claim.seat,
     claim: claimText(claim.count, claim.rank),
@@ -132,3 +136,12 @@ export function lastChallenge(log: RedactedEvent[]): Challenge | null {
     takerCount: took?.cards.length ?? 0,
   };
 }
+
+/** When the open challenge window closes: the `at` of the claim that opened it + CHALLENGE_SECONDS (as the room arms it). */
+export function windowDeadline(log: RedactedEvent[]): number | null {
+  const e = log.findLast((e) => e.kind === 'rules' && e.action?.type === 'claim');
+  return e ? e.at + CHALLENGE_SECONDS * 1000 : null;
+}
+
+/** Whole seconds left before `deadline`, 0…CHALLENGE_SECONDS (clamped: a phone clock ahead of the server must not show 25s). */
+export const secondsLeft = (deadline: number, now: number) => Math.max(0, Math.min(CHALLENGE_SECONDS, Math.ceil((deadline - now) / 1000)));
