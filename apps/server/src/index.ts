@@ -24,16 +24,21 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-    // POST /rooms {def, name?, plays?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
+    // POST /rooms {def, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
     if (req.method === 'POST' && url.pathname === '/rooms') {
-      const body = (await req.json().catch(() => null)) as { def?: unknown; name?: unknown; plays?: unknown } | null;
+      const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
       const def = GameDef.safeParse(body?.def);
       if (!def.success) return json({ error: 'invalid game definition', issues: def.error.issues }, 400);
       const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
       const plays = body?.plays !== false;
+      const secs = (v: unknown, min: number, dflt: number | null) =>
+        v === undefined || v === null ? dflt : Number.isInteger(v) && (v as number) >= min && (v as number) <= 3600 ? (v as number) : undefined;
+      const turnSeconds = secs(body?.turnSeconds, 5, null); // null = no turn timer
+      const gmTimeoutSeconds = secs(body?.gmTimeoutSeconds, 0, 60);
+      if (turnSeconds === undefined || gmTimeoutSeconds === undefined) return json({ error: 'turnSeconds must be 5-3600, gmTimeoutSeconds 0-3600' }, 400);
       for (let i = 0; i < 5; i++) {
         const code = newCode();
-        const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def.data, name, plays);
+        const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def.data, name, plays, turnSeconds, gmTimeoutSeconds!);
         if (gmToken) return json({ code, gmToken }, 201);
       }
       return json({ error: 'could not allocate a room code' }, 503);
@@ -42,6 +47,9 @@ export default {
     const ws = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/ws$/.exec(url.pathname);
     if (req.method === 'GET' && ws) {
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
+      // Only the web app may open sockets; browsers always send Origin on an upgrade.
+      const allowed = env.ALLOWED_ORIGIN ?? '*';
+      if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
       return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
     }
     return json({ error: 'not found' }, 404);

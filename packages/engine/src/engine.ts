@@ -109,7 +109,8 @@ function redactState(state: GameState, viewer: SeatId): Snapshot {
   const zones: Snapshot['zones'] = {};
   for (const [key, z] of Object.entries(state.zones))
     zones[key] = { cards: z.cards.map((c) => view(state.def, refOf(key), c, viewer)) };
-  return { ...state, zones };
+  const { commit: _secret, ...pub } = state; // the deck commitment is revealed only by `ended`
+  return { ...pub, zones };
 }
 
 function redactEvent(event: Event, viewer: SeatId, before: GameState): RedactedEvent {
@@ -206,8 +207,8 @@ function init(def: GameDef, seats: Seat[], rng: Rng): { state: GameState; events
   const first = nextTurn(s);
   if (first) push({ kind: 'turn', seat: first });
   // Commitment to the post-setup order of every card, zone by zone (state.zones key order), bottom first.
-  const order = Object.values(s.zones).flatMap((z) => z.cards.map((c) => c.id));
-  return { state, events: [{ kind: 'started', deckHash: deckHash(order, makeSalt(rng)) }, ...events] };
+  const commit = { deckOrder: Object.values(s.zones).flatMap((z) => z.cards.map((c) => c.id)), salt: makeSalt(rng) };
+  return { state: { ...state, commit }, events: [{ kind: 'started', deckHash: deckHash(commit.deckOrder, commit.salt) }, ...events] };
 }
 
 const GM_ONLY = new Set<GameIntent['type']>(['deal', 'pause', 'resume', 'end', 'skip', 'remove', 'handover', 'undoApprove']);
@@ -306,8 +307,7 @@ function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): Even
       if (s.phase !== 'paused') fail('not paused');
       return [{ kind: 'phase', phase: 'playing' }];
     case 'end':
-      // shortcut: GameState has nowhere to keep the committed deck order and salt, so `ended` can't reveal them yet; contract change requested.
-      return [{ kind: 'ended', deckOrder: [], salt: '' }];
+      return [{ kind: 'ended', deckOrder: s.commit?.deckOrder ?? [], salt: s.commit?.salt ?? '' }];
     case 'remove': {
       if (!isSeat(intent.seat) || intent.seat === actor) fail('cannot remove that seat');
       const out: EventBody[] = [{ kind: 'seatRemoved', seat: intent.seat }];

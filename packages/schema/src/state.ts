@@ -87,7 +87,7 @@ export const GameIntent = z.discriminatedUnion('type', [
   /** Advance the turn marker past the current player. */
   z.strictObject({ type: z.literal('skip') }),
   z.strictObject({ type: z.literal('remove'), seat: SeatId }),
-  /** Make another seat the GM. */
+  /** From the GM: make another seat the GM now. From a non-GM: a vote to make `seat` GM, accepted only after the GM has been disconnected for the room's `gmTimeoutSeconds`; a strict majority of connected seated players transfers the role (`gmChanged`, actor null). A vote short of a majority is answered with `reject{reason:'vote recorded (n/m)'}`. */
   z.strictObject({ type: z.literal('handover'), seat: SeatId }),
   /** Undo event `target` (must be the latest event not yet undone). */
   z.strictObject({ type: z.literal('undoApprove'), target: z.number().int().positive() }),
@@ -100,6 +100,8 @@ export const RoomIntent = z.discriminatedUnion('type', [
   /** Seat a pending joiner. `plays` defaults to true. */
   z.strictObject({ type: z.literal('approveJoin'), joinId: z.string().min(1), plays: z.boolean().optional() }),
   z.strictObject({ type: z.literal('denyJoin'), joinId: z.string().min(1) }),
+  /** GM names who takes over automatically if the GM stays disconnected past `gmTimeoutSeconds` (null clears it). */
+  z.strictObject({ type: z.literal('setSuccessor'), seat: SeatId.nullable() }),
 ]);
 export type RoomIntent = z.infer<typeof RoomIntent>;
 

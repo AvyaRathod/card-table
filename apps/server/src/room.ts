@@ -5,7 +5,6 @@ import {
   type Event,
   type EventBody,
   type GameDef,
-  type GameIntent,
   type GameState,
   type Intent,
   type RedactedEvent,
@@ -22,7 +21,11 @@ const MAX_GAP = 200; // resume further behind than this gets a snapshot instead 
 const REQ_KEEP = 50; // reqIds remembered per seat
 const JOIN_LIMIT = 10; // join attempts per IP per room per minute
 
-type Meta = { code: string; def: GameDef; seats: Seat[]; nextSeat: number; closed: boolean };
+/**
+ * `turnSeconds` null = no turn timer; `gmTimeoutSeconds` = how long the GM must be gone before the successor takes over
+ * or players may vote; `successor` = seat the GM pre-chose to take over.
+ */
+type Meta = { code: string; def: GameDef; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null };
 /** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby. */
 type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string };
 /** Remembered outcome of one reqId: the events as the sender saw them, or the refusal. */
@@ -33,7 +36,7 @@ const pad = (n: number) => String(n).padStart(10, '0');
 const evKey = (seq: number) => `ev:${pad(seq)}`;
 const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP_EVERY)}`;
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
-const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin']);
+const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin', 'setSuccessor']);
 const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENTS.has(i.type);
 const send = (ws: WebSocket, msg: ServerMsg) => {
   try {
@@ -49,10 +52,19 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  *   ev:<seq>       committed Event (full log, never trimmed)
  *   snap:<seq>     GameState at seq 0 (init) and every SNAP_EVERY
  *   req:<seat>     last REQ_KEEP ReqResults for that seat
+ *   gmGoneAt       ms when the GM's last socket closed (absent while connected)
+ *   votes          {voter: candidate} GM votes cast while the GM is away
+ *   turnAt         ms when the running turn timer expires (absent when no timer is running)
+ * The single DO alarm is set to the earliest of turnAt and the successor's takeover time (gmGoneAt + gmTimeoutSeconds),
+ * and to nothing otherwise, so idle rooms hibernate.
  */
 export class Room extends DurableObject<Env> {
   meta?: Meta;
   state: GameState | null = null;
+  // In-memory copies of the small keys above (lobby() is sync and reads them).
+  gmGoneAt?: number;
+  votes: Record<SeatId, SeatId> = {};
+  turnAt?: number;
   // shortcut: rate-limit counters live in memory and reset when the room hibernates; persist them if abuse shows up.
   joins = new Map<string, { n: number; t: number }>();
 
@@ -63,7 +75,11 @@ export class Room extends DurableObject<Env> {
 
   /** Cold start: latest snapshot + tail of the log. */
   async load() {
-    this.meta = await this.ctx.storage.get<Meta>('meta');
+    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'votes', 'turnAt']);
+    this.meta = m.get('meta') as Meta | undefined;
+    this.gmGoneAt = m.get('gmGoneAt') as number | undefined;
+    this.votes = (m.get('votes') as Record<SeatId, SeatId> | undefined) ?? {};
+    this.turnAt = m.get('turnAt') as number | undefined;
     const head = await this.ctx.storage.get<number>('head');
     this.state = head === undefined ? null : await this.stateAt(head);
   }
@@ -80,10 +96,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /** RPC from the Worker. Returns the GM's seat token, or null if the code is taken. */
-  async create(code: string, def: GameDef, name: string, plays: boolean): Promise<string | null> {
+  async create(code: string, def: GameDef, name: string, plays: boolean, turnSeconds: number | null = null, gmTimeoutSeconds = 60): Promise<string | null> {
     if (this.meta) return null;
     const token = newToken();
-    this.meta = { code, def, seats: [{ id: 's1', name, role: 'gm', plays }], nextSeat: 2, closed: false };
+    this.meta = { code, def, seats: [{ id: 's1', name, role: 'gm', plays }], nextSeat: 2, closed: false, turnSeconds, gmTimeoutSeconds };
     await this.ctx.storage.put({ meta: this.meta, [`tok:${token}`]: 's1' });
     return token;
   }
@@ -110,16 +126,89 @@ export class Room extends DurableObject<Env> {
     return this.intent(att.seat, msg.reqId, msg.intent);
   }
 
-  webSocketClose() {
+  async webSocketClose(ws: WebSocket) {
+    const { seat } = ws.deserializeAttachment() as Att;
+    if (seat && seat === this.gm() && !this.connected(ws).has(seat) && this.gmGoneAt === undefined) {
+      await this.ctx.storage.put('gmGoneAt', (this.gmGoneAt = Date.now()));
+      await this.schedule();
+    }
+    this.lobby(ws);
+  }
+
+  webSocketError(ws: WebSocket) {
+    return this.webSocketClose(ws);
+  }
+
+  /**
+   * One alarm, two deadlines. Turn timer expired: the system skips the current player. GM gone past the timeout with a
+   * successor set: the successor becomes GM. Both are applied with the GM's rights and logged with actor null.
+   */
+  async alarm() {
+    const now = Date.now();
+    const s = this.state;
+    if (s && this.turnAt !== undefined && this.turnAt <= now) {
+      const res = s.phase === 'playing' && s.turn ? engine.apply(s, this.gm()!, { type: 'skip' }, cryptoRng) : null;
+      if (res?.ok) await this.commit(res.events, null, {});
+      else await this.armTimer();
+    }
+    const at = this.handoverAt();
+    const gm = this.gm();
+    if (at !== null && at <= now && gm && !this.connected().has(gm)) await this.transfer(gm, this.meta!.successor!);
+    await this.schedule();
+  }
+
+  /** Make `to` the GM in place of `from`: a gmChanged event once started, a lobby role swap before. */
+  async transfer(from: SeatId, to: SeatId) {
+    if (this.state) {
+      const res = engine.apply(this.state, from, { type: 'handover', seat: to }, cryptoRng);
+      if (res.ok) await this.commit(res.events, null, {});
+      return;
+    }
+    const meta = this.meta!;
+    const seats = meta.seats.map((x) => ({ ...x, role: x.id === to ? ('gm' as const) : x.id === from ? ('player' as const) : x.role }));
+    this.meta = { ...meta, seats, successor: null };
+    await this.ctx.storage.put('meta', this.meta);
+    await this.clearAway(to);
     this.lobby();
+  }
+
+  /** New GM: drop votes, and the leave time unless the new GM is also away. */
+  async clearAway(newGm: SeatId) {
+    this.votes = {};
+    this.gmGoneAt = this.connected().has(newGm) ? undefined : Date.now();
+    await this.ctx.storage.delete('votes');
+    if (this.gmGoneAt === undefined) await this.ctx.storage.delete('gmGoneAt');
+    else await this.ctx.storage.put('gmGoneAt', this.gmGoneAt);
+  }
+
+  /** When the successor takes over, or null if no successor or the GM is here. */
+  handoverAt(): number | null {
+    const m = this.meta;
+    return m?.successor && this.gmGoneAt !== undefined ? this.gmGoneAt + (m.gmTimeoutSeconds ?? 60) * 1000 : null;
+  }
+
+  /** Point the single DO alarm at the earliest pending deadline, or clear it. */
+  async schedule() {
+    const due = [this.turnAt, this.handoverAt()].filter((t): t is number => typeof t === 'number');
+    if (due.length) await this.ctx.storage.setAlarm(Math.min(...due));
+    else await this.ctx.storage.deleteAlarm();
   }
 
   seats(): Seat[] {
     return this.state?.seats ?? this.meta!.seats;
   }
 
-  sockets() {
-    return this.ctx.getWebSockets().map((ws) => ({ ws, att: ws.deserializeAttachment() as Att }));
+  gm(): SeatId | undefined {
+    return this.seats().find((s) => s.role === 'gm')?.id;
+  }
+
+  /** Sockets, minus `except` (a socket that is closing right now). */
+  sockets(except?: WebSocket) {
+    return this.ctx.getWebSockets().flatMap((ws) => (ws === except ? [] : [{ ws, att: ws.deserializeAttachment() as Att }]));
+  }
+
+  connected(except?: WebSocket): Set<SeatId | undefined> {
+    return new Set(this.sockets(except).map((s) => s.att.seat));
   }
 
   fail(ws: WebSocket, code: ErrorCode, message: string = code) {
@@ -142,6 +231,12 @@ export class Room extends DurableObject<Env> {
       const seat = await this.ctx.storage.get<SeatId>(`tok:${msg.seatToken}`);
       if (!seat || !this.seats().some((s) => s.id === seat)) return this.fail(ws, this.limited(att.ip) ? 'rate-limited' : 'bad-token');
       ws.serializeAttachment({ ip: att.ip, seat } satisfies Att);
+      if (seat === this.gm() && (this.gmGoneAt !== undefined || Object.keys(this.votes).length)) {
+        this.gmGoneAt = undefined;
+        this.votes = {};
+        await this.ctx.storage.delete(['gmGoneAt', 'votes']);
+        await this.schedule(); // cancels a pending successor takeover
+      }
       await this.sync(ws, seat, msg.lastSeq, msg.seatToken);
       return this.lobby();
     }
@@ -165,13 +260,15 @@ export class Room extends DurableObject<Env> {
     for (const event of missed) send(ws, { type: 'event', event });
   }
 
-  lobby() {
-    const socks = this.sockets();
+  lobby(except?: WebSocket) {
+    const socks = this.sockets(except);
     const on = new Set(socks.map((s) => s.att.seat));
     const msg: ServerMsg = {
       type: 'lobby',
       seats: this.seats().map((s) => ({ ...s, connected: on.has(s.id) })),
       pending: socks.flatMap(({ att }) => (att.joinId ? [{ joinId: att.joinId, name: att.name! }] : [])),
+      successor: this.meta!.successor ?? null,
+      votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
   }
@@ -184,9 +281,15 @@ export class Room extends DurableObject<Env> {
 
     const puts: Record<string, unknown> = {};
     const after: (() => void)[] = [];
+    let actor: SeatId | null = intent.type === 'start' ? null : seat;
     let res: Result;
     try {
-      res = isRoomIntent(intent) ? await this.roomIntent(seat, intent, puts, after) : this.state ? engine.apply(this.state, seat, intent as GameIntent, cryptoRng) : { ok: false, reason: 'game not started' };
+      if (isRoomIntent(intent)) res = await this.roomIntent(seat, intent, puts, after);
+      else if (!this.state) res = intent.type === 'remove' ? this.lobbyRemove(seat, intent.seat, puts, after) : { ok: false, reason: 'game not started' };
+      else if (intent.type === 'handover' && seat !== this.gm()) {
+        res = await this.vote(seat, intent.seat);
+        actor = null; // the table decided, not the voter
+      } else res = engine.apply(this.state, seat, intent, cryptoRng);
     } catch (err) {
       res = { ok: false, reason: `engine error: ${(err as Error).message}` };
     }
@@ -195,35 +298,93 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.put(reqKey, [...done, r].slice(-REQ_KEEP));
       return this.reply(seat, reqId, r);
     }
+    await this.commit(res.events, actor, puts, { seat, reqId, done });
+    for (const f of after) f();
+    if (isRoomIntent(intent) || !this.state) this.lobby();
+  }
 
-    // Stamp and reduce in memory (pure), persist everything in one transaction, only then broadcast.
-    const actor = intent.type === 'start' ? null : seat;
+  /**
+   * Stamp and reduce in memory (pure), persist everything in one transaction (`undefined` deletes a key), only then broadcast.
+   * With `req`, the sender's redacted copy is remembered under its reqId and sent with it.
+   */
+  async commit(bodies: EventBody[], actor: SeatId | null, puts: Record<string, unknown>, req?: { seat: SeatId; reqId: string; done: ReqResult[] }) {
     let s = this.state;
     const committed: [Event, GameState][] = [];
-    for (const body of res.events) {
+    for (const body of bodies) {
       const e = { ...body, seq: s!.seq + 1, at: Date.now(), actor } as Event;
       committed.push([e, s!]);
       s = engine.reduce(s!, e);
       puts[evKey(e.seq)] = e;
       if (e.seq % SNAP_EVERY === 0) puts[snapKey(e.seq)] = s;
-      if (e.kind === 'ended') puts.meta = { ...this.meta!, closed: true };
+      if (e.kind === 'ended') puts.meta = { ...((puts.meta as Meta) ?? this.meta!), closed: true };
+      if ((e.kind === 'gmChanged' || e.kind === 'seatRemoved') && e.seat === this.meta!.successor) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), successor: null };
     }
     if (s) puts.head = s.seq;
-    const mine = committed.map(([e, before]) => engine.redactEvent(e, seat, before));
-    puts[reqKey] = [...done, { reqId, events: mine }].slice(-REQ_KEEP);
+    const mine = req ? committed.map(([e, before]) => engine.redactEvent(e, req.seat, before)) : [];
+    if (req) puts[`req:${req.seat}`] = [...req.done, { reqId: req.reqId, events: mine }].slice(-REQ_KEEP);
     await this.ctx.storage.transaction(async (txn) => {
-      for (const [k, v] of Object.entries(puts)) await txn.put(k, v);
+      for (const [k, v] of Object.entries(puts)) await (v === undefined ? txn.delete(k) : txn.put(k, v));
     });
     this.state = s;
     if (puts.meta) this.meta = puts.meta as Meta;
-    for (const f of after) f();
+    const kinds = new Set(committed.map(([e]) => e.kind));
+    for (const [e] of committed) if (e.kind === 'gmChanged') await this.clearAway(e.seat);
+    if (kinds.has('turn') || kinds.has('phase') || kinds.has('ended')) await this.armTimer();
+    else if (kinds.has('gmChanged') || kinds.has('seatRemoved')) await this.schedule();
 
     for (const { ws, att } of this.sockets()) {
       if (!att.seat) continue;
-      if (att.seat === seat) for (const event of mine) send(ws, { type: 'event', event, reqId });
+      if (att.seat === req?.seat) for (const event of mine) send(ws, { type: 'event', event, reqId: req.reqId });
       else for (const [e, before] of committed) send(ws, { type: 'event', event: engine.redactEvent(e, att.seat, before) });
     }
-    if (isRoomIntent(intent)) this.lobby();
+    // A removed seat hears its seatRemoved first, then loses its sockets (its token no longer matches a seat).
+    for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');
+    if (kinds.has('seatRemoved') || kinds.has('gmChanged')) this.lobby();
+  }
+
+  /** Restart the turn timer for the current turn, or clear it when nothing is ticking (no alarm keeps an idle room awake). */
+  async armTimer() {
+    const t = this.meta!.turnSeconds;
+    this.turnAt = t && this.state?.phase === 'playing' && this.state.turn ? Date.now() + t * 1000 : undefined;
+    if (this.turnAt === undefined) await this.ctx.storage.delete('turnAt');
+    else await this.ctx.storage.put('turnAt', this.turnAt);
+    await this.schedule();
+  }
+
+  /**
+   * A non-GM `handover` is a vote, allowed once the GM has been gone gmTimeoutSeconds. A strict majority of the
+   * connected seated players for the same seat transfers the GM role. A vote short of that is answered with a
+   * reject ("vote recorded") because nothing changed yet.
+   */
+  async vote(voter: SeatId, candidate: SeatId): Promise<Result> {
+    const gm = this.gm()!;
+    const on = this.connected();
+    if (on.has(gm)) return { ok: false, reason: 'GM only' };
+    if (candidate === gm || !this.seats().some((s) => s.id === candidate)) return { ok: false, reason: 'cannot hand over to that seat' };
+    // Leave time is persisted on close/error; a socket that vanished with neither (rare) starts the clock now.
+    if (this.gmGoneAt === undefined) await this.ctx.storage.put('gmGoneAt', (this.gmGoneAt = Date.now()));
+    const wait = (this.meta!.gmTimeoutSeconds ?? 60) * 1000 - (Date.now() - this.gmGoneAt);
+    if (wait > 0) return { ok: false, reason: `GM may still come back; vote in ${Math.ceil(wait / 1000)}s` };
+    const votes = { ...this.votes, [voter]: candidate };
+    const voters = this.seats().filter((s) => s.id !== gm && on.has(s.id));
+    const yes = voters.filter((s) => votes[s.id] === candidate).length;
+    if (yes * 2 > voters.length) return engine.apply(this.state!, gm, { type: 'handover', seat: candidate }, cryptoRng);
+    await this.ctx.storage.put('votes', (this.votes = votes));
+    this.lobby();
+    return { ok: false, reason: `vote recorded (${yes}/${voters.length})` };
+  }
+
+  /** GM removes a seat before the game starts; that seat's sockets close. */
+  lobbyRemove(seat: SeatId, target: SeatId, puts: Record<string, unknown>, after: (() => void)[]): Result {
+    const meta = this.meta!;
+    if (seat !== this.gm()) return { ok: false, reason: 'GM only' };
+    if (target === seat || !meta.seats.some((s) => s.id === target)) return { ok: false, reason: 'cannot remove that seat' };
+    this.meta = { ...meta, seats: meta.seats.filter((s) => s.id !== target), successor: meta.successor === target ? null : meta.successor };
+    puts.meta = this.meta;
+    after.push(() => {
+      for (const { ws, att } of this.sockets()) if (att.seat === target) this.fail(ws, 'denied', 'removed by the GM');
+    });
+    return { ok: true, events: [] };
   }
 
   reply(seat: SeatId, reqId: string, r: ReqResult) {
@@ -238,6 +399,12 @@ export class Room extends DurableObject<Env> {
   async roomIntent(seat: SeatId, intent: RoomIntent, puts: Record<string, unknown>, after: (() => void)[]): Promise<Result> {
     const meta = this.meta!;
     if (this.seats().find((s) => s.id === seat)?.role !== 'gm') return { ok: false, reason: 'GM only' };
+    if (intent.type === 'setSuccessor') {
+      if (intent.seat !== null && (intent.seat === seat || !this.seats().some((s) => s.id === intent.seat))) return { ok: false, reason: 'cannot pick that seat' };
+      this.meta = { ...meta, successor: intent.seat };
+      puts.meta = this.meta;
+      return { ok: true, events: [] };
+    }
     if (this.state) return { ok: false, reason: 'game already started' }; // shortcut: no mid-game joins; needs an engine seat-added event
     if (intent.type === 'start') {
       const players = meta.seats.filter((s) => s.plays).length;

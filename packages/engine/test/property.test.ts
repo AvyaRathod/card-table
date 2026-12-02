@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type CardPick, type GameDef, type GameIntent, type GameState, type Snapshot, GameDef as GameDefSchema, zoneKey } from '@cardtable/schema';
-import { engine } from '../src';
+import { engine, verifyDeck } from '../src';
 import rummyJson from '../../schema/test/fixtures/rummy-13.json';
 import { room } from './table';
 
@@ -66,6 +66,7 @@ function mayView(def: GameDef, key: string, faceUp: boolean, viewer: string) {
 }
 
 function assertNoLeak(snap: Snapshot, full: GameState, viewer: string) {
+  expect('commit' in snap).toBe(false);
   for (const [key, z] of Object.entries(snap.zones))
     z.cards.forEach((c, i) => {
       if ('hidden' in c) return;
@@ -114,6 +115,16 @@ describe('redaction and replay (property)', () => {
             t.commit(r.events, actor);
             feed();
           }
+          // Ending (if a random step didn't already) reveals a deck order that matches the start commitment.
+          if (t.state.phase !== 'ended') {
+            const gm = t.state.seats.find((x) => x.role === 'gm')!.id;
+            if (t.state.phase === 'paused') t.act(gm, { type: 'resume' });
+            t.act(gm, { type: 'end' });
+            feed();
+          }
+          const [started, ended] = [t.log[0]!, t.log.at(-1)!];
+          if (started.kind !== 'started' || ended.kind !== 'ended') throw new Error('log must open with started and close with ended');
+          expect(verifyDeck(started.deckHash, ended.deckOrder, ended.salt)).toBe(true);
           const replay = t.log.reduce((s, e) => engine.reduce(s, e), t.initial);
           expect(replay).toEqual(t.state);
           const ids = Object.values(t.state.zones).flatMap((z) => z.cards.map((c) => c.id));
