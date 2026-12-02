@@ -1,6 +1,6 @@
 import type { Seat, ServerMsg } from '@cardtable/schema';
 import { fakeEngine } from '@cardtable/schema/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { engine, seededRng } from '@cardtable/engine';
 import { bluff, rummy, solitaire } from '@cardtable/templates';
 import { emptyRoom, roomReducer } from '../table/useRoom';
@@ -166,5 +166,22 @@ describe('offline Bluff runs the rules in-process, like the room', () => {
     expect(g.view().snapshot!.zones.centre!.cards).toEqual([]);
     expect(g.view().snapshot!.zones.out!.cards).toHaveLength(1);
     expect(g.view().snapshot!.turn).toBe('s1');
+  });
+
+  it('nobody answers a claim within CHALLENGE_SECONDS: the claim stands and the next player plays', () => {
+    vi.useFakeTimers();
+    try {
+      const g = play();
+      g.t.send({ type: 'intent', reqId: 'c', intent: { type: 'claim', cards: [g.hand()[0]!.id], rank: '7' } });
+      vi.advanceTimersByTime(19_000);
+      expect(g.view().snapshot!.rules).toMatchObject({ phase: 'window' });
+      vi.advanceTimersByTime(1_000);
+      expect(g.view().snapshot!.turn).toBe('s2');
+      expect(g.view().snapshot!.rules).toMatchObject({ phase: 'play', claim: { seat: 's1', rank: '7' } });
+      expect(g.view().snapshot!.zones.centre!.cards).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0); // closed: nothing left ticking
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

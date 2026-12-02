@@ -7,6 +7,7 @@ export {
   type RulesIntentResult,
   type RulesOut,
   type Verdict,
+  CHALLENGE_SECONDS,
   actionOf,
   afterEvent,
   skipTurn,

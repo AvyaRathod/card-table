@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { Room } from '../src/room';
 import crazyJson from '../../../packages/rules/test/fixtures/08-crazy-eights.json';
 import bluff from '../../../packages/rules/test/fixtures/05-bluff.json';
-import { type Client, act, connect, expireTurn, started } from './helpers';
+import { CHALLENGE_SECONDS } from '@cardtable/rules';
+import { type Client, act, alarm, connect, expireTurn, started } from './helpers';
 
 const id = (code: string) => `${code}#0`;
 const crazy = (mode?: 'block' | 'warn') => {
@@ -193,5 +194,47 @@ describe('Bluff through the room', () => {
     expect(state.zones.centre!.cards).toEqual([]);
     expect(state.turn).toBe('s2');
     expect(rs).toMatchObject({ phase: 'play', claim: null });
+  });
+
+  it('the challenge window has its own 20s deadline (no turn timer set); on expiry the claim stands and the next seat plays', async () => {
+    const { gm, players, stub } = await begin(2, { def: bluff });
+    const [p2] = players as [Client, Client];
+    expect(await alarm(stub)).toBeNull(); // turnSeconds null: nothing ticks before the claim
+    const card = (await roomState(stub)).state.zones['hand@s1']!.cards[0]!.id;
+    const before = Date.now();
+    gm.send(act('c', { type: 'claim', cards: [card], rank: 'K' }));
+    await events(gm, 'c');
+    await p2.until('rules');
+    const at = (await alarm(stub))!;
+    expect(at).toBeGreaterThanOrEqual(before + CHALLENGE_SECONDS * 1000);
+    expect(at).toBeLessThanOrEqual(Date.now() + CHALLENGE_SECONDS * 1000);
+    p2.send(act('p', { type: 'pass' })); // one pass does not close the window or move the deadline
+    await events(p2, 'p');
+    expect(await alarm(stub)).toBe(at);
+
+    await expireTurn(stub);
+    await runDurableObjectAlarm(stub);
+    expect(await p2.until('ruleFlag')).toMatchObject({ verdict: 'note', messages: ['nobody called bluff in time: the claim stands'] });
+    expect(await p2.until('turn')).toMatchObject({ seat: 's2', actor: null });
+    const { state, rs } = await roomState(stub);
+    expect(state.zones.centre!.cards.map((c) => c.id)).toEqual([card]);
+    expect(rs).toMatchObject({ phase: 'play', claim: { seat: 's1', rank: 'K' } });
+    expect(await alarm(stub)).toBeNull(); // window closed, no turn timer: the room may sleep
+  });
+
+  it('a turn timer still runs between claims; the window deadline replaces it while open', async () => {
+    const { gm, players, stub } = await begin(2, { def: bluff, turnSeconds: 60 });
+    const [p2, p3] = players as [Client, Client];
+    const turnAt = (await alarm(stub))!;
+    expect(turnAt).toBeGreaterThan(Date.now() + 50_000);
+    const card = (await roomState(stub)).state.zones['hand@s1']!.cards[0]!.id;
+    gm.send(act('c', { type: 'claim', cards: [card], rank: 'K' }));
+    await events(gm, 'c');
+    expect(await alarm(stub)).toBeLessThanOrEqual(Date.now() + CHALLENGE_SECONDS * 1000);
+    p2.send(act('p', { type: 'pass' }));
+    await events(p2, 'p');
+    p3.send(act('q', { type: 'pass' }));
+    expect(await events(p3, 'q')).toMatchObject({ kind: 'turn', seat: 's2' }); // the last pass closes the window
+    expect(await alarm(stub)).toBeGreaterThan(Date.now() + 50_000); // back to the 60s turn timer
   });
 });

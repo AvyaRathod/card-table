@@ -62,12 +62,13 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
       )}
       {gmOffline && snap.phase !== 'ended' && <Vote room={room} gmName={gmSeat!.name} />}
       {toast && (
-        <div className="toast" role={toast === error ? 'alert' : 'status'}>
+        <div className="toast float" role={toast === error ? 'alert' : 'status'}>
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
-      <Table def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}
+      <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}
         online={connected}
+        turnSound={online ? 'mine' : 'any'}
         hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined}
       />
       {snap.phase !== 'playing' && (

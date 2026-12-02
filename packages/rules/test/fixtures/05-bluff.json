@@ -130,6 +130,24 @@
       "then": {
         "win": "prev"
       }
+    },
+    {
+      "when": "turnStart",
+      "if": {
+        "cmp": [
+          {
+            "count": {
+              "zone": "hand",
+              "of": "self"
+            }
+          },
+          "eq",
+          0
+        ]
+      },
+      "then": {
+        "win": "self"
+      }
     }
   ]
 }

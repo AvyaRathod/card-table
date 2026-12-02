@@ -511,6 +511,9 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
 
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
 
+/** How long everyone else has to call bluff after a claim (play-and-claim 'window'); then the claim stands (skipTurn). */
+export const CHALLENGE_SECONDS = 20;
+
 export type { RulesIntent };
 
 /** The public part of the rules state (a claim's card ids stay secret). */
@@ -541,7 +544,7 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   const trumpPending = rs.prompt?.kind === 'chooseTrump';
   const from = rs.phase === 'window' && rs.claim ? rs.claim.seat : state.turn;
   Object.assign(rs, { prompt: null, passes: [], turnTarget: null });
-  run.log.push(`time ran out for ${state.turn}`);
+  run.log.push(rs.phase === 'window' ? 'nobody called bluff in time: the claim stands' : `time ran out for ${state.turn}`);
   if (trumpPending) {
     rs.phase = 'idle';
     firstLead(run);
@@ -589,10 +592,13 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       const pile = p.pattern === 'play-and-claim' ? { zone: p.playTo } : null;
       const at = pile ? (state.zones[zoneKey(pile)]?.cards ?? []).flatMap((c, i) => (rs.claim!.cards.includes(c.id) ? [i] : [])) : [];
       if (pile && at.length) for (let k = 0; k < 2; k++) emit(run, { type: 'flip', zone: pile, cards: { at } });
+      // A fresh round either way: caught lying → the challenger leads; a wrong call → the claimer leads.
+      const claim = rs.claim!;
+      const lied = !claim.cards.every((id) => face(id).rank === claim.rank);
       fire(run, 'challenge', { self: seat, played: [] });
       if (settleRound(run)) break;
-      advance(run, rs.claim!.seat);
       rs.claim = null;
+      turnTo(run, lied ? seat : claim.seat);
       break;
     }
     case 'pass':

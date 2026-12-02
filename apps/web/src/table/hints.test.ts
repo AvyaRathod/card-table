@@ -1,7 +1,7 @@
 import type { RedactedEvent, Snapshot } from '@cardtable/schema';
 import { describe, expect, it } from 'vitest';
 import { fixtures } from './fixtures';
-import { hint, lastChallenge } from './hints';
+import { hint, lastChallenge, secondsLeft, windowDeadline } from './hints';
 import { cardActions, describe as sentence, pileActions, plainReason } from './model';
 
 const [rummy, teenPatti, bluff, solitaire, bluffClaim] = fixtures.map((f) => f.snapshot) as [Snapshot, Snapshot, Snapshot, Snapshot, Snapshot];
@@ -27,11 +27,11 @@ describe('hint: what to do now', () => {
   });
 
   it('Bluff: driven by the rules view — your call, your turn with a fixed rank, a new round', () => {
-    expect(hint(bluffClaim, 's1')).toMatchObject({ turn: 'Your call', text: 'Do you believe Kabir? Tap Believe it or Call bluff!' });
-    expect(hint(bluffClaim, 's5').text).toMatch(/Waiting for Ravi, Meera, Dev to believe you/);
+    expect(hint(bluffClaim, 's1')).toMatchObject({ turn: 'Your call', text: 'Do you believe Kabir? Call bluff or Pass.' });
+    expect(hint(bluffClaim, 's5').text).toMatch(/Waiting for Ravi, Meera, Dev to pass or call bluff/);
     expect(hint(bluff, 's1')).toMatchObject({ endTurn: false, glow: ['hand@s1'] });
-    expect(hint(bluff, 's1').text).toMatch(/claim Kings \(you may lie\), or Pass/);
-    expect(hint({ ...bluff, rules: { ...bluff.rules!, claim: null } }, 's1').text).toMatch(/new round.*any rank/);
+    expect(hint(bluff, 's1').text).toMatch(/drag them onto the pile as Kings \(you may lie\), or Pass/);
+    expect(hint({ ...bluff, rules: { ...bluff.rules!, claim: null } }, 's1').text).toMatch(/New round.*any rank/);
     expect(hint({ ...bluff, rules: { ...bluff.rules!, winners: ['s3'] } }, 's1').text).toBe('Meera won!');
   });
 
@@ -55,11 +55,27 @@ describe('lastChallenge', () => {
   ];
 
   it('a lie: the claimer picks up the pile; the flipped cards are shown', () => {
-    expect(lastChallenge([claim, shown, hide, ...call('s1')])).toEqual({ caller: 's2', claimer: 's1', claim: '2 Kings', cards: ['KS#0', '4D#0'], lied: true, taker: 's1', takerCount: 5 });
+    expect(lastChallenge([claim, shown, hide, ...call('s1')])).toEqual({ seq: expect.any(Number), caller: 's2', claimer: 's1', claim: '2 Kings', cards: ['KS#0', '4D#0'], lied: true, taker: 's1', takerCount: 5 });
   });
   it('the truth: the caller picks it up; old news once a new claim is made', () => {
     expect(lastChallenge([claim, shown, hide, ...call('s2')])).toMatchObject({ lied: false, taker: 's2' });
     expect(lastChallenge([claim, shown, hide, ...call('s2'), { ...claim, seq: 9 }])).toBeNull();
+  });
+});
+
+describe('challenge countdown', () => {
+  const claimAt = (at: number, seq = 1) => ({ ...ev({ kind: 'rules', view: bluff.rules!, action: { type: 'claim', count: 1, rank: 'K' } }, seq), at }) as RedactedEvent;
+  it('deadline = the latest claim event’s `at` + 20s; none without a claim', () => {
+    expect(windowDeadline([])).toBeNull();
+    expect(windowDeadline([claimAt(1_000, 1), ev({ kind: 'turn', seat: 's2' }, 2), claimAt(50_000, 3)])).toBe(70_000);
+  });
+  it('seconds left rounds up and is clamped to 0…20', () => {
+    expect(secondsLeft(70_000, 50_000)).toBe(20);
+    expect(secondsLeft(70_000, 50_001)).toBe(20);
+    expect(secondsLeft(70_000, 55_500)).toBe(15);
+    expect(secondsLeft(70_000, 69_999)).toBe(1);
+    expect(secondsLeft(70_000, 71_000)).toBe(0);
+    expect(secondsLeft(70_000, 40_000)).toBe(20); // phone clock behind the server
   });
 });
 
