@@ -1,0 +1,19 @@
+{
+  "name": "e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cardtable/engine": "workspace:*",
+    "@cardtable/schema": "workspace:*",
+    "@cardtable/templates": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@cloudflare/workers-types": "5.20261201.1",
+    "wrangler": "4.170.0"
+  }
+}
