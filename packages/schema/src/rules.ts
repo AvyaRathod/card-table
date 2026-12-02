@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Rank, Suit } from './cards';
+import { CardId, Rank, Suit } from './cards';
 
 // Rule-block vocabulary v1: docs/rule-library/README.md "Vocabulary decision". Evaluated by packages/rules.
 // Lives here (not in packages/rules) because rules depends on schema; defining it there would be a cycle.
@@ -220,3 +220,52 @@ export const TurnDef = z.union([
   ]),
 ]);
 export type TurnDef = z.infer<typeof TurnDef>;
+
+const seat = z.string().min(1);
+
+/**
+ * Turn-pattern answers the engine has no intent for, sent as a ClientMsg `intent` like any other.
+ * Valid only when the room's rules ask for them (packages/rules `allowedIntents`); otherwise rejected.
+ */
+export const RulesIntent = z.discriminatedUnion('type', [
+  /** After an 8 (or any `chooseSuit` effect): the suit the next play must match. */
+  z.strictObject({ type: z.literal('chooseSuit'), suit: Suit }),
+  z.strictObject({ type: z.literal('chooseTrump'), suit: Suit }),
+  /** play-and-claim: play these hand cards face down, claiming they are all `rank`. */
+  z.strictObject({ type: z.literal('claim'), cards: z.array(CardId).min(1), rank: Rank }),
+  /** Call the last claim a lie: the claimed cards are flipped face up for everyone, then the rules move the stack. */
+  z.strictObject({ type: z.literal('challenge') }),
+  /** Let the last claim stand (challenge window), or pass your turn (play-and-claim). */
+  z.strictObject({ type: z.literal('pass') }),
+]);
+export type RulesIntent = z.infer<typeof RulesIntent>;
+
+/** A RulesIntent as everyone may see it: a claim shows its card count, never the ids. */
+export const RulesAction = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('chooseSuit'), suit: Suit }),
+  z.strictObject({ type: z.literal('chooseTrump'), suit: Suit }),
+  z.strictObject({ type: z.literal('claim'), count: z.number().int().positive(), rank: Rank }),
+  z.strictObject({ type: z.literal('challenge') }),
+  z.strictObject({ type: z.literal('pass') }),
+]);
+export type RulesAction = z.infer<typeof RulesAction>;
+
+/** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
+export const RulesView = z.strictObject({
+  phase: z.enum(['idle', 'draw', 'discard', 'play', 'window', 'chooseTrump', 'dealing', 'over']),
+  round: z.number().int().positive(),
+  dealer: seat.nullable(),
+  /** 1 = engine turn order, -1 = reversed. */
+  dir: z.union([z.literal(1), z.literal(-1)]),
+  trump: Suit.nullable(),
+  /** Suit named by chooseSuit; the next play matches it instead of the top card's suit. */
+  chosenSuit: Suit.nullable(),
+  /** `seat` must send this RulesIntent before play goes on. */
+  prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump']), seat }).nullable(),
+  /** play-and-claim: the last claim (who, which rank, how many face-down cards). */
+  claim: z.strictObject({ seat, rank: Rank.nullable(), count: z.number().int().nonnegative() }).nullable(),
+  /** Seats that let the current claim stand. */
+  passes: z.array(seat),
+  winners: z.array(seat),
+});
+export type RulesView = z.infer<typeof RulesView>;

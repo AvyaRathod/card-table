@@ -47,11 +47,9 @@ describe('found by the simulation', () => {
   // game, which reaches every phone before it holds any state, so WsTransport swaps it for a snapshot and the client
   // log never holds it; Snapshot has no deckHash either (nor after a reload). A phone therefore cannot check
   // `ended` against the commitment from what the client keeps. Needs a contract decision (e.g. deckHash in Snapshot).
-  it.fails('each phone keeps the deck commitment it needs to verify the deck at the end', async () => {
+  // Fixed: Snapshot carries `deckHash` (set by reduce from `started`, kept by redactState).
+  it('each phone keeps the deck commitment it needs to verify the deck at the end', async () => {
     const { gm, p } = await table();
-    for (const c of [gm, p]) {
-      const hasHash = c.room.log.some((e) => e.kind === 'started') || 'deckHash' in (c.room.snapshot ?? {});
-      expect(hasHash, `${c.name} holds the deck hash`).toBe(true);
-    }
+    for (const c of [gm, p]) expect(c.room.snapshot?.deckHash, `${c.name} holds the deck hash`).toMatch(/^[0-9a-f]{64}$/);
   });
 });

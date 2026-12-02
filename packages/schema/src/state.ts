@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CardId } from './cards';
 import { GameDef } from './gamedef';
+import { RulesAction, RulesIntent, RulesView } from './rules';
 
 /** Opaque seat id assigned by the room (e.g. "s1"). Every connected phone, the GM's included, acts as a seat. */
 export const SeatId = z.string().min(1);
@@ -67,8 +68,8 @@ export const GameIntent = z.discriminatedUnion('type', [
   /** Toggle faceUp of the picked cards. */
   z.strictObject({ type: z.literal('flip'), zone: ZoneRef, cards: CardPick }),
   z.strictObject({ type: z.literal('shuffle'), zone: ZoneRef }),
-  /** Deal `count` cards round-robin from a table zone to every playing seat's instance of the `each` zone `to`. */
-  z.strictObject({ type: z.literal('deal'), from: ZoneRef, to: z.string().min(1), count: z.number().int().positive() }),
+  /** Deal `count` cards round-robin from a table zone to every playing seat's instance of the `each` zone `to`. `faceUp` omitted keeps each card's faceUp. */
+  z.strictObject({ type: z.literal('deal'), from: ZoneRef, to: z.string().min(1), count: z.number().int().positive(), faceUp: z.boolean().optional() }),
   /** Turn every card in the zone face up (e.g. show your hand). */
   z.strictObject({ type: z.literal('reveal'), zone: ZoneRef }),
   /** Privately look at the picked cards; only the actor learns their faces (not remembered in state). */
@@ -86,6 +87,8 @@ export const GameIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('end') }),
   /** Advance the turn marker past the current player. */
   z.strictObject({ type: z.literal('skip') }),
+  /** Put the turn marker on a playing seat: one `turn` event. The rules engine moves turns with it. */
+  z.strictObject({ type: z.literal('setTurn'), seat: SeatId }),
   z.strictObject({ type: z.literal('remove'), seat: SeatId }),
   /** From the GM: make another seat the GM now. From a non-GM: a vote to make `seat` GM, accepted only after the GM has been disconnected for the room's `gmTimeoutSeconds`; a strict majority of connected seated players transfers the role (`gmChanged`, actor null). A vote short of a majority is answered with `reject{reason:'vote recorded (n/m)'}`. */
   z.strictObject({ type: z.literal('handover'), seat: SeatId }),
@@ -105,8 +108,8 @@ export const RoomIntent = z.discriminatedUnion('type', [
 ]);
 export type RoomIntent = z.infer<typeof RoomIntent>;
 
-/** Anything a seat asks the room to do. */
-export const Intent = z.union([GameIntent, RoomIntent]);
+/** Anything a seat asks the room to do. RulesIntents (chooseSuit, claim, ...) go to the rules engine, only in games with `turn`/`rules`. */
+export const Intent = z.union([GameIntent, RoomIntent, RulesIntent]);
 export type Intent = z.infer<typeof Intent>;
 
 /**
@@ -140,6 +143,20 @@ const events = <C extends z.ZodType, E extends z.ZodRawShape>(card: C, env: E) =
     z.strictObject({ ...env, kind: z.literal('undoRequested'), target: z.number().int() }),
     /** Marks event `target` as undone; the engine emits the compensating events right after it. */
     z.strictObject({ ...env, kind: z.literal('undone'), target: z.number().int() }),
+    /**
+     * Rules output (actor null). `warn`: event `target` broke the listed rules but went through (the GM may undo it).
+     * `note`: a rules log line (a rule that could not run, the winner, a stopped rule loop); `target` = the event it follows, if any.
+     */
+    z.strictObject({
+      ...env,
+      kind: z.literal('ruleFlag'),
+      verdict: z.enum(['warn', 'note']),
+      ruleIds: z.array(z.string()),
+      messages: z.array(z.string()),
+      target: z.number().int().positive().optional(),
+    }),
+    /** The public rules state is now `view`; `action` = the RulesIntent that caused it (actor = its sender). */
+    z.strictObject({ ...env, kind: z.literal('rules'), view: RulesView, action: RulesAction.optional() }),
   ]);
 
 /** Envelope added by the room when it commits an event: log position, wall-clock ms, and acting seat (null = system, e.g. setup or timer). */
@@ -178,6 +195,10 @@ const gameState = <C extends z.ZodType>(card: C) =>
     undone: z.array(z.number().int()),
     /** Deck commitment revealed by `ended` (post-setup order + salt). Server/host only: redactState always drops it, so Snapshots never carry it. */
     commit: z.strictObject({ deckOrder: z.array(CardId), salt: z.string() }).optional(),
+    /** `started.deckHash`, kept so a phone that joined by snapshot can still verify the deck revealed by `ended`. */
+    deckHash: z.string().optional(),
+    /** Public rules state from the last `rules` event; absent in games without `turn`/`rules`. */
+    rules: RulesView.optional(),
   });
 
 /** Full game state, server/host only. */

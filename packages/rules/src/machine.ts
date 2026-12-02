@@ -7,6 +7,9 @@ import {
   type GameState,
   type Rank,
   type Rule,
+  type RulesAction,
+  type RulesIntent,
+  type RulesView,
   type SeatId,
   type Suit,
   type Trigger,
@@ -270,14 +273,12 @@ function fire(run: Run, trigger: Trigger, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>
   });
 }
 
-/** Give the turn to `seat`: emit engine skips (the engine has no set-turn intent), or start the turn now if it already holds it. */
+/** Give the turn to `seat` (setTurn; the turn starts when its `turn` event comes back), or start it now if it already holds it. */
 function turnTo(run: Run, seat: SeatId) {
   if (run.state.turn === seat) return startTurn(run);
-  const order = turnOrder(run.state);
-  if (!order.includes(seat)) return;
+  if (!turnOrder(run.state).includes(seat)) return;
   run.rs.turnTarget = seat;
-  // shortcut: up to N-1 GM skips (extra `turn` events in the log) since the engine has no set-turn intent, replace with one when it does.
-  while (run.state.turn !== seat) emit(run, { type: 'skip' });
+  emit(run, { type: 'setTurn', seat });
 }
 
 function trumpForRound(def: GameDef, round: number): Suit | null {
@@ -371,7 +372,7 @@ function endRound(run: Run) {
   newRound(run);
 }
 
-/** Collect every card into the deck zone, shuffle, re-run setup for the next round, then wait for the deal (sentinel skip). */
+/** Collect every card into the deck zone, shuffle, re-run setup for the next round, then wait for the deal (sentinel setTurn). */
 function newRound(run: Run) {
   const { def, rs } = run;
   rs.round += 1;
@@ -388,11 +389,10 @@ function newRound(run: Run) {
     if ('shuffle' in st) emit(run, { type: 'shuffle', zone: { zone: st.shuffle } });
     else if ('deal' in st) {
       const count = st.deal.byRound ? st.deal.byRound[(rs.round - 1) % st.deal.byRound.length]! : st.deal.count;
-      // shortcut: a deal step's faceUp is ignored on later rounds (the deal intent has no faceUp), fine for every F2 game.
-      emit(run, { type: 'deal', from: { zone: st.deal.from }, to: st.deal.to, count });
+      emit(run, { type: 'deal', from: { zone: st.deal.from }, to: st.deal.to, count, faceUp: st.deal.faceUp ?? false });
     } else moveCards(run, { zone: st.move.from }, { zone: st.move.to }, st.move.count, st.move.faceUp ?? false);
   }
-  emit(run, { type: 'skip' });
+  emit(run, { type: 'setTurn', seat: rs.dealer! });
 }
 
 /** Rules state before the first turn. Dealer = last seat in turn order, so "after dealer" is the engine's first turn. */
@@ -511,13 +511,43 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
 
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
 
-export type RulesIntent =
-  | { type: 'chooseSuit'; suit: Suit }
-  | { type: 'chooseTrump'; suit: Suit }
-  /** play-and-claim: play these cards face down, claiming `rank`. */
-  | { type: 'claim'; cards: CardId[]; rank: Rank }
-  | { type: 'challenge' }
-  | { type: 'pass' };
+export type { RulesIntent };
+
+/** The public part of the rules state (a claim's card ids stay secret). */
+export const viewOf = (rs: RulesState): RulesView => ({
+  phase: rs.phase,
+  round: rs.round,
+  dealer: rs.dealer,
+  dir: rs.dir,
+  trump: rs.trump,
+  chosenSuit: rs.chosenSuit,
+  prompt: rs.prompt,
+  claim: rs.claim && { seat: rs.claim.seat, rank: rs.claim.rank, count: rs.claim.cards.length },
+  passes: rs.passes,
+  winners: rs.winners,
+});
+
+/** A rules intent as everyone may see it. */
+export const actionOf = (ri: RulesIntent): RulesAction => (ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length } : ri);
+
+/**
+ * The turn timer ran out: move on the way the pattern would. An open prompt or challenge window is dropped
+ * (no suit/trump chosen, the claim stands). Call instead of the engine's `skip` in games with rules.
+ */
+export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): RulesOut {
+  const run = newRun(def, state, rs0);
+  const { rs } = run;
+  if (rs.phase === 'over' || rs.phase === 'dealing' || !state.turn) return out(run);
+  const trumpPending = rs.prompt?.kind === 'chooseTrump';
+  const from = rs.phase === 'window' && rs.claim ? rs.claim.seat : state.turn;
+  Object.assign(rs, { prompt: null, passes: [], turnTarget: null });
+  run.log.push(`time ran out for ${state.turn}`);
+  if (trumpPending) {
+    rs.phase = 'idle';
+    firstLead(run);
+  } else advance(run, from);
+  return out(run);
+}
 
 export type RulesIntentResult = ({ ok: true } & RulesOut) | { ok: false; reason: string };
 
@@ -546,18 +576,25 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
       if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };
       if (allowed.rank && ri.rank !== allowed.rank) return { ok: false, reason: `the claim must stay ${allowed.rank}` };
+      const hand = state.zones[zoneKey({ zone: handZone(def), seat })]?.cards ?? [];
+      if (new Set(ri.cards).size !== ri.cards.length || !ri.cards.every((id) => hand.some((c) => c.id === id))) return { ok: false, reason: 'claim cards from your hand' };
       rs.pendingClaim = ri.rank;
       emit(run, { type: 'move', from: { zone: handZone(def), seat }, to: { zone: p.playTo }, cards: { ids: ri.cards }, faceUp: false }, seat);
       break;
     }
-    case 'challenge':
+    case 'challenge': {
       rs.challenger = seat;
       rs.phase = 'play';
+      // Show everyone the claimed cards, then turn them back down before the rules move the stack into a hand.
+      const pile = p.pattern === 'play-and-claim' ? { zone: p.playTo } : null;
+      const at = pile ? (state.zones[zoneKey(pile)]?.cards ?? []).flatMap((c, i) => (rs.claim!.cards.includes(c.id) ? [i] : [])) : [];
+      if (pile && at.length) for (let k = 0; k < 2; k++) emit(run, { type: 'flip', zone: pile, cards: { at } });
       fire(run, 'challenge', { self: seat, played: [] });
       if (settleRound(run)) break;
       advance(run, rs.claim!.seat);
       rs.claim = null;
       break;
+    }
     case 'pass':
       if (rs.phase === 'window') {
         rs.passes.push(seat);

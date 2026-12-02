@@ -39,7 +39,7 @@ export function room(raw: unknown, players: number, seed = 1) {
     for (let guard = 0; queue.length; guard++) {
       if (guard > 5000) throw new Error('rules loop');
       const { actor, intent } = queue.shift()!;
-      const r = engine.apply(t.state, actor ?? gm, intent, rng);
+      const r = engine.apply(t.state, actor, intent, rng);
       if (!r.ok) throw new Error(`rule intent refused: ${r.reason} ${JSON.stringify(intent)}`);
       commit(r.events, actor);
     }

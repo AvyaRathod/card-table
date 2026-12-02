@@ -212,3 +212,51 @@ describe('turns, phase and GM controls', () => {
     expect(r.refusal('s2', { type: 'deal', from: { zone: 'draw' }, to: 'hand', count: 1 })).toBe('GM only');
   });
 });
+
+describe('rules support', () => {
+  const teams = GameDef.parse({
+    ...rummyJson,
+    teams: 'opposite',
+    counters: [...rummyJson.counters, { id: 'tricks', owner: 'team', initial: 0 }],
+    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: { byRound: [3, 5] } } }],
+  });
+
+  it('team counters: one per team, team1 = 1st and 3rd playing seat; players bump only their own team', () => {
+    const r = room(teams, 4);
+    expect(r.state.counters).toMatchObject({ 'tricks@team1': 0, 'tricks@team2': 0 });
+    r.act('s3', { type: 'counter', counter: { counter: 'tricks', seat: 'team1' }, delta: 2 });
+    expect(r.state.counters['tricks@team1']).toBe(2);
+    expect(r.refusal('s2', { type: 'counter', counter: { counter: 'tricks', seat: 'team1' }, delta: 1 })).toBe('not your counter');
+    expect(r.refusal('s2', { type: 'counter', counter: { counter: 'tricks', seat: 'team2' }, delta: 1 })).toBeNull();
+  });
+
+  it('init deals the byRound count for the given round', () => {
+    expect(room(teams, 2).state.zones['hand@s1']!.cards).toHaveLength(3);
+    const { state, events } = engine.init(teams, seats(2), seededRng(1), 2);
+    let s = state;
+    events.forEach((b, i) => (s = engine.reduce(s, { ...b, seq: i + 1, at: 0, actor: null } as Event)));
+    expect(s.zones['hand@s1']!.cards).toHaveLength(5);
+  });
+
+  it('the system actor (null) has GM rights; setTurn is GM/system only and emits one turn event', () => {
+    const r = room(rummy, 3);
+    expect(engine.apply(r.state, null, { type: 'setTurn', seat: 's3' }, r.rng)).toEqual({ ok: true, events: [{ kind: 'turn', seat: 's3' }] });
+    expect(engine.apply(r.state, null, { type: 'move', from: { zone: 'draw' }, to: { zone: 'discard' }, cards: { top: 2 } }, r.rng).ok).toBe(true);
+    expect(r.refusal('s2', { type: 'setTurn', seat: 's2' })).toBe('GM only');
+    expect(r.refusal('s1', { type: 'setTurn', seat: 'nobody' })).toBe('not a playing seat');
+  });
+
+  it('deal honours faceUp', () => {
+    const r = room(rummy, 2);
+    r.act('s1', { type: 'deal', from: { zone: 'draw' }, to: 'hand', count: 1, faceUp: true });
+    expect(r.state.zones['hand@s2']!.cards.at(-1)!.faceUp).toBe(true);
+  });
+
+  it('state and every snapshot keep the deck hash from `started`', () => {
+    const r = room(rummy, 2);
+    const started = r.log[0]!;
+    if (started.kind !== 'started') throw 0;
+    expect(r.state.deckHash).toBe(started.deckHash);
+    expect(engine.redactState(r.state, 's2').deckHash).toBe(started.deckHash);
+  });
+});

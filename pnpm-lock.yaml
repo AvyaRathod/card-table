@@ -20,6 +20,9 @@ importers:
       '@cardtable/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@cardtable/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@cardtable/schema':
         specifier: workspace:*
         version: link:../../packages/schema

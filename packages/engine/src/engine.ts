@@ -37,7 +37,7 @@ const refOf = (key: string): ZoneRef => {
  * `top` zones count only face-up cards: `apply` lands cards face up there, so the top card is public
  * and no card's visibility ever changes without an event carrying it (keeps redacted replay exact).
  */
-function canSee(def: GameDef, ref: ZoneRef, card: CardSlot, viewer: SeatId): boolean {
+function canSee(def: GameDef, ref: ZoneRef, card: CardSlot, viewer: SeatId | null): boolean {
   const vis = def.zones.find((z) => z.id === ref.zone)?.visibility;
   return card.faceUp || vis === 'all' || (vis === 'owner' && ref.seat === viewer);
 }
@@ -90,9 +90,13 @@ function step(s: Snapshot, e: EventBody | RedactedEvent): Snapshot {
       };
     case 'undone':
       return { ...s, undone: [...s.undone, e.target] };
+    case 'rules':
+      return { ...s, rules: e.view };
     case 'started':
+      return { ...s, deckHash: e.deckHash };
     case 'peeked':
     case 'undoRequested':
+    case 'ruleFlag':
       return s;
   }
 }
@@ -180,12 +184,19 @@ function nextTurn(s: GameState, skip?: SeatId): SeatId | null {
   return null;
 }
 
-function init(def: GameDef, seats: Seat[], rng: Rng): { state: GameState; events: EventBody[] } {
+/** Team of a playing seat with `teams: 'opposite'`: "team1" for the 1st, 3rd, … playing seat in seat order. */
+const teamOf = (s: { seats: Seat[] }, seat: SeatId | null) => {
+  const i = playing(s).findIndex((x) => x.id === seat);
+  return i < 0 ? undefined : `team${(i % 2) + 1}`;
+};
+
+function init(def: GameDef, seats: Seat[], rng: Rng, round = 1): { state: GameState; events: EventBody[] } {
   const zones: GameState['zones'] = {};
   const counters: GameState['counters'] = {};
   const each = playing({ seats }).map((x) => x.id);
+  const owners = { table: [undefined], each, team: ['team1', 'team2'] };
   for (const z of def.zones) for (const seat of z.owner === 'each' ? each : [undefined]) zones[zoneKey({ zone: z.id, seat })] = { cards: [] };
-  for (const c of def.counters) for (const seat of c.owner === 'each' ? each : [undefined]) counters[counterKey({ counter: c.id, seat })] = c.initial;
+  for (const c of def.counters) for (const seat of owners[c.owner]) counters[counterKey({ counter: c.id, seat })] = c.initial;
   const deckZone = def.zones.find((z) => z.owner === 'table')!.id;
   zones[deckZone] = { cards: buildDeck(def.deck).map((id) => ({ id, faceUp: false })) };
   const state: GameState = { def, seats, zones, counters, turn: null, phase: 'playing', seq: 0, undone: [] };
@@ -198,7 +209,10 @@ function init(def: GameDef, seats: Seat[], rng: Rng): { state: GameState; events
   };
   for (const st of def.setup) {
     if ('shuffle' in st) push({ kind: 'shuffled', zone: { zone: st.shuffle }, cards: shuffle(s.zones[st.shuffle]!.cards, rng) });
-    else if ('deal' in st) deal(s, { zone: st.deal.from }, st.deal.to, st.deal.count, st.deal.faceUp ?? false).forEach(push);
+    else if ('deal' in st) {
+      const count = st.deal.byRound ? st.deal.byRound[(round - 1) % st.deal.byRound.length]! : st.deal.count;
+      deal(s, { zone: st.deal.from }, st.deal.to, count, st.deal.faceUp ?? false).forEach(push);
+    }
     else {
       const cards = s.zones[st.move.from]!.cards;
       push(moved(cards, { zone: st.move.from }, { zone: st.move.to }, topPositions(Math.min(st.move.count, cards.length), cards.length), st.move.faceUp ?? false));
@@ -211,13 +225,14 @@ function init(def: GameDef, seats: Seat[], rng: Rng): { state: GameState; events
   return { state: { ...state, commit }, events: [{ kind: 'started', deckHash: deckHash(commit.deckOrder, commit.salt) }, ...events] };
 }
 
-const GM_ONLY = new Set<GameIntent['type']>(['deal', 'pause', 'resume', 'end', 'skip', 'remove', 'handover', 'undoApprove']);
+const GM_ONLY = new Set<GameIntent['type']>(['deal', 'pause', 'resume', 'end', 'skip', 'setTurn', 'remove', 'handover', 'undoApprove']);
 const TURN_BOUND = new Set<GameIntent['type']>(['move', 'flip', 'shuffle', 'reveal', 'peek', 'sort', 'counter']);
 
-function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): EventBody[] {
+/** `actor` null = the system (rules, timer): GM rights without a seat. */
+function decide(s: GameState, actor: SeatId | null, intent: GameIntent, rng: Rng): EventBody[] {
   const seat = s.seats.find((x) => x.id === actor);
-  if (!seat || seat.role === 'spectator') fail('not seated');
-  const gm = seat.role === 'gm';
+  if (actor !== null && (!seat || seat.role === 'spectator')) fail('not seated');
+  const gm = actor === null || seat!.role === 'gm';
   if (s.phase === 'ended') fail('game over');
   if (GM_ONLY.has(intent.type) && !gm) fail('GM only');
   if (s.phase === 'paused' && !gm) fail('game is paused');
@@ -271,7 +286,7 @@ function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): Even
       need('shuffle', intent.zone);
       return [{ kind: 'shuffled', zone: intent.zone, cards: shuffle(zone(s, intent.zone).cards, rng) }];
     case 'deal':
-      return deal(s, intent.from, intent.to, intent.count);
+      return deal(s, intent.from, intent.to, intent.count, intent.faceUp);
     case 'peek': {
       need('look', intent.zone);
       const pos = pick(intent.zone, intent.cards);
@@ -289,7 +304,8 @@ function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): Even
       const key = counterKey(intent.counter);
       const value = s.counters[key];
       if (value === undefined) fail(`no counter ${key}`);
-      if (!gm && intent.counter.seat !== undefined && intent.counter.seat !== actor) fail("not your counter");
+      const own = intent.counter.seat === undefined || intent.counter.seat === actor || intent.counter.seat === teamOf(s, actor);
+      if (!gm && !own) fail('not your counter');
       return [{ kind: 'counter', counter: intent.counter, delta: intent.delta, value: value + intent.delta }];
     }
     case 'endTurn':
@@ -297,6 +313,9 @@ function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): Even
       return [{ kind: 'turn', seat: nextTurn(s) }];
     case 'skip':
       return [{ kind: 'turn', seat: nextTurn(s) }];
+    case 'setTurn':
+      if (!playing(s).some((x) => x.id === intent.seat)) fail('not a playing seat');
+      return [{ kind: 'turn', seat: intent.seat }];
     case 'undoRequest':
       if (intent.target > s.seq || s.undone.includes(intent.target)) fail('nothing to undo');
       return [{ kind: 'undoRequested', target: intent.target }];
@@ -323,7 +342,7 @@ function decide(s: GameState, actor: SeatId, intent: GameIntent, rng: Rng): Even
   }
 }
 
-function apply(state: GameState, actor: SeatId, intent: GameIntent, rng: Rng): ApplyResult {
+function apply(state: GameState, actor: SeatId | null, intent: GameIntent, rng: Rng): ApplyResult {
   try {
     return { ok: true, events: decide(state, actor, intent, rng) };
   } catch (e) {

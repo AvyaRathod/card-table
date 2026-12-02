@@ -16,10 +16,13 @@ export type ApplyResult = { ok: true; events: EventBody[] } | { ok: false; reaso
  * Flow in the room: apply → stamp each body with {seq, at, actor} → persist → reduce → broadcast redactEvent per seat.
  */
 export interface Engine {
-  /** Initial state (seq 0, deck in its first table zone, unshuffled, phase 'playing') plus the setup events (`started` first) still to be committed. */
-  init(def: GameDef, seats: Seat[], rng: Rng): { state: GameState; events: EventBody[] };
-  /** Validate an intent against perms/turn/phase and produce events. Must not mutate `state`. `rng` is used by shuffles. */
-  apply(state: GameState, actor: SeatId, intent: GameIntent, rng: Rng): ApplyResult;
+  /** Initial state (seq 0, deck in its first table zone, unshuffled, phase 'playing') plus the setup events (`started` first) still to be committed. `round` (default 1) picks each deal step's count from its `byRound`. */
+  init(def: GameDef, seats: Seat[], rng: Rng, round?: number): { state: GameState; events: EventBody[] };
+  /**
+   * Validate an intent against perms/turn/phase and produce events. Must not mutate `state`. `rng` is used by shuffles.
+   * `actor` null = the system (rules engine, timer): GM rights, and the room stamps the events with actor null.
+   */
+  apply(state: GameState, actor: SeatId | null, intent: GameIntent, rng: Rng): ApplyResult;
   /** Apply one committed event (sets state.seq = event.seq). Works on full state and, for client-side optimistic apply, on a Snapshot. */
   reduce(state: GameState, event: Event): GameState;
   reduce(state: Snapshot, event: RedactedEvent): Snapshot;

@@ -1,0 +1,110 @@
+// WebSocket helpers shared by the room tests.
+import type { ClientMsg, Event, Intent, RedactedEvent, ServerMsg } from '@cardtable/schema';
+import { rummy } from '@cardtable/templates';
+import { SELF, env, runInDurableObject } from 'cloudflare:test';
+import { expect } from 'vitest';
+import type { Room } from '../src/room';
+
+export const BASE = 'http://room.test';
+export type Msg<T extends ServerMsg['type']> = Extract<ServerMsg, { type: T }>;
+
+export async function createRoom(opts: Record<string, unknown> = {}) {
+  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: rummy, name: 'Avya', ...opts }) });
+  expect(res.status).toBe(201);
+  return (await res.json()) as { code: string; gmToken: string };
+}
+
+export async function connect(code: string, ip = '10.0.0.1') {
+  const res = await SELF.fetch(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', 'CF-Connecting-IP': ip } });
+  const ws = res.webSocket!;
+  ws.accept();
+  const inbox: ServerMsg[] = [];
+  /** Every message ever received, for leak checks. */
+  const all: ServerMsg[] = [];
+  const waiters: (() => void)[] = [];
+  const closed = new Promise<number>((r) => ws.addEventListener('close', (e) => r(e.code)));
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(e.data as string) as ServerMsg;
+    inbox.push(m);
+    all.push(m);
+    waiters.splice(0).forEach((f) => f());
+  });
+  return {
+    inbox,
+    all,
+    closed,
+    send: (m: ClientMsg) => ws.send(JSON.stringify(m)),
+    /** Wait for and remove the first message of this type. */
+    async next<T extends ServerMsg['type']>(type: T): Promise<Msg<T>> {
+      for (;;) {
+        const i = inbox.findIndex((m) => m.type === type);
+        if (i >= 0) return inbox.splice(i, 1)[0] as Msg<T>;
+        await new Promise<void>((r) => waiters.push(r));
+      }
+    },
+    /** Wait for the next event, dropping everything before it. */
+    async until(kind: Event['kind']): Promise<RedactedEvent> {
+      for (;;) {
+        const { event } = await this.next('event');
+        if (event.kind === kind) return event;
+      }
+    },
+    /** Wait for the answer to `reqId` (its first event, or its reject), dropping messages before it. */
+    async answer(reqId: string): Promise<ServerMsg> {
+      for (;;) {
+        const i = inbox.findIndex((m) => (m.type === 'event' || m.type === 'reject') && m.reqId === reqId);
+        if (i >= 0) return inbox.splice(0, i + 1).at(-1)!;
+        await new Promise<void>((r) => waiters.push(r));
+      }
+    },
+    close: () => ws.close(),
+  };
+}
+export type Client = Awaited<ReturnType<typeof connect>>;
+
+/** GM (s1) + `n` approved players (s2..), game not started. */
+export async function lobby(n = 1, opts: Record<string, unknown> = {}) {
+  const { code, gmToken } = await createRoom(opts);
+  const gm = await connect(code);
+  gm.send({ type: 'hello', roomCode: code, seatToken: gmToken, lastSeq: 0 });
+  const gmWelcome = await gm.next('welcome');
+  const players: Client[] = [];
+  const welcomes: Msg<'welcome'>[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = await connect(code, `10.0.0.${i + 2}`);
+    p.send({ type: 'hello', roomCode: code, name: `P${i + 2}`, lastSeq: 0 });
+    let pending: Msg<'lobby'>['pending'] = [];
+    while (!pending.length) pending = (await gm.next('lobby')).pending;
+    gm.send({ type: 'intent', reqId: `a${i}`, intent: { type: 'approveJoin', joinId: pending[0]!.joinId } });
+    welcomes.push(await p.next('welcome'));
+    players.push(p);
+  }
+  return { code, gm, p: players[0]!, players, gmWelcome, pWelcome: welcomes[0]!, welcomes, stub: env.ROOM.get(env.ROOM.idFromName(code)) };
+}
+
+/** Lobby + started game; drains the setup events (`started` … first `turn`) from every client. */
+export async function started(n = 1, opts: Record<string, unknown> = {}) {
+  const r = await lobby(n, opts);
+  r.gm.send({ type: 'intent', reqId: 'go', intent: { type: 'start' } });
+  const firsts = [];
+  for (const c of [r.gm, ...r.players]) {
+    firsts.push((await c.next('event')).event);
+    await c.until('turn');
+  }
+  expect(firsts.every((e) => e.kind === 'started')).toBe(true);
+  return { ...r, started: firsts[0]! };
+}
+
+export const act = (reqId: string, intent: Intent): ClientMsg => ({ type: 'intent', reqId, intent });
+/** A harmless intent any seat may send at any time: bump your own points counter. */
+export const bump = (reqId: string, seat = 's2') => act(reqId, { type: 'counter', counter: { counter: 'points', seat }, delta: 1 });
+export const head = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (_, s) => s.storage.get<number>('head'));
+export const alarm = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (_, s) => s.storage.getAlarm());
+/** Pretend the turn deadline has passed (the alarm handler checks which deadline is due). */
+export const expireTurn = (stub: DurableObjectStub<Room>) => runInDurableObject(stub, (room) => void (room.turnAt = Date.now() - 1));
+export const lobbyWhere = async (c: Client, ok: (m: Msg<'lobby'>) => boolean) => {
+  for (;;) {
+    const m = await c.next('lobby');
+    if (ok(m)) return m;
+  }
+};

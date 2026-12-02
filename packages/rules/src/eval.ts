@@ -323,6 +323,8 @@ function simulate(s: GameState, i: GameIntent): GameState {
     }
     case 'skip':
       return { ...s, turn: engineNext(s) };
+    case 'setTurn':
+      return { ...s, turn: i.seat };
     case 'end':
       return { ...s, phase: 'ended' };
     default:

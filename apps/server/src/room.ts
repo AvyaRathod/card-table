@@ -5,14 +5,30 @@ import {
   type Event,
   type EventBody,
   type GameDef,
+  type GameIntent,
   type GameState,
   type Intent,
   type RedactedEvent,
   type RoomIntent,
+  type RulesAction,
+  type RulesIntent,
   type Seat,
   type SeatId,
   type ServerMsg,
 } from '@cardtable/schema';
+import {
+  type RuleIntent,
+  type RulesOut,
+  type RulesState,
+  type Verdict,
+  actionOf,
+  afterEvent,
+  applyRulesIntent,
+  checkIntent,
+  skipTurn,
+  startRules,
+  viewOf,
+} from '@cardtable/rules';
 import { cryptoRng, engine } from './engine';
 import type { Env } from './index';
 
@@ -30,7 +46,12 @@ type Meta = { code: string; def: GameDef; seats: Seat[]; nextSeat: number; close
 type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string };
 /** Remembered outcome of one reqId: the events as the sender saw them, or the refusal. */
 type ReqResult = { reqId: string; events: RedactedEvent[]; reason?: string };
-type Result = { ok: true; events: EventBody[] } | { ok: false; reason: string };
+/**
+ * What the rules add to a commit: `start` = run startRules after the setup events; `flag` = a Warn verdict on the
+ * first event; `out` = a rules step already taken (applyRulesIntent, skipTurn); `action` = the RulesIntent behind it.
+ */
+type Step = { start?: true; flag?: Verdict; out?: RulesOut; action?: RulesAction };
+type Result = { ok: true; events: EventBody[]; rules?: Step } | { ok: false; reason: string };
 
 const pad = (n: number) => String(n).padStart(10, '0');
 const evKey = (seq: number) => `ev:${pad(seq)}`;
@@ -38,6 +59,10 @@ const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
 const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin', 'setSuccessor']);
 const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENTS.has(i.type);
+const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass']);
+const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENTS.has(i.type);
+/** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
+const hasRules = (def: GameDef) => def.turn !== undefined || !!def.rules?.length;
 const send = (ws: WebSocket, msg: ServerMsg) => {
   try {
     ws.send(JSON.stringify(msg));
@@ -55,12 +80,19 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  *   gmGoneAt       ms when the GM's last socket closed (absent while connected)
  *   votes          {voter: candidate} GM votes cast while the GM is away
  *   turnAt         ms when the running turn timer expires (absent when no timer is running)
+ *   rules          RulesState at `head` (games with `turn`/`rules` only), written in the same transaction as the events.
+ *                  Stored, not rebuilt by replaying afterEvent: RulesIntents (claim, pass…) change it without events
+ *                  that carry their private details, so the log alone can't reproduce it.
  * The single DO alarm is set to the earliest of turnAt and the successor's takeover time (gmGoneAt + gmTimeoutSeconds),
  * and to nothing otherwise, so idle rooms hibernate.
  */
 export class Room extends DurableObject<Env> {
   meta?: Meta;
   state: GameState | null = null;
+  /** Rules engine state; null in games without rules (and before start). */
+  rs: RulesState | null = null;
+  /** Cap on rule-triggered intents per user intent; past it the rules stop and log a note (the GM takes over). */
+  maxRuleIntents = 300;
   // In-memory copies of the small keys above (lobby() is sync and reads them).
   gmGoneAt?: number;
   votes: Record<SeatId, SeatId> = {};
@@ -75,8 +107,9 @@ export class Room extends DurableObject<Env> {
 
   /** Cold start: latest snapshot + tail of the log. */
   async load() {
-    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'votes', 'turnAt']);
+    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'votes', 'turnAt', 'rules']);
     this.meta = m.get('meta') as Meta | undefined;
+    this.rs = (m.get('rules') as RulesState | undefined) ?? null;
     this.gmGoneAt = m.get('gmGoneAt') as number | undefined;
     this.votes = (m.get('votes') as Record<SeatId, SeatId> | undefined) ?? {};
     this.turnAt = m.get('turnAt') as number | undefined;
@@ -147,9 +180,16 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     const s = this.state;
     if (s && this.turnAt !== undefined && this.turnAt <= now) {
-      const res = s.phase === 'playing' && s.turn ? engine.apply(s, this.gm()!, { type: 'skip' }, cryptoRng) : null;
-      if (res?.ok) await this.commit(res.events, null, {});
-      else await this.armTimer();
+      const live = s.phase === 'playing' && s.turn;
+      if (live && this.rs) {
+        // The pattern moves the turn on (skips, direction, open prompts), not the engine's plain skip.
+        await this.commit([], null, {}, undefined, { out: skipTurn(s.def, s, this.rs) });
+        await this.armTimer();
+      } else {
+        const res = live ? engine.apply(s, null, { type: 'skip' }, cryptoRng) : null;
+        if (res?.ok) await this.commit(res.events, null, {});
+        else await this.armTimer();
+      }
     }
     const at = this.handoverAt();
     const gm = this.gm();
@@ -289,7 +329,8 @@ export class Room extends DurableObject<Env> {
       else if (intent.type === 'handover' && seat !== this.gm()) {
         res = await this.vote(seat, intent.seat);
         actor = null; // the table decided, not the voter
-      } else res = engine.apply(this.state, seat, intent, cryptoRng);
+      } else if (isRulesIntent(intent)) res = this.rulesIntent(seat, intent);
+      else res = this.gameIntent(seat, intent);
     } catch (err) {
       res = { ok: false, reason: `engine error: ${(err as Error).message}` };
     }
@@ -298,26 +339,80 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.put(reqKey, [...done, r].slice(-REQ_KEEP));
       return this.reply(seat, reqId, r);
     }
-    await this.commit(res.events, actor, puts, { seat, reqId, done });
+    await this.commit(res.events, actor, puts, { seat, reqId, done }, res.rules);
     for (const f of after) f();
     if (isRoomIntent(intent) || !this.state) this.lobby();
+  }
+
+  /** A player's game intent: rules check first (Block refuses, Warn applies and flags), then the engine. */
+  gameIntent(seat: SeatId, intent: GameIntent): Result {
+    const s = this.state!;
+    if (!this.rs) return engine.apply(s, seat, intent, cryptoRng);
+    const v = checkIntent(s.def, s, this.rs, seat, intent);
+    if (v.verdict === 'block') return { ok: false, reason: v.messages.join('; ') };
+    const res = engine.apply(s, seat, intent, cryptoRng);
+    return res.ok && v.verdict === 'warn' ? { ...res, rules: { flag: v } } : res;
+  }
+
+  /** chooseSuit / chooseTrump / claim / challenge / pass: the rules decide; their intents are applied in commit. */
+  rulesIntent(seat: SeatId, ri: RulesIntent): Result {
+    const s = this.state!;
+    if (!this.rs) return { ok: false, reason: 'this game has no rules' };
+    const r = applyRulesIntent(s.def, s, this.rs, seat, ri);
+    return r.ok ? { ok: true, events: [], rules: { out: r, action: actionOf(ri) } } : r;
   }
 
   /**
    * Stamp and reduce in memory (pure), persist everything in one transaction (`undefined` deletes a key), only then broadcast.
    * With `req`, the sender's redacted copy is remembered under its reqId and sent with it.
+   * In rules games every event goes through afterEvent and the intents the rules return are applied here too (system
+   * actor, capped by maxRuleIntents), followed by ruleFlag notes and a `rules` event when the public view changed;
+   * all of it commits atomically with the RulesState and reaches the sender under the same reqId.
    */
-  async commit(bodies: EventBody[], actor: SeatId | null, puts: Record<string, unknown>, req?: { seat: SeatId; reqId: string; done: ReqResult[] }) {
+  async commit(bodies: EventBody[], actor: SeatId | null, puts: Record<string, unknown>, req?: { seat: SeatId; reqId: string; done: ReqResult[] }, step?: Step) {
     let s = this.state;
+    let rs = this.rs;
     const committed: [Event, GameState][] = [];
-    for (const body of bodies) {
-      const e = { ...body, seq: s!.seq + 1, at: Date.now(), actor } as Event;
+    const queue: RuleIntent[] = [];
+    const push = (body: EventBody, who: SeatId | null) => {
+      const e = { ...body, seq: s!.seq + 1, at: Date.now(), actor: who } as Event;
       committed.push([e, s!]);
       s = engine.reduce(s!, e);
       puts[evKey(e.seq)] = e;
       if (e.seq % SNAP_EVERY === 0) puts[snapKey(e.seq)] = s;
       if (e.kind === 'ended') puts.meta = { ...((puts.meta as Meta) ?? this.meta!), closed: true };
       if ((e.kind === 'gmChanged' || e.kind === 'seatRemoved') && e.seat === this.meta!.successor) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), successor: null };
+      if (rs && e.kind !== 'ruleFlag' && e.kind !== 'rules') take(afterEvent(s.def, s, rs, e), e.seq);
+    };
+    const note = (messages: string[], target?: number) => push({ kind: 'ruleFlag', verdict: 'note', ruleIds: [], messages, ...(target ? { target } : {}) }, null);
+    const take = (o: RulesOut, target?: number) => {
+      rs = o.rs;
+      queue.push(...o.intents);
+      if (o.log.length) note(o.log, target);
+    };
+
+    for (const body of bodies) push(body, actor);
+    const first = committed[0]?.[0].seq;
+    if (step?.flag && first) push({ kind: 'ruleFlag', verdict: 'warn', ruleIds: step.flag.ruleIds, messages: step.flag.messages, target: first }, null);
+    if (step?.start) take(startRules(s!.def, s!));
+    if (step?.out) take(step.out);
+    // Rule-triggered intents run as the system (actor null) unless the rules name a seat (a claim's own move).
+    for (let n = 0; rs && queue.length; n++) {
+      if (n >= this.maxRuleIntents) {
+        console.error(`room ${this.meta!.code}: rules stopped after ${n} automatic moves`, queue[0]);
+        note([`rules stopped after ${n} automatic moves; the GM takes over`]);
+        break;
+      }
+      const { actor: who, intent } = queue.shift()!;
+      const r = engine.apply(s!, who, intent, cryptoRng);
+      if (r.ok) for (const body of r.events) push(body, who);
+      else note([`a rule's ${intent.type} was refused: ${r.reason}`]); // a wrong rule must never freeze the game
+    }
+    if (rs) {
+      const view = viewOf(rs);
+      if (step?.action || JSON.stringify(view) !== JSON.stringify(s!.rules))
+        push({ kind: 'rules', view, ...(step?.action ? { action: step.action } : {}) }, step?.action ? actor : null);
+      puts.rules = rs;
     }
     if (s) puts.head = s.seq;
     const mine = req ? committed.map(([e, before]) => engine.redactEvent(e, req.seat, before)) : [];
@@ -326,6 +421,7 @@ export class Room extends DurableObject<Env> {
       for (const [k, v] of Object.entries(puts)) await (v === undefined ? txn.delete(k) : txn.put(k, v));
     });
     this.state = s;
+    this.rs = rs;
     if (puts.meta) this.meta = puts.meta as Meta;
     const kinds = new Set(committed.map(([e]) => e.kind));
     for (const [e] of committed) if (e.kind === 'gmChanged') await this.clearAway(e.seat);
@@ -413,7 +509,7 @@ export class Room extends DurableObject<Env> {
       puts[snapKey(0)] = state;
       puts.head = 0;
       this.state = state; // committed by the caller together with the setup events
-      return { ok: true, events };
+      return { ok: true, events, ...(hasRules(meta.def) ? { rules: { start: true } } : {}) };
     }
     const pending = this.sockets().find(({ att }) => att.joinId === intent.joinId);
     if (!pending) return { ok: false, reason: 'no such join request' };
