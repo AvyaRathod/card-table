@@ -29,6 +29,8 @@ import {
   zoneLabel,
 } from './model';
 import { AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
+import { BidChips, BidsStrip, NextRound, bidLine } from './Judgement';
+import { RoundSummary, Scoreboard } from './Rounds';
 import { RulesSheet } from './Rules';
 import { type TurnSound, shouldChime, turnChime, unlockAudio } from './sound';
 
@@ -82,8 +84,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const players = snap.seats.filter((s) => s.plays);
   const me = players.findIndex((s) => s.id === viewer);
   const opponents = me < 0 ? players : [...players.slice(me + 1), ...players.slice(0, me)]; // clockwise from the seat after you
-  // Kaali Teeri's won piles are face down and the points show on each player: they stay off the table.
-  const wonOff = snap.rules?.auction ? (trickPattern(def)?.wonZone ?? 'won') : null;
+  // Kaali Teeri's / Judgement's won piles are face down and the points / tricks show on each player: they stay off the table.
+  const wonOff = snap.rules?.auction || snap.rules?.bids ? (trickPattern(def)?.wonZone ?? 'won') : null;
   const eachZones = def.zones.filter((z) => z.owner === 'each' && z.id !== wonOff);
   const hand = handRef(snap, viewer);
   const hasHand = !!hand;
@@ -94,6 +96,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   /** Kaali Teeri: the auction (bid, trump, partner cards) before the tricks. */
   const auction = rv?.auction;
   const kt = auctionSend(sendRules);
+  /** Judgement: exact trick bids, many rounds. */
+  const bids = rv?.bids;
+  const [scoresOpen, setScoresOpen] = useState(false);
+  // Blind round: nobody looks at their card until every bid is in.
+  const blindNow = !!bids?.blind && rv?.phase === 'bid';
   const claim = claimPattern(def);
   const challenge = claim ? lastChallenge(log) : null;
   const firstView = !log.some((e) => e.actor === viewer);
@@ -102,7 +109,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const dragPlay = !!claim || !!trick;
   const pileRef: ZoneRef | null = claim ? { zone: claim.playTo ?? 'centre' } : trick ? { zone: trick.trickZone ?? 'trick' } : null;
   // Zones nobody acts on stay off the table: Bluff's cleared cards are out of the game.
-  const offTable = new Set(claim ? [claim.clearTo ?? 'out'] : []);
+  // Judgement deals only part of the deck: the rest sits out the round.
+  // While bidding, the empty Middle gives its space to the bid chips.
+  const offTable = new Set(
+    claim ? [claim.clearTo ?? 'out'] : rv?.bids ? [def.zones.find((z) => z.owner === 'table')!.id, ...(rv.phase === 'bid' ? [trickPattern(def)?.trickZone ?? 'trick'] : [])] : [],
+  );
   // Bluff plays on until one player is left: rules.winners are the finished players, in finishing order.
   const finished = (s: SeatId | null) => !!claim && !!s && !!rv?.winners.includes(s);
   const placeOf = (s: SeatId) => ordinal(rv!.winners.indexOf(s) + 1);
@@ -318,7 +329,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         label={opts.mini ? (zoneHelp(def, z.id)?.name ?? z.id) : zoneLabel(snap, viewer, ref)}
         purpose={!opts.mini && firstView && !seat ? zoneHelp(def, z.id)?.purpose : undefined}
         badge={isClaimPile && rv?.claim?.rank ? `This round: ${rankName(rv.claim.rank, 2)}` : undefined}
-        cards={cardsOf(ref)}
+        cards={blindNow && hand && sameZone(ref, hand) ? cardsOf(ref).map(() => ({ hidden: true as const })) : cardsOf(ref)}
         zoneKey={key}
         selected={sel && sameZone(sel.ref, ref) ? sel.positions : []}
         dragging={drag && sameZone(drag.sel.ref, ref) ? drag.sel.positions : []}
@@ -337,7 +348,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // Counters: table ones (Pot) in the middle, per-seat ones (chips, points) on each player.
   const tableCounters = def.counters.filter((c) => c.owner === 'table');
   // The auction's score is only shown at the end (AuctionResult).
-  const seatCounters = def.counters.filter((c) => c.owner === 'each' && !(auction && c.id === 'score'));
+  const seatCounters = def.counters.filter((c) => c.owner === 'each' && !((auction || bids) && c.id === 'score'));
   const value = (counter: string, seat?: SeatId) => snap.counters[counterKey({ counter, seat })] ?? 0;
   const betting = seatCounters.some((c) => c.id === 'chips') && tableCounters.some((c) => c.id === 'pot');
   const bet = (n: number) => {
@@ -365,7 +376,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       out.push(btn('Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') })));
       out.push(btn('Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') })));
     }
-    if (!claim && !auction && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
+    if (!claim && !auction && !bids && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
     for (const z of def.zones) {
       const label = zoneHelp(def, z.id)?.wholeHand;
       if (label && cards.length && z.owner === 'table' && can(snap, viewer, { zone: z.id }, 'put', undefined, false))
@@ -405,6 +416,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           {pass && (
             <button type="button" className="btn small" onClick={() => sendRules?.({ type: 'pass' })}>
               Pass
+            </button>
+          )}
+          {rv?.rounds && rv.rounds > 1 && (
+            <button type="button" className="btn small" onClick={() => setScoresOpen(true)}>
+              Scores
             </button>
           )}
           <button type="button" className="btn rules-btn" onClick={() => setRulesOpen(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
@@ -480,9 +496,12 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                     {auction?.bidder === s.id && <span className="badge kt-badge">{rv?.phase === 'bid' ? `High ${auction.high}` : `Bid ${auction.high}`}</span>}
                     {auction?.partners.includes(s.id) && <span className="badge kt-badge">Partner</span>}
                     {rv?.phase === 'bid' && auction?.passed.includes(s.id) && <span className="badge kt-passed">Passed</span>}
+                    {bids && rv?.dealer === s.id && <span className="badge kt-passed">Dealer</span>}
                   </div>
+                  {bids && <div className="jd-line">{bidLine(snap, bids, s.id)}</div>}
                   <div className="opp-meta">
                     {handCount} card{handCount === 1 ? '' : 's'}
+                    {bids && ` · ${value('score', s.id)} pts`}
                     {seatCounters.map((c) => (
                       <span key={c.id}>
                         {' '}
@@ -512,6 +531,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} />}
         {auction && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
         {auction && <SecretNote snap={snap} viewer={viewer} a={auction} />}
+        {bids && <BidsStrip snap={snap} b={bids} />}
+        {bids && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
         <div className="middle">
           {def.zones
             .filter((z) => z.owner === 'table' && !offTable.has(z.id) && !(zoneHelp(def, z.id)?.hideWhenEmpty && !cardsOf({ zone: z.id }).length))
@@ -542,6 +563,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {me >= 0 && (eachZones.length > 0 || seatCounters.length > 0) && (
         <section className={`area mine${snap.turn === viewer ? ' turn' : ''}`} aria-label="Your cards">
           <h2 className="area-title">Your cards</h2>
+          {bids && (
+            <p className="jd-me">
+              You: <strong>{bidLine(snap, bids, viewer)}</strong> · {value('score', viewer)} pts{rv?.dealer === viewer ? ' · you deal' : ''}
+            </p>
+          )}
           {[...eachZones]
             .sort((a, b) => Number(a.id === hand?.zone) - Number(b.id === hand?.zone)) /* hand last, at the very bottom */
             .map((z) => zone(z, viewer))}
@@ -614,7 +640,9 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} onPick={kt.trump} />}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} onCall={kt.partners} />}
-      {auction && <HandToast snap={snap} viewer={viewer} log={log} />}
+      {(auction || bids) && <HandToast snap={snap} viewer={viewer} log={log} />}
+      {rv?.history && <RoundSummary snap={snap} viewer={viewer} next={bids && <NextRound snap={snap} b={bids} />} />}
+      {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {/* Bluff plays by drag (or tapping the pile); other games keep their named buttons. */}
       {focus && !dragPlay && (

@@ -216,6 +216,13 @@ export const TurnDef = z.union([
       auction: z
         .strictObject({ opening: z.number().int().positive(), step: z.number().int().positive(), partners: z.number().int().positive().optional() })
         .optional(),
+      /**
+       * Exact trick bids before play (Judgement / Kachuful): from the seat after the dealer, each bids 0…cards, the dealer
+       * last may not make the total equal the cards. Made exactly: `taash` 10 for 0 or 1, else 10 × bid; `tenPlusBid`
+       * 10 + bid. Missed: 0. Added to the `score` counter; the game ends after the deal's `byRound` list.
+       * `blindLast`: nobody sees their card until every bid is in, in the last round.
+       */
+      bids: z.strictObject({ scoring: z.enum(['taash', 'tenPlusBid']).optional(), blindLast: z.boolean().optional() }).optional(),
     }),
     z.strictObject({
       pattern: z.literal('bet-round'),
@@ -244,8 +251,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('challenge') }),
   /** Let the last claim stand (challenge window), or pass your turn (play-and-claim). */
   z.strictObject({ type: z.literal('pass') }),
-  /** Auction: bid this many points (pass = drop out of the auction). */
-  z.strictObject({ type: z.literal('bid'), amount: z.number().int().positive() }),
+  /** Auction: bid this many points (pass = drop out of the auction). Exact bids: this many tricks (0 allowed). */
+  z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
   /** Auction winner: the cards whose holders secretly join their team. */
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
   /** GM, between rounds (`rounds` games): deal the next round now instead of waiting out the pause. */
@@ -264,13 +271,25 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('claim'), count: z.number().int().positive(), rank: Rank }),
   z.strictObject({ type: z.literal('challenge') }),
   z.strictObject({ type: z.literal('pass') }),
-  z.strictObject({ type: z.literal('bid'), amount: z.number().int().positive() }),
+  z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
   z.strictObject({ type: z.literal('nextRound') }),
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   z.strictObject({ type: z.literal('endGame') }),
 ]);
 export type RulesAction = z.infer<typeof RulesAction>;
+
+/** One scored round of a multi-round game: each seat's points (and, in exact-bid games, its bid and tricks won). */
+export const RoundResult = z.strictObject({
+  round: z.number().int().positive(),
+  trump: Suit.nullable(),
+  /** Cards per hand that round (exact-bid games). */
+  cards: z.number().int().nonnegative().optional(),
+  results: z.array(
+    z.strictObject({ seat, points: z.number().int(), bid: z.number().int().nonnegative().optional(), won: z.number().int().nonnegative().optional() }),
+  ),
+});
+export type RoundResult = z.infer<typeof RoundResult>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
@@ -310,14 +329,18 @@ export const RulesView = z.strictObject({
     })
     .optional(),
   /**
-   * Multi-round games (GameDef.rounds): rounds to play (the GM may add more at the end), each seat's running total
-   * (the sum of its `score` counter changes) and the last round's change per seat.
+   * Multi-round games: rounds in the game and every scored round so far (the score sheet). The last round ends the
+   * game, except with GameDef.rounds: then the GM may add more (`continueGame`), so the count can grow.
    */
-  rounds: z
+  rounds: z.number().int().positive().optional(),
+  history: z.array(RoundResult).optional(),
+  /** Exact-bid games only (trick `bids`): this round's cards per hand, and bids and tricks won by seat. */
+  bids: z
     .strictObject({
-      total: z.number().int().positive(),
-      totals: z.record(seat, z.number().int()),
-      last: z.record(seat, z.number().int()).nullable(),
+      cards: z.number().int().nonnegative(),
+      blind: z.boolean(),
+      bids: z.record(seat, z.number().int().nonnegative()),
+      won: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
 });

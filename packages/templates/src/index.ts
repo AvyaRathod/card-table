@@ -167,7 +167,52 @@ export function kaaliTeeriDef({ decks = 1, rounds = 5 }: KaaliTeeriOptions = {})
 
 export const kaaliTeeri = kaaliTeeriDef();
 
+/** Judgement setup choices (taash.in plays `taash`, 7 cards, `taash` scoring). */
+export interface JudgementOptions {
+  /** `taash`: max → 1, then a blind 1-card round (8 rounds from 7). `down`: max → 1. `downUp`: max → 1 → max. */
+  rounds?: 'taash' | 'down' | 'downUp';
+  /** Cards in the biggest hand, 1–13. Above 7 the table seats fewer players (52 cards must go round). */
+  maxCards?: number;
+  /** `taash`: made 0 or 1 = 10, made 2+ = 10 × bid. `tenPlusBid`: made = 10 + bid. Missed = 0 either way. */
+  scoring?: 'taash' | 'tenPlusBid';
+}
+
+/** Cards per hand, round by round. */
+export function judgementRounds(rounds: JudgementOptions['rounds'] = 'taash', max = 7): number[] {
+  const down = Array.from({ length: max }, (_, i) => max - i);
+  return rounds === 'down' ? down : rounds === 'downUp' ? [...down, ...down.slice(0, -1).reverse()] : [...down, 1];
+}
+
+/**
+ * Judgement (Kachuful, Oh Hell): bid the exact number of tricks you will win. Hands shrink each round, trump rotates
+ * ♠ ♦ ♣ ♥, the dealer may not make the bids add up. docs/rule-library/games/17-judgement.md.
+ */
+export function judgementDef({ rounds = 'taash', maxCards = 7, scoring = 'taash' }: JudgementOptions = {}): GameDef {
+  const max = Math.min(13, Math.max(1, Math.floor(maxCards)));
+  return {
+    schema: 1,
+    id: 'judgement',
+    name: 'Judgement',
+    players: { min: 3, max: Math.min(7, Math.floor(52 / max)) },
+    deck: { base: 'standard52', copies: 1, jokers: 0 },
+    zones: [
+      drawPile,
+      hand,
+      { id: 'trick', owner: 'table', layout: 'spread', visibility: 'all', perms: { put: 'any' } },
+      { id: 'won', owner: 'each', layout: 'stack', visibility: 'none', perms: {} },
+    ],
+    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: max, byRound: judgementRounds(rounds, max) } }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', bids: { scoring, blindLast: rounds === 'taash' } },
+    counters: [{ id: 'score', owner: 'each', initial: 0 }],
+    cardOrder: { ace: 'high', trump: { rotate: ['S', 'D', 'C', 'H'] } },
+    rules: [{ id: 'follow suit', mode: 'block', legal: { followsSuit: true } }],
+  };
+}
+
+export const judgement = judgementDef();
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, solitaire];
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';

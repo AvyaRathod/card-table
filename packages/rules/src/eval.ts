@@ -53,8 +53,11 @@ export interface RulesState {
   lastActor: SeatId | null;
   /** Auction games (trick pattern with `auction`): the bidding and the bid team. All public (RulesView.auction). */
   auction?: NonNullable<RulesView['auction']> | null;
-  /** Multi-round games (GameDef.rounds): rounds to play and the running totals (public, RulesView.rounds). */
-  rounds?: NonNullable<RulesView['rounds']> | null;
+  /** Multi-round games: rounds in the game and the score sheet (public: RulesView.rounds / history). */
+  rounds?: number;
+  history?: NonNullable<RulesView['history']>;
+  /** Exact-bid games (trick pattern with `bids`): this round's bids and tricks. All public (RulesView.bids). */
+  bids?: NonNullable<RulesView['bids']>;
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

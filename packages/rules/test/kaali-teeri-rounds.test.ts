@@ -5,6 +5,9 @@ import { room } from './harness';
 
 type Room = ReturnType<typeof room>;
 const counter = (r: Room, id: string, seat: string) => r.state.counters[`${id}@${seat}`] ?? 0;
+/** Score-sheet total and last round's points of a seat. */
+const total = (r: Room, s: string) => (r.rs.history ?? []).reduce((n, h) => n + (h.results.find((x) => x.seat === s)?.points ?? 0), 0);
+const last = (r: Room, s: string) => r.rs.history!.at(-1)!.results.find((x) => x.seat === s)!.points;
 const seatsOf = (n: number) => Array.from({ length: n }, (_, i) => `s${i + 1}`);
 /** Two decks, as kalinitidi.com's 6- and 8-player tables: 500 points, opening 250. */
 const twoDecks = { ...kt, players: { min: 6, max: 8 }, deck: { ...kt.deck, copies: 2 }, turn: { ...kt.turn, auction: { opening: 250, step: 5 } } };
@@ -38,16 +41,17 @@ describe('Kaali Teeri: several rounds', () => {
   it('totals add up, the dealer rotates, and after N rounds only the GM may continue or end', () => {
     const r = room({ ...kt, rounds: 2 }, 4, 21);
     const seats = seatsOf(4);
-    expect(r.rs.rounds).toEqual({ total: 2, totals: { s1: 0, s2: 0, s3: 0, s4: 0 }, last: null });
+    expect(r.rs).toMatchObject({ rounds: 2, history: [] });
     expect(r.rs.dealer).toBe('s4');
     expect(r.state.turn).toBe('s1');
 
     playRound(r);
     expect(r.rs.phase).toBe('summary');
     expect(r.state.phase).toBe('playing'); // not over: the scores show, then the next deal
-    const round1 = { ...r.rs.rounds!.last! };
-    for (const s of seats) expect(r.rs.rounds!.totals[s]).toBe(counter(r, 'score', s));
+    const round1 = Object.fromEntries(seats.map((s) => [s, last(r, s)]));
+    for (const s of seats) expect(total(r, s)).toBe(counter(r, 'score', s));
     expect(Object.values(round1).some((d) => d !== 0)).toBe(true);
+    expect(r.rs.history![0]!.trump).toBe(r.rs.trump);
     // Between rounds: nobody plays; only the GM may deal early; the pause runs out by itself.
     expect(allowedIntents(r.def, r.state, r.rs, 's2')).toEqual([]);
     expect(r.rule('s2', { type: 'nextRound' })).toEqual({ ok: false, reason: 'only the host can do that' });
@@ -63,8 +67,8 @@ describe('Kaali Teeri: several rounds', () => {
     playRound(r);
     expect(r.rs.phase).toBe('summary');
     for (const s of seats) {
-      expect(r.rs.rounds!.totals[s]).toBe(round1[s]! + r.rs.rounds!.last![s]!);
-      expect(r.rs.rounds!.totals[s]).toBe(counter(r, 'score', s));
+      expect(total(r, s)).toBe(round1[s]! + last(r, s));
+      expect(total(r, s)).toBe(counter(r, 'score', s));
     }
 
     // All rounds played: the GM decides; the clock does not deal on.
@@ -76,16 +80,15 @@ describe('Kaali Teeri: several rounds', () => {
     expect(r.rule('s3', { type: 'endGame' })).toMatchObject({ ok: false });
     expect(r.rule('s1', { type: 'nextRound' })).toMatchObject({ ok: false });
     expect(r.rule('s1', { type: 'continueGame', extraRounds: 1 }).ok).toBe(true);
-    expect(r.rs).toMatchObject({ round: 3, dealer: 's2', rounds: { total: 3 } });
+    expect(r.rs).toMatchObject({ round: 3, dealer: 's2', rounds: 3 });
 
     playRound(r);
     expect(r.rs.phase).toBe('summary');
     expect(r.rule('s1', { type: 'endGame' }).ok).toBe(true);
     expect(r.rs.phase).toBe('over');
     expect(r.state.phase).toBe('ended');
-    const totals = r.rs.rounds!.totals;
-    const best = Math.max(...Object.values(totals));
-    expect(r.rs.winners).toEqual(seats.filter((s) => totals[s] === best));
+    const best = Math.max(...seats.map((s) => total(r, s)));
+    expect(r.rs.winners).toEqual(seats.filter((s) => total(r, s) === best));
   });
 
   it('a one-round game without `rounds` still ends at once', () => {

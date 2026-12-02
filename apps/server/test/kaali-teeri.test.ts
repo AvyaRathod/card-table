@@ -112,7 +112,7 @@ describe('Kaali Teeri rounds through the room', () => {
     for (const c of clients) await c.until('rules');
 
     await quickRound(stub, clients, 'r1');
-    expect((await roomState(stub)).rs!.rounds).toMatchObject({ total: 2 });
+    expect((await roomState(stub)).rs).toMatchObject({ rounds: 2, history: [{ round: 1 }] });
     const pause = (await alarm(stub))!;
     expect(pause).toBeGreaterThan(Date.now() + 10_000);
     expect(pause).toBeLessThanOrEqual(Date.now() + 15_000);
@@ -130,7 +130,7 @@ describe('Kaali Teeri rounds through the room', () => {
     expect(await rejected(p2, 'e2')).toBe('only the host can do that');
     gm.send(act('more', { type: 'continueGame', extraRounds: 3 }));
     await events(gm, 'more');
-    expect((await roomState(stub)).rs).toMatchObject({ round: 3, phase: 'bid', rounds: { total: 5 } });
+    expect((await roomState(stub)).rs).toMatchObject({ round: 3, phase: 'bid', rounds: 5 });
   });
 
   it('the GM ends the game after the last round: the top total wins', async () => {
@@ -142,7 +142,7 @@ describe('Kaali Teeri rounds through the room', () => {
     await events(gm, 'end');
     const { state, rs } = await roomState(stub);
     expect(state.phase).toBe('ended');
-    const totals = rs!.rounds!.totals;
-    expect(rs!.winners).toEqual(Object.keys(totals).filter((s) => totals[s] === Math.max(...Object.values(totals))));
+    const pts = rs!.history![0]!.results;
+    expect(rs!.winners).toEqual(pts.filter((x) => x.points === Math.max(...pts.map((y) => y.points))).map((x) => x.seat));
   });
 });

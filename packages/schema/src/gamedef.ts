@@ -133,8 +133,9 @@ export const GameDef = z
     /** Player-enforced rules the block library can't express, shown to everyone. */
     notes: z.array(z.string()).optional(),
     /**
-     * Rules games: play this many rounds, scores adding up on the `score` counter. After each round the scores show and
-     * the next deal follows; after the last the GM ends the game or plays more. The create screen lets the GM change it.
+     * Rules games: play this many rounds, scores adding up on the `score` counter (packages/rules recordRound). After
+     * each round the scores show (phase `summary`) until the next deal; after the last the GM ends the game or plays
+     * more. The create screen lets the GM change it.
      */
     rounds: z.number().int().positive().max(50).optional(),
   })

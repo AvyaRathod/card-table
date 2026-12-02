@@ -1,4 +1,4 @@
-import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
+import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS, hookBan } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
 import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
 
@@ -49,25 +49,37 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     const claim = claimPattern(snap.def);
     // Bluff plays on until one player is left: winners are finishers, in order.
     if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
+    const b = r.bids;
+    if (b && r.phase === 'bid') {
+      const blind = b.blind ? ' Blind round: bid without looking at your card.' : '';
+      if (!mine || !plays) return { ...base, text: `Bidding: waiting for ${snap.turn ? name(snap.turn) : 'the next player'} to say how many tricks they will win.${blind}` };
+      const ban = hookBan(b, r.dealer, viewer);
+      return {
+        ...base,
+        text: ban === null ? `Your bid: how many of the ${b.cards} trick${b.cards === 1 ? '' : 's'} will you win? Tap a number.${blind}` : `You deal, so you bid last. Tap a number (not ${ban}).${blind}`,
+      };
+    }
     const a = r.auction;
-    if (a) {
+    if (a || b) {
       const who = (s: SeatId | null) => (s ? name(s) : 'Someone');
-      if (r.phase === 'bid') {
+      if (a && r.phase === 'bid') {
         const high = a.high ? `${who(a.bidder)} ${a.bidder === viewer ? 'have' : 'has'} the high bid, ${a.high}.` : `Nobody has bid yet (opening ${a.opening}).`;
         if (!mine || !plays) return { ...base, text: `Bidding: ${high} Waiting for ${who(snap.turn)}.` };
         return { ...base, text: a.high ? `${high} Bid ${a.high + a.step} or more, or Pass.` : `Your bid: ${a.opening} or more, or Pass. High bidder picks trump and partners.` };
       }
-      if (r.prompt?.kind === 'chooseTrump')
+      if (a && r.prompt?.kind === 'chooseTrump')
         return r.prompt.seat === viewer ? { ...base, text: `You won the bid at ${a.high}! Pick trump.` } : { ...base, text: `${who(r.prompt.seat)} won the bid at ${a.high} and is picking trump…` };
-      if (r.prompt?.kind === 'callPartners')
+      if (a && r.prompt?.kind === 'callPartners')
         return r.prompt.seat === viewer
           ? { ...base, text: `Call ${a.partnerCount} partner card${a.partnerCount > 1 ? 's' : ''}.` }
           : { ...base, text: `${who(r.prompt.seat)} is calling ${a.partnerCount} secret partner card${a.partnerCount > 1 ? 's' : ''}…` };
       if (!mine || !plays) return { ...base, text: `Waiting for ${who(snap.turn)} to play.` };
+      // Judgement: remind the player where they stand against their bid.
+      const need = b && b.bids[viewer] !== undefined ? ` You bid ${b.bids[viewer]}, won ${b.won[viewer] ?? 0}.` : '';
       const trickZone = (typeof snap.def.turn === 'object' && snap.def.turn.pattern === 'trick' && snap.def.turn.trickZone) || 'trick';
       const led = snap.zones[trickZone]?.cards.find(isVisible);
       const suit = led ? cardText(led.id).slice(-1) : null;
-      return { ...base, text: suit ? `Your turn: drag a ${suit} card to the Middle (no ${suit}? any card).` : 'Your lead: drag any card to the Middle.', glow: [trickZone] };
+      return { ...base, text: (suit ? `Your turn: drag a ${suit} card to the Middle (no ${suit}? any card).` : 'Your lead: drag any card to the Middle.') + need, glow: [trickZone] };
     }
     if (r.prompt)
       return r.prompt.seat === viewer

@@ -43,9 +43,10 @@ export type Pattern =
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
-  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef };
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
+export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean };
 
 /** The def's turn pattern with defaults filled in. No `turn` = free; bet-round (Phase 4) runs as free for now. */
 export function patternOf(def: GameDef): Pattern {
@@ -70,6 +71,7 @@ export function patternOf(def: GameDef): Pattern {
         wonZone: ('wonZone' in t && t.wonZone) || 'won',
         firstLead: ('firstLead' in t && t.firstLead) || 'afterDealer',
         ...('auction' in t && t.auction ? { auction: t.auction } : {}),
+        ...('bids' in t && t.bids ? { bids: t.bids } : {}),
       };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
@@ -118,12 +120,12 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   if (rs.phase === 'over' || state.phase !== 'playing') return [];
   if (rs.phase === 'summary') {
     if (!isGm(state, seat)) return [];
-    return rs.rounds && rs.round >= rs.rounds.total ? [{ type: 'continueGame' }, { type: 'endGame' }] : [{ type: 'nextRound' }, { type: 'endGame' }];
+    return rs.rounds && rs.round >= rs.rounds ? [{ type: 'continueGame' }, { type: 'endGame' }] : [{ type: 'nextRound' }, { type: 'endGame' }];
   }
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
-  if (rs.phase === 'bid') return state.turn === seat ? [{ type: 'bid' }, { type: 'pass' }] : [];
+  if (rs.phase === 'bid') return state.turn === seat ? (rs.bids ? [{ type: 'bid' }] : [{ type: 'bid' }, { type: 'pass' }]) : [];
   const hand = { zone: handZone(def), seat };
   if (p.pattern === 'play-and-claim') {
     const c = rs.claim;
@@ -325,6 +327,7 @@ function beginRound(run: Run) {
   run.rs.trump = trumpForRound(run.def, run.rs.round);
   const p = patternOf(run.def);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
+  if (p.pattern === 'trick' && p.bids) return startBids(run, p.bids);
   const chooser = trumpChooser(run);
   if (chooser) {
     run.rs.phase = 'chooseTrump';
@@ -384,12 +387,12 @@ const hasEndGame = (def: GameDef) => (def.rules ?? []).some((r) => 'when' in r &
 function endRound(run: Run) {
   const { rs } = run;
   if (rs.phase === 'over' || rs.phase === 'dealing' || rs.phase === 'summary') return;
-  const scored = run.intents.length;
   if (rs.auction) scoreAuction(run);
+  if (rs.bids) scoreBids(run);
   fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
   run.roundOver = false;
-  if (rs.rounds && !rs.gameWinners) return roundSummary(run, scored);
-  if (rs.gameWinners || !hasEndGame(run.def)) {
+  if (run.def.rounds && !rs.gameWinners) return roundSummary(run);
+  if (rs.gameWinners || (!hasEndGame(run.def) && !(rs.rounds && rs.round < rs.rounds))) {
     rs.phase = 'over';
     const w = rs.gameWinners ?? rs.winners;
     run.log.push(w.length ? `winner: ${w.join(', ')}` : 'game over');
@@ -401,17 +404,11 @@ function endRound(run: Run) {
 
 // ---- multi-round games (GameDef.rounds): round summary → next deal, and the GM's continue / end after the last ----
 
-/** The round's `score` changes (the counter intents queued since `from`) go on the sheet; the scores show until the next deal. */
-function roundSummary(run: Run, from: number) {
-  const r = run.rs.rounds!;
-  const last: Record<SeatId, number> = Object.fromEntries(turnOrder(run.state).map((s) => [s, 0]));
-  for (const { intent: i } of run.intents.slice(from))
-    if (i.type === 'counter' && i.counter.counter === 'score' && i.counter.seat && i.counter.seat in last) last[i.counter.seat]! += i.delta;
-  r.last = last;
-  for (const [s, d] of Object.entries(last)) r.totals[s] = (r.totals[s] ?? 0) + d;
+/** The round is on the score sheet (recordRound); the scores show until the next deal, or after the last round the GM decides. */
+function roundSummary(run: Run) {
   run.rs.phase = 'summary';
   run.rs.prompt = null;
-  run.log.push(`round ${run.rs.round} of ${r.total} over`);
+  run.log.push(`round ${run.rs.round} of ${run.rs.rounds} over`);
 }
 
 /** Next round: every counter but `score` starts fresh (this round's points), then collect, shuffle and deal. */
@@ -430,9 +427,7 @@ function nextRound(run: Run) {
 /** Game over: the highest running total wins (ties share it). */
 function finishGame(run: Run) {
   const { rs } = run;
-  const totals = rs.rounds!.totals;
-  const best = Math.max(...turnOrder(run.state).map((s) => totals[s] ?? 0));
-  rs.gameWinners = rs.winners = turnOrder(run.state).filter((s) => (totals[s] ?? 0) === best);
+  rs.gameWinners = rs.winners = topTotals(run);
   rs.phase = 'over';
   run.log.push(`game over after ${rs.round} round${rs.round > 1 ? 's' : ''}: winner ${rs.winners.join(', ')}`);
   emit(run, { type: 'end' });
@@ -468,7 +463,7 @@ export function initRules(state: GameState): RulesState {
     round: 1, dealer: order.at(-1) ?? null, dir: 1, phase: 'idle', skip: 0, trump: null, chosenSuit: null, prompt: null,
     trick: [], trickSize: 0, claim: null, pendingClaim: null, challenger: null, passes: [], turnPasses: 0,
     turnTarget: null, autoPasses: 0, winners: [], gameWinners: null, lastActor: null,
-    ...(state.def.rounds ? { rounds: { total: state.def.rounds, totals: Object.fromEntries(order.map((s) => [s, 0])), last: null } } : {}),
+    ...(state.def.rounds ? { rounds: state.def.rounds, history: [] } : {}),
   };
 }
 
@@ -570,6 +565,7 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
   }
   if (rs.trick.length >= rs.trickSize) {
     const w = trickWinner(def, rs)!;
+    if (rs.bids) rs.bids.won[w] = (rs.bids.won[w] ?? 0) + 1;
     fire(run, 'trickComplete', { self: w, played: [] });
     const won = def.zones.find((z) => z.id === p.wonZone);
     moveCards(run, { zone: p.trickZone }, won?.owner === 'each' ? { zone: p.wonZone, seat: w } : { zone: p.wonZone }, 'all', false);
@@ -645,11 +641,86 @@ function scoreAuction(run: Run) {
   const made = team.reduce((n, s) => n + took(s), 0) > a.high;
   rs.winners = made ? team : others;
   run.log.push(made ? `the bid team made ${a.high}` : `the bid team missed ${a.high}`);
+  const results = turnOrder(run.state).map((seat) => ({
+    seat,
+    points: seat === a.bidder ? (made ? 2 * a.high! : -a.high!) : team.includes(seat) ? (made ? a.high! : 0) : made ? 0 : a.high!,
+  }));
+  if (rs.rounds) return recordRound(run, results);
   if (!def.counters.some((c) => c.id === 'score' && c.owner === 'each')) return;
-  const add = (s: SeatId, delta: number) => delta && emit(run, { type: 'counter', counter: { counter: 'score', seat: s }, delta });
-  add(a.bidder, made ? 2 * a.high : -a.high);
-  for (const s of a.partners) add(s, made ? a.high : 0);
-  for (const s of others) add(s, made ? 0 : a.high);
+  for (const r of results) if (r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
+}
+
+// ---- exact bids (Judgement / Kachuful): bid tricks → play → score → next deal, for `byRound` rounds ----
+
+/** Rounds in the game: the length of the deal's `byRound` list (1 without one). */
+const roundsOf = (def: GameDef) => def.setup.reduce((n, s) => ('deal' in s && s.deal.byRound ? Math.max(n, s.deal.byRound.length) : n), 1);
+
+/** The one bid `seat` may not make: the dealer, last to bid, can't make the bids add up to the cards (the hook rule). */
+export function hookBan(b: Pick<NonNullable<RulesView['bids']>, 'bids' | 'cards'>, dealer: SeatId | null, seat: SeatId): number | null {
+  if (seat !== dealer) return null;
+  const n = b.cards - Object.entries(b.bids).reduce((t, [s, v]) => (s === seat ? t : t + v), 0);
+  return n >= 0 && n <= b.cards ? n : null;
+}
+
+/** Points for one round: missed = 0; made = 10 for 0 or 1 and 10 × bid above (taash), or 10 + bid. */
+export const bidPoints = (scoring: BidsDef['scoring'], bid: number, won: number) => (bid !== won ? 0 : scoring === 'tenPlusBid' ? 10 + bid : bid <= 1 ? 10 : 10 * bid);
+
+function startBids(run: Run, def: BidsDef) {
+  const { rs, state } = run;
+  rs.rounds ??= roundsOf(run.def);
+  rs.phase = 'bid';
+  rs.bids = { cards: cardsAt(state, { zone: handZone(run.def), seat: rs.dealer! }).length, blind: !!def.blindLast && rs.round === rs.rounds, bids: {}, won: {} };
+  turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
+}
+
+/** Record a bid; the dealer's is the last, then the seat after the dealer leads. */
+function placeBid(run: Run, seat: SeatId, amount: number) {
+  const { rs } = run;
+  rs.bids!.bids[seat] = amount;
+  run.log.push(`${seat} bid ${amount}`);
+  if (seat === rs.dealer) {
+    rs.phase = 'idle';
+    return firstLead(run);
+  }
+  turnTo(run, stepSeat(run.state, { ...rs, dir: 1 }, seat, 1));
+}
+
+/** Round end: each seat's points for the round. */
+function scoreBids(run: Run) {
+  const { rs, def } = run;
+  const b = rs.bids!;
+  const p = patternOf(def);
+  const scoring = p.pattern === 'trick' ? p.bids?.scoring : undefined;
+  const results = turnOrder(run.state).map((seat) => {
+    const bid = b.bids[seat] ?? 0;
+    const won = b.won[seat] ?? 0;
+    return { seat, bid, won, points: bidPoints(scoring, bid, won) };
+  });
+  recordRound(run, results, { cards: b.cards });
+}
+
+/**
+ * Multi-round games (any pattern): add a round's points to each seat's `score` counter (if the def has one) and to
+ * `rs.history`. After round `rs.rounds` the highest total wins (ties share); endRound then ends the game. With
+ * GameDef.rounds the GM decides instead (roundSummary → continueGame / endGame).
+ */
+function recordRound(run: Run, results: NonNullable<RulesState['history']>[number]['results'], extra: { cards?: number } = {}) {
+  const { rs, def } = run;
+  const hasScore = def.counters.some((c) => c.id === 'score' && c.owner === 'each');
+  for (const r of results) if (hasScore && r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
+  const history = (rs.history ??= []);
+  history.push({ round: rs.round, trump: rs.trump, ...extra, results });
+  if (def.rounds || (rs.rounds && rs.round < rs.rounds)) return;
+  rs.gameWinners = rs.winners = topTotals(run);
+}
+
+/** Seats with the highest score-sheet total (ties share). */
+function topTotals(run: Run): SeatId[] {
+  const history = run.rs.history ?? [];
+  const total = (s: SeatId) => history.reduce((n, h) => n + (h.results.find((r) => r.seat === s)?.points ?? 0), 0);
+  const order = turnOrder(run.state);
+  const best = Math.max(...order.map(total));
+  return order.filter((s) => total(s) === best);
 }
 
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
@@ -670,7 +741,7 @@ export function deadline(rs: RulesState | null, turnSeconds: number | null): { k
   if (rs?.phase === 'window') return { key: 'window', seconds: CHALLENGE_SECONDS };
   if (rs?.auction && rs.prompt) return { key: 'pick', seconds: PICK_SECONDS };
   // After the last round the GM decides: no clock.
-  if (rs?.phase === 'summary') return { key: 'summary', seconds: rs.rounds && rs.round < rs.rounds.total ? NEXT_ROUND_SECONDS : null };
+  if (rs?.phase === 'summary') return { key: 'summary', seconds: rs.rounds && rs.round < rs.rounds ? NEXT_ROUND_SECONDS : null };
   return { key: 'turn', seconds: turnSeconds };
 }
 
@@ -689,7 +760,8 @@ export const viewOf = (rs: RulesState): RulesView => ({
   passes: rs.passes,
   winners: rs.winners,
   ...(rs.auction ? { auction: rs.auction } : {}),
-  ...(rs.rounds ? { rounds: rs.rounds } : {}),
+  ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
+  ...(rs.bids ? { bids: rs.bids } : {}),
 });
 
 /** A rules intent as everyone may see it. */
@@ -734,10 +806,16 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   const run = newRun(def, state, rs0);
   const { rs } = run;
   if (rs.phase === 'summary') {
-    if (rs.rounds && rs.round < rs.rounds.total) nextRound(run);
+    if (rs.rounds && rs.round < rs.rounds) nextRound(run);
     return out(run);
   }
   if (rs.phase === 'over' || rs.phase === 'dealing' || !state.turn) return out(run);
+  if (rs.phase === 'bid' && rs.bids) {
+    const amount = hookBan(rs.bids, rs.dealer, state.turn) === 0 ? 1 : 0;
+    run.log.push(`time ran out for ${state.turn}: bid ${amount}`);
+    placeBid(run, state.turn, amount);
+    return out(run);
+  }
   if (rs.auction && rs.prompt) {
     // PICK_SECONDS ran out: the suit they hold most of, and the best cards they don't hold.
     const seat = rs.prompt.seat;
@@ -793,6 +871,13 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       firstLead(run);
       break;
     case 'bid': {
+      if (rs.bids) {
+        const b = rs.bids;
+        if (ri.amount > b.cards) return { ok: false, reason: `bid 0 to ${b.cards}` };
+        if (ri.amount === hookBan(b, rs.dealer, seat)) return { ok: false, reason: `the dealer can't bid ${ri.amount}: the bids would add up to ${b.cards}` };
+        placeBid(run, seat, ri.amount);
+        break;
+      }
       const a = rs.auction!;
       const least = a.high === null ? a.opening : a.high + a.step;
       if (ri.amount < least) return { ok: false, reason: `bid at least ${least}` };
@@ -818,7 +903,7 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       nextRound(run);
       break;
     case 'continueGame':
-      rs.rounds!.total = rs.round + ri.extraRounds;
+      rs.rounds = rs.round + ri.extraRounds;
       run.log.push(`the host added ${ri.extraRounds} round${ri.extraRounds > 1 ? 's' : ''}`);
       nextRound(run);
       break;

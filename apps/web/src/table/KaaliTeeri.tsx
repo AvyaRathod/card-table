@@ -195,13 +195,17 @@ export function HandToast({ snap, viewer, log }: { snap: Snapshot; viewer: SeatI
     const t = setTimeout(() => setDone(h.seq), HAND_RESULT_MS);
     return () => clearTimeout(t);
   }, [h?.seq, done]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!h || h.seq <= done) return null;
+  if (!h || h.seq <= done || snap.phase !== 'playing') return null;
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const bidder = snap.rules?.auction?.bidder;
+  // Judgement calls them tricks, and the winner's count against their bid is what matters.
+  const b = snap.rules?.bids;
+  const bid = b?.bids[h.winner];
   return (
     <div className="kt-hand" role="status" aria-label="Hand result" onClick={() => setDone(h.seq)}>
       <p className="kt-hand-head">
-        {name(h.winner)} {h.winner === viewer ? 'win' : 'wins'} the hand{h.points ? ` · +${h.points}` : ''}
+        {name(h.winner)} {h.winner === viewer ? 'win' : 'wins'} the {b ? 'trick' : 'hand'}
+        {h.points ? ` · +${h.points}` : ''}
       </p>
       <div className="kt-hand-cards">
         {h.cards.map((id) => (
@@ -210,6 +214,11 @@ export function HandToast({ snap, viewer, log }: { snap: Snapshot; viewer: SeatI
           </span>
         ))}
       </div>
+      {bid !== undefined && (
+        <p className="kt-hand-sub">
+          {b!.won[h.winner] ?? 0} won so far · bid {bid}
+        </p>
+      )}
       {h.revealed.map((s) => (
         <p key={s} className="kt-reveal">
           {name(s)} {s === viewer ? 'are' : 'is'} {bidder ? `${bidder === viewer ? 'your' : `${name(bidder)}’s`}` : 'a'} partner!
