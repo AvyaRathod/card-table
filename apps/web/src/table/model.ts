@@ -142,5 +142,10 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): str
       return `${who} asked to undo move #${ev.target}`;
     case 'undone':
       return `${who} undid move #${ev.target}`;
+    // shortcut: placeholder text so the schema's new rules events compile; the web lane owns their real UI.
+    case 'ruleFlag':
+      return `${ev.verdict === 'warn' ? 'Rule broken: ' : ''}${ev.messages.join('; ')}`;
+    case 'rules':
+      return ev.action ? `${who}: ${ev.action.type}` : 'Rules updated';
   }
 }
