@@ -50,6 +50,10 @@ export const ServerMsg = z.discriminatedUnion('type', [
     type: z.literal('lobby'),
     seats: z.array(LobbySeat),
     pending: z.array(z.strictObject({ joinId: z.string(), name: z.string() })),
+    /** GM's pre-chosen successor, if any. */
+    successor: SeatId.nullable().optional(),
+    /** Open GM-handover votes: candidate seat → number of votes. */
+    votes: z.record(z.string(), z.number().int()).optional(),
   }),
   z.strictObject({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
 ]);
