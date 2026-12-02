@@ -53,6 +53,8 @@ export interface RulesState {
   lastActor: SeatId | null;
   /** Auction games (trick pattern with `auction`): the bidding and the bid team. All public (RulesView.auction). */
   auction?: NonNullable<RulesView['auction']> | null;
+  /** Exact-bid games (trick pattern with `bids`): this round's bids and tricks, and the score sheet. All public (RulesView.bids). */
+  bids?: NonNullable<RulesView['bids']>;
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

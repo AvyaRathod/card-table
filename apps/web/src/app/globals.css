@@ -483,3 +483,40 @@ input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height
   .table.game-kaali-teeri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 .game-kaali-teeri .table-area, .game-kaali-teeri .mine { -webkit-user-select: none; user-select: none; }
+
+/* Judgement: round strip, bid chips, bid/won lines, round summary, score sheet. */
+.jd-blind { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 8px; font-weight: 800; }
+.jd-bid { background: var(--felt-3); border: 2px solid var(--accent); border-radius: 12px; padding: 6px 10px 8px; margin-bottom: 6px; text-align: center; }
+.jd-bid-head { margin: 0 0 6px; font-weight: 800; font-size: 16px; }
+.jd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.chip.jd-chip { min-width: 46px; min-height: 46px; font-size: 20px; font-weight: 800; padding: 0 8px; }
+.chip.jd-chip:disabled { opacity: 0.3; text-decoration: line-through; cursor: not-allowed; }
+.jd-ban { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.jd-line { font-size: 13px; font-weight: 700; color: var(--accent); }
+.jd-me { margin: 0 0 4px; font-size: 14px; }
+.jd-me strong { color: var(--accent); }
+.jd-summary, .jd-board { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.jd-summary h2, .jd-board h2 { font-size: 20px; }
+.jd-table th, .jd-sheet th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 0 8px 2px 0; }
+.jd-table td:nth-child(2), .jd-table td:nth-child(3) { text-align: center; font-variant-numeric: tabular-nums; }
+.jd-table tr.made td:nth-child(4), .jd-sheet td.made { color: var(--good); }
+.jd-table tr.missed td:nth-child(4) { color: var(--danger); }
+.jd-next { margin: 10px 0; font-size: 15px; }
+.jd-sheet-wrap { overflow-x: auto; margin-bottom: 10px; text-align: left; }
+.jd-sheet { font-size: 14px; white-space: nowrap; }
+.jd-sheet td { font-variant-numeric: tabular-nums; }
+.jd-sheet small { color: var(--muted); font-size: 11px; }
+.jd-sheet .jd-total td { font-weight: 900; border-top: 2px solid var(--line); }
+.jd-key { font-size: 12px; margin: 4px 0 0; }
+.jd-final .standings-list { margin-bottom: 10px; }
+.jd-setup label { display: block; margin: 4px 0; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .jd-bid { padding: 3px 8px 5px; margin-bottom: 4px; }
+  .jd-bid-head { font-size: 13px; margin-bottom: 3px; }
+  .chip.jd-chip { min-width: 40px; min-height: 38px; font-size: 17px; }
+  .jd-ban { font-size: 12px; margin-top: 3px; }
+  .jd-me { font-size: 12px; margin-bottom: 2px; }
+  .game-judgement .table-area { --cw: 40px; }
+  .table.game-judgement { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.game-judgement .table-area, .game-judgement .mine { -webkit-user-select: none; user-select: none; }

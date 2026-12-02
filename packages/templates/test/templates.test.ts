@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { bluff, bluffPlain, howToPlay, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
+import { bluff, bluffPlain, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -15,7 +15,7 @@ const count = (s: ReturnType<typeof start>, key: string) => s.zones[key]!.cards.
 describe('templates', () => {
   it('all parse with the schema and have unique ids', () => {
     for (const t of templates) expect(GameDef.parse(t)).toEqual(t);
-    expect(new Set(templates.map((t) => t.id)).size).toBe(5);
+    expect(new Set(templates.map((t) => t.id)).size).toBe(6);
   });
 
   it('all run init + setup at min and max players, keeping every card', () => {
@@ -53,6 +53,19 @@ describe('templates', () => {
     for (let n = 1; n <= 7; n++) expect(s.zones[`t${n}`]!.cards.map((c) => c.faceUp)).toEqual([...Array(n - 1).fill(false), true]);
     expect(count(s, 'stock')).toBe(24);
     expect(count(s, 'waste')).toBe(0);
+  });
+
+  it('Judgement options: round lists, max cards caps the seats, scoring and the blind round', () => {
+    expect(judgementRounds()).toEqual([7, 6, 5, 4, 3, 2, 1, 1]);
+    expect(judgementRounds('down', 3)).toEqual([3, 2, 1]);
+    expect(judgementRounds('downUp', 3)).toEqual([3, 2, 1, 2, 3]);
+    const big = judgementDef({ rounds: 'downUp', maxCards: 13, scoring: 'tenPlusBid' });
+    expect(GameDef.parse(big)).toEqual(big);
+    expect(big.players).toEqual({ min: 3, max: 4 });
+    expect(big.setup[1]).toMatchObject({ deal: { count: 13, byRound: judgementRounds('downUp', 13) } });
+    expect(big.turn).toMatchObject({ bids: { scoring: 'tenPlusBid', blindLast: false } });
+    const s = start(big, 4);
+    expect(count(s, 'hand@s4')).toBe(13);
   });
 
   it('Bluff is a rules game (play-and-claim, enforced turns); bluffPlain keeps the old plain table', () => {

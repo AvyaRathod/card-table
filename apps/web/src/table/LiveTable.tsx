@@ -1,6 +1,7 @@
 'use client';
 import type { GameIntent, Snapshot } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
+import { FinalStandings } from './Judgement';
 import { AuctionResult } from './KaaliTeeri';
 import { claimPattern, plainReason, toPick } from './model';
 import { Table } from './Table';
@@ -78,6 +79,7 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
           <div className="overlay-box">
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
             {snap.phase === 'ended' && snap.rules?.auction && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
+            {snap.phase === 'ended' && snap.rules?.bids && <FinalStandings snap={snap} viewer={seat} b={snap.rules.bids} />}
             {snap.phase === 'paused' &&
               (gm ? (
                 <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>
