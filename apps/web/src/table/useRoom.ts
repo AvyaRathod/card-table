@@ -52,7 +52,7 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
     case 'error':
       return { ...r, error: msg.message, fatal: FATAL.has(msg.code) ? msg.code : r.fatal };
     case 'lobby':
-      return { ...r, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes } };
+      return { ...r, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game } };
   }
 }
 

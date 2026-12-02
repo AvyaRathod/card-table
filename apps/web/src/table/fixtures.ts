@@ -141,4 +141,15 @@ export const fixtures: Fixture[] = [
     snapshot: { ...snap(bluff, bluffSeats, bluffZones, 's5', 2), rules: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 }, passes: ['s2'] }) },
     log: bluffLog.slice(0, 2),
   },
+  {
+    // Biggest hand the table must fit: half a deck.
+    name: 'Bluff: 26 cards',
+    def: bluff,
+    viewer: 's1',
+    snapshot: {
+      ...snap(bluff, seats('Ravi', 'Asha'), { draw: [], centre: [], out: [], 'hand@s1': (['S', 'H'] as const).flatMap((s) => ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].map((r) => own(`${r}${s}#0`))), 'hand@s2': hidden(26) }, 's1'),
+      rules: bluffRules({ phase: 'play' }),
+    },
+    log: [],
+  },
 ];

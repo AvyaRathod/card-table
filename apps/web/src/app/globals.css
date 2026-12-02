@@ -94,6 +94,7 @@ input, select { font: inherit; min-height: 44px; padding: 8px 10px; border-radiu
 input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
 .code-input { font-size: 22px; letter-spacing: 4px; text-transform: uppercase; font-family: ui-monospace, monospace; }
 .room-code { font: 700 40px ui-monospace, monospace; letter-spacing: 6px; text-align: center; margin: 8px 0; }
+.lobby-game { text-align: center; margin: 8px 0 0; font-size: 24px; }
 .share { text-align: center; word-break: break-all; }
 .share .btn { margin: 4px; }
 .qr { width: 200px; height: 200px; background: #fff; border-radius: 8px; }
@@ -201,9 +202,10 @@ input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height
 .mine .cards { padding-top: 14px; } /* room for the selected-card lift */
 .layout-spread .cards { flex-wrap: wrap; row-gap: 4px; }
 .layout-spread .card + .card { margin-left: calc(var(--cw) * -0.45); }
-/* Fan: overlap just enough to fit the row (margin % = container width); scrolls if even max overlap won't fit. */
+/* Fan: overlap just enough to fit the row (margin % = row width), never past the corner (FAN_SHOW in model.ts); big hands wrap into rows (fanRows). */
 .layout-fan .cards { overflow-x: auto; overflow-y: visible; padding-top: 14px; scrollbar-width: thin; }
-.layout-fan .card + .card { margin-left: clamp(calc(var(--cw) * -0.6), calc((100% - var(--n) * var(--cw)) / (var(--n) - 1)), 4px); }
+.layout-fan .card + .card { margin-left: clamp(calc(var(--cw) * -0.55), calc((100% - var(--n) * var(--cw)) / (var(--n) - 1)), 4px); }
+.layout-fan .cards + .cards { margin-top: calc(var(--cw) * -0.6); } /* rows overlap; the upper row's corners stay in view */
 .zone.mini .card + .card { margin-left: calc(var(--cw) * -0.35); }
 
 .card {

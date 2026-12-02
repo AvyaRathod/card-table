@@ -76,6 +76,10 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
 function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof useRoom>; game?: string }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
+  // The room names its game; older rooms don't, so fall back to what this phone picked at create time.
+  const named = room.lobby?.game;
+  const known = templates.find((t) => t.id === (named?.id ?? game));
+  const gameName = named?.name ?? known?.name;
   return (
     <main className="home lobby">
       {room.status !== 'open' && (
@@ -83,6 +87,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           Reconnecting…
         </div>
       )}
+      {gameName && <h1 className="lobby-game">{gameName}</h1>}
       <p className="room-code" aria-label="Room code">
         {code}
       </p>
@@ -119,7 +124,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           ))}
         </ul>
       </section>
-      <HowTo game={game} />
+      <HowTo known={known} />
       {gm && seats.length > 1 && <Successor room={room} />}
       {/* shortcut: no pre-start remove — RoomIntent has no removeSeat; the GM removes players in-game (GameIntent remove). */}
       {gm ? (
@@ -138,10 +143,9 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   );
 }
 
-/** Lobby: read how to play while waiting. The GM's phone knows the game; a joiner picks it from the list. */
-function HowTo({ game }: { game?: string }) {
+/** Lobby: read how to play while waiting. A known template's rules show directly; a custom game gets the full list. */
+function HowTo({ known }: { known?: (typeof templates)[number] }) {
   const [open, setOpen] = useState<string | null>(null);
-  const known = templates.find((t) => t.id === game);
   const def = templates.find((t) => t.id === open);
   return (
     <section className="howto" aria-label="How to play">
