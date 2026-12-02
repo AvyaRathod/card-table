@@ -19,13 +19,14 @@ export const ZonePerms = z.strictObject({
 });
 export type ZonePerms = z.infer<typeof ZonePerms>;
 
-/** Who sees card faces in a zone: nobody, the owning seat, everyone, or everyone sees only the top card. A face-up card is seen by all regardless. */
+/** Who sees card faces in a zone: nobody, the owning seat, everyone, or `top` (discard-style: only face-up cards are seen; cards moved in land face up unless the move says `faceUp: false`, so covered discards stay face up). A face-up card is seen by all regardless. */
 export const Visibility = z.enum(['none', 'owner', 'all', 'top']);
 export type Visibility = z.infer<typeof Visibility>;
 
 /** A named pile. `owner: 'each'` means one instance per playing seat (addressed as `{zone, seat}`). */
 export const ZoneDef = z.strictObject({
-  id: z.string().min(1),
+  /** No '@': zone instance keys are "<id>@<seat>". */
+  id: z.string().min(1).regex(/^[^@]+$/, "zone id must not contain '@'"),
   owner: z.enum(['table', 'each']),
   layout: z.enum(['stack', 'fan', 'spread', 'grid']),
   visibility: Visibility,

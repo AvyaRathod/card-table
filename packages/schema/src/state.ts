@@ -62,7 +62,7 @@ export type Phase = z.infer<typeof Phase>;
 
 /** Intents the engine validates and turns into events. */
 export const GameIntent = z.discriminatedUnion('type', [
-  /** Move cards; `faceUp` omitted keeps each card's current faceUp. Cards land on top of `to` in pick order. */
+  /** Move cards; `faceUp` omitted keeps each card's current faceUp, except into a `top`-visibility zone where it defaults to true. Cards land on top of `to` in pick order. */
   z.strictObject({ type: z.literal('move'), from: ZoneRef, to: ZoneRef, cards: CardPick, faceUp: z.boolean().optional() }),
   /** Toggle faceUp of the picked cards. */
   z.strictObject({ type: z.literal('flip'), zone: ZoneRef, cards: CardPick }),
@@ -174,6 +174,8 @@ const gameState = <C extends z.ZodType>(card: C) =>
     seq: z.number().int().nonnegative(),
     /** Seqs that have been undone. */
     undone: z.array(z.number().int()),
+    /** Deck commitment revealed by `ended` (post-setup order + salt). Server/host only: redactState always drops it, so Snapshots never carry it. */
+    commit: z.strictObject({ deckOrder: z.array(CardId), salt: z.string() }).optional(),
   });
 
 /** Full game state, server/host only. */
