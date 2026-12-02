@@ -22,6 +22,7 @@ import {
   type RuleIntent,
   type RulesState,
   type Run,
+  activeOrder,
   cardsAt,
   cond,
   counterValue,
@@ -117,6 +118,7 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   const hand = { zone: handZone(def), seat };
   if (p.pattern === 'play-and-claim') {
     const c = rs.claim;
+    if (rs.winners.includes(seat)) return []; // finished: watching
     if (rs.phase === 'window') return c && c.seat !== seat && !rs.passes.includes(seat) ? [{ type: 'challenge' }, { type: 'pass' }] : [];
     if (state.turn !== seat) return [];
     const rank = p.sameClaim && c ? c.rank : null;
@@ -284,6 +286,8 @@ function fire(run: Run, trigger: Trigger, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>
 function turnTo(run: Run, seat: SeatId) {
   if (run.state.turn === seat) return startTurn(run);
   if (!turnOrder(run.state).includes(seat)) return;
+  // A finished player never leads: the next active player does.
+  if (!activeOrder(run.state, run.rs).includes(seat)) return turnTo(run, stepSeat(run.state, run.rs, seat, 1));
   run.rs.turnTarget = seat;
   emit(run, { type: 'setTurn', seat });
 }
@@ -338,6 +342,7 @@ function startTurn(run: Run) {
   rs.phase = p.pattern === 'draw-discard' ? 'draw' : p.pattern === 'free' ? 'idle' : 'play';
   fire(run, 'turnStart', { self: seat, played: [] });
   if (settleRound(run)) return;
+  if (!activeOrder(state, rs).includes(seat)) return advance(run, seat); // just finished (a true claim, wrongly called)
   if ((p.pattern === 'play-or-draw' || p.pattern === 'trick') && !hasLegalPlay(def, run.state, rs, seat)) {
     if (++rs.autoPasses > turnOrder(state).length) return void run.log.push('nobody can play: waiting for the GM');
     const n = run.intents.length;
@@ -641,6 +646,8 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   return out(run);
 }
 
+const othersThan = (state: GameState, rs: RulesState, seat: SeatId) => activeOrder(state, rs).filter((s) => s !== seat).length;
+
 export type RulesIntentResult = ({ ok: true } & RulesOut) | { ok: false; reason: string };
 
 /** Apply a rules intent from `seat`. Returned intents are already approved: apply them without checkIntent. */
@@ -724,14 +731,15 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       if (rs.phase === 'bid') auctionPass(run, seat);
       else if (rs.phase === 'window') {
         rs.passes.push(seat);
-        if (rs.passes.length >= turnOrder(state).length - 1) {
+        if (rs.passes.length >= othersThan(state, rs, rs.claim!.seat)) {
           rs.phase = 'play';
           advance(run, rs.claim!.seat);
         }
       } else if (p.pattern === 'play-and-claim') {
         rs.turnPasses += 1;
-        if (rs.turnPasses >= turnOrder(state).length - 1) {
-          // Everyone else passed: the stack is cleared and the last player to play leads.
+        // Everyone still in, except the claimer, passes in a row (all of them when the claimer has finished).
+        if (rs.turnPasses >= othersThan(state, rs, rs.claim!.seat)) {
+          // Everyone else passed: the stack is cleared and the last player to play leads (turnTo skips them if finished).
           moveCards(run, { zone: p.playTo }, { zone: p.clearTo }, 'all', false);
           const lead = rs.claim!.seat;
           rs.claim = null;

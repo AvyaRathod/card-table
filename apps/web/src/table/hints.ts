@@ -1,6 +1,6 @@
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
-import { cardText, claimPattern, claimText, handRef, isVisible, rankName, seatName } from './model';
+import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
 export interface Hint {
@@ -37,11 +37,18 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
   const id = snap.def.id;
   const r = snap.rules;
 
-  if (snap.phase === 'ended') return { ...base, turn: null, text: 'Game over.' };
+  if (snap.phase === 'ended' || (r?.phase === 'over' && claimPattern(snap.def))) {
+    // Bluff: tell each player where they came.
+    const place = r && claimPattern(snap.def) && r.winners.length ? r.winners.indexOf(viewer) : null;
+    const you = place === null || !plays ? '' : place >= 0 ? ` You finished ${ordinal(place + 1)}.` : ' You are last.';
+    return { ...base, turn: null, text: `Game over.${you}` };
+  }
   if (snap.phase === 'paused') return { ...base, text: 'Paused by the host.' };
 
   if (r) {
-    if (r.winners.length) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
+    const claim = claimPattern(snap.def);
+    // Bluff plays on until one player is left: winners are finishers, in order.
+    if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
     const a = r.auction;
     if (a) {
       const who = (s: SeatId | null) => (s ? name(s) : 'Someone');
@@ -66,11 +73,12 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       return r.prompt.seat === viewer
         ? { ...base, text: `Choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'} below.` }
         : { ...base, text: `Waiting for ${name(r.prompt.seat)} to choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'}.` };
-    const claim = claimPattern(snap.def);
     if (claim) {
+      const place = r.winners.indexOf(viewer);
+      if (place >= 0) return { ...base, turn: 'Watching', text: `You finished ${ordinal(place + 1)}! Watching…` };
       const centre = [claim.playTo ?? 'centre'];
       if (r.phase === 'window' && r.claim) {
-        const waiting = snap.seats.filter((s) => s.plays && s.id !== r.claim!.seat && !r.passes.includes(s.id)).map((s) => name(s.id));
+        const waiting = snap.seats.filter((s) => s.plays && s.id !== r.claim!.seat && !r.passes.includes(s.id) && !r.winners.includes(s.id)).map((s) => name(s.id));
         if (r.claim.seat === viewer) return { ...base, turn: 'Your play', text: `Waiting for ${waiting.join(', ')} to pass or call bluff.`, glow: centre };
         if (r.passes.includes(viewer) || !plays) return { ...base, turn: 'Waiting', text: `Waiting for ${waiting.join(', ')} to decide.`, glow: centre };
         return { ...base, turn: 'Your call', text: `Do you believe ${name(r.claim.seat)}? Call bluff or Pass.`, glow: centre };

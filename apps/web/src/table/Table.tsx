@@ -16,11 +16,13 @@ import {
   fanRows,
   handRef,
   isVisible,
+  ordinal,
   pileActions,
   rankName,
   sameZone,
   seatName,
   sortedOrder,
+  stillIn,
   toPick,
   trickPattern,
   zoneHelp,
@@ -101,6 +103,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const pileRef: ZoneRef | null = claim ? { zone: claim.playTo ?? 'centre' } : trick ? { zone: trick.trickZone ?? 'trick' } : null;
   // Zones nobody acts on stay off the table: Bluff's cleared cards are out of the game.
   const offTable = new Set(claim ? [claim.clearTo ?? 'out'] : []);
+  // Bluff plays on until one player is left: rules.winners are the finished players, in finishing order.
+  const finished = (s: SeatId | null) => !!claim && !!s && !!rv?.winners.includes(s);
+  const placeOf = (s: SeatId) => ordinal(rv!.winners.indexOf(s) + 1);
+  const over = !!claim && !!rv && (rv.phase === 'over' || snap.phase === 'ended');
+  const [standingsClosed, setStandingsClosed] = useState(false);
 
   // First game on this device: a 3-step tour. Storage can throw (private mode); then just skip it.
   useEffect(() => {
@@ -130,7 +137,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   }, [snap.seq]);
   // Whose turn: a pill that pops in at the top and fades (the current player's chip stays highlighted).
   // Not during a bluff-call window: the turn still sits with the claimer and the popup says what is happening.
-  const turnText = snap.turn && snap.phase === 'playing' && rv?.phase !== 'window' ?(snap.turn === viewer ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
+  const turnText = snap.turn && snap.phase === 'playing' && rv?.phase !== 'window' && !finished(snap.turn) ? (snap.turn === viewer ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
   useEffect(() => {
     setTurnToast(turnText);
     if (!turnText) return;
@@ -140,7 +147,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // …with a soft chime when the turn really moved (a live turn event, not the first render or a reconnect snapshot).
   const lastTurn = useRef<{ turn: SeatId | null; seq: number } | null>(null);
   useEffect(() => {
-    if (shouldChime(turnSound, viewer, lastTurn.current, snap.turn, log, Date.now())) turnChime();
+    if (!finished(snap.turn) && shouldChime(turnSound, viewer, lastTurn.current, snap.turn, log, Date.now())) turnChime();
     lastTurn.current = { turn: snap.turn, seq: snap.seq };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per committed change of seq/turn
   }, [snap.turn, snap.seq]);
@@ -367,9 +374,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     return out;
   };
 
+  let finishedBefore: SeatId[] = [];
   const lines = log
+    .map((e) => {
+      const l = { seq: e.seq, text: describe(e, snap, viewer, finishedBefore), warn: e.kind === 'ruleFlag' && e.verdict === 'warn' };
+      if (e.kind === 'rules') finishedBefore = e.view.winners;
+      return l;
+    })
     .slice(-60)
-    .map((e) => ({ seq: e.seq, text: describe(e, snap, viewer), warn: e.kind === 'ruleFlag' && e.verdict === 'warn' }))
     .filter((l) => l.text);
   const pass = rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
 
@@ -407,7 +419,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           claimer={name(rv.claim.seat)}
           what={`${rv.claim.count} card${rv.claim.count > 1 ? 's' : ''}${rv.claim.rank ? ` as ${rankName(rv.claim.rank, rv.claim.count)}` : ''}`}
           mine={rv.claim.seat === viewer}
-          canAnswer={me >= 0 && rv.claim.seat !== viewer && !rv.passes.includes(viewer) && !!sendRules}
+          canAnswer={me >= 0 && rv.claim.seat !== viewer && !rv.passes.includes(viewer) && !finished(viewer) && !!sendRules}
           deadline={windowDeadline(log)}
           onChallenge={() => sendRules?.({ type: 'challenge' })}
           onPass={() => sendRules?.({ type: 'pass' })}
@@ -423,6 +435,12 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               // Mirrors the rules: a caught liar → the caller leads; a wrong call → the claimer leads.
               const lead = revealing.lied ? revealing.caller : revealing.claimer;
               const won = rv?.winners.includes(lead);
+              if (won && claim)
+                return (
+                  <p className="reveal-next">
+                    {name(lead)} finished {placeOf(lead)}!{snap.turn && !over ? ` ${name(snap.turn)} ${snap.turn === viewer ? 'play' : 'plays'} first, any rank` : ''}
+                  </p>
+                );
               return (
                 <p className="reveal-next">
                   {name(lead)} {won ? (lead === viewer ? 'win!' : 'wins!') : lead === viewer ? 'play first, any rank' : 'plays first, any rank'}
@@ -454,7 +472,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               const held = eachZones.reduce((n, z) => n + cardsOf({ zone: z.id, seat: s.id }).length, 0);
               const handCount = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
               return (
-                <div key={s.id} className={`opponent${snap.turn === s.id ? ' turn' : ''}`}>
+                <div key={s.id} className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}`}>
                   <div className="opp-name">
                     {online && <span className={`dot${online[s.id] ? ' on' : ''}`} aria-label={online[s.id] ? 'online' : 'offline'} />}
                     <span className="opp-label">{s.name}</span>
@@ -473,7 +491,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                     ))}
                   </div>
                   {snap.turn === s.id && <div className="opp-turn">Playing now</div>}
-                  {rv?.winners.includes(s.id) && <div className="opp-turn">Winner</div>}
+                  {claim ? (
+                    <>
+                      {finished(s.id) && <div className="opp-place">Finished {placeOf(s.id)}</div>}
+                      {over && !finished(s.id) && <div className="opp-place last">Last</div>}
+                    </>
+                  ) : (
+                    rv?.winners.includes(s.id) && <div className="opp-turn">Winner</div>
+                  )}
                   {eachZones.map((z) => zone(z, s.id, { mini: true }))}
                 </div>
               );
@@ -616,6 +641,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         />
       )}
 
+      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} />}
       {rulesOpen && <RulesSheet def={def} onClose={closeRules} />}
       {tour >= 0 && (
         <div className="coach" role="dialog" aria-modal="true" aria-label="Quick tour">
@@ -712,6 +738,35 @@ function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Ra
             {r}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Play-to-last games (Bluff), at the end: everyone in finishing order, the player left holding cards marked as the loser. */
+function Standings({ order, last, name, onClose }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void }) {
+  return (
+    <div className="overlay standings-backdrop">
+      <div className="overlay-box standings" role="dialog" aria-label="Standings">
+        <h2>Game over</h2>
+        <ol className="standings-list">
+          {order.map((s, i) => (
+            <li key={s} className={last.includes(s) ? 'loser' : i === 0 ? 'first' : undefined}>
+              <span className="place">{ordinal(i + 1)}</span>
+              <span className="who">{name(s)}</span>
+              {last.includes(s) && <span className="tag">Loser: still had cards</span>}
+              {i === 0 && <span className="tag">Winner</span>}
+            </li>
+          ))}
+        </ol>
+        <div className="standings-buttons">
+          <button type="button" className="btn" onClick={onClose}>
+            See the table
+          </button>
+          <a className="btn primary-btn" href="/">
+            Back to home
+          </a>
+        </div>
       </div>
     </div>
   );

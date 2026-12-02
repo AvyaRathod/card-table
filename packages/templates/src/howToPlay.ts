@@ -114,8 +114,8 @@ const rummy: HowToPlay = {
 };
 
 const bluff: HowToPlay = {
-  summary: 'Get rid of all your cards. Play them face down and say what they are — truth or lie. Get caught lying and you pick up the whole pile.',
-  goal: 'Be the first player with no cards left.',
+  summary: 'Get rid of all your cards. Play them face down and say what they are — truth or lie. Get caught lying and you pick up the whole pile. Play goes on until only one player still has cards: that player loses.',
+  goal: 'Empty your hand as early as you can (1st, 2nd, 3rd…). Do not be the last player still holding cards.',
   onScreen: [
     'All 52 cards are dealt out. Yours are at the bottom; only you can see them.',
     'Centre pile: the face-down cards everyone has played this round, and the rank everyone is claiming.',
@@ -134,7 +134,9 @@ const bluff: HowToPlay = {
     'Wrong call (they all match): the caller picks up the whole centre pile, and the player who made the claim plays first in a new round, with any rank.',
     'If everyone passes or the 20 seconds run out, the claim stands and the next player plays the same rank (or passes).',
     'When everyone else passes their turn in a row, the centre pile is cleared away (out of the game) and the last player who played cards plays first in a new round, with any rank.',
-    'The first player to empty their hand wins: when nobody calls bluff on their last cards, or when a bluff call on them turns out wrong.',
+    'When you play your last cards and nobody calls bluff (or a bluff call on them is wrong), you finish: 1st, then 2nd, and so on. You keep watching, but you no longer take turns or call bluff.',
+    'If the player who should play first next has finished, the next player still in the game plays first.',
+    'The game goes on until only one player still has cards. That player is last and loses.',
   ],
   appChecks: 'The app runs Bluff for you: it keeps the turns, the claimed rank, the 20-second bluff calls and who picks up the pile. You still say your claim out loud, for fun.',
   example: [
