@@ -1,7 +1,31 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
-import { can, describe, sortedOrder, toPick } from './model';
+import { FAN_SHOW, can, describe, fanRows, sortedOrder, toPick } from './model';
+
+group('fanRows', () => {
+  const W = 350; // hand width on a 390px phone
+  const cw = 64;
+  it('keeps small hands on one row', () => {
+    expect(fanRows(3, W, cw)).toEqual([3]);
+    expect(fanRows(10, W, cw)).toEqual([10]);
+  });
+  it('wraps big hands into balanced rows, every corner showing ≥ 28px', () => {
+    expect(fanRows(14, W, cw)).toEqual([7, 7]);
+    expect(fanRows(18, W, cw)).toEqual([9, 9]);
+    expect(fanRows(26, W, cw)).toEqual([9, 9, 8]);
+    expect(cw * FAN_SHOW).toBeGreaterThanOrEqual(28);
+    for (let n = 1; n <= 52; n++) for (const w of [328, 350, 600]) {
+      const rows = fanRows(n, w, cw);
+      expect(rows.reduce((a, b) => a + b, 0)).toBe(n);
+      expect(rows.every((k) => k === 1 || (w - cw) / (k - 1) >= cw * FAN_SHOW)).toBe(true);
+    }
+  });
+  it('one row until measured; nothing for an empty hand', () => {
+    expect(fanRows(26, 0, cw)).toEqual([26]);
+    expect(fanRows(0, W, cw)).toEqual([]);
+  });
+});
 
 const rummy = fixtures[0]!;
 const snap = rummy.snapshot;

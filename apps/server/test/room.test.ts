@@ -79,6 +79,11 @@ describe('join', () => {
     expect(seats.map((s) => [s.name, s.connected])).toEqual([['Avya', true], ['P2', true]]);
   });
 
+  it('lobby names the game so joiners know what they joined', async () => {
+    const { p } = await lobby();
+    expect((await p.next('lobby')).game).toEqual({ id: rummy.id, name: rummy.name });
+  });
+
   it('denyJoin closes the joiner; non-GM cannot approve', async () => {
     const { code, gm, p } = await lobby();
     const q = await connect(code, '10.0.0.3');

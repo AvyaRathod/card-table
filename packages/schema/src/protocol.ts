@@ -54,6 +54,8 @@ export const ServerMsg = z.discriminatedUnion('type', [
     successor: SeatId.nullable().optional(),
     /** Open GM-handover votes: candidate seat → number of votes. */
     votes: z.record(z.string(), z.number().int()).optional(),
+    /** The game being played (from the room's GameDef), so joiners know what they joined. */
+    game: z.strictObject({ id: z.string().optional(), name: z.string() }).optional(),
   }),
   z.strictObject({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
 ]);

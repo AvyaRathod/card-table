@@ -40,6 +40,8 @@ describe('ServerMsg', () => {
     { type: 'reject', reqId: 'r1', reason: 'not your turn' },
     { type: 'snapshot', snapshot: state },
     { type: 'lobby', seats: [{ ...seats[0]!, connected: true }], pending: [{ joinId: 'j1', name: 'Mira' }] },
+    { type: 'lobby', seats: [], pending: [], game: { id: 'bluff', name: 'Bluff' } },
+    { type: 'lobby', seats: [], pending: [], game: { name: 'House rules' } },
     { type: 'error', code: 'bad-token', message: 'unknown seat token' },
   ])('round-trips %#', (msg) => roundTrip(ServerMsg, msg));
 

@@ -306,3 +306,17 @@ export function plainReason(reason: string, snap: Snapshot | null, viewer: SeatI
   if (/^you can't \w+ now$/.test(reason)) return `You can't do that right now.${turn}`;
   return cap(snap && viewer ? namesIn(reason, snap, viewer) : reason);
 }
+
+/** Most a fan card may be covered by the next one: its left 45% (the rank/suit corner) always shows. Matches the CSS clamp. */
+export const FAN_SHOW = 0.45;
+
+/**
+ * Hand fan rows: the fewest rows in which every card still shows FAN_SHOW of its width, balanced (26 → 9, 9, 8).
+ * `width` = room for one row in px (0 = not measured yet → one row); `cw` = card width in px.
+ */
+export function fanRows(n: number, width: number, cw: number): number[] {
+  const fit = width > 0 ? Math.max(1, Math.floor((width - cw) / (cw * FAN_SHOW)) + 1) : n;
+  const rows = Math.max(1, Math.ceil(n / fit));
+  const per = Math.ceil(n / rows);
+  return Array.from({ length: rows }, (_, i) => Math.min(per, n - i * per)).filter((k) => k > 0);
+}

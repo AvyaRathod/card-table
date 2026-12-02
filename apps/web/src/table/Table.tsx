@@ -12,6 +12,7 @@ import {
   claimPattern,
   claimText,
   describe,
+  fanRows,
   handRef,
   isVisible,
   pileActions,
@@ -476,11 +477,14 @@ function ActionBar(props: {
   notice: string | null;
   children?: ReactNode;
 }) {
-  // The bar sticks to the screen bottom; scroll it to its own place under the hand so it never covers cards you still want to tap.
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView?.({ block: 'end' }), []);
+  // The bar sticks to the screen bottom; scroll to its own place under the hand (the page end) so it never covers cards you still want to tap.
+  // Not scrollIntoView: a stuck bar already counts as "in view", so that would not move.
+  useEffect(() => {
+    const page = document.scrollingElement;
+    page?.scrollTo?.({ top: page.scrollHeight });
+  }, []);
   return (
-    <div ref={ref} className="actionbar" role="toolbar" aria-label="Actions">
+    <div className="actionbar" role="toolbar" aria-label="Actions">
       <div className="ab-head">
         <span className="ab-title">{props.title}</span>
         <button type="button" className="btn small" onClick={props.onCancel}>
@@ -582,9 +586,27 @@ function Zone({ z, label, purpose, badge, cards, selected, target, focused, glow
   const stack = z.layout === 'stack';
   // Stacks show only the top card; everything else shows every card, bottom → top.
   const shown = stack ? cards.slice(-1).map((c) => ({ c, p: cards.length - 1 })) : cards.map((c, p) => ({ c, p }));
+  // A big fan wraps into rows so every card's corner shows without scrolling; needs the zone's width and card width.
+  const fan = z.layout === 'fan' && !mini;
+  const ref = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState({ width: 0, cw: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!fan || !el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      setFit({ width: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), cw: parseFloat(cs.getPropertyValue('--cw')) || 0 });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fan]);
+  const rows = fan && fit.cw ? fanRows(shown.length, fit.width, fit.cw) : [shown.length];
+  const start = (r: number) => rows.slice(0, r).reduce((a, b) => a + b, 0);
   if (mini && (!cards.some(isVisible) || z.layout === 'fan')) return null; // opponent tiles show hidden hands as a count only
   return (
     <section
+      ref={ref}
       className={`zone layout-${z.layout}${mini ? ' mini' : ''}${target ? ' target' : ''}${focused ? ' focused' : ''}${glow ? ' glow' : ''}`}
       aria-label={label}
       onClick={onZone}
@@ -598,23 +620,30 @@ function Zone({ z, label, purpose, badge, cards, selected, target, focused, glow
         {badge && <span className="claim-badge">{badge}</span>}
       </header>
       {purpose && <p className="purpose">{purpose}</p>}
-      <div className="cards">
-        {shown.length === 0 ? (
+      {shown.length === 0 ? (
+        <div className="cards">
           <span className="card empty" aria-label="empty" />
-        ) : (
-          shown.map(({ c, p }) => (
-            <button
-              key={isVisible(c) ? c.id : `h${p}`}
-              type="button"
-              className={`card${selected.includes(p) ? ' selected' : ''}`}
-              aria-pressed={selected.includes(p)}
-              onClick={(e) => (e.stopPropagation(), onCard(p))}
-            >
-              <CardFace card={c} />
-            </button>
-          ))
-        )}
-      </div>
+        </div>
+      ) : (
+        rows.map((k, r) => {
+          const row = shown.slice(start(r), start(r) + k);
+          return (
+            <div key={r} className="cards" style={fan ? { ['--n' as string]: Math.max(k, 1) } : undefined}>
+              {row.map(({ c, p }) => (
+                <button
+                  key={isVisible(c) ? c.id : `h${p}`}
+                  type="button"
+                  className={`card${selected.includes(p) ? ' selected' : ''}`}
+                  aria-pressed={selected.includes(p)}
+                  onClick={(e) => (e.stopPropagation(), onCard(p))}
+                >
+                  <CardFace card={c} />
+                </button>
+              ))}
+            </div>
+          );
+        })
+      )}
     </section>
   );
 }

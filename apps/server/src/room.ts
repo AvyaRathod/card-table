@@ -309,6 +309,7 @@ export class Room extends DurableObject<Env> {
       pending: socks.flatMap(({ att }) => (att.joinId ? [{ joinId: att.joinId, name: att.name! }] : [])),
       successor: this.meta!.successor ?? null,
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
+      game: { id: this.meta!.def.id, name: this.meta!.def.name },
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
   }

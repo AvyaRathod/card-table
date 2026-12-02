@@ -168,6 +168,17 @@ describe('room', () => {
     expect(screen.getByText(/Waiting for the host to start/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull();
     await waitFor(async () => expect((await getSeat('XYZ234'))?.token).toBe('seat-tok'));
+    // No game named yet: the joiner picks from the list.
+    expect(screen.getByRole('button', { name: 'Bluff' })).toBeTruthy();
+    // The room names a known game: its name and its how-to-play, no list.
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' } } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bluff');
+    expect(screen.getByRole('button', { name: 'Read the rules' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Teen Patti' })).toBeNull();
+    // A custom game: its name, plus the list as a fallback.
+    transport.emit({ ...lobby(), game: { id: 'house', name: 'House rules' } } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('House rules');
+    expect(screen.getByRole('button', { name: 'Teen Patti' })).toBeTruthy();
   });
 
   it('player with the GM offline: votes for a new GM; a short vote shows as info, not an error', async () => {
