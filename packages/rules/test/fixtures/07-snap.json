@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "id": "snap",
+  "name": "Snap",
+  "players": {
+    "min": 2,
+    "max": 8
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "centre",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": "all"
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": false
+  },
+  "turn": "free",
+  "rules": [
+    {
+      "when": "played",
+      "zone": "hand",
+      "if": {
+        "cmp": [
+          {
+            "count": {
+              "zone": "hand",
+              "of": "self"
+            }
+          },
+          "eq",
+          52
+        ]
+      },
+      "then": {
+        "win": "self"
+      }
+    },
+    {
+      "note": "When the top two Centre cards match rank, the first to take the Centre pile wins it. A false Snap gives 1 card to each other player."
+    }
+  ]
+}

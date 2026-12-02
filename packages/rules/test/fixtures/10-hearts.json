@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "id": "hearts",
+  "name": "Hearts",
+  "players": {
+    "min": 4,
+    "max": 4
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "points",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 13
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "firstLead": {
+      "holds": "2C"
+    }
+  },
+  "cardOrder": {
+    "ace": "high",
+    "values": {
+      "default": 0,
+      "cards": [
+        {
+          "suit": "H",
+          "value": 1
+        },
+        {
+          "rank": "Q",
+          "suit": "S",
+          "value": 13
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "legal": {
+        "any": [
+          {
+            "cmp": [
+              {
+                "count": "trick"
+              },
+              "gt",
+              0
+            ]
+          },
+          {
+            "not": {
+              "suit": "H"
+            }
+          },
+          {
+            "cmp": [
+              {
+                "count": {
+                  "zone": "won",
+                  "of": "all"
+                },
+                "where": {
+                  "suit": "H"
+                }
+              },
+              "gt",
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "when": "roundEnd",
+      "each": true,
+      "if": {
+        "cmp": [
+          {
+            "sum": "won"
+          },
+          "ne",
+          26
+        ]
+      },
+      "then": {
+        "points": {
+          "who": "self",
+          "add": {
+            "sum": "won"
+          }
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "each": true,
+      "if": {
+        "cmp": [
+          {
+            "sum": "won"
+          },
+          "eq",
+          26
+        ]
+      },
+      "then": {
+        "points": {
+          "who": "others",
+          "add": 26
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          {
+            "counter": "points",
+            "of": {
+              "most": "points"
+            }
+          },
+          "gte",
+          100
+        ]
+      },
+      "then": {
+        "endGame": {
+          "least": "points"
+        }
+      }
+    },
+    {
+      "note": "Before play, pass 3 cards: left, right, across, then no pass; repeat."
+    }
+  ]
+}

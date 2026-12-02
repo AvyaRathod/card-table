@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "id": "rummy-13",
+  "name": "13-card Rummy",
+  "players": {
+    "min": 2,
+    "max": 6
+  },
+  "deck": {
+    "base": "standard52",
+    "copies": 2,
+    "jokers": 2
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "discard",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "cutJoker",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    },
+    {
+      "id": "show",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    }
+  ],
+  "counters": [
+    {
+      "id": "points",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 13
+      }
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "cutJoker",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "discard",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "draw-discard",
+    "drawFrom": [
+      "draw",
+      "discard"
+    ],
+    "discardTo": [
+      "discard",
+      "show"
+    ]
+  },
+  "cardOrder": {
+    "ace": "both",
+    "wild": {
+      "jokers": true,
+      "rankOf": "cutJoker"
+    },
+    "values": {
+      "default": "face",
+      "cards": [
+        {
+          "rank": [
+            "J",
+            "Q",
+            "K",
+            "A"
+          ],
+          "value": 10
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "zone": "show",
+      "legal": {
+        "forms": {
+          "of": "hand",
+          "groups": "setOrRun",
+          "size": 3,
+          "minRuns": 2,
+          "minPureRuns": 1,
+          "maxDeadwood": 0
+        }
+      }
+    },
+    {
+      "when": "played",
+      "zone": "show",
+      "then": {
+        "win": "self"
+      }
+    },
+    {
+      "when": "roundEnd",
+      "each": true,
+      "then": {
+        "points": {
+          "who": "self",
+          "add": {
+            "deadwood": "hand",
+            "max": 80
+          }
+        }
+      }
+    },
+    {
+      "note": "Drop: before your first draw you may drop for 20 points; later, 40 points."
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "id": "crazy-eights",
+  "name": "Crazy Eights",
+  "players": {
+    "min": 2,
+    "max": 7
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "discard",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 5
+      }
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "discard",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": "play-or-draw",
+  "rules": [
+    {
+      "legal": {
+        "any": [
+          {
+            "matchesTop": [
+              "suit",
+              "rank"
+            ]
+          },
+          {
+            "rank": "8"
+          }
+        ]
+      }
+    },
+    {
+      "when": "played",
+      "if": {
+        "rank": "8"
+      },
+      "then": {
+        "chooseSuit": true
+      }
+    },
+    {
+      "when": "noLegalPlay",
+      "then": {
+        "draw": 1
+      }
+    },
+    {
+      "when": "zoneEmpty",
+      "zone": "hand",
+      "then": {
+        "win": "owner"
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "id": "gadha",
+  "name": "Gadha / Bhabhi",
+  "players": {
+    "min": 3,
+    "max": 8
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "out",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": "all"
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "out",
+    "firstLead": {
+      "holds": "AS"
+    }
+  },
+  "cardOrder": {
+    "ace": "high"
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "played",
+      "if": {
+        "not": {
+          "followsSuit": true
+        }
+      },
+      "then": [
+        {
+          "move": {
+            "from": "trick",
+            "to": {
+              "zone": "hand",
+              "of": "trickWinner"
+            },
+            "count": "all"
+          }
+        },
+        {
+          "endTrick": true
+        }
+      ]
+    },
+    {
+      "note": "A player whose hand is empty at the end of a trick is safe. The last player holding cards is the Gadha."
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "id": "mendikot",
+  "name": "Mendikot",
+  "players": {
+    "min": 4,
+    "max": 4
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "tens",
+      "owner": "team",
+      "initial": 0
+    },
+    {
+      "id": "tricks",
+      "owner": "team",
+      "initial": 0
+    },
+    {
+      "id": "score",
+      "owner": "team",
+      "initial": 0
+    }
+  ],
+  "teams": "opposite",
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 13
+      }
+    }
+  ],
+  "turns": {
+    "order": "counterclockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "firstLead": "afterDealer"
+  },
+  "cardOrder": {
+    "ace": "high",
+    "trump": "firstOffSuit",
+    "values": {
+      "default": 0,
+      "cards": [
+        {
+          "rank": "10",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "trickComplete",
+      "then": [
+        {
+          "points": {
+            "who": "self",
+            "counter": "tens",
+            "add": {
+              "sum": "trick"
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "tricks",
+            "add": 1
+          }
+        }
+      ]
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          {
+            "counter": "tens",
+            "of": {
+              "most": "tens"
+            }
+          },
+          "eq",
+          4
+        ]
+      },
+      "then": {
+        "points": {
+          "who": {
+            "most": "tens"
+          },
+          "counter": "score",
+          "add": 1
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "then": [
+        {
+          "points": {
+            "who": {
+              "most": [
+                "tens",
+                "tricks"
+              ]
+            },
+            "counter": "score",
+            "add": 1
+          }
+        },
+        {
+          "win": {
+            "most": [
+              "tens",
+              "tricks"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

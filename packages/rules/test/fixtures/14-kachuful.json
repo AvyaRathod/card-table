@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "id": "kachuful",
+  "name": "Kachuful / Judgement",
+  "players": {
+    "min": 3,
+    "max": 7
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "bid",
+      "owner": "each",
+      "initial": 0
+    },
+    {
+      "id": "tricks",
+      "owner": "each",
+      "initial": 0
+    },
+    {
+      "id": "points",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": {
+          "byRound": [
+            7,
+            6,
+            5,
+            4,
+            3,
+            2,
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "firstLead": "afterDealer"
+  },
+  "cardOrder": {
+    "ace": "high",
+    "trump": {
+      "rotate": [
+        "S",
+        "D",
+        "C",
+        "H"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "trickComplete",
+      "then": {
+        "points": {
+          "who": "self",
+          "counter": "tricks",
+          "add": 1
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "each": true,
+      "if": {
+        "cmp": [
+          {
+            "counter": "tricks"
+          },
+          "eq",
+          {
+            "counter": "bid"
+          }
+        ]
+      },
+      "then": {
+        "points": {
+          "who": "self",
+          "add": {
+            "counter": "bid",
+            "plus": 10
+          }
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "each": true,
+      "then": [
+        {
+          "points": {
+            "who": "self",
+            "counter": "tricks",
+            "add": {
+              "counter": "tricks",
+              "times": -1
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "bid",
+            "add": {
+              "counter": "bid",
+              "times": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          "round",
+          "eq",
+          7
+        ]
+      },
+      "then": {
+        "endGame": {
+          "most": "points"
+        }
+      }
+    },
+    {
+      "note": "Hook: the dealer bids last and may not make total bids equal the cards dealt this round."
+    }
+  ]
+}

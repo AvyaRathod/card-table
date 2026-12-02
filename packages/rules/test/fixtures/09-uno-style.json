@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "id": "uno-style",
+  "name": "Uno-style with a standard deck",
+  "players": {
+    "min": 2,
+    "max": 8
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "discard",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 7
+      }
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "discard",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": "play-or-draw",
+  "rules": [
+    {
+      "legal": {
+        "any": [
+          {
+            "matchesTop": [
+              "suit",
+              "rank"
+            ]
+          },
+          {
+            "rank": "8"
+          }
+        ]
+      }
+    },
+    {
+      "when": "played",
+      "if": {
+        "rank": "8"
+      },
+      "then": {
+        "chooseSuit": true
+      }
+    },
+    {
+      "when": "played",
+      "if": {
+        "rank": "2"
+      },
+      "then": [
+        {
+          "draw": 2,
+          "who": "next"
+        },
+        {
+          "skip": 1
+        }
+      ]
+    },
+    {
+      "when": "played",
+      "if": {
+        "rank": "J"
+      },
+      "then": {
+        "skip": 1
+      }
+    },
+    {
+      "when": "played",
+      "if": {
+        "rank": "Q"
+      },
+      "then": {
+        "reverse": true
+      }
+    },
+    {
+      "when": "noLegalPlay",
+      "then": {
+        "draw": 1
+      }
+    },
+    {
+      "when": "zoneEmpty",
+      "zone": "hand",
+      "then": {
+        "win": "owner"
+      }
+    },
+    {
+      "note": "Say \"Last card\" when you play down to 1 card. If someone catches you first, draw 2."
+    }
+  ]
+}

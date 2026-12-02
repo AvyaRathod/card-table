@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "id": "teen-patti",
+  "name": "Teen Patti",
+  "players": {
+    "min": 3,
+    "max": 6
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "none",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner",
+        "look": "owner"
+      }
+    }
+  ],
+  "counters": [
+    {
+      "id": "chips",
+      "owner": "each",
+      "initial": 1000
+    },
+    {
+      "id": "pot",
+      "owner": "table",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 3
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "bet-round",
+    "pot": "pot",
+    "chips": "chips",
+    "boot": 10,
+    "showAt": 2
+  },
+  "cardOrder": {
+    "ace": "high"
+  },
+  "rules": [
+    {
+      "when": "roundEnd",
+      "then": {
+        "win": {
+          "bestHand": {
+            "zone": "hand",
+            "order": "teenPatti"
+          }
+        }
+      }
+    },
+    {
+      "note": "Blind players bet 1x the current stake, seen players 2x. Looking at your cards makes you seen."
+    },
+    {
+      "note": "Side show: a seen player may ask the previous seen player to compare hands privately; the lower hand packs."
+    }
+  ]
+}

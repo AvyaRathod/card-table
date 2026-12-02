@@ -4,3 +4,4 @@ export * from './gamedef';
 export * from './state';
 export * from './protocol';
 export type * from './interfaces';
+export * from './rules';

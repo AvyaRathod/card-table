@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Rank } from './cards';
+import { CardOrder, Rule, SeatRef, TurnDef } from './rules';
 
 /** Who may perform an action on a zone. `any` = any seat; `owner` = the seat owning an `each` zone (nobody for table zones); `gm` = the GM only. An omitted perm means `gm`. */
 export const PermWho = z.enum(['any', 'owner', 'gm']);
@@ -31,6 +32,8 @@ export const ZoneDef = z.strictObject({
   layout: z.enum(['stack', 'fan', 'spread', 'grid']),
   visibility: Visibility,
   perms: ZonePerms,
+  /** N identical piles: parsing expands this zone into ids `<id>1`…`<id>N` (rules may select them all as `<id>*`). */
+  copies: z.number().int().positive().optional(),
 });
 export type ZoneDef = z.infer<typeof ZoneDef>;
 
@@ -42,18 +45,57 @@ const Transfer = z.strictObject({
   faceUp: z.boolean().optional(),
 });
 
+/** Deal count in `count` that means "until the deck runs out" (what `count: "all"` parses to). */
+export const DEAL_ALL = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Deal transfer. Input `count` may be a number, `"all"` or `{ byRound: number[] }`; it parses to a number
+ * (round 1's count, or DEAL_ALL) plus `byRound`, so consumers that only know numeric counts keep working.
+ */
+const DealTransfer = Transfer.extend({
+  count: z.union([z.number().int().positive(), z.literal('all'), z.strictObject({ byRound: z.array(z.number().int().positive()).min(1) })]),
+  /** Cards per seat in round r = byRound[(r - 1) % length]. */
+  byRound: z.array(z.number().int().positive()).min(1).optional(),
+}).transform(({ count, ...t }) =>
+  count === 'all' ? { ...t, count: DEAL_ALL } : typeof count === 'object' ? { ...t, count: count.byRound[0]!, byRound: count.byRound } : { ...t, count },
+);
+
+/** After this step, setup pauses until the given seat names trump (input form: a separate `{ chooseTrump }` step, hoisted onto the step before it). */
+const pause = { chooseTrump: SeatRef.optional() };
+
 /** One automatic step run at game start, in order. `deal` gives `count` cards round-robin to every playing seat's `to` zone; `move` moves `count` cards from the top of one table zone to another. */
 export const SetupStep = z.union([
-  z.strictObject({ shuffle: z.string().min(1) }),
-  z.strictObject({ deal: Transfer }),
-  z.strictObject({ move: Transfer }),
+  z.strictObject({ shuffle: z.string().min(1), ...pause }),
+  z.strictObject({ deal: DealTransfer, ...pause }),
+  z.strictObject({ move: Transfer, ...pause }),
 ]);
 export type SetupStep = z.infer<typeof SetupStep>;
+
+const ChooseTrumpStep = z.strictObject({ chooseTrump: SeatRef });
+
+/** Setup list; a standalone `{ chooseTrump }` step becomes the `chooseTrump` field of the step before it. */
+const Setup = z.array(z.union([SetupStep, ChooseTrumpStep])).transform((steps, ctx) => {
+  const out: SetupStep[] = [];
+  steps.forEach((s, i) => {
+    if ('shuffle' in s || 'deal' in s || 'move' in s) return void out.push(s);
+    const prev = out[out.length - 1];
+    if (!prev) ctx.issues.push({ code: 'custom', message: 'chooseTrump must follow another setup step', input: s, path: [i] });
+    else out[out.length - 1] = { ...prev, chooseTrump: s.chooseTrump };
+  });
+  return out;
+});
+
+/** Expand `copies` into numbered zones. */
+const Zones = z
+  .array(ZoneDef)
+  .min(1)
+  .transform((zs) => zs.flatMap(({ copies, ...z }) => (copies ? Array.from({ length: copies }, (_, i) => ({ ...z, id: `${z.id}${i + 1}` })) : [z])));
 
 /** A number on the table (chips, score, pot), shared (`table`) or one per playing seat (`each`). */
 export const CounterDef = z.strictObject({
   id: z.string().min(1),
-  owner: z.enum(['table', 'each']),
+  /** `team` = one per team (needs GameDef.teams). */
+  owner: z.enum(['table', 'each', 'team']),
   initial: z.number().int(),
 });
 export type CounterDef = z.infer<typeof CounterDef>;
@@ -61,8 +103,8 @@ export type CounterDef = z.infer<typeof CounterDef>;
 /** The deck in play. `copies` = number of standard 52 sets; `jokers` = total jokers (not per copy). All cards start face down in the first `table` zone listed. */
 export const DeckDef = z.strictObject({
   base: z.literal('standard52'),
-  copies: z.number().int().positive(),
-  jokers: z.number().int().nonnegative(),
+  copies: z.number().int().positive().default(1),
+  jokers: z.number().int().nonnegative().default(0),
   removeRanks: z.array(Rank).optional(),
 });
 export type DeckDef = z.infer<typeof DeckDef>;
@@ -75,14 +117,17 @@ export const GameDef = z
     name: z.string().min(1),
     players: z.strictObject({ min: z.number().int().positive(), max: z.number().int().positive() }),
     deck: DeckDef,
-    zones: z.array(ZoneDef).min(1),
-    setup: z.array(SetupStep),
+    zones: Zones,
+    setup: Setup,
     turns: z.strictObject({ order: z.enum(['clockwise', 'counterclockwise']), enforce: z.boolean() }),
-    /** Turn pattern id, e.g. "free", "draw-discard", "play-or-draw" (vocabulary owned by packages/rules). */
-    turn: z.string().min(1).optional(),
+    /** Turn pattern: a name ("free", "draw-discard", ...) or `{ pattern, ...params }`; run by packages/rules. */
+    turn: TurnDef.optional(),
+    /** Partnerships: `opposite` = seats alternate teams in turn order (team1 = 1st, 3rd, ... playing seat). */
+    teams: z.literal('opposite').optional(),
     counters: z.array(CounterDef),
-    /** Rule blocks; opaque until packages/rules defines the vocabulary. */
-    rules: z.array(z.unknown()).optional(),
+    cardOrder: CardOrder.optional(),
+    /** Rule blocks (vocabulary in ./rules), evaluated by packages/rules. */
+    rules: z.array(Rule).optional(),
     /** Player-enforced rules the block library can't express, shown to everyone. */
     notes: z.array(z.string()).optional(),
   })
@@ -101,6 +146,7 @@ export const GameDef = z
     def.counters.forEach((c, i) => {
       if (ids.has(c.id)) issue(`duplicate counter id "${c.id}"`, ['counters', i, 'id']);
       ids.add(c.id);
+      if (c.owner === 'team' && !def.teams) issue(`counter "${c.id}" is owned by team but the game has no teams`, ['counters', i, 'owner']);
     });
 
     const ref = (id: string, owner: 'table' | 'each', path: (string | number)[]) => {
