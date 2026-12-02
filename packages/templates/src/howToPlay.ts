@@ -200,6 +200,50 @@ const kaaliTeeri: HowToPlay = {
   },
 };
 
+const judgement: HowToPlay = {
+  summary: 'Say exactly how many tricks you will win, then win exactly that many. Hands shrink each round; trump rotates.',
+  goal: 'Score the most points over all rounds. You only score when you win exactly the number of tricks you bid.',
+  onScreen: [
+    'The strip above the Middle shows the round, the cards each player holds, the trump suit and the bids so far.',
+    'Each player shows their bid and the tricks they have won this round (“bid 2 · won 1”).',
+    'Scores (top) shows the score sheet: every round and everyone’s total.',
+  ],
+  onYourTurn: [
+    'Bid: tap a number, 0 up to the cards in your hand: the tricks you think you will win. The player after the dealer bids first; the dealer bids last.',
+    'The dealer may not bid the number that makes all bids add up to the cards in the round (it is greyed out), so someone must miss.',
+    'Play: drag one card onto the Middle. Follow the suit led if you can. If you can’t, play trump to win or any other card.',
+    'Highest trump wins the trick; with no trump, the highest card of the suit led. The winner leads the next trick.',
+  ],
+  winning: [
+    'Win exactly your bid: bid 0 or 1 = 10 points, bid 2 or more = 10 × your bid (bid 4, won 4 = 40).',
+    'Win more or fewer than you bid: 0 points for the round.',
+    'Default game: 8 rounds of 7, 6, 5, 4, 3, 2, 1, 1 cards. Trump goes ♠ ♦ ♣ ♥ and repeats. The dealer moves one seat each round.',
+    'Round 8 is blind: bid before you look at your card. After the last round the highest total wins; ties share the win.',
+  ],
+  appChecks: 'The app runs everything: deals, the bidding order and the dealer rule, follow suit, who wins each trick, the scores and the next round.',
+  glossary: [
+    ['Trick', 'One card from each player. The best card wins all of them.'],
+    ['Trump', 'This round’s strong suit. Any trump beats every other suit.'],
+    ['Hook rule', 'The dealer, bidding last, cannot make the bids add up to the cards in the round.'],
+  ],
+  tips: [
+    'Count sure winners before you bid: aces, kings with company, and trumps.',
+    'Once you have won your bid, play low and try to lose the rest.',
+    'In the blind round, bidding 0 is usually safer.',
+  ],
+  variations: [
+    'Rounds: 7 → 1 then blind (taash.in), 7 → 1 only, or down and back up. Pick when you create the game.',
+    'Max cards: start from more than 7 with fewer players (13 cards for up to 4 players).',
+    'Scoring: 10 + bid for an exact bid, instead of 10 / 10 × bid.',
+  ],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    trick: { name: 'Middle', purpose: 'The trick being played. Drag one card here on your turn.', putVerb: 'Play' },
+    won: { name: 'tricks won', purpose: 'Cards from the tricks you won, face down.' },
+  },
+};
+
 // In Klondike, cards from the Waste, Foundations and columns only ever go to a Foundation or a column.
 const build = [1, 2, 3, 4].map((n) => `f${n}`).concat([1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`));
 const columns = Object.fromEntries(
@@ -237,7 +281,7 @@ const solitaire: HowToPlay = {
 };
 
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

@@ -43,9 +43,10 @@ export type Pattern =
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
-  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef };
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
+export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean };
 
 /** The def's turn pattern with defaults filled in. No `turn` = free; bet-round (Phase 4) runs as free for now. */
 export function patternOf(def: GameDef): Pattern {
@@ -70,6 +71,7 @@ export function patternOf(def: GameDef): Pattern {
         wonZone: ('wonZone' in t && t.wonZone) || 'won',
         firstLead: ('firstLead' in t && t.firstLead) || 'afterDealer',
         ...('auction' in t && t.auction ? { auction: t.auction } : {}),
+        ...('bids' in t && t.bids ? { bids: t.bids } : {}),
       };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
@@ -114,7 +116,7 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
-  if (rs.phase === 'bid') return state.turn === seat ? [{ type: 'bid' }, { type: 'pass' }] : [];
+  if (rs.phase === 'bid') return state.turn === seat ? (rs.bids ? [{ type: 'bid' }] : [{ type: 'bid' }, { type: 'pass' }]) : [];
   const hand = { zone: handZone(def), seat };
   if (p.pattern === 'play-and-claim') {
     const c = rs.claim;
@@ -315,6 +317,7 @@ function beginRound(run: Run) {
   run.rs.trump = trumpForRound(run.def, run.rs.round);
   const p = patternOf(run.def);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
+  if (p.pattern === 'trick' && p.bids) return startBids(run, p.bids);
   const chooser = trumpChooser(run);
   if (chooser) {
     run.rs.phase = 'chooseTrump';
@@ -375,9 +378,10 @@ function endRound(run: Run) {
   const { rs } = run;
   if (rs.phase === 'over' || rs.phase === 'dealing') return;
   if (rs.auction) scoreAuction(run);
+  if (rs.bids) scoreBids(run);
   fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
   run.roundOver = false;
-  if (rs.gameWinners || !hasEndGame(run.def)) {
+  if (rs.gameWinners || (!hasEndGame(run.def) && !(rs.rounds && rs.round < rs.rounds))) {
     rs.phase = 'over';
     const w = rs.gameWinners ?? rs.winners;
     run.log.push(w.length ? `winner: ${w.join(', ')}` : 'game over');
@@ -513,6 +517,7 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
   }
   if (rs.trick.length >= rs.trickSize) {
     const w = trickWinner(def, rs)!;
+    if (rs.bids) rs.bids.won[w] = (rs.bids.won[w] ?? 0) + 1;
     fire(run, 'trickComplete', { self: w, played: [] });
     const won = def.zones.find((z) => z.id === p.wonZone);
     moveCards(run, { zone: p.trickZone }, won?.owner === 'each' ? { zone: p.wonZone, seat: w } : { zone: p.wonZone }, 'all', false);
@@ -595,6 +600,72 @@ function scoreAuction(run: Run) {
   for (const s of others) add(s, made ? 0 : a.high);
 }
 
+// ---- exact bids (Judgement / Kachuful): bid tricks → play → score → next deal, for `byRound` rounds ----
+
+/** Rounds in the game: the length of the deal's `byRound` list (1 without one). */
+const roundsOf = (def: GameDef) => def.setup.reduce((n, s) => ('deal' in s && s.deal.byRound ? Math.max(n, s.deal.byRound.length) : n), 1);
+
+/** The one bid `seat` may not make: the dealer, last to bid, can't make the bids add up to the cards (the hook rule). */
+export function hookBan(b: Pick<NonNullable<RulesView['bids']>, 'bids' | 'cards'>, dealer: SeatId | null, seat: SeatId): number | null {
+  if (seat !== dealer) return null;
+  const n = b.cards - Object.entries(b.bids).reduce((t, [s, v]) => (s === seat ? t : t + v), 0);
+  return n >= 0 && n <= b.cards ? n : null;
+}
+
+/** Points for one round: missed = 0; made = 10 for 0 or 1 and 10 × bid above (taash), or 10 + bid. */
+export const bidPoints = (scoring: BidsDef['scoring'], bid: number, won: number) => (bid !== won ? 0 : scoring === 'tenPlusBid' ? 10 + bid : bid <= 1 ? 10 : 10 * bid);
+
+function startBids(run: Run, def: BidsDef) {
+  const { rs, state } = run;
+  rs.rounds ??= roundsOf(run.def);
+  rs.phase = 'bid';
+  rs.bids = { cards: cardsAt(state, { zone: handZone(run.def), seat: rs.dealer! }).length, blind: !!def.blindLast && rs.round === rs.rounds, bids: {}, won: {} };
+  turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
+}
+
+/** Record a bid; the dealer's is the last, then the seat after the dealer leads. */
+function placeBid(run: Run, seat: SeatId, amount: number) {
+  const { rs } = run;
+  rs.bids!.bids[seat] = amount;
+  run.log.push(`${seat} bid ${amount}`);
+  if (seat === rs.dealer) {
+    rs.phase = 'idle';
+    return firstLead(run);
+  }
+  turnTo(run, stepSeat(run.state, { ...rs, dir: 1 }, seat, 1));
+}
+
+/** Round end: each seat's points for the round. */
+function scoreBids(run: Run) {
+  const { rs, def } = run;
+  const b = rs.bids!;
+  const p = patternOf(def);
+  const scoring = p.pattern === 'trick' ? p.bids?.scoring : undefined;
+  const results = turnOrder(run.state).map((seat) => {
+    const bid = b.bids[seat] ?? 0;
+    const won = b.won[seat] ?? 0;
+    return { seat, bid, won, points: bidPoints(scoring, bid, won) };
+  });
+  recordRound(run, results, { cards: b.cards });
+}
+
+/**
+ * Multi-round games (any pattern): add a round's points to each seat's `score` counter (if the def has one) and to
+ * `rs.history`. After round `rs.rounds` the highest total wins (ties share); endRound then ends the game.
+ */
+function recordRound(run: Run, results: NonNullable<RulesState['history']>[number]['results'], extra: { cards?: number } = {}) {
+  const { rs, def } = run;
+  const hasScore = def.counters.some((c) => c.id === 'score' && c.owner === 'each');
+  for (const r of results) if (hasScore && r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
+  const history = (rs.history ??= []);
+  history.push({ round: rs.round, trump: rs.trump, ...extra, results });
+  if (rs.rounds && rs.round < rs.rounds) return;
+  const total = (s: SeatId) => history.reduce((n, h) => n + (h.results.find((r) => r.seat === s)?.points ?? 0), 0);
+  const order = turnOrder(run.state);
+  const best = Math.max(...order.map(total));
+  rs.gameWinners = rs.winners = order.filter((s) => total(s) === best);
+}
+
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
 
 /** How long everyone else has to call bluff after a claim (play-and-claim 'window'); then the claim stands (skipTurn). */
@@ -615,6 +686,8 @@ export const viewOf = (rs: RulesState): RulesView => ({
   passes: rs.passes,
   winners: rs.winners,
   ...(rs.auction ? { auction: rs.auction } : {}),
+  ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
+  ...(rs.bids ? { bids: rs.bids } : {}),
 });
 
 /** A rules intent as everyone may see it. */
@@ -628,6 +701,12 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   const run = newRun(def, state, rs0);
   const { rs } = run;
   if (rs.phase === 'over' || rs.phase === 'dealing' || !state.turn) return out(run);
+  if (rs.phase === 'bid' && rs.bids) {
+    const amount = hookBan(rs.bids, rs.dealer, state.turn) === 0 ? 1 : 0;
+    run.log.push(`time ran out for ${state.turn}: bid ${amount}`);
+    placeBid(run, state.turn, amount);
+    return out(run);
+  }
   if (rs.phase === 'bid') {
     run.log.push(`time ran out for ${state.turn}: pass`);
     auctionPass(run, state.turn);
@@ -677,6 +756,13 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       firstLead(run);
       break;
     case 'bid': {
+      if (rs.bids) {
+        const b = rs.bids;
+        if (ri.amount > b.cards) return { ok: false, reason: `bid 0 to ${b.cards}` };
+        if (ri.amount === hookBan(b, rs.dealer, seat)) return { ok: false, reason: `the dealer can't bid ${ri.amount}: the bids would add up to ${b.cards}` };
+        placeBid(run, seat, ri.amount);
+        break;
+      }
       const a = rs.auction!;
       const least = a.high === null ? a.opening : a.high + a.step;
       if (ri.amount < least) return { ok: false, reason: `bid at least ${least}` };

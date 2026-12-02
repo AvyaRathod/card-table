@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "id": "judgement",
+  "name": "Judgement",
+  "players": {
+    "min": 3,
+    "max": 7
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "score",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": {
+          "byRound": [
+            7,
+            6,
+            5,
+            4,
+            3,
+            2,
+            1,
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "bids": {
+      "scoring": "taash",
+      "blindLast": true
+    }
+  },
+  "cardOrder": {
+    "ace": "high",
+    "trump": {
+      "rotate": [
+        "S",
+        "D",
+        "C",
+        "H"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "follow suit",
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    }
+  ]
+}
