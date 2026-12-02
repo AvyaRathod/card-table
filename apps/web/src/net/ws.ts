@@ -18,12 +18,18 @@ export interface WsOptions {
 }
 
 type Out = Extract<ClientMsg, { type: 'intent' }>;
+type EventMsg = Extract<ServerMsg, { type: 'event' }>;
+
+/** Intents that supersede an earlier queued one with the same key (only the latest choice may be resent). */
+const supersedeKey = ({ intent: i }: Out) =>
+  i.type === 'setSuccessor' ? 'successor' : i.type === 'approveJoin' || i.type === 'denyJoin' ? `join:${i.joinId}` : undefined;
 
 /**
  * Online link to a room Durable Object (D1). Says hello on every (re)connect with the seat token and last seq,
  * reconnects with exponential backoff + full jitter, and keeps the event stream gap-free:
  * an out-of-order event triggers `resync{fromSeq}`, and events before we hold any state trigger a full snapshot (fromSeq 0).
- * Unconfirmed intents are resent after each welcome; the room applies a reqId at most once.
+ * Unconfirmed intents are resent after each welcome; the room applies a reqId at most once, but only remembers the last 50,
+ * so every outbox entry must get confirmed by what the room really sends back for it (see `receive`).
  * Duplicate events (seq already held) are passed on only when they carry a reqId, as the ack for that intent.
  */
 export class WsTransport implements Transport {
@@ -35,7 +41,10 @@ export class WsTransport implements Transport {
   /** Seq of the last event applied on top of a snapshot we hold; null = no game state yet. */
   private lastSeq: number | null = null;
   private resyncing = false;
-  private outbox: Out[] = [];
+  /** Unconfirmed intents; `sent` = written to the current socket after its welcome. */
+  private outbox: { m: Out; sent: boolean }[] = [];
+  /** Own (reqId-carrying) events dropped during a seq gap; passed on as acks once lastSeq covers them. */
+  private held: EventMsg[] = [];
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
@@ -55,8 +64,10 @@ export class WsTransport implements Transport {
 
   send(msg: ClientMsg): void {
     if (msg.type === 'hello') return; // the transport says hello itself on every connect
-    if (msg.type === 'intent') this.outbox.push(msg);
-    this.raw(msg);
+    if (msg.type !== 'intent') return void this.raw(msg);
+    const key = supersedeKey(msg);
+    if (key) this.outbox = this.outbox.filter((o) => supersedeKey(o.m) !== key);
+    this.outbox.push({ m: msg, sent: this.raw(msg) });
   }
 
   onMessage(cb: (m: ServerMsg) => void) {
@@ -91,6 +102,7 @@ export class WsTransport implements Transport {
     const url = `${(this.opts.server ?? SERVER_URL).replace(/^http/, 'ws')}/rooms/${this.opts.code}/ws`;
     const ws = new this.WS(url);
     this.ws = ws;
+    for (const o of this.outbox) o.sent = false;
     ws.onopen = () => {
       const hello: ClientMsg = this.token
         ? { type: 'hello', roomCode: this.opts.code, seatToken: this.token, lastSeq: this.lastSeq ?? 0 }
@@ -134,27 +146,38 @@ export class WsTransport implements Transport {
         if (msg.snapshot) this.lastSeq = msg.snapshot.seq;
         this.setStatus('open');
         this.emit(msg);
-        for (const m of this.outbox) this.raw(m);
+        this.flushHeld();
+        for (const o of this.outbox) o.sent = this.raw(o.m);
         return;
       case 'snapshot':
         this.lastSeq = msg.snapshot.seq;
         this.resyncing = false;
-        return this.emit(msg);
+        this.emit(msg);
+        return this.flushHeld();
       case 'event': {
         const { seq } = msg.event;
         if (msg.reqId) this.ack(msg.reqId);
-        if (this.lastSeq === null || seq > this.lastSeq + 1) return this.resync(); // no base state, or a gap
+        if (this.lastSeq === null || seq > this.lastSeq + 1) {
+          // Resync replays carry no reqId: keep the ack and pass it on once the gap is filled or a snapshot covers it.
+          // (No base state = start/reload: nothing of ours can be pending in the view yet.)
+          if (msg.reqId && this.lastSeq !== null) this.held = [...this.held.filter((m) => m.reqId !== msg.reqId), msg]; // one ack per reqId: its last event
+          return this.resync(); // no base state, or a gap
+        }
         if (seq <= this.lastSeq) return msg.reqId ? this.emit(msg) : undefined;
         this.lastSeq = seq;
         this.resyncing = false;
-        return this.emit(msg);
+        this.emit(msg);
+        return this.flushHeld();
       }
       case 'reject':
         this.ack(msg.reqId);
         return this.emit(msg);
       case 'lobby':
-        // Room intents emit no events; the lobby update is their ack.
-        this.outbox = this.outbox.filter((m) => !['start', 'approveJoin', 'denyJoin'].includes(m.intent.type));
+        // A success with no events (setSuccessor, approve/denyJoin, pre-start remove) is answered only by this broadcast,
+        // and a resend the room remembers is answered by nothing; the lobby after the welcome covers that case.
+        // shortcut: any lobby confirms such sent intents, even one broadcast for another reason; if the socket then drops before the
+        // room read them they are lost (never replayed stale). Upgrade: a server ack message carrying the reqId.
+        this.outbox = this.outbox.filter((o) => !(o.sent && this.lobbyAcked(o.m)));
         return this.emit(msg);
       case 'error':
         if (FATAL.has(msg.code)) {
@@ -173,11 +196,26 @@ export class WsTransport implements Transport {
   }
 
   private ack(reqId: string) {
-    this.outbox = this.outbox.filter((m) => m.reqId !== reqId);
+    this.outbox = this.outbox.filter((o) => o.m.reqId !== reqId);
   }
 
-  private raw(msg: ClientMsg) {
-    if (this.ws?.readyState === 1 && this.status === 'open') this.ws.send(JSON.stringify(msg));
+  /** Intents whose success the room answers with no event (start answers with its setup events). */
+  private lobbyAcked({ intent: i }: Out) {
+    return i.type === 'setSuccessor' || i.type === 'approveJoin' || i.type === 'denyJoin' || (i.type === 'remove' && this.lastSeq === null);
+  }
+
+  /** Pass on held own events that the state we hold now includes; the reducer treats them as reqId-only acks. */
+  private flushHeld() {
+    const covered = this.held.filter((m) => this.lastSeq !== null && m.event.seq <= this.lastSeq);
+    this.held = this.held.filter((m) => !covered.includes(m));
+    for (const m of covered) this.emit(m);
+  }
+
+  /** True if written to an open, welcomed socket. */
+  private raw(msg: ClientMsg): boolean {
+    if (this.ws?.readyState !== 1 || this.status !== 'open') return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
   }
 
   private emit(msg: ServerMsg) {

@@ -177,6 +177,36 @@ describe('WsTransport', () => {
     expect(last().sent.filter((m) => m.type === 'intent')).toHaveLength(0);
   });
 
+  it('event-less room intents are confirmed by the lobby broadcast, so a reconnect never resends them', () => {
+    const { t } = seated(5);
+    const lobby: ServerMsg = { type: 'lobby', seats: [], pending: [], successor: 's2' };
+    t.send({ type: 'intent', reqId: 'r1', intent: { type: 'setSuccessor', seat: 's2' } });
+    t.send({ type: 'intent', reqId: 'r2', intent: { type: 'denyJoin', joinId: 'j1' } });
+    last().recv(lobby);
+    last().drop();
+    vi.advanceTimersByTime(500);
+    last().open();
+    last().recv(welcome(null));
+    expect(last().sent.filter((m) => m.type === 'intent')).toEqual([]);
+  });
+
+  it('a newer setSuccessor queued offline supersedes the older one; only the newest is resent', () => {
+    const { t } = seated(5);
+    last().drop();
+    t.send({ type: 'intent', reqId: 'r1', intent: { type: 'setSuccessor', seat: 's2' } });
+    t.send({ type: 'intent', reqId: 'r2', intent: { type: 'setSuccessor', seat: null } });
+    vi.advanceTimersByTime(500);
+    last().open();
+    last().recv(welcome(null));
+    expect(last().sent.filter((m) => m.type === 'intent')).toEqual([{ type: 'intent', reqId: 'r2', intent: { type: 'setSuccessor', seat: null } }]);
+    last().recv({ type: 'lobby', seats: [], pending: [], successor: null });
+    last().drop();
+    vi.advanceTimersByTime(500);
+    last().open();
+    last().recv(welcome(null));
+    expect(last().sent.filter((m) => m.type === 'intent')).toEqual([]);
+  });
+
   it('a fatal error stops reconnecting', () => {
     const { t } = make();
     last().open();
@@ -241,6 +271,25 @@ describe('optimistic own moves (D2) over WsTransport', () => {
     expect(view().pending).toEqual([]);
     expect(cardsAt(shown(engine, view()), 'hand@s1')).toHaveLength(13);
     expect(view().error).toBe('not your turn');
+  });
+
+  it('an own event that lands in a seq gap still acks once resync fills the gap', () => {
+    const { send, view } = live();
+    send('g1', { type: 'endTurn' });
+    last().recv({ type: 'event', reqId: 'g1', event: turn(6) }); // seq 5 is missing
+    expect(view().pending).toHaveLength(1);
+    last().recv({ type: 'event', event: turn(5) }); // resync replays carry no reqId
+    last().recv({ type: 'event', event: turn(6) });
+    expect(view().snapshot?.seq).toBe(6);
+    expect(view().pending).toEqual([]);
+  });
+
+  it('an own event that lands in a seq gap still acks once a snapshot covers it', () => {
+    const { send, view } = live();
+    send('g2', { type: 'endTurn' });
+    last().recv({ type: 'event', reqId: 'g2', event: turn(9) });
+    last().recv({ type: 'snapshot', snapshot: snap(9) });
+    expect(view().pending).toEqual([]);
   });
 
   it('hidden-card intents (draw from a face-down pile) stay pending without a prediction', () => {
