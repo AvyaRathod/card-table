@@ -140,6 +140,21 @@ describe('Kaali Teeri (auction trick game)', () => {
     expect(r.rule('s1', { type: 'bid', amount: 120 }).ok).toBe(true);
   });
 
+  it('two partner cards held by two players: both are revealed, team of 3', () => {
+    const r = room(kt, 5, 9);
+    r.rule('s1', { type: 'bid', amount: 125 });
+    for (const s of ['s2', 's3', 's4', 's5']) r.rule(s, { type: 'pass' });
+    r.rule('s1', { type: 'chooseTrump', suit: 'S' });
+    const holderOf = (c: string) => ['s2', 's3', 's4', 's5'].find((s) => r.hand(s).includes(id(c)));
+    const cands = ['AS', 'AH', 'AD', 'AC', 'KS', 'KH', 'KD', 'KC', 'QS', 'QH'].filter((c) => holderOf(c));
+    const a = cands[0]!;
+    const b = cands.find((c) => holderOf(c) !== holderOf(a))!;
+    const team = [holderOf(a)!, holderOf(b)!].sort();
+    expect(r.rule('s1', { type: 'callPartners', cards: [a, b] }).ok).toBe(true);
+    playOut(r);
+    expect(r.rs.auction!.partners.sort()).toEqual(team);
+  });
+
   it('6 players: all four 2s out, 8 each; a full round still totals 250', () => {
     const r = room(kt, 6, 11);
     expect(r.hand('s6')).toHaveLength(8);
