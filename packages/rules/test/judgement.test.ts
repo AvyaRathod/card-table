@@ -48,7 +48,8 @@ describe('Judgement (exact bids, many rounds)', () => {
       expect(r.rs.phase).toBe('bid');
       sizes.push(r.hand('s1').length);
       expect(SEATS.map((s) => r.hand(s).length)).toEqual(SEATS.map(() => sizes.at(-1)));
-      expect(r.rs.bids).toMatchObject({ rounds: 8, cards: sizes.at(-1), bids: {}, won: {}, blind: round === 8 });
+      expect(r.rs.rounds).toBe(8);
+      expect(r.rs.bids).toMatchObject({ cards: sizes.at(-1), bids: {}, won: {}, blind: round === 8 });
       trumps.push(r.rs.trump);
       firstBidders.push(r.state.turn!);
       bidAll(r, round % 3);
@@ -57,12 +58,12 @@ describe('Judgement (exact bids, many rounds)', () => {
       const before = Object.fromEntries(SEATS.map((s) => [s, score(r, s)]));
       const bids = { ...r.rs.bids!.bids };
       playRound(r);
-      const sheet = r.rs.bids!.history.at(-1)!;
+      const sheet = r.rs.history!.at(-1)!;
       expect(sheet.round).toBe(round);
-      expect(sheet.results.reduce((n, x) => n + x.won, 0)).toBe(sizes.at(-1));
+      expect(sheet.results.reduce((n, x) => n + (x.won ?? 0), 0)).toBe(sizes.at(-1));
       for (const x of sheet.results) {
         expect(x.bid).toBe(bids[x.seat]);
-        expect(x.points).toBe(bidPoints('taash', x.bid, x.won));
+        expect(x.points).toBe(bidPoints('taash', x.bid!, x.won!));
         expect(score(r, x.seat)).toBe(before[x.seat]! + x.points);
       }
     }
@@ -74,7 +75,7 @@ describe('Judgement (exact bids, many rounds)', () => {
     expect(r.state.phase).toBe('ended');
     const best = Math.max(...SEATS.map((s) => score(r, s)));
     expect(r.rs.winners).toEqual(SEATS.filter((s) => score(r, s) === best));
-    expect(viewOf(r.rs).bids!.history).toHaveLength(8);
+    expect(viewOf(r.rs).history).toHaveLength(8);
   });
 
   it('hook rule: the dealer may not make the bids add up to the cards; bids stay 0…cards; no passing', () => {
@@ -110,7 +111,7 @@ describe('Judgement (exact bids, many rounds)', () => {
     expect(r.rs.bids!.won).toEqual({ s1: 1 });
     expect(r.state.turn).toBe('s1'); // the winner leads
     for (const [s, c] of [['s1', 'AS'], ['s2', '3D'], ['s3', '5C'], ['s4', '7D']] as const) r.play(s, c, 'trick');
-    expect(r.rs.bids!.history[0]!.results).toEqual([
+    expect(r.rs.history![0]!.results).toEqual([
       { seat: 's1', bid: 2, won: 2, points: 20 },
       { seat: 's2', bid: 0, won: 0, points: 10 },
       { seat: 's3', bid: 1, won: 0, points: 0 },

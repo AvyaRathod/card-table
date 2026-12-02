@@ -56,7 +56,7 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       const ban = hookBan(b, r.dealer, viewer);
       return {
         ...base,
-        text: ban === null ? `Your bid: how many of the ${b.cards} tricks will you win? Tap a number.${blind}` : `You deal, so you bid last. Tap a number (not ${ban}).${blind}`,
+        text: ban === null ? `Your bid: how many of the ${b.cards} trick${b.cards === 1 ? '' : 's'} will you win? Tap a number.${blind}` : `You deal, so you bid last. Tap a number (not ${ban}).${blind}`,
       };
     }
     const a = r.auction;

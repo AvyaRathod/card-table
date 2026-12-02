@@ -381,7 +381,7 @@ function endRound(run: Run) {
   if (rs.bids) scoreBids(run);
   fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
   run.roundOver = false;
-  if (rs.gameWinners || (!hasEndGame(run.def) && !(rs.bids && rs.round < rs.bids.rounds))) {
+  if (rs.gameWinners || (!hasEndGame(run.def) && !(rs.rounds && rs.round < rs.rounds))) {
     rs.phase = 'over';
     const w = rs.gameWinners ?? rs.winners;
     run.log.push(w.length ? `winner: ${w.join(', ')}` : 'game over');
@@ -617,16 +617,9 @@ export const bidPoints = (scoring: BidsDef['scoring'], bid: number, won: number)
 
 function startBids(run: Run, def: BidsDef) {
   const { rs, state } = run;
-  const rounds = roundsOf(run.def);
+  rs.rounds ??= roundsOf(run.def);
   rs.phase = 'bid';
-  rs.bids = {
-    rounds,
-    cards: cardsAt(state, { zone: handZone(run.def), seat: rs.dealer! }).length,
-    blind: !!def.blindLast && rs.round === rounds,
-    bids: {},
-    won: {},
-    history: rs.bids?.history ?? [],
-  };
+  rs.bids = { cards: cardsAt(state, { zone: handZone(run.def), seat: rs.dealer! }).length, blind: !!def.blindLast && rs.round === rs.rounds, bids: {}, won: {} };
   turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
 }
 
@@ -642,25 +635,35 @@ function placeBid(run: Run, seat: SeatId, amount: number) {
   turnTo(run, stepSeat(run.state, { ...rs, dir: 1 }, seat, 1));
 }
 
-/** Round end: score every seat on the `score` counter and add the round to the sheet; after the last round, the top score wins. */
+/** Round end: each seat's points for the round. */
 function scoreBids(run: Run) {
   const { rs, def } = run;
   const b = rs.bids!;
   const p = patternOf(def);
   const scoring = p.pattern === 'trick' ? p.bids?.scoring : undefined;
-  const hasScore = def.counters.some((c) => c.id === 'score' && c.owner === 'each');
   const results = turnOrder(run.state).map((seat) => {
     const bid = b.bids[seat] ?? 0;
     const won = b.won[seat] ?? 0;
     return { seat, bid, won, points: bidPoints(scoring, bid, won) };
   });
+  recordRound(run, results, { cards: b.cards });
+}
+
+/**
+ * Multi-round games (any pattern): add a round's points to each seat's `score` counter (if the def has one) and to
+ * `rs.history`. After round `rs.rounds` the highest total wins (ties share); endRound then ends the game.
+ */
+function recordRound(run: Run, results: NonNullable<RulesState['history']>[number]['results'], extra: { cards?: number } = {}) {
+  const { rs, def } = run;
+  const hasScore = def.counters.some((c) => c.id === 'score' && c.owner === 'each');
   for (const r of results) if (hasScore && r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
-  b.history.push({ round: rs.round, cards: b.cards, trump: rs.trump, results });
-  if (rs.round < b.rounds) return;
-  const total = (s: SeatId) => b.history.reduce((n, h) => n + (h.results.find((r) => r.seat === s)?.points ?? 0), 0);
-  const best = Math.max(...turnOrder(run.state).map(total));
-  rs.gameWinners = turnOrder(run.state).filter((s) => total(s) === best);
-  rs.winners = rs.gameWinners;
+  const history = (rs.history ??= []);
+  history.push({ round: rs.round, trump: rs.trump, ...extra, results });
+  if (rs.rounds && rs.round < rs.rounds) return;
+  const total = (s: SeatId) => history.reduce((n, h) => n + (h.results.find((r) => r.seat === s)?.points ?? 0), 0);
+  const order = turnOrder(run.state);
+  const best = Math.max(...order.map(total));
+  rs.gameWinners = rs.winners = order.filter((s) => total(s) === best);
 }
 
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
@@ -683,6 +686,7 @@ export const viewOf = (rs: RulesState): RulesView => ({
   passes: rs.passes,
   winners: rs.winners,
   ...(rs.auction ? { auction: rs.auction } : {}),
+  ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
   ...(rs.bids ? { bids: rs.bids } : {}),
 });
 

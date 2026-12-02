@@ -36,10 +36,12 @@ How the `bids` param runs (packages/rules `machine.ts`, "exact bids"):
 1. **Deal.** Round r deals `byRound[r - 1]` cards each. The game has `byRound.length` rounds. The dealer moves one seat clockwise every round.
 2. **Trump** is fixed per round by `cardOrder.trump.rotate`: ♠ ♦ ♣ ♥, repeating. Nobody chooses it.
 3. **Bid.** From the seat after the dealer, clockwise, dealer last. Each player bids 0 to the round's card count (the existing `bid` RulesIntent, 0 allowed). **Hook rule:** the dealer may not bid the one number that makes all bids add up to the card count. A timed-out bidder bids 0 (1 if 0 is the dealer's banned number).
-4. **Blind round** (`blindLast`): in the last round nobody may look at their card until the dealer has bid. The table UI keeps it face down; see weak spots.
+4. **Blind round** (`blindLast`): in the last round nobody may look at their card until the dealer has bid. The table UI keeps it face down. UI-side only: the owner's device still receives the card.
 5. **Play.** The seat after the dealer leads; the trick winner leads the next. Follow suit (block). Highest trump wins, else the highest card of the led suit. Tricks won are counted per seat in `rules.bids.won`.
-6. **Score** (round end): missed (over or under) = 0. `taash`: made 0 or 1 = 10, made 2+ = 10 × bid. `tenPlusBid`: made = 10 + bid. Added to the `score` counter and appended to `rules.bids.history` (the score sheet).
-7. **End.** After the last round the highest total wins; ties share the win (`rules.winners`).
+6. **Score** (round end): missed (over or under) = 0. `taash`: made 0 or 1 = 10, made 2+ = 10 × bid. `tenPlusBid`: made = 10 + bid. Added to the `score` counter and appended to `rules.history` (the score sheet).
+7. **End.** After round `rules.rounds` (= `byRound.length`) the highest total wins; ties share the win (`rules.winners`).
+
+Steps 6–7 are generic (`recordRound` in machine.ts, `rules.rounds` / `rules.history`): any pattern that sets `rs.rounds` and calls `recordRound` at round end gets the next deal, running totals, the round summary, the Scores sheet and the final standings (apps/web `Rounds.tsx`).
 
 Template options (`judgementDef`): `rounds` = `taash` (max → 1, then a blind 1-card round; 8 rounds from 7), `down` (max → 1), `downUp` (max → 1 → max); `maxCards` 1–13 (above 7, fewer seats: 52 ÷ max); `scoring` = `taash` or `tenPlusBid`.
 

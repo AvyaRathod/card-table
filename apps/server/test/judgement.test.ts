@@ -13,7 +13,7 @@ describe('Judgement through the room', () => {
     const { gm, stub } = r;
     const clients: Record<string, Client> = { s1: gm, s2: r.players[0]!, s3: r.players[1]! };
     for (const c of Object.values(clients)) await c.until('rules');
-    expect((await roomState(stub)).rs).toMatchObject({ phase: 'bid', round: 1, trump: 'S', dealer: 's3', bids: { rounds: 2, cards: 2 } });
+    expect((await roomState(stub)).rs).toMatchObject({ phase: 'bid', round: 1, trump: 'S', dealer: 's3', rounds: 2, bids: { cards: 2 } });
 
     const send = async (seat: string, reqId: string, intent: Parameters<typeof act>[1]) => {
       clients[seat]!.send(act(reqId, intent));
@@ -36,8 +36,8 @@ describe('Judgement through the room', () => {
       expect(await send(seat, `m${n}`, { type: 'move', from: { zone: 'hand', seat }, to: { zone: 'trick' }, cards: { ids: [card] } })).toMatchObject({ type: 'event' });
     }
     const { state, rs } = await roomState(stub);
-    const sheet = rs.bids!.history[0]!;
-    expect(sheet.results.reduce((n, x) => n + x.won, 0)).toBe(2);
+    const sheet = rs.history![0]!;
+    expect(sheet.results.reduce((n, x) => n + (x.won ?? 0), 0)).toBe(2);
     for (const x of sheet.results) expect(state.counters[`score@${x.seat}`] ?? 0).toBe(x.points);
     // Round 2 is dealt by the room: 1 card each, trump ♦, s1 deals, s2 bids first.
     expect(rs).toMatchObject({ round: 2, phase: 'bid', trump: 'D', dealer: 's1', bids: { cards: 1, bids: {}, won: {} } });

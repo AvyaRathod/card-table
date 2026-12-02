@@ -29,7 +29,8 @@ import {
   zoneLabel,
 } from './model';
 import { AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
-import { BidChips, BidsStrip, RoundSummary, Scoreboard, bidLine } from './Judgement';
+import { BidChips, BidsStrip, NextRound, bidLine } from './Judgement';
+import { RoundSummary, Scoreboard } from './Rounds';
 import { RulesSheet } from './Rules';
 import { type TurnSound, shouldChime, turnChime, unlockAudio } from './sound';
 
@@ -109,7 +110,10 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const pileRef: ZoneRef | null = claim ? { zone: claim.playTo ?? 'centre' } : trick ? { zone: trick.trickZone ?? 'trick' } : null;
   // Zones nobody acts on stay off the table: Bluff's cleared cards are out of the game.
   // Judgement deals only part of the deck: the rest sits out the round.
-  const offTable = new Set(claim ? [claim.clearTo ?? 'out'] : rv?.bids ? [def.zones.find((z) => z.owner === 'table')!.id] : []);
+  // While bidding, the empty Middle gives its space to the bid chips.
+  const offTable = new Set(
+    claim ? [claim.clearTo ?? 'out'] : rv?.bids ? [def.zones.find((z) => z.owner === 'table')!.id, ...(rv.phase === 'bid' ? [trickPattern(def)?.trickZone ?? 'trick'] : [])] : [],
+  );
   // Bluff plays on until one player is left: rules.winners are the finished players, in finishing order.
   const finished = (s: SeatId | null) => !!claim && !!s && !!rv?.winners.includes(s);
   const placeOf = (s: SeatId) => ordinal(rv!.winners.indexOf(s) + 1);
@@ -414,7 +418,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               Pass
             </button>
           )}
-          {bids && (
+          {rv?.rounds && rv.rounds > 1 && (
             <button type="button" className="btn small" onClick={() => setScoresOpen(true)}>
               Scores
             </button>
@@ -637,8 +641,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} onPick={kt.trump} />}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} onCall={kt.partners} />}
       {(auction || bids) && <HandToast snap={snap} viewer={viewer} log={log} />}
-      {bids && <RoundSummary snap={snap} viewer={viewer} b={bids} />}
-      {bids && scoresOpen && <Scoreboard snap={snap} viewer={viewer} b={bids} onClose={() => setScoresOpen(false)} />}
+      {rv?.history && <RoundSummary snap={snap} viewer={viewer} next={bids && <NextRound snap={snap} b={bids} />} />}
+      {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {/* Bluff plays by drag (or tapping the pile); other games keep their named buttons. */}
       {focus && !dragPlay && (

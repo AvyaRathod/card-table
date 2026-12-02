@@ -270,14 +270,17 @@ export const RulesAction = z.discriminatedUnion('type', [
 ]);
 export type RulesAction = z.infer<typeof RulesAction>;
 
-/** One scored round of an exact-bid game: each seat's bid, tricks won and points. */
-export const BidRound = z.strictObject({
+/** One scored round of a multi-round game: each seat's points (and, in exact-bid games, its bid and tricks won). */
+export const RoundResult = z.strictObject({
   round: z.number().int().positive(),
-  cards: z.number().int().nonnegative(),
   trump: Suit.nullable(),
-  results: z.array(z.strictObject({ seat, bid: z.number().int().nonnegative(), won: z.number().int().nonnegative(), points: z.number().int() })),
+  /** Cards per hand that round (exact-bid games). */
+  cards: z.number().int().nonnegative().optional(),
+  results: z.array(
+    z.strictObject({ seat, points: z.number().int(), bid: z.number().int().nonnegative().optional(), won: z.number().int().nonnegative().optional() }),
+  ),
 });
-export type BidRound = z.infer<typeof BidRound>;
+export type RoundResult = z.infer<typeof RoundResult>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
@@ -313,15 +316,16 @@ export const RulesView = z.strictObject({
       partners: z.array(seat),
     })
     .optional(),
-  /** Exact-bid games only (trick `bids`). `bids`/`won` = this round, by seat; `history` = every scored round so far. */
+  /** Multi-round games: rounds in the game (the last one ends it) and every scored round so far (the score sheet). */
+  rounds: z.number().int().positive().optional(),
+  history: z.array(RoundResult).optional(),
+  /** Exact-bid games only (trick `bids`): this round's cards per hand, and bids and tricks won by seat. */
   bids: z
     .strictObject({
-      rounds: z.number().int().positive(),
       cards: z.number().int().nonnegative(),
       blind: z.boolean(),
       bids: z.record(seat, z.number().int().nonnegative()),
       won: z.record(seat, z.number().int().nonnegative()),
-      history: z.array(BidRound),
     })
     .optional(),
 });

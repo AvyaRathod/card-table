@@ -4,7 +4,7 @@ import { type JudgementOptions, judgementDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
-import { FinalStandings } from './Judgement';
+import { FinalStandings } from './Rounds';
 import { Table } from './Table';
 import { emptyRoom, roomReducer } from './useRoom';
 
@@ -98,7 +98,7 @@ describe('Judgement table', () => {
     g.playRound();
     rerender(<Table def={view().snapshot!.def} snapshot={view().snapshot!} viewer="s1" send={vi.fn()} sendRules={vi.fn()} log={view().log} coach={false} />);
     const snap = view().snapshot!;
-    const sheet = snap.rules!.bids!.history[0]!;
+    const sheet = snap.rules!.history![0]!;
     const summary = screen.getByRole('dialog', { name: 'Round result' });
     expect(summary.textContent).toContain('Round 1 done');
     for (const r of sheet.results) expect(summary.textContent).toContain(r.points ? `✓ +${r.points}` : '✗ 0');
@@ -137,7 +137,7 @@ describe('Judgement table', () => {
     g.playRound();
     const v = g.as('s1');
     expect(v.snapshot!.phase).toBe('ended');
-    render(<FinalStandings snap={v.snapshot!} viewer="s1" b={v.snapshot!.rules!.bids!} />);
+    render(<FinalStandings snap={v.snapshot!} viewer="s1" />);
     const winners = v.snapshot!.rules!.winners;
     expect(winners).toHaveLength(3); // three bid 0 and took none: 10 each
     const list = screen.getAllByRole('listitem');
