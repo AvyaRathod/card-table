@@ -83,6 +83,9 @@ export const cardText = (id: CardId) => {
   return c.suit ? `${c.rank}${SUIT_SYM[c.suit]}` : 'Joker';
 };
 
+/** "AS" → "A♠" (a card code, no copy suffix). */
+export const codeText = (code: string) => cardText(`${code}#0`);
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Display name for a seat from `viewer`'s point of view. */
@@ -167,7 +170,11 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
             ? `${who} called bluff!`
             : a.type === 'pass'
               ? `${who} passed`
-              : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+              : a.type === 'bid'
+                ? `${who} bid ${a.amount}`
+                : a.type === 'callPartners'
+                  ? `${who} called partner card${a.cards.length > 1 ? 's' : ''} ${a.cards.map(codeText).join(', ')}`
+                  : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
       if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');
       // Play-to-last: say each new finish once, and who is left holding cards at the end.
       const news = w.filter((s) => !finishedBefore.includes(s)).map((s) => `${name(s)} finished ${ordinal(w.indexOf(s) + 1)}!`);
@@ -209,6 +216,8 @@ export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
   const z = each.find((z) => z.layout === 'fan') ?? each[0];
   return z && snap.seats.some((s) => s.id === viewer && s.plays) ? { zone: z.id, seat: viewer } : null;
 }
+/** The trick turn pattern, if this game uses it. */
+export const trickPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'trick' ? def.turn : null);
 /** The play-and-claim turn pattern (Bluff), if this game uses it. */
 export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
 /** 1 → "1st", 2 → "2nd" (tables hold at most 8 players). */
@@ -234,6 +243,12 @@ export function cardActions(snap: Snapshot, viewer: SeatId, sel: Selection): Act
     const r = snap.rules;
     const to = { zone: claim.playTo ?? 'centre' };
     return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true, to }] : [];
+  }
+  const trick = snap.rules && trickPattern(def);
+  if (trick && hand && sameZone(hand, sel.ref)) {
+    // The rules run the trick: one card, on your turn, once play has started.
+    const to = { zone: trick.trickZone ?? 'trick' };
+    return snap.rules?.phase === 'play' && snap.turn === viewer && picked.length === 1 ? [{ label: 'Play this card', to, intent: { type: 'move', from: sel.ref, to, cards: pick } }] : [];
   }
   const out: Action[] = [];
   const onlyTo = zoneHelp(def, sel.ref.zone)?.onlyTo;

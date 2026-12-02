@@ -75,5 +75,5 @@ export function room(raw: unknown, players: number, seed = 1) {
   };
   const hand = (seat: SeatId) => t.state.zones[`hand@${seat}`]!.cards.map((c) => c.id);
   const play = (seat: SeatId, code: string, to = 'discard') => act(seat, { type: 'move', from: { zone: 'hand', seat }, to: { zone: to }, cards: { ids: [id(code)] } });
-  return Object.assign(t, { act, rule, check, rig, hand, play, drain });
+  return Object.assign(t, { act, rule, check, rig, hand, play, drain, take });
 }

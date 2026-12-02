@@ -157,6 +157,49 @@ const bluff: HowToPlay = {
   },
 };
 
+const kaaliTeeri: HowToPlay = {
+  summary: 'Bid for points, pick trump and call secret partner cards, then win hands. The 3♠ (Kaali Teeri) is worth 30.',
+  goal: 'Bid winner: take MORE points than your bid with your secret partners. Everyone else: stop them.',
+  onScreen: [
+    'The strip above the Middle shows the bid, who made it, the trump suit, the partner cards and the points so far.',
+    'The Middle shows the hand being played. On your turn, drag a card from your hand onto it.',
+    'Each player shows the points they have taken so far.',
+  ],
+  onYourTurn: [
+    'Bidding: tap Bid to go higher (+5 each time, opening 125), or Pass. Passing is final. Last bidder left wins.',
+    'Bid winner: pick a trump suit, then call partner cards you do not hold (1 card with 4 players, 2 with 5–7, 3 with 8). Whoever holds one is secretly on your team.',
+    'Play: drag one card onto the Middle. You must follow the suit led if you can. Otherwise play trump (it can win) or any card.',
+    'Highest trump wins the hand; with no trump, the highest card of the led suit. The winner takes the points and leads next.',
+  ],
+  winning: [
+    'Points: 3♠ = 30 · every A, K, Q, J, 10 = 10 · every 5 = 5 · the rest 0. 250 in all.',
+    'A partner is revealed the moment they play a called card.',
+    'When all cards are played: the bid team made it if it took MORE than the bid (equal is not enough).',
+    'Made it: bid winner scores 2× the bid, each partner 1× the bid, others 0. Missed: bid winner loses the bid, each other player scores the bid.',
+  ],
+  appChecks: 'The app runs everything: bidding, turns, follow suit, who wins each hand, partner reveals and the score.',
+  glossary: [
+    ['Kaali Teeri', '“Black three”: the 3 of spades, worth 30 points. It ranks as an ordinary 3.'],
+    ['Trump', 'The suit the bid winner picks. Any trump beats every other suit.'],
+    ['Partner card', 'A card the bid winner calls. Its holder joins the bid team in secret.'],
+  ],
+  tips: [
+    'Count your aces and kings before you bid: each is a hand you can probably win.',
+    'Make your longest suit trump. Call partners in your weakest suits.',
+    'The hand with the 3♠ in it is usually the one to win.',
+  ],
+  variations: [
+    'Odd player counts: 2s are taken out so the deal is even (5 players: 2♣ 2♦; 6 players: all four 2s). They score nothing.',
+    'Two decks for 6–8 players (500 points, opening 250). Not supported by the app yet.',
+  ],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    trick: { name: 'Middle', purpose: 'The hand being played. Drag one card here on your turn.', putVerb: 'Play' },
+    won: { name: 'hands won', purpose: 'Cards from the hands you won, face down.' },
+  },
+};
+
 // In Klondike, cards from the Waste, Foundations and columns only ever go to a Foundation or a column.
 const build = [1, 2, 3, 4].map((n) => `f${n}`).concat([1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`));
 const columns = Object.fromEntries(
@@ -194,7 +237,7 @@ const solitaire: HowToPlay = {
 };
 
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

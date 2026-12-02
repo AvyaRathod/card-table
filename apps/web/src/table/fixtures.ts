@@ -1,5 +1,5 @@
 import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
-import { bluff, rummy, solitaire } from '@cardtable/templates';
+import { bluff, kaaliTeeri, rummy, solitaire } from '@cardtable/templates';
 
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
 export const blindTeenPatti: GameDef = {
@@ -62,6 +62,17 @@ const bluffLog: RedactedEvent[] = [
   { seq: 2, at: loaded, actor: 's5', kind: 'rules', view: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 } }), action: { type: 'claim', count: 2, rank: 'K' } },
   { seq: 3, at: 0, actor: null, kind: 'turn', seat: 's1' },
 ];
+
+const ktSeats = seats('Ravi', 'Asha', 'Meera', 'Dev', 'Kabir');
+const ktHand = ['AS#0', '3S#0', '10S#0', 'KH#0', '9H#0', '5H#0', 'QD#0', '7D#0', 'JC#0', '4C#0'];
+const ktAuction = { opening: 125, step: 5, max: 250, high: 165, bidder: 's2', passed: ['s4'], partnerCount: 2, partnerCards: [] as string[], partners: [] as string[] };
+const ktZones = (trick: ViewCard[]) => ({
+  draw: [],
+  trick,
+  'hand@s1': ktHand.map(own),
+  ...Object.fromEntries(['s2', 's3', 's4', 's5'].map((s) => [`hand@${s}`, hidden(10 - (trick.length > 0 ? 1 : 0))])),
+  ...Object.fromEntries(['s1', 's2', 's3', 's4', 's5'].map((s) => [`won@${s}`, []])),
+});
 
 export const fixtures: Fixture[] = [
   {
@@ -198,5 +209,25 @@ export const fixtures: Fixture[] = [
       rules: bluffRules({ phase: 'over', winners: ['s3', 's1', 's5', 's2'] }),
     },
     log: [{ seq: 20, at: loaded, actor: null, kind: 'rules', view: bluffRules({ phase: 'over', winners: ['s3', 's1', 's5', 's2'] }) }],
+  },
+  {
+    // Asha holds the high bid (165), Dev passed; your turn to bid.
+    name: 'Kaali Teeri: bidding',
+    def: kaaliTeeri,
+    viewer: 's1',
+    snapshot: { ...snap(kaaliTeeri, ktSeats, ktZones([]), 's1', 5), rules: bluffRules({ phase: 'bid', dealer: 's5', auction: ktAuction }) },
+    log: [],
+  },
+  {
+    // Asha won at 165, trump ♥, partners A♥ and K♠; Meera revealed. Meera led 2♥; your turn. You took 25 so far.
+    name: 'Kaali Teeri: play',
+    def: kaaliTeeri,
+    viewer: 's1',
+    snapshot: {
+      ...snap(kaaliTeeri, ktSeats, ktZones([up('2H#0')]), 's1', 30),
+      counters: { 'points@s1': 25, 'points@s2': 40, 'points@s3': 30, 'points@s4': 0, 'points@s5': 10 },
+      rules: bluffRules({ phase: 'play', trump: 'H', auction: { ...ktAuction, partnerCards: ['AH', 'KS'], partners: ['s3'] } }),
+    },
+    log: [],
   },
 ];

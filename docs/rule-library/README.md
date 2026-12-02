@@ -31,6 +31,7 @@ Chosen for an Indian group: 9 Indian favourites plus 6 global games, covering al
 | [13](games/13-twenty-nine.md) | 29 | IN | trick | custom rank order, bidding, hidden trump |
 | [14](games/14-kachuful.md) | Kachuful / Judgement | IN | trick | bid exact tricks, rotating trump, deal by round |
 | [15](games/15-gadha.md) | Gadha / Bhabhi | IN | trick | an off-suit card ends the trick and the winner picks it up |
+| [16](games/16-kaali-teeri.md) | Kaali Teeri | IN | trick + `auction` | added later (built-in template): auction, secret partners called by card, bid-team scoring |
 
 Dropped from the suggested list, with reasons:
 - **Spades:** Court Piece plus Kachuful already cover teams with bids, and "spades broken" is the same `cmp` as hearts broken.

@@ -10,6 +10,7 @@ import {
   type PlayerRef,
   type Rank,
   type RuleZoneRef,
+  type RulesView,
   type SeatId,
   type Suit,
   type ZoneRef,
@@ -25,14 +26,14 @@ export interface RulesState {
   dealer: SeatId | null;
   /** 1 = engine turn order, -1 = reversed by a `reverse` effect. */
   dir: 1 | -1;
-  phase: 'idle' | 'draw' | 'discard' | 'play' | 'window' | 'chooseTrump' | 'dealing' | 'over';
+  phase: 'idle' | 'draw' | 'discard' | 'play' | 'window' | 'chooseTrump' | 'dealing' | 'over' | 'bid';
   /** Extra seats to skip on the next pattern advance. */
   skip: number;
   trump: Suit | null;
   /** Suit named by `chooseSuit`; replaces the top card's suit for `matchesTop` until the next play. */
   chosenSuit: Suit | null;
   /** A seat must answer before play goes on. */
-  prompt: { kind: 'chooseSuit' | 'chooseTrump'; seat: SeatId } | null;
+  prompt: { kind: 'chooseSuit' | 'chooseTrump' | 'callPartners'; seat: SeatId } | null;
   trick: { seat: SeatId; card: CardId }[];
   /** Seats that hold cards when the trick was led (the trick completes when they have all played). */
   trickSize: number;
@@ -50,6 +51,8 @@ export interface RulesState {
   winners: SeatId[];
   gameWinners: SeatId[] | null;
   lastActor: SeatId | null;
+  /** Auction games (trick pattern with `auction`): the bidding and the bid team. All public (RulesView.auction). */
+  auction?: NonNullable<RulesView['auction']> | null;
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

@@ -1,6 +1,6 @@
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
-import { claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
+import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
 export interface Hint {
@@ -49,6 +49,26 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     const claim = claimPattern(snap.def);
     // Bluff plays on until one player is left: winners are finishers, in order.
     if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
+    const a = r.auction;
+    if (a) {
+      const who = (s: SeatId | null) => (s ? name(s) : 'Someone');
+      if (r.phase === 'bid') {
+        const high = a.high ? `${who(a.bidder)} ${a.bidder === viewer ? 'have' : 'has'} the high bid, ${a.high}.` : `Nobody has bid yet (opening ${a.opening}).`;
+        if (!mine || !plays) return { ...base, text: `Bidding: ${high} Waiting for ${who(snap.turn)}.` };
+        return { ...base, text: a.high ? `${high} Bid ${a.high + a.step} or more, or Pass.` : `Your bid: ${a.opening} or more, or Pass. High bidder picks trump and partners.` };
+      }
+      if (r.prompt?.kind === 'chooseTrump')
+        return r.prompt.seat === viewer ? { ...base, text: `You won the bid at ${a.high}! Pick trump.` } : { ...base, text: `${who(r.prompt.seat)} won the bid at ${a.high} and is picking trump…` };
+      if (r.prompt?.kind === 'callPartners')
+        return r.prompt.seat === viewer
+          ? { ...base, text: `Call ${a.partnerCount} partner card${a.partnerCount > 1 ? 's' : ''}.` }
+          : { ...base, text: `${who(r.prompt.seat)} is calling ${a.partnerCount} secret partner card${a.partnerCount > 1 ? 's' : ''}…` };
+      if (!mine || !plays) return { ...base, text: `Waiting for ${who(snap.turn)} to play.` };
+      const trickZone = (typeof snap.def.turn === 'object' && snap.def.turn.pattern === 'trick' && snap.def.turn.trickZone) || 'trick';
+      const led = snap.zones[trickZone]?.cards.find(isVisible);
+      const suit = led ? cardText(led.id).slice(-1) : null;
+      return { ...base, text: suit ? `Your turn: drag a ${suit} card to the Middle (no ${suit}? any card).` : 'Your lead: drag any card to the Middle.', glow: [trickZone] };
+    }
     if (r.prompt)
       return r.prompt.seat === viewer
         ? { ...base, text: `Choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'} below.` }
