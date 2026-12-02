@@ -31,6 +31,7 @@ export default function Play() {
     <main className="play">
       {snapshot.seats.length > 1 && (
         <nav className="seats" aria-label="Pass and play">
+          <span className="seats-label">Phone is with:</span>
           {snapshot.seats.map((s) => (
             <button key={s.id} type="button" className="chip" aria-pressed={s.id === seat} onClick={() => transport.actAs(s.id)}>
               {s.name}

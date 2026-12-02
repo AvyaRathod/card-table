@@ -1,0 +1,200 @@
+import type { GameDef } from '@cardtable/schema';
+
+/** Plain-language help for one pile. `putVerb` = button label for moving selected cards onto it; `onlyTo` limits where its cards are offered to go. */
+export interface ZoneHelp {
+  name: string;
+  purpose: string;
+  putVerb?: string;
+  onlyTo?: string[];
+  /** Not shown while empty (a deck that is fully dealt out). */
+  hideWhenEmpty?: boolean;
+  /** Button under your hand that moves your whole hand here (e.g. Teen Patti fold). */
+  wholeHand?: string;
+}
+
+/** How to play one built-in game, written for first-time players. Shown on the picker, in the lobby and behind the Rules button. */
+export interface HowToPlay {
+  /** One or two sentences for the game picker. */
+  summary: string;
+  goal: string;
+  /** What each part of the screen is. */
+  onScreen: string[];
+  /** Numbered steps for your turn. */
+  onYourTurn: string[];
+  /** How a round ends and who wins. */
+  winning: string[];
+  /** What the app does and does not check. */
+  appChecks: string;
+  example?: string[];
+  glossary?: [term: string, meaning: string][];
+  tips?: string[];
+  variations: string[];
+  zones: Record<string, ZoneHelp>;
+}
+
+const teenPatti: HowToPlay = {
+  summary: '3 cards each. Bet chips on who has the best hand. Last player left, or best hand at the show, wins the pot.',
+  goal: 'Win the pot: hold the best 3-card hand at the show, or be the last player who has not folded.',
+  onScreen: [
+    'Your 3 cards are at the bottom. Only you can see them.',
+    'Other players are at the top, with their chips.',
+    'The Pot in the middle shows how many chips have been bet this round. Everyone starts with 100 chips.',
+  ],
+  onYourTurn: [
+    'Choose to play blind (don’t look at your cards) or seen (look). Blind players bet half as much.',
+    'Bet: say your amount out loud, then tap a Bet button. It moves chips from you to the Pot. Blind: bet the current stake. Seen: bet 2× the stake.',
+    'Or fold: tap Fold my cards. Your cards go to Folded cards and you sit out the rest of this round.',
+    'Tap End turn.',
+  ],
+  winning: [
+    'When only 2 players are left, either can ask for a show (after paying the stake). Both tap Show my cards. The best hand wins.',
+    'If everyone else folds, the last player wins without showing.',
+    'The winner taps Take the pot. The host then taps Host → New round to collect and deal again. Chips carry over.',
+    'Best hands, high to low: Trail (three of a kind) → Pure sequence (3 in a row, same suit) → Sequence (3 in a row) → Colour (same suit) → Pair → High card. A-K-Q is the top sequence, then A-2-3.',
+  ],
+  appChecks:
+    'The app only deals, shows cards and keeps the chip count. It does not check bets or turns. Say every bet out loud. Everyone can see the Pot and everyone’s chips, so the table keeps each other honest.',
+  glossary: [
+    ['Boot', 'The small starting bet everyone puts in before the deal.'],
+    ['Stake', 'The current bet a blind player must match.'],
+    ['Chaal', 'A bet by a seen player.'],
+    ['Show', 'Both remaining players turn their cards face up.'],
+  ],
+  variations: [
+    'Boot: many groups put in 1–5 chips each before the deal. Tap Bet before the first turn.',
+    'Side show: a seen player may ask the previous seen player to compare cards privately; the weaker hand folds.',
+    'Wild cards (Joker, AK47, Muflis) are house variations; agree on them before you start.',
+  ],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Cards not dealt yet. Nobody plays from here.' },
+    hand: { name: 'hand', purpose: 'Your 3 cards. Only you can see them until you show.' },
+    muck: { name: 'Folded cards', purpose: 'Cards of players who folded. Face down, out of this round.', putVerb: 'Fold', wholeHand: 'Fold my cards' },
+  },
+};
+
+const rummy: HowToPlay = {
+  summary: '13 cards each. Draw one, discard one, and be first to arrange all 13 into sequences and sets.',
+  goal: 'Be first to arrange all 13 cards into groups: at least 2 sequences (one of them pure, with no joker), the rest sequences or sets.',
+  onScreen: [
+    'Draw pile: face-down cards. Discard pile: the top card is face up.',
+    'Your hand is at the bottom. Use Sort to put it in order.',
+    'Your melds sit above your hand: the groups you lay down face up when you declare.',
+    'Two decks and two printed jokers are in play.',
+  ],
+  onYourTurn: [
+    'Draw 1 card: tap the Draw pile → Draw a card, or tap the Discard pile → Take the top card.',
+    'Look for sequences and sets in your hand. Sort helps.',
+    'Discard 1 card: tap it in your hand, then Discard.',
+    'Tap End turn. Play passes to the next player.',
+  ],
+  winning: [
+    'When your 13 cards make valid groups, discard your 14th card, then put your groups in your melds (tap cards → Put in melds) and say “Rummy!”. Everyone checks.',
+    'Other players count points for cards not in a valid group: A, K, Q, J = 10, number cards = their number, jokers = 0. Most you can lose in one deal is 80.',
+    'Add your points with the + under your name. Lowest total wins. The host taps Host → New round to deal again.',
+  ],
+  appChecks: 'The app deals, shows the piles and keeps points. It does not check your groups or turns: the table checks a declare together.',
+  glossary: [
+    ['Pure sequence', '3 or more cards in a row of one suit, no joker: 5♥ 6♥ 7♥.'],
+    ['Sequence', 'Same, but a joker may stand in for a card: 5♠ Joker 7♠.'],
+    ['Set', '3 or 4 cards of the same rank in different suits: 8♠ 8♥ 8♣.'],
+    ['Declare', 'Show your finished hand to end the deal.'],
+  ],
+  tips: ['Take from the Discard pile only if the card fits a group: everyone sees what you took.', 'Throw high cards (K, Q, J) early if they don’t fit; they cost 10 points each.'],
+  variations: [
+    'Wild joker: turn one card from the Draw pile face up at the start; every card of that rank is also a joker.',
+    'Drop: before your first draw you may drop out for 20 points (40 points later in the deal).',
+    'Pool rummy: keep playing deals; a player who passes 101 (or 201) points is out.',
+  ],
+  zones: {
+    draw: { name: 'Draw pile', purpose: 'Face down. On your turn you may draw the top card.', putVerb: 'Put back on Draw pile' },
+    discard: { name: 'Discard pile', purpose: 'Top card is face up; anyone may take it on their turn instead of drawing.', putVerb: 'Discard' },
+    hand: { name: 'hand', purpose: 'Your 13 cards. Only you can see them.', putVerb: 'Put back in hand' },
+    melds: { name: 'melds', purpose: 'Your finished groups, face up for everyone.', putVerb: 'Put in melds' },
+  },
+};
+
+const bluff: HowToPlay = {
+  summary: 'Get rid of all your cards. Play them face down and say what they are — truth or lie. Get caught lying and you pick up the whole pile.',
+  goal: 'Be the first player with no cards left.',
+  onScreen: [
+    'All 52 cards are dealt out. Yours are at the bottom; only you can see them.',
+    'Centre pile: the face-down cards everyone has played this round, and the rank everyone is claiming.',
+    'Cleared cards: piles from finished rounds. They are out of the game.',
+  ],
+  onYourTurn: [
+    'Tap 1 to 4 cards in your hand.',
+    'Tap Play face down, then pick the rank you claim (for example “Kings”). You may lie. If a rank is already being played this round, you must claim that same rank.',
+    'Everyone else now chooses: Call bluff! or Believe it.',
+    'Can’t or don’t want to play? Tap Pass instead.',
+  ],
+  winning: [
+    'Call bluff: the last cards played are turned face up. If they don’t all match the claim, the liar picks up the whole centre pile. If they do match, the caller picks it up.',
+    'If everyone believes the claim, play moves on to the next player, who claims the same rank (or passes).',
+    'When everyone else passes in a row, the centre pile is cleared away and the last player to play starts a new round with any rank.',
+    'The first player to empty their hand, and survive the bluff call on their last play, wins.',
+  ],
+  appChecks: 'The app runs Bluff for you: it keeps the turns, the claimed rank, the bluff calls and who picks up the pile. You still say your claim out loud, for fun.',
+  example: [
+    'Ravi plays 2 cards and claims “2 Kings”.',
+    'Asha taps Believe it. Meera taps Call bluff! The cards are turned over: K♠ and 4♦. Ravi lied, so Ravi picks up the whole centre pile.',
+    'Asha plays next and claims “1 Queen”. Everyone believes. Meera claims “2 Queens” too, Ravi passes, Asha passes: the pile is cleared and Meera starts a new rank.',
+  ],
+  tips: ['Real cards are safest when the pile is big.', 'If someone claims 4 Kings and you hold a King, they are lying.'],
+  variations: [
+    'Some groups claim the next rank up each turn (Aces, then 2s, then 3s…) instead of repeating the same rank. Not supported by the app yet.',
+    'With 6 or more players some groups use 2 decks. Not supported by the app yet.',
+  ],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    centre: { name: 'Centre pile', purpose: 'Face-down cards played this round. A bluff call decides who picks it up.' },
+    out: { name: 'Cleared cards', purpose: 'Finished rounds. Out of the game.' },
+  },
+};
+
+// In Klondike, cards from the Waste, Foundations and columns only ever go to a Foundation or a column.
+const build = [1, 2, 3, 4].map((n) => `f${n}`).concat([1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`));
+const columns = Object.fromEntries(
+  [1, 2, 3, 4, 5, 6, 7].map((n): [string, ZoneHelp] => [`t${n}`, { name: `Column ${n}`, purpose: 'Build down in alternating colours.', putVerb: `To column ${n}`, onlyTo: build }]),
+);
+const foundations = Object.fromEntries(
+  [1, 2, 3, 4].map((n): [string, ZoneHelp] => [`f${n}`, { name: `Foundation ${n}`, purpose: 'Build one suit from A up to K.', putVerb: `To foundation ${n}`, onlyTo: build }]),
+);
+
+const solitaire: HowToPlay = {
+  summary: 'Classic patience for one player. Build all four suits from Ace up to King.',
+  goal: 'Move all 52 cards onto the 4 Foundations, one suit each, from A up to K.',
+  onScreen: [
+    'Stock (top left): face-down cards to turn over when you are stuck. Waste: the cards you turned; only the top one can be played.',
+    'Foundations (top right): 4 empty spaces. Each one takes a single suit, Ace first.',
+    'Columns 1–7: face-up cards sit on top of hidden ones.',
+  ],
+  onYourTurn: [
+    'Tap a face-up card. Buttons appear naming where it can go. Tap one.',
+    'In the columns, build down in alternating colours: a red 6 on a black 7.',
+    'Tapping a card in a column also takes every card on top of it, so you can move a whole run.',
+    'When a column’s top card is face down, tap it → Turn face up.',
+    'Only a King (or a run starting with a King) may go into an empty column.',
+    'Stuck? Tap the Stock → Turn over a card. When the Stock is empty, tap the Waste → Turn the Waste back over.',
+  ],
+  winning: ['You win when all four Foundations reach King.', 'If no move is left, the game is lost. Start a new one from the home screen.'],
+  appChecks: 'The app does not check your moves. Follow the colour and order rules yourself.',
+  variations: ['Draw 3: turn 3 cards at a time and play only the top one.', 'Vegas: one pass through the Stock only.'],
+  zones: {
+    stock: { name: 'Stock', purpose: 'Face down. Turn cards over onto the Waste when you are stuck.', onlyTo: ['waste'] },
+    waste: { name: 'Waste', purpose: 'Turned cards. Only the top one can be played.', putVerb: 'Turn over onto Waste', onlyTo: build },
+    ...foundations,
+    ...columns,
+  },
+};
+
+/** How to play each built-in template, by GameDef id. */
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, klondike: solitaire };
+
+/** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
+export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {
+  const known = howToPlay[def.id] ?? Object.entries(howToPlay).find(([id]) => def.id.startsWith(id))?.[1];
+  if (known) return known;
+  if (!def.notes?.length) return null;
+  return { summary: def.notes[0]!, goal: '', onScreen: [], onYourTurn: def.notes, winning: [], appChecks: 'The app does not check the rules. Play the way your group agrees.', variations: [], zones: {} };
+}

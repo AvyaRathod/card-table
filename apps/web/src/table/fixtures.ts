@@ -1,4 +1,4 @@
-import type { CardId, GameDef, RedactedEvent, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
+import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
 import { bluff, rummy, solitaire } from '@cardtable/templates';
 
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
@@ -43,6 +43,24 @@ export interface Fixture {
 const rummySeats = seats('Ravi', 'Asha', 'Meera', 'Dev');
 const rummyHand = ['AS#0', '5S#0', '9S#1', 'KH#0', '2H#0', '7H#1', '10D#0', 'JD#0', 'QD#1', '3C#0', '4C#0', '8C#0', 'JK#0'];
 
+const bluffSeats = seats('Ravi', 'Asha', 'Meera', 'Dev', 'Kabir');
+const bluffZones = {
+  draw: [],
+  centre: hidden(9),
+  out: hidden(12),
+  'hand@s1': ['2S#0', '2D#0', '6C#0', '9H#0', 'QS#0', 'QC#0', 'KD#0'].map(own),
+  'hand@s2': hidden(8),
+  'hand@s3': hidden(10),
+  'hand@s4': hidden(9),
+  'hand@s5': hidden(9),
+};
+const bluffRules = (v: Partial<RulesView>): RulesView => ({ phase: 'play', round: 1, dealer: 's5', dir: 1, trump: null, chosenSuit: null, prompt: null, claim: null, passes: [], winners: [], ...v });
+const bluffLog: RedactedEvent[] = [
+  { seq: 1, at: 0, actor: 's5', kind: 'moved', from: { zone: 'hand', seat: 's5' }, to: { zone: 'centre' }, positions: [0, 1], cards: hidden(2) },
+  { seq: 2, at: 0, actor: 's5', kind: 'rules', view: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 } }), action: { type: 'claim', count: 2, rank: 'K' } },
+  { seq: 3, at: 0, actor: null, kind: 'turn', seat: 's1' },
+];
+
 export const fixtures: Fixture[] = [
   {
     name: 'Rummy',
@@ -84,22 +102,11 @@ export const fixtures: Fixture[] = [
     name: 'Bluff',
     def: bluff,
     viewer: 's1',
-    snapshot: snap(
-      bluff,
-      seats('Ravi', 'Asha', 'Meera', 'Dev', 'Kabir'),
-      {
-        draw: [],
-        centre: hidden(9),
-        'hand@s1': ['2S#0', '2D#0', '6C#0', '9H#0', 'QS#0', 'QC#0', 'KD#0'].map(own),
-        'hand@s2': hidden(8),
-        'hand@s3': hidden(10),
-        'hand@s4': hidden(9),
-        'hand@s5': hidden(9),
-      },
-      's1',
-      1,
-    ),
-    log: [{ seq: 1, at: 0, actor: 's5', kind: 'moved', from: { zone: 'hand', seat: 's5' }, to: { zone: 'centre' }, positions: [0, 1], cards: hidden(2) }],
+    snapshot: {
+      ...snap(bluff, bluffSeats, bluffZones, 's1', 3),
+      rules: bluffRules({ phase: 'play', claim: { seat: 's5', rank: 'K', count: 2 } }),
+    },
+    log: bluffLog,
   },
   {
     name: 'Solitaire',
@@ -126,5 +133,12 @@ export const fixtures: Fixture[] = [
       null,
     ),
     log: [],
+  },
+  {
+    name: 'Bluff: a claim',
+    def: bluff,
+    viewer: 's1',
+    snapshot: { ...snap(bluff, bluffSeats, bluffZones, 's5', 2), rules: bluffRules({ phase: 'window', claim: { seat: 's5', rank: 'K', count: 2 }, passes: ['s2'] }) },
+    log: bluffLog.slice(0, 2),
   },
 ];

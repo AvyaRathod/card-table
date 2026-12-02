@@ -1,5 +1,5 @@
 'use client';
-import type { GameIntent } from '@cardtable/schema';
+import type { GameIntent, RulesIntent } from '@cardtable/schema';
 import { notFound } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { fixtures } from '../../table/fixtures';
@@ -9,7 +9,7 @@ import { Table } from '../../table/Table';
 export default function Fixtures() {
   if (process.env.NODE_ENV === 'production') notFound();
   const [i, setI] = useState(0);
-  const [last, setLast] = useState<GameIntent | null>(null);
+  const [last, setLast] = useState<GameIntent | RulesIntent | null>(null);
   // `#2` opens the third fixture, for review links and screenshots.
   useEffect(() => setI(Math.min(fixtures.length - 1, Number(location.hash.slice(1)) || 0)), []);
   const f = fixtures[i]!;
@@ -23,7 +23,7 @@ export default function Fixtures() {
         ))}
       </nav>
       {last && <pre className="toast">{JSON.stringify(last)}</pre>}
-      <Table key={f.name} def={f.def} snapshot={f.snapshot} viewer={f.viewer} send={setLast} log={f.log} />
+      <Table key={f.name} def={f.def} snapshot={f.snapshot} viewer={f.viewer} send={setLast} sendRules={setLast} log={f.log} coach={false} />
     </main>
   );
 }

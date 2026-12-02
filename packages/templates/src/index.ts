@@ -1,4 +1,4 @@
-import type { GameDef, SetupStep, ZoneDef } from '@cardtable/schema';
+import { DEAL_ALL, type GameDef, type SetupStep, type ZoneDef } from '@cardtable/schema';
 
 const drawPile: ZoneDef = { id: 'draw', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'gm', shuffle: 'gm' } };
 const hand: ZoneDef = { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: { take: 'owner', put: 'owner', reorder: 'owner' } };
@@ -41,8 +41,32 @@ export const teenPatti: GameDef = {
   ],
 };
 
-/** Bluff / Cheat: the whole deck dealt out, cards played face down to the centre, anyone may flip the last set. */
+/** Bluff / Cheat as a rules game (docs/rule-library/games/05-bluff.md): claim a rank, play face down, anyone may challenge; the app runs turns and challenges. */
 export const bluff: GameDef = {
+  schema: 1,
+  id: 'bluff',
+  name: 'Bluff',
+  players: { min: 3, max: 8 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [
+    drawPile,
+    hand,
+    { id: 'centre', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'any', put: 'any' } },
+    { id: 'out', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'any' } },
+  ],
+  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: DEAL_ALL } }],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'play-and-claim', playTo: 'centre', claim: 'rank', maxCards: 4, sameClaim: true, clearTo: 'out' },
+  counters: [],
+  rules: [
+    { when: 'challenge', if: { matchesClaim: true }, then: { move: { from: 'centre', to: { zone: 'hand', of: 'challenger' }, count: 'all' } } },
+    { when: 'challenge', if: { not: { matchesClaim: true } }, then: { move: { from: 'centre', to: { zone: 'hand', of: 'claimer' }, count: 'all' } } },
+    { when: 'turnStart', if: { cmp: [{ count: { zone: 'hand', of: 'prev' } }, 'eq', 0] }, then: { win: 'prev' } },
+  ],
+};
+
+/** The old rule-less Bluff table (players enforce everything). Kept for tests that drive Bluff as a plain table; not in the picker. */
+export const bluffPlain: GameDef = {
   schema: 1,
   id: 'bluff',
   name: 'Bluff',
@@ -87,3 +111,5 @@ export const solitaire: GameDef = {
 
 /** Built-in templates, in picker order. */
 export const templates: GameDef[] = [teenPatti, rummy, bluff, solitaire];
+
+export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';

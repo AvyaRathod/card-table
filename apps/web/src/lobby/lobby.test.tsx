@@ -88,7 +88,7 @@ describe('create (GM)', () => {
     expect(url).toBe('http://localhost:8787/rooms');
     const body = JSON.parse(init.body as string);
     expect(body).toMatchObject({ name: 'Ravi', plays: false, turnSeconds: 30, def: { id: 'klondike' } });
-    expect(await getSeat('XYZ234')).toEqual({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
+    expect(await getSeat('XYZ234')).toEqual({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok', game: 'klondike' });
   });
 
   it('shows the server error', async () => {
@@ -134,7 +134,7 @@ describe('room', () => {
     expect(screen.getByRole('link', { name: /\/join#XYZ234$/ })).toBeTruthy();
     expect(await screen.findByAltText(/QR code/)).toBeTruthy();
     expect(screen.getByText(/offline/).textContent).toMatch(/Asha/);
-    fireEvent.change(screen.getByLabelText(/GM goes to/), { target: { value: 's2' } });
+    fireEvent.change(screen.getByLabelText(/host role goes to/), { target: { value: 's2' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Let in' })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: 'Deny' })[1]!);
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
@@ -143,7 +143,7 @@ describe('room', () => {
     const rummy = fixtures[0]!;
     const snapshot = { ...rummy.snapshot, seats: rummy.snapshot.seats.map((s) => ({ ...s, role: s.id === 's1' ? ('gm' as const) : ('player' as const) })) };
     transport.emit({ type: 'snapshot', snapshot });
-    expect(screen.getByText("Dev's turn")).toBeTruthy();
+    expect(screen.getAllByText("Dev's turn").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(transport.intents().at(-1)).toEqual({ type: 'pause' });
 
@@ -151,10 +151,10 @@ describe('room', () => {
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeTruthy();
 
     transport.setStatus('connecting');
-    expect(screen.getByRole('status').textContent).toBe('Reconnecting…');
+    expect(screen.getByText('Reconnecting…').getAttribute('role')).toBe('status');
 
     transport.emit({ type: 'reject', reqId: 'x', reason: 'not your turn' });
-    expect(screen.getByRole('alert').textContent).toBe('not your turn');
+    expect(screen.getByRole('alert').textContent).toBe("It's not your turn yet. It's Dev's turn.");
   });
 
   it('joiner: asks by name, waits, stores the seat token on welcome, then waits for start', async () => {
@@ -165,7 +165,7 @@ describe('room', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Waiting for the GM to let you in/);
     transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'seat-tok', snapshot: null });
     transport.emit(lobby());
-    expect(screen.getByText(/Waiting for the GM to start/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for the host to start/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull();
     await waitFor(async () => expect((await getSeat('XYZ234'))?.token).toBe('seat-tok'));
   });

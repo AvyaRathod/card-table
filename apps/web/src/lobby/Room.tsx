@@ -2,9 +2,11 @@
 import { engine } from '@cardtable/engine';
 import type { Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
+import { rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { LiveTable, Successor } from '../table/LiveTable';
+import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { joinLink } from './api';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
@@ -68,10 +70,10 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
         <LiveTable room={room} online />
       </main>
     );
-  return <Lobby code={code} room={room} />;
+  return <Lobby code={code} room={room} game={rec.game} />;
 }
 
-function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> }) {
+function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof useRoom>; game?: string }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
   return (
@@ -92,10 +94,10 @@ function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> 
             {room.lobby.pending.map((p) => (
               <li key={p.joinId}>
                 {p.name}{' '}
-                <button type="button" className="chip" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
+                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
                   Let in
                 </button>{' '}
-                <button type="button" className="chip" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
+                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
                   Deny
                 </button>
               </li>
@@ -110,13 +112,14 @@ function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> 
             <li key={s.id}>
               {s.name}
               {s.id === room.seat && ' (you)'}
-              {s.role === 'gm' && <span className="badge">GM</span>}
+              {s.role === 'gm' && <span className="badge">Host</span>}
               {!s.plays && ' · dealing'}
               {!s.connected && ' · offline'}
             </li>
           ))}
         </ul>
       </section>
+      <HowTo game={game} />
       {gm && seats.length > 1 && <Successor room={room} />}
       {/* shortcut: no pre-start remove — RoomIntent has no removeSeat; the GM removes players in-game (GameIntent remove). */}
       {gm ? (
@@ -124,7 +127,7 @@ function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> 
           Start game
         </button>
       ) : (
-        <p>Waiting for the GM to start…</p>
+        <p>Waiting for the host to start. Your cards will appear here.</p>
       )}
       {room.error && (
         <p className="toast" role="alert">
@@ -132,6 +135,40 @@ function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> 
         </p>
       )}
     </main>
+  );
+}
+
+/** Lobby: read how to play while waiting. The GM's phone knows the game; a joiner picks it from the list. */
+function HowTo({ game }: { game?: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const known = templates.find((t) => t.id === game);
+  const def = templates.find((t) => t.id === open);
+  return (
+    <section className="howto" aria-label="How to play">
+      <h2>How to play</h2>
+      {known ? (
+        <>
+          <p>
+            <strong>{known.name}:</strong> {rulesFor(known)?.summary}
+          </p>
+          <button type="button" className="btn" onClick={() => setOpen(known.id)}>
+            Read the rules
+          </button>
+        </>
+      ) : (
+        <>
+          <p>Read the rules for your game while you wait. You can also open them any time during play with the Rules button.</p>
+          <div className="howto-list">
+            {templates.map((t) => (
+              <button key={t.id} type="button" className="btn" onClick={() => setOpen(t.id)}>
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {def && <RulesSheet def={def} onClose={() => setOpen(null)} />}
+    </section>
   );
 }
 
@@ -146,11 +183,11 @@ function Share({ code }: { code: string }) {
       {qr && <img className="qr" alt={`QR code for ${link}`} src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`} />}
       <p>
         <a href={link}>{link}</a>{' '}
-        <button type="button" className="chip" onClick={() => void navigator.clipboard?.writeText(link)}>
+        <button type="button" className="btn small" onClick={() => void navigator.clipboard?.writeText(link)}>
           Copy
         </button>
         {typeof navigator !== 'undefined' && 'share' in navigator && (
-          <button type="button" className="chip" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>
+          <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>
             Share
           </button>
         )}

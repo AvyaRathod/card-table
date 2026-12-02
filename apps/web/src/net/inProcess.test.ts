@@ -2,7 +2,7 @@ import type { Seat, ServerMsg } from '@cardtable/schema';
 import { fakeEngine } from '@cardtable/schema/testing';
 import { describe, expect, it } from 'vitest';
 import { engine, seededRng } from '@cardtable/engine';
-import { rummy, solitaire } from '@cardtable/templates';
+import { bluff, rummy, solitaire } from '@cardtable/templates';
 import { emptyRoom, roomReducer } from '../table/useRoom';
 import { InProcessTransport } from './inProcess';
 
@@ -54,9 +54,11 @@ describe('InProcessTransport', () => {
   it('pass-and-play: actAs switches the acting/viewing seat', () => {
     const { t, msgs } = room();
     t.actAs('s2');
-    expect(msgs[0]).toMatchObject({ type: 'welcome', seat: 's2', role: 'player' });
+    // Welcome from just before the recent events, which are replayed for s2's log.
+    expect(msgs[0]).toMatchObject({ type: 'welcome', seat: 's2', role: 'player', snapshot: { seq: 0 } });
+    expect(msgs[1]).toMatchObject({ type: 'event', event: { kind: 'started', seq: 1 } });
     t.send({ type: 'intent', reqId: 'r1', intent: { type: 'endTurn' } });
-    expect(msgs[1]).toMatchObject({ type: 'event', event: { actor: 's2', seat: 's2' } });
+    expect(msgs.at(-1)).toMatchObject({ type: 'event', event: { actor: 's2', seat: 's2' } });
   });
 
   it('feeds the client room reducer: welcome → events update snapshot and log', () => {
@@ -103,5 +105,66 @@ describe('offline Solitaire on the real engine (R9)', () => {
 
     expect(view.error).toBeNull();
     expect(view.log.map((e) => e.kind).slice(-3)).toEqual(['moved', 'moved', 'flipped']);
+  });
+});
+
+describe('offline Bluff runs the rules in-process, like the room', () => {
+  const seats3: Seat[] = [
+    { id: 's1', name: 'Ravi', role: 'gm', plays: true },
+    { id: 's2', name: 'Asha', role: 'player', plays: true },
+    { id: 's3', name: 'Meera', role: 'player', plays: true },
+  ];
+  function play() {
+    const t = new InProcessTransport(engine, bluff, seats3, seededRng(3), () => 0);
+    let view = emptyRoom;
+    t.onMessage((m) => (view = roomReducer(engine, view, m)));
+    t.send({ type: 'hello', roomCode: 'local', lastSeq: 0 });
+    return {
+      t,
+      view: () => view,
+      as: (seat: string) => t.actAs(seat),
+      hand: () => view.snapshot!.zones[`hand@${view.seat}`]!.cards as { id: string }[],
+    };
+  }
+
+  it('starts with the rules view (play phase, s1 to lead) and refuses a player playing out of turn', () => {
+    const g = play();
+    expect(g.view().snapshot!.rules).toMatchObject({ phase: 'play', claim: null });
+    expect(g.view().snapshot!.turn).toBe('s1');
+    g.as('s2');
+    g.t.send({ type: 'intent', reqId: 'm', intent: { type: 'claim', cards: [g.hand()[0]!.id], rank: '7' } });
+    expect(g.view().error).toBe("you can't claim now");
+  });
+
+  it('claim → challenge: the lie is shown and the liar picks up the centre', () => {
+    const g = play();
+    const card = g.hand()[0]!.id;
+    const rank = card.startsWith('A') ? 'K' : 'A'; // always a lie
+    g.t.send({ type: 'intent', reqId: 'c', intent: { type: 'claim', cards: [card], rank } });
+    expect(g.view().snapshot!.rules).toMatchObject({ phase: 'window', claim: { seat: 's1', rank, count: 1 } });
+    g.as('s2');
+    g.t.send({ type: 'intent', reqId: 'x', intent: { type: 'challenge' } });
+    expect(g.view().error).toBeNull();
+    expect(g.view().snapshot!.zones.centre!.cards).toEqual([]);
+    expect(g.view().snapshot!.rules).toMatchObject({ phase: 'play', claim: null });
+    expect(g.view().snapshot!.turn).toBe('s2');
+  });
+
+  it('claim → everyone believes → next player; then all pass → the pile is cleared and the claimer leads', () => {
+    const g = play();
+    g.t.send({ type: 'intent', reqId: 'c', intent: { type: 'claim', cards: [g.hand()[0]!.id], rank: '7' } });
+    for (const s of ['s2', 's3']) {
+      g.as(s);
+      g.t.send({ type: 'intent', reqId: `p${s}`, intent: { type: 'pass' } });
+    }
+    expect(g.view().snapshot!.turn).toBe('s2');
+    expect(g.view().snapshot!.rules).toMatchObject({ phase: 'play', claim: { seat: 's1', rank: '7' } });
+    for (const s of ['s2', 's3']) {
+      g.as(s);
+      g.t.send({ type: 'intent', reqId: `q${s}`, intent: { type: 'pass' } });
+    }
+    expect(g.view().snapshot!.zones.centre!.cards).toEqual([]);
+    expect(g.view().snapshot!.zones.out!.cards).toHaveLength(1);
+    expect(g.view().snapshot!.turn).toBe('s1');
   });
 });
