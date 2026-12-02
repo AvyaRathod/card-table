@@ -95,6 +95,9 @@ e2e/                multi-client simulation + Playwright                        
 
 🧍 **Gate 2 (Phase 1 exit):** deploy (needs your Cloudflare + Vercel accounts), 5 phones, Wi-Fi + mobile data mix, 30 min, toggle networks, kill GM phone, restart server once. No state lost.
 
+### Wave 3 prerequisite — schema v1 additions (orchestrator, before I1)
+From F2 (`docs/rule-library/README.md`): add as optional, backward-compatible fields: `teams`, counter owner `team`, `cardOrder` (ace high/low/both, custom order, trump modes, wild cards, card point values), zone `copies`, deal count `"all"` / by round, `chooseTrump` setup step, Zod spec for the F2 vocabulary in `packages/rules`. Deferred until Wave 1 lanes merge so nobody codes against a moving contract. F2 result: PRD-only vocabulary 4/15 games ≤1 Note (fail); with 11 additions 13/15 (pass, margin of one).
+
 ### Wave 3 — Local mode ‖ Rule engine (up to 5 agents) — Phases 2 + 3 in parallel
 
 Local mode and rules don't share files, so they run side by side.
