@@ -26,7 +26,7 @@ export interface RulesState {
   dealer: SeatId | null;
   /** 1 = engine turn order, -1 = reversed by a `reverse` effect. */
   dir: 1 | -1;
-  phase: 'idle' | 'draw' | 'discard' | 'play' | 'window' | 'chooseTrump' | 'dealing' | 'over' | 'bid';
+  phase: RulesView['phase'];
   /** Extra seats to skip on the next pattern advance. */
   skip: number;
   trump: Suit | null;
@@ -53,6 +53,8 @@ export interface RulesState {
   lastActor: SeatId | null;
   /** Auction games (trick pattern with `auction`): the bidding and the bid team. All public (RulesView.auction). */
   auction?: NonNullable<RulesView['auction']> | null;
+  /** Multi-round games (GameDef.rounds): rounds to play and the running totals (public, RulesView.rounds). */
+  rounds?: NonNullable<RulesView['rounds']> | null;
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */
@@ -181,7 +183,8 @@ export function trickWinner(def: GameDef, rs: RulesState): SeatId | null {
   const pool = plays.filter((p) => rs.trump && p.c.suit === rs.trump);
   const cands = pool.length ? pool : plays.filter((p) => p.c.suit === led);
   let best = cands[0];
-  for (const p of cands) if (strength(def, p.c.rank) > strength(def, best!.c.rank)) best = p;
+  // `>=`: of two identical cards (two decks) the one played later wins (kalinitidi.com). One deck never ties.
+  for (const p of cands) if (strength(def, p.c.rank) >= strength(def, best!.c.rank)) best = p;
   return best?.seat ?? null;
 }
 
