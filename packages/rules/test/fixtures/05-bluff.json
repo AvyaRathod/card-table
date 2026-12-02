@@ -132,13 +132,13 @@
       }
     },
     {
-      "when": "turnStart",
+      "when": "challenge",
       "if": {
         "cmp": [
           {
             "count": {
               "zone": "hand",
-              "of": "self"
+              "of": "claimer"
             }
           },
           "eq",
@@ -146,7 +146,7 @@
         ]
       },
       "then": {
-        "win": "self"
+        "win": "claimer"
       }
     }
   ]

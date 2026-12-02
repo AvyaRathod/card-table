@@ -111,7 +111,8 @@ function cardsText(cards: ViewCard[]): string {
 }
 
 /** One human sentence per event, from `viewer`'s point of view; hidden cards stay hidden. `snap` gives names/zones. */
-export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): string {
+/** `finishedBefore`: rules.winners as of the event before `ev` (play-to-last games log each finish once). */
+export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, finishedBefore: SeatId[] = []): string {
   const who = seatName(snap, viewer, ev.actor);
   const zl = (r: ZoneRef) => zoneLabel(snap, viewer, r);
   switch (ev.kind) {
@@ -156,11 +157,23 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): str
     }
     case 'rules': {
       const a = ev.action;
-      if (!a) return ev.view.winners.length ? `${ev.view.winners.map((s) => seatName(snap, viewer, s)).join(' and ')} won!` : '';
-      if (a.type === 'claim') return `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`;
-      if (a.type === 'challenge') return `${who} called bluff!`;
-      if (a.type === 'pass') return `${who} passed`;
-      return `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+      const w = ev.view.winners;
+      const name = (s: SeatId) => seatName(snap, viewer, s);
+      const did = !a
+        ? ''
+        : a.type === 'claim'
+          ? `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`
+          : a.type === 'challenge'
+            ? `${who} called bluff!`
+            : a.type === 'pass'
+              ? `${who} passed`
+              : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+      if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');
+      // Play-to-last: say each new finish once, and who is left holding cards at the end.
+      const news = w.filter((s) => !finishedBefore.includes(s)).map((s) => `${name(s)} finished ${ordinal(w.indexOf(s) + 1)}!`);
+      const last = ev.view.phase === 'over' ? stillIn(snap, w) : [];
+      if (last.length) news.push(`Game over: ${last.map(name).join(' and ')} ${last.length === 1 && last[0] === viewer ? 'are' : 'is'} last.`);
+      return [did, ...news].filter(Boolean).join(' ');
     }
   }
 }
@@ -198,6 +211,10 @@ export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
 }
 /** The play-and-claim turn pattern (Bluff), if this game uses it. */
 export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
+/** 1 → "1st", 2 → "2nd" (tables hold at most 8 players). */
+export const ordinal = (n: number) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
+/** Play-to-last games (Bluff): players who have not finished, in seat order. Once the game is over that is the loser. */
+export const stillIn = (snap: Snapshot, winners: SeatId[]) => snap.seats.filter((s) => s.plays && !winners.includes(s.id)).map((s) => s.id);
 /**
  * Buttons use the player's permissions, not the GM's pass-everything (so the GM isn't offered "put in Asha's hand").
  * Single-player games are the exception: you are the whole table.

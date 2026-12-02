@@ -5,6 +5,7 @@ import { solitaire, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { InProcessTransport } from '../../net/inProcess';
 import { LiveTable } from '../../table/LiveTable';
+import { claimPattern, ordinal } from '../../table/model';
 import { useRoom } from '../../table/useRoom';
 
 /** Single-player / pass-and-play on one device (R9): `/play?t=rummy-13&p=2`. Static page; params are read in the browser. */
@@ -32,11 +33,16 @@ export default function Play() {
       {snapshot.seats.length > 1 && (
         <nav className="seats" aria-label="Pass and play">
           <span className="seats-label">Phone is with:</span>
-          {snapshot.seats.map((s) => (
-            <button key={s.id} type="button" className="chip" aria-pressed={s.id === seat} onClick={() => transport.actAs(s.id)}>
-              {s.name}
-            </button>
-          ))}
+          {snapshot.seats.map((s) => {
+            // Bluff: finished players have nothing left to do; their chip shows the place and is skipped.
+            const place = claimPattern(snapshot.def) ? (snapshot.rules?.winners.indexOf(s.id) ?? -1) : -1;
+            return (
+              <button key={s.id} type="button" className="chip" aria-pressed={s.id === seat} disabled={place >= 0 && s.id !== seat} onClick={() => transport.actAs(s.id)}>
+                {s.name}
+                {place >= 0 && ` · ${ordinal(place + 1)}`}
+              </button>
+            );
+          })}
         </nav>
       )}
       <LiveTable room={room} />

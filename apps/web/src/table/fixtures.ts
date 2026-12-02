@@ -172,4 +172,31 @@ export const fixtures: Fixture[] = [
       { seq: 7, at: loaded, actor: null, kind: 'turn', seat: 's1' },
     ],
   },
+  {
+    // Play goes on until one player is left: Meera finished 1st, you (Ravi) 2nd; Kabir is playing now.
+    name: 'Bluff: you finished',
+    def: bluff,
+    viewer: 's1',
+    snapshot: {
+      ...snap(bluff, bluffSeats, { ...bluffZones, 'hand@s1': [], 'hand@s3': [] }, 's5', 12),
+      rules: bluffRules({ phase: 'play', claim: { seat: 's4', rank: '7', count: 1 }, winners: ['s3', 's1'] }),
+    },
+    log: [
+      { seq: 10, at: loaded, actor: null, kind: 'turn', seat: 's2' },
+      { seq: 11, at: loaded, actor: null, kind: 'rules', view: bluffRules({ phase: 'play', winners: ['s3', 's1'] }) },
+      { seq: 12, at: loaded, actor: null, kind: 'turn', seat: 's5' },
+    ],
+  },
+  {
+    // The end: everyone but Dev emptied their hand. Dev is last.
+    name: 'Bluff: game over',
+    def: bluff,
+    viewer: 's1',
+    snapshot: {
+      ...snap(bluff, bluffSeats, { ...bluffZones, centre: [], 'hand@s1': [], 'hand@s2': [], 'hand@s3': [], 'hand@s5': [], 'hand@s4': hidden(31) }, null, 20),
+      phase: 'ended',
+      rules: bluffRules({ phase: 'over', winners: ['s3', 's1', 's5', 's2'] }),
+    },
+    log: [{ seq: 20, at: loaded, actor: null, kind: 'rules', view: bluffRules({ phase: 'over', winners: ['s3', 's1', 's5', 's2'] }) }],
+  },
 ];
