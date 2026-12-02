@@ -2,4 +2,3 @@ packages:
   - packages/*
   - apps/*
   - e2e
-  - spikes/*
