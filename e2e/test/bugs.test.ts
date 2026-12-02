@@ -22,11 +22,9 @@ async function table() {
 }
 
 describe('found by the simulation', () => {
-  // BUG (apps/web/src/net/ws.ts, lane D): only start/approveJoin/denyJoin are dropped from the outbox on a `lobby`
-  // message; setSuccessor (and lobby `remove`) emit no event, so they stay in the outbox forever and are resent after
-  // every welcome. Once the room has forgotten the reqId (REQ_KEEP = 50 per seat) the stale resend is applied again,
-  // silently undoing a later choice. Here: successor s2, 50 more GM intents, successor cleared, reconnect → s2 again.
-  it.fails('a reconnect does not replay an old setSuccessor over a newer one', async () => {
+  // Fixed (apps/web/src/net/ws.ts): setSuccessor/lobby `remove` emit no event; the transport now confirms them by the `lobby`
+  // broadcast, so they no longer sit in the outbox and get replayed once the room forgot the reqId (REQ_KEEP = 50 per seat).
+  it('a reconnect does not replay an old setSuccessor over a newer one', async () => {
     const { gm, p, stub } = await table();
     gm.send({ type: 'setSuccessor', seat: 's2' }, false);
     await waitFor(() => p.room.lobby?.successor === 's2', 'successor s2');
