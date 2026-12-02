@@ -93,7 +93,7 @@ e2e/                multi-client simulation + Playwright                        
 | Q1 | QA | `e2e/`: headless multi-client sim (5 clients) over `wrangler dev`: random intents, random disconnects, DO restart; asserts no state loss & no hidden-card leaks; latency/resync timing | B6, D2 | Runs in CI script; reports p95 tap→broadcast & resync time |
 | Q2 | QA | Playwright smoke: create → join ×3 → deal Rummy → play turns | D3, C5 | Green locally |
 
-🧍 **Gate 2 (Phase 1 exit):** deploy (needs your Cloudflare + Vercel accounts), 5 phones, Wi-Fi + mobile data mix, 30 min, toggle networks, kill GM phone, restart server once. No state lost.
+🧍 **Gate 2 (Phase 1 exit):** no deploy — orchestrator runs web (static `out/`) + `wrangler dev` locally behind two Cloudflare quick tunnels (`cloudflared tunnel --url`) and hands you the links; 5 phones, Wi-Fi + mobile data mix, 30 min, toggle networks, kill GM phone, restart server once. No state lost.
 
 ### Wave 3 prerequisite — schema v1 additions (orchestrator, before I1)
 From F2 (`docs/rule-library/README.md`): add as optional, backward-compatible fields: `teams`, counter owner `team`, `cardOrder` (ace high/low/both, custom order, trump modes, wild cards, card point values), zone `copies`, deal count `"all"` / by round, `chooseTrump` setup step, Zod spec for the F2 vocabulary in `packages/rules`. Deferred until Wave 1 lanes merge so nobody codes against a moving contract. F2 result: PRD-only vocabulary 4/15 games ≤1 Note (fail); with 11 additions 13/15 (pass, margin of one).
@@ -137,5 +137,5 @@ Peak concurrency: 5–6 agents (Wave 1). Critical path: W0 → A → B5 → D2 �
 
 - Approve stack defaults in §2 (or change them) before Wave 0.
 - Real phones for Gates 1–3 (at least one iPhone and one Android).
-- Cloudflare and Vercel accounts before Gate 2.
+- Nothing to deploy: phone tests use Cloudflare quick tunnels to this machine (no account needed). The laptop must stay on and online during a test.
 - Final list of 15 games after F2.
