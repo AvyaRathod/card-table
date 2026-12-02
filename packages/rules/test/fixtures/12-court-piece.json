@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "id": "court-piece",
+  "name": "Court Piece / Rang",
+  "players": {
+    "min": 4,
+    "max": 4
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "tricks",
+      "owner": "team",
+      "initial": 0
+    },
+    {
+      "id": "courts",
+      "owner": "team",
+      "initial": 0
+    }
+  ],
+  "teams": "opposite",
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 5
+      }
+    },
+    {
+      "chooseTrump": "afterDealer"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 8
+      }
+    }
+  ],
+  "turns": {
+    "order": "counterclockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "firstLead": "afterDealer"
+  },
+  "cardOrder": {
+    "ace": "high",
+    "trump": {
+      "choose": "afterDealer"
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "trickComplete",
+      "then": {
+        "points": {
+          "who": "self",
+          "counter": "tricks",
+          "add": 1
+        }
+      }
+    },
+    {
+      "when": "trickComplete",
+      "if": {
+        "all": [
+          {
+            "cmp": [
+              {
+                "counter": "tricks"
+              },
+              "eq",
+              7
+            ]
+          },
+          {
+            "cmp": [
+              {
+                "counter": "tricks",
+                "of": "opponents"
+              },
+              "eq",
+              0
+            ]
+          }
+        ]
+      },
+      "then": {
+        "points": {
+          "who": "self",
+          "counter": "courts",
+          "add": 1
+        }
+      }
+    },
+    {
+      "when": "trickComplete",
+      "if": {
+        "cmp": [
+          {
+            "counter": "tricks"
+          },
+          "eq",
+          7
+        ]
+      },
+      "then": {
+        "win": "self"
+      }
+    }
+  ]
+}

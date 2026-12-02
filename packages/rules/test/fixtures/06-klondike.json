@@ -1,0 +1,266 @@
+{
+  "schema": 1,
+  "id": "klondike",
+  "name": "Klondike Solitaire",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "stock",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "waste",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    },
+    {
+      "id": "tableau",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      },
+      "copies": 7
+    },
+    {
+      "id": "foundation",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      },
+      "copies": 4
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "stock"
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau1",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau2",
+        "count": 1
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau2",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau3",
+        "count": 2
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau3",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau4",
+        "count": 3
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau4",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau5",
+        "count": 4
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau5",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau6",
+        "count": 5
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau6",
+        "count": 1,
+        "faceUp": true
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau7",
+        "count": 6
+      }
+    },
+    {
+      "move": {
+        "from": "stock",
+        "to": "tableau7",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": false
+  },
+  "turn": "free",
+  "cardOrder": {
+    "ace": "low"
+  },
+  "rules": [
+    {
+      "zone": "foundation*",
+      "legal": {
+        "any": [
+          {
+            "all": [
+              {
+                "cmp": [
+                  {
+                    "count": "target"
+                  },
+                  "eq",
+                  0
+                ]
+              },
+              {
+                "rank": "A"
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "matchesTop": [
+                  "suit"
+                ]
+              },
+              {
+                "rankVs": {
+                  "cmp": "next"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "zone": "tableau*",
+      "legal": {
+        "any": [
+          {
+            "all": [
+              {
+                "cmp": [
+                  {
+                    "count": "target"
+                  },
+                  "eq",
+                  0
+                ]
+              },
+              {
+                "rank": "K"
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "not": {
+                  "matchesTop": [
+                    "colour"
+                  ]
+                }
+              },
+              {
+                "rankVs": {
+                  "cmp": "prev"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "when": "played",
+      "zone": "foundation*",
+      "if": {
+        "cmp": [
+          {
+            "count": "foundation*"
+          },
+          "eq",
+          52
+        ]
+      },
+      "then": {
+        "win": "self"
+      }
+    },
+    {
+      "note": "Waste takes cards only from Stock. When Stock is empty, turn Waste over to make a new Stock."
+    }
+  ]
+}

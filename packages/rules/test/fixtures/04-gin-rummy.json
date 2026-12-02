@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "gin-rummy",
+  "name": "Gin Rummy",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "discard",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "top",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "knock",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    },
+    {
+      "id": "melds",
+      "owner": "each",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    }
+  ],
+  "counters": [
+    {
+      "id": "points",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 10
+      }
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "discard",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "draw-discard",
+    "drawFrom": [
+      "draw",
+      "discard"
+    ],
+    "discardTo": [
+      "discard",
+      "knock"
+    ]
+  },
+  "cardOrder": {
+    "ace": "low",
+    "values": {
+      "default": "face"
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "zone": "knock",
+      "legal": {
+        "forms": {
+          "of": "hand",
+          "groups": "setOrRun",
+          "size": 3,
+          "maxDeadwood": 10
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          {
+            "counter": "points",
+            "of": {
+              "most": "points"
+            }
+          },
+          "gte",
+          100
+        ]
+      },
+      "then": {
+        "endGame": {
+          "most": "points"
+        }
+      }
+    },
+    {
+      "note": "After a knock: lay melds face up, the other player lays off, then the knocker scores the deadwood difference. Gin (0 deadwood) +25; if the other player has equal or less deadwood they score difference +25 (undercut)."
+    }
+  ]
+}

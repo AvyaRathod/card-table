@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "id": "andar-bahar",
+  "name": "Andar Bahar",
+  "players": {
+    "min": 2,
+    "max": 10
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "gm",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "joker",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    },
+    {
+      "id": "andar",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "gm"
+      }
+    },
+    {
+      "id": "bahar",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "take": "any",
+        "put": "gm"
+      }
+    }
+  ],
+  "counters": [
+    {
+      "id": "chips",
+      "owner": "each",
+      "initial": 1000
+    },
+    {
+      "id": "betA",
+      "owner": "each",
+      "initial": 0
+    },
+    {
+      "id": "betB",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "move": {
+        "from": "draw",
+        "to": "joker",
+        "count": 1,
+        "faceUp": true
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": false
+  },
+  "turn": "free",
+  "rules": [
+    {
+      "legal": {
+        "cmp": [
+          {
+            "count": "andar"
+          },
+          "eq",
+          {
+            "count": "bahar"
+          }
+        ]
+      },
+      "zone": "andar"
+    },
+    {
+      "legal": {
+        "cmp": [
+          {
+            "count": "bahar"
+          },
+          "lt",
+          {
+            "count": "andar"
+          }
+        ]
+      },
+      "zone": "bahar"
+    },
+    {
+      "when": "played",
+      "zone": "andar",
+      "each": true,
+      "if": {
+        "matchesTop": [
+          "rank"
+        ],
+        "zone": "joker"
+      },
+      "then": [
+        {
+          "points": {
+            "who": "self",
+            "counter": "chips",
+            "add": {
+              "counter": "betA",
+              "times": 2
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "betA",
+            "add": {
+              "counter": "betA",
+              "times": -1
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "betB",
+            "add": {
+              "counter": "betB",
+              "times": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "when": "played",
+      "zone": "bahar",
+      "each": true,
+      "if": {
+        "matchesTop": [
+          "rank"
+        ],
+        "zone": "joker"
+      },
+      "then": [
+        {
+          "points": {
+            "who": "self",
+            "counter": "chips",
+            "add": {
+              "counter": "betB",
+              "times": 2
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "betA",
+            "add": {
+              "counter": "betA",
+              "times": -1
+            }
+          }
+        },
+        {
+          "points": {
+            "who": "self",
+            "counter": "betB",
+            "add": {
+              "counter": "betB",
+              "times": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "when": "played",
+      "zone": [
+        "andar",
+        "bahar"
+      ],
+      "if": {
+        "matchesTop": [
+          "rank"
+        ],
+        "zone": "joker"
+      },
+      "then": {
+        "endRound": true
+      }
+    }
+  ]
+}

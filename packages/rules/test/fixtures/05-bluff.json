@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "bluff",
+  "name": "Bluff / Cheat",
+  "players": {
+    "min": 3,
+    "max": 8
+  },
+  "deck": {
+    "base": "standard52"
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "centre",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "any",
+        "put": "any"
+      }
+    },
+    {
+      "id": "out",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "any"
+      }
+    }
+  ],
+  "counters": [],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": "all"
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "play-and-claim",
+    "playTo": "centre",
+    "claim": "rank",
+    "maxCards": 4,
+    "sameClaim": true,
+    "clearTo": "out"
+  },
+  "rules": [
+    {
+      "when": "challenge",
+      "if": {
+        "matchesClaim": true
+      },
+      "then": {
+        "move": {
+          "from": "centre",
+          "to": {
+            "zone": "hand",
+            "of": "challenger"
+          },
+          "count": "all"
+        }
+      }
+    },
+    {
+      "when": "challenge",
+      "if": {
+        "not": {
+          "matchesClaim": true
+        }
+      },
+      "then": {
+        "move": {
+          "from": "centre",
+          "to": {
+            "zone": "hand",
+            "of": "claimer"
+          },
+          "count": "all"
+        }
+      }
+    },
+    {
+      "when": "turnStart",
+      "if": {
+        "cmp": [
+          {
+            "count": {
+              "zone": "hand",
+              "of": "prev"
+            }
+          },
+          "eq",
+          0
+        ]
+      },
+      "then": {
+        "win": "prev"
+      }
+    }
+  ]
+}

@@ -1,0 +1,272 @@
+{
+  "schema": 1,
+  "id": "twenty-nine",
+  "name": "29",
+  "players": {
+    "min": 4,
+    "max": 4
+  },
+  "deck": {
+    "base": "standard52",
+    "removeRanks": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ]
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "bid",
+      "owner": "each",
+      "initial": 0
+    },
+    {
+      "id": "cardPts",
+      "owner": "team",
+      "initial": 0
+    },
+    {
+      "id": "game",
+      "owner": "team",
+      "initial": 0
+    }
+  ],
+  "teams": "opposite",
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 4
+      }
+    },
+    {
+      "chooseTrump": {
+        "most": "bid"
+      }
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": 4
+      }
+    }
+  ],
+  "turns": {
+    "order": "counterclockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "firstLead": "afterDealer"
+  },
+  "cardOrder": {
+    "ranks": [
+      "J",
+      "9",
+      "A",
+      "10",
+      "K",
+      "Q",
+      "8",
+      "7"
+    ],
+    "trump": {
+      "choose": {
+        "most": "bid"
+      }
+    },
+    "values": {
+      "default": 0,
+      "cards": [
+        {
+          "rank": "J",
+          "value": 3
+        },
+        {
+          "rank": "9",
+          "value": 2
+        },
+        {
+          "rank": "A",
+          "value": 1
+        },
+        {
+          "rank": "10",
+          "value": 1
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "trickComplete",
+      "then": {
+        "points": {
+          "who": "self",
+          "counter": "cardPts",
+          "add": {
+            "sum": "trick"
+          }
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          {
+            "counter": "cardPts",
+            "of": {
+              "most": "bid"
+            }
+          },
+          "gte",
+          {
+            "counter": "bid",
+            "of": {
+              "most": "bid"
+            }
+          }
+        ]
+      },
+      "then": {
+        "points": {
+          "who": {
+            "most": "bid"
+          },
+          "counter": "game",
+          "add": 1
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "cmp": [
+          {
+            "counter": "cardPts",
+            "of": {
+              "most": "bid"
+            }
+          },
+          "lt",
+          {
+            "counter": "bid",
+            "of": {
+              "most": "bid"
+            }
+          }
+        ]
+      },
+      "then": {
+        "points": {
+          "who": {
+            "most": "bid"
+          },
+          "counter": "game",
+          "add": -1
+        }
+      }
+    },
+    {
+      "when": "roundEnd",
+      "if": {
+        "any": [
+          {
+            "cmp": [
+              {
+                "counter": "game",
+                "of": {
+                  "most": "game"
+                }
+              },
+              "gte",
+              6
+            ]
+          },
+          {
+            "cmp": [
+              {
+                "counter": "game",
+                "of": {
+                  "least": "game"
+                }
+              },
+              "lte",
+              -6
+            ]
+          }
+        ]
+      },
+      "then": {
+        "endGame": {
+          "most": "game"
+        }
+      }
+    },
+    {
+      "note": "Bidding after 4 cards: start at 16, each bids higher or passes, max 28. Set your bid counter; the highest bidder picks trump."
+    },
+    {
+      "note": "Trump stays hidden face-down until a player who can't follow asks to see it; no trumping before the reveal."
+    },
+    {
+      "note": "Pair (K+Q of trump) held by one side moves the bid target 4 down for the bidders or 4 up against them."
+    }
+  ]
+}
