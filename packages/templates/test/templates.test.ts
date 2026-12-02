@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { type Event, GameDef, type Seat } from '@cardtable/schema';
+import { engine, seededRng } from '@cardtable/engine';
+import { bluff, rummy, solitaire, teenPatti, templates } from '../src';
+
+const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
+
+/** init + commit all setup events; returns the post-setup state. */
+function start(def: GameDef, players: number) {
+  const { state, events } = engine.init(def, seats(players), seededRng(9));
+  return events.reduce((s, b, i) => engine.reduce(s, { ...b, seq: i + 1, at: 0, actor: null } as Event), state);
+}
+const count = (s: ReturnType<typeof start>, key: string) => s.zones[key]!.cards.length;
+
+describe('templates', () => {
+  it('all parse with the schema and have unique ids', () => {
+    for (const t of templates) expect(GameDef.parse(t)).toEqual(t);
+    expect(new Set(templates.map((t) => t.id)).size).toBe(4);
+  });
+
+  it('all run init + setup at min and max players, keeping every card', () => {
+    for (const t of templates)
+      for (const n of [t.players.min, t.players.max]) {
+        const s = start(t, n);
+        const ids = Object.values(s.zones).flatMap((z) => z.cards.map((c) => c.id));
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(s.turn).toBe('s1');
+      }
+  });
+
+  it('Rummy: 106 cards, 13 per hand, 1 face-up discard', () => {
+    const s = start(rummy, 4);
+    expect(Object.values(s.zones).flatMap((z) => z.cards)).toHaveLength(106);
+    for (let i = 1; i <= 4; i++) expect(count(s, `hand@s${i}`)).toBe(13);
+    expect(s.zones.discard!.cards).toEqual([expect.objectContaining({ faceUp: true })]);
+    expect(count(s, 'draw')).toBe(106 - 52 - 1);
+  });
+
+  it('Teen Patti: 3 face-down cards each, chips and pot', () => {
+    const s = start(teenPatti, 5);
+    for (let i = 1; i <= 5; i++) expect(s.zones[`hand@s${i}`]!.cards.map((c) => c.faceUp)).toEqual([false, false, false]);
+    expect(s.counters).toMatchObject({ pot: 0, 'chips@s1': 100 });
+  });
+
+  it('Bluff: the whole deck is dealt out', () => {
+    const s = start(bluff, 5);
+    expect(count(s, 'draw')).toBe(0);
+    expect([1, 2, 3, 4, 5].map((i) => count(s, `hand@s${i}`))).toEqual([11, 11, 10, 10, 10]);
+  });
+
+  it('Solitaire: tableau pile n has n cards with only the top face up; 24 in stock', () => {
+    const s = start(solitaire, 1);
+    for (let n = 1; n <= 7; n++) expect(s.zones[`t${n}`]!.cards.map((c) => c.faceUp)).toEqual([...Array(n - 1).fill(false), true]);
+    expect(count(s, 'stock')).toBe(24);
+    expect(count(s, 'waste')).toBe(0);
+  });
+});
