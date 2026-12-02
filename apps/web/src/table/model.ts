@@ -83,6 +83,9 @@ export const cardText = (id: CardId) => {
   return c.suit ? `${c.rank}${SUIT_SYM[c.suit]}` : 'Joker';
 };
 
+/** "AS" → "A♠" (a card code, no copy suffix). */
+export const codeText = (code: string) => cardText(`${code}#0`);
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Display name for a seat from `viewer`'s point of view. */
@@ -160,6 +163,8 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId): str
       if (a.type === 'claim') return `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`;
       if (a.type === 'challenge') return `${who} called bluff!`;
       if (a.type === 'pass') return `${who} passed`;
+      if (a.type === 'bid') return `${who} bid ${a.amount}`;
+      if (a.type === 'callPartners') return `${who} called partner card${a.cards.length > 1 ? 's' : ''} ${a.cards.map(codeText).join(', ')}`;
       return `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
     }
   }
@@ -196,6 +201,8 @@ export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
   const z = each.find((z) => z.layout === 'fan') ?? each[0];
   return z && snap.seats.some((s) => s.id === viewer && s.plays) ? { zone: z.id, seat: viewer } : null;
 }
+/** The trick turn pattern, if this game uses it. */
+export const trickPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'trick' ? def.turn : null);
 /** The play-and-claim turn pattern (Bluff), if this game uses it. */
 export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
 /**
@@ -217,6 +224,12 @@ export function cardActions(snap: Snapshot, viewer: SeatId, sel: Selection): Act
     const r = snap.rules;
     const to = { zone: claim.playTo ?? 'centre' };
     return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true, to }] : [];
+  }
+  const trick = snap.rules && trickPattern(def);
+  if (trick && hand && sameZone(hand, sel.ref)) {
+    // The rules run the trick: one card, on your turn, once play has started.
+    const to = { zone: trick.trickZone ?? 'trick' };
+    return snap.rules?.phase === 'play' && snap.turn === viewer && picked.length === 1 ? [{ label: 'Play this card', to, intent: { type: 'move', from: sel.ref, to, cards: pick } }] : [];
   }
   const out: Action[] = [];
   const onlyTo = zoneHelp(def, sel.ref.zone)?.onlyTo;

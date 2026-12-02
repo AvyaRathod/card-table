@@ -198,7 +198,7 @@ function init(def: GameDef, seats: Seat[], rng: Rng, round = 1): { state: GameSt
   for (const z of def.zones) for (const seat of z.owner === 'each' ? each : [undefined]) zones[zoneKey({ zone: z.id, seat })] = { cards: [] };
   for (const c of def.counters) for (const seat of owners[c.owner]) counters[counterKey({ counter: c.id, seat })] = c.initial;
   const deckZone = def.zones.find((z) => z.owner === 'table')!.id;
-  zones[deckZone] = { cards: buildDeck(def.deck).map((id) => ({ id, faceUp: false })) };
+  zones[deckZone] = { cards: buildDeck(def.deck, each.length).map((id) => ({ id, faceUp: false })) };
   const state: GameState = { def, seats, zones, counters, turn: null, phase: 'playing', seq: 0, undone: [] };
 
   const events: EventBody[] = [];

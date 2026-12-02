@@ -5,13 +5,19 @@ import { type CardId, type DeckDef, type Rng, Rank, Suit, formatCardId } from '@
 // Global in browsers, Workers and Node 19+; declared here because the base tsconfig has no DOM/Node libs.
 declare const crypto: { getRandomValues(a: Uint32Array): Uint32Array };
 
-/** Every card of a deck in a fixed order: per copy, suits S H D C, ranks A..K minus removeRanks; then the jokers. */
-export function buildDeck(deck: DeckDef): CardId[] {
+/**
+ * Every card of a deck in a fixed order: per copy, suits S H D C, ranks A..K minus removeRanks; then the jokers.
+ * With `dealEvenly`, the lowest cards (2♣ 2♦ 2♥ 2♠, then the 3s, …) are left out until the deck divides among `players`.
+ */
+export function buildDeck(deck: DeckDef, players = 0): CardId[] {
   const ranks = Rank.options.filter((r) => !deck.removeRanks?.includes(r));
   const ids: CardId[] = [];
   for (let c = 0; c < deck.copies; c++) for (const s of Suit.options) for (const r of ranks) ids.push(formatCardId(r, s, c));
   for (let j = 0; j < deck.jokers; j++) ids.push(formatCardId('JK', null, j));
-  return ids;
+  if (!deck.dealEvenly || players < 2) return ids;
+  const low = (['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as Rank[]).filter((r) => ranks.includes(r));
+  const drop = low.flatMap((r) => (['C', 'D', 'H', 'S'] as Suit[]).map((s) => formatCardId(r, s, 0))).slice(0, ids.length % players);
+  return ids.filter((id) => !drop.includes(id));
 }
 
 /** Production RNG backed by crypto.getRandomValues. */

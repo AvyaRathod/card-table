@@ -1,0 +1,276 @@
+'use client';
+// Kaali Teeri (auction trick game) table parts: the bid strip, bidding panel, trump / partner pickers, hand result and end result.
+import { type RedactedEvent, type RulesIntent, type RulesView, type SeatId, type Snapshot, type Suit, type ViewCard, counterKey, parseCardId, zoneKey } from '@cardtable/schema';
+import { useEffect, useState } from 'react';
+import { CardFace } from './Card';
+import { codeText, handRef, isVisible, seatName, suitSymbol, trickPattern } from './model';
+
+export type Auction = NonNullable<RulesView['auction']>;
+const SUITS: Suit[] = ['S', 'H', 'D', 'C'];
+const HIGH = ['A', 'K', 'Q', 'J', '10'];
+const SUIT_NAME: Record<Suit, string> = { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs' };
+const HAND_RESULT_MS = 2600;
+
+const pts = (snap: Snapshot, s: SeatId) => snap.counters[counterKey({ counter: 'points', seat: s })] ?? 0;
+const team = (a: Auction) => (a.bidder ? [a.bidder, ...a.partners] : []);
+const teamPoints = (snap: Snapshot, a: Auction) => team(a).reduce((n, s) => n + pts(snap, s), 0);
+const myCards = (snap: Snapshot, viewer: SeatId): ViewCard[] => {
+  const h = handRef(snap, viewer);
+  return h ? (snap.zones[zoneKey(h)]?.cards ?? []) : [];
+};
+const holds = (snap: Snapshot, viewer: SeatId, code: string) => myCards(snap, viewer).some((c) => isVisible(c) && c.id.startsWith(`${code}#`));
+
+/** The header strip: "Bid: Asha 165 · Trump ♥ · Partners: A♠, K♥ (Ravi)", then the running points. */
+export function AuctionStrip({ snap, viewer, a }: { snap: Snapshot; viewer: SeatId; a: Auction }) {
+  const rv = snap.rules!;
+  const name = (s: SeatId) => seatName(snap, viewer, s);
+  if (rv.phase === 'bid')
+    return (
+      <div className="kt-strip" role="status" aria-label="Bid">
+        <span className="kt-item">
+          {a.high ? (
+            <>
+              High bid: <strong>{name(a.bidder!)} {a.high}</strong>
+            </>
+          ) : (
+            <>
+              Opening bid: <strong>{a.opening}</strong>
+            </>
+          )}
+        </span>
+        {a.passed.length > 0 && <span className="kt-item kt-muted">Passed: {a.passed.map(name).join(', ')}</span>}
+        <span className="kt-item kt-muted">{a.max} points in play</span>
+      </div>
+    );
+  const tp = teamPoints(snap, a);
+  const all = snap.seats.filter((s) => s.plays).reduce((n, s) => n + pts(snap, s.id), 0);
+  return (
+    <div className="kt-strip" role="status" aria-label="Bid">
+      <span className="kt-item">
+        Bid: <strong>{name(a.bidder!)} {a.high}</strong>
+      </span>
+      <span className="kt-item">
+        Trump: <strong className={`kt-suit${rv.trump === 'H' || rv.trump === 'D' ? ' red' : ''}`}>{rv.trump ? suitSymbol(rv.trump) : '…'}</strong>
+      </span>
+      <span className="kt-item">
+        Partner{a.partnerCount > 1 ? 's' : ''}:{' '}
+        <strong>{a.partnerCards.length ? a.partnerCards.map(codeText).join(', ') : '…'}</strong>
+        {a.partnerCards.length > 0 && <span className="kt-muted"> · {a.partners.length ? `revealed: ${a.partners.map(name).join(', ')}` : 'still secret'}</span>}
+      </span>
+      {rv.phase !== 'chooseTrump' && (
+        <span className="kt-item kt-score" aria-label="Points">
+          Bid team <strong>{tp}</strong> (needs {a.high! + 1}) · Others <strong>{all - tp}</strong>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Your bid: Pass, or Bid N with − / +5 to change N. */
+export function BidPanel({ a, onBid, onPass }: { a: Auction; onBid: (n: number) => void; onPass: () => void }) {
+  const least = a.high === null ? a.opening : a.high + a.step;
+  const [amount, setAmount] = useState(least);
+  useEffect(() => setAmount(least), [least]);
+  return (
+    <div className="kt-bid" role="group" aria-label="Your bid">
+      <button type="button" className="btn kt-pass" onClick={onPass}>
+        Pass
+      </button>
+      <div className="kt-stepper">
+        <button type="button" className="btn small" aria-label="Bid less" disabled={amount <= least} onClick={() => setAmount(amount - a.step)}>
+          −
+        </button>
+        <button type="button" className="btn primary-btn kt-bid-btn" onClick={() => onBid(amount)}>
+          Bid {amount}
+        </button>
+        <button type="button" className="btn small" aria-label={`Bid ${a.step} more`} disabled={amount + a.step > a.max} onClick={() => setAmount(amount + a.step)}>
+          +{a.step}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Bid winner, step 1: trump. Each suit shows how many of its cards you hold. */
+export function TrumpPicker({ snap, viewer, a, onPick }: { snap: Snapshot; viewer: SeatId; a: Auction; onPick: (s: Suit) => void }) {
+  const cards = myCards(snap, viewer).filter(isVisible).map((c) => parseCardId(c.id));
+  return (
+    <div className="kt-pop" role="dialog" aria-label="Pick trump">
+      <p className="kt-pop-head">You won the bid at {a.high}! Step 1 of 2: pick trump</p>
+      <p className="kt-pop-sub">Trump beats every other suit. Pick the suit you hold most of.</p>
+      <div className="kt-suits">
+        {SUITS.map((s) => {
+          const n = cards.filter((c) => c.suit === s).length;
+          return (
+            <button key={s} type="button" className={`btn kt-suit-btn${s === 'H' || s === 'D' ? ' red' : ''}`} aria-label={`${SUIT_NAME[s]} (you hold ${n})`} onClick={() => onPick(s)}>
+              <span className="kt-big">{suitSymbol(s)}</span>
+              <span className="kt-n">{n} cards</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Bid winner, step 2: call partner cards you don't hold (high cards only: that is what anyone calls). */
+export function PartnerPicker({ snap, viewer, a, onCall }: { snap: Snapshot; viewer: SeatId; a: Auction; onCall: (codes: string[]) => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const toggle = (code: string) => setPicked(picked.includes(code) ? picked.filter((c) => c !== code) : picked.length < a.partnerCount ? [...picked, code] : [...picked.slice(1), code]);
+  const n = a.partnerCount;
+  return (
+    <div className="kt-pop" role="dialog" aria-label="Call partner cards">
+      <p className="kt-pop-head">
+        Step 2 of 2: call {n} partner card{n > 1 ? 's' : ''}
+      </p>
+      <p className="kt-pop-sub">Pick card{n > 1 ? 's' : ''} you don’t hold. Whoever holds {n > 1 ? 'one' : 'it'} is secretly on your team.</p>
+      <div className="kt-grid">
+        {SUITS.map((s) => (
+          <div key={s} className="kt-row">
+            {HIGH.map((r) => {
+              const code = `${r}${s}`;
+              const mine = holds(snap, viewer, code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  className={`chip kt-card${s === 'H' || s === 'D' ? ' red' : ''}`}
+                  aria-pressed={picked.includes(code)}
+                  disabled={mine}
+                  title={mine ? 'You hold this card' : undefined}
+                  onClick={() => toggle(code)}
+                >
+                  {codeText(code)}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <button type="button" className="btn primary-btn kt-confirm" disabled={picked.length !== n} onClick={() => onCall(picked)}>
+        {picked.length === n ? `Call ${picked.map(codeText).join(', ')} and lead` : `Pick ${n - picked.length} more`}
+      </button>
+    </div>
+  );
+}
+
+/** The last finished hand, read from the log: who won it, its cards and points. */
+export interface HandResult {
+  seq: number;
+  winner: SeatId;
+  cards: string[];
+  points: number;
+  /** Seats revealed as partners by this hand. */
+  revealed: SeatId[];
+}
+
+export function lastHand(snap: Snapshot, log: RedactedEvent[]): HandResult | null {
+  const t = trickPattern(snap.def);
+  const trick = t?.trickZone ?? 'trick';
+  const i = log.findLastIndex((e) => e.kind === 'moved' && e.from.zone === trick && !!e.to.seat);
+  if (i < 0) return null;
+  const ev = log[i] as Extract<RedactedEvent, { kind: 'moved' }>;
+  const n = ev.cards.length;
+  const plays = log.slice(0, i).filter((e): e is Extract<RedactedEvent, { kind: 'moved' }> => e.kind === 'moved' && e.to.zone === trick).slice(-n);
+  const counter = log.slice(0, i).findLast((e): e is Extract<RedactedEvent, { kind: 'counter' }> => e.kind === 'counter' && e.counter.counter === 'points');
+  const pointsHere = counter && counter.counter.seat === ev.to.seat && log.indexOf(counter) > log.indexOf(plays[0]!) ? counter.delta : 0;
+  const rules = log.slice(0, i).filter((e): e is Extract<RedactedEvent, { kind: 'rules' }> => e.kind === 'rules');
+  const before = rules.filter((e) => e.seq < (plays[0]?.seq ?? 0)).at(-1)?.view.auction?.partners ?? [];
+  const after = rules.at(-1)?.view.auction?.partners ?? [];
+  return {
+    seq: ev.seq,
+    winner: ev.to.seat!,
+    cards: plays.flatMap((p) => p.cards.filter(isVisible).map((c) => c.id)),
+    points: pointsHere,
+    revealed: after.filter((s) => !before.includes(s)),
+  };
+}
+
+/** "Ravi wins the hand · +25", with the cards, for a moment after each hand. */
+export function HandToast({ snap, viewer, log }: { snap: Snapshot; viewer: SeatId; log: RedactedEvent[] }) {
+  const h = lastHand(snap, log);
+  const [done, setDone] = useState(() => h?.seq ?? 0); // not on first render: only hands finished while you watch
+  useEffect(() => {
+    if (!h || h.seq <= done) return;
+    const t = setTimeout(() => setDone(h.seq), HAND_RESULT_MS);
+    return () => clearTimeout(t);
+  }, [h?.seq, done]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!h || h.seq <= done) return null;
+  const name = (s: SeatId) => seatName(snap, viewer, s);
+  const bidder = snap.rules?.auction?.bidder;
+  return (
+    <div className="kt-hand" role="status" aria-label="Hand result" onClick={() => setDone(h.seq)}>
+      <p className="kt-hand-head">
+        {name(h.winner)} {h.winner === viewer ? 'win' : 'wins'} the hand{h.points ? ` · +${h.points}` : ''}
+      </p>
+      <div className="kt-hand-cards">
+        {h.cards.map((id) => (
+          <span key={id} className="card static">
+            <CardFace card={{ id, faceUp: true }} />
+          </span>
+        ))}
+      </div>
+      {h.revealed.map((s) => (
+        <p key={s} className="kt-reveal">
+          {name(s)} {s === viewer ? 'are' : 'is'} {bidder ? `${bidder === viewer ? 'your' : `${name(bidder)}’s`}` : 'a'} partner!
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** "You hold K♥: you are secretly on Asha's team." Only you see this. */
+export function SecretNote({ snap, viewer, a }: { snap: Snapshot; viewer: SeatId; a: Auction }) {
+  const mine = a.partnerCards.filter((c) => holds(snap, viewer, c));
+  if (!mine.length || !a.bidder || a.bidder === viewer || a.partners.includes(viewer)) return null;
+  return (
+    <p className="kt-secret">
+      Secret: you hold {mine.map(codeText).join(', ')}, so you are on {seatName(snap, viewer, a.bidder)}’s team. Nobody knows until you play it.
+    </p>
+  );
+}
+
+/** End of the round: did the bid team make it, and everyone's score. */
+export function AuctionResult({ snap, viewer, a }: { snap: Snapshot; viewer: SeatId; a: Auction }) {
+  if (!a.bidder || a.high === null) return null;
+  const name = (s: SeatId) => seatName(snap, viewer, s);
+  const tp = teamPoints(snap, a);
+  const made = tp > a.high;
+  const members = team(a);
+  const onTeam = members.includes(viewer);
+  const players = snap.seats.filter((s) => s.plays);
+  return (
+    <div className={`kt-result ${made ? 'made' : 'missed'}`} aria-label="Result">
+      <p className="kt-result-head">{made ? 'The bid team made it!' : 'The bid team fell short!'}</p>
+      <p className="kt-result-line">
+        {members.map(name).join(' + ')} took <strong>{tp}</strong> points. They needed more than {a.high}.
+      </p>
+      {players.some((s) => s.id === viewer) && <p className="kt-result-you">{onTeam === made ? 'Your side won!' : 'Your side lost.'}</p>}
+      <table className="kt-scores">
+        <tbody>
+          {players.map((s) => {
+            const score = snap.counters[counterKey({ counter: 'score', seat: s.id })] ?? 0;
+            return (
+              <tr key={s.id} className={members.includes(s.id) ? 'bid-team' : undefined}>
+                <td>
+                  {name(s.id)}
+                  {s.id === a.bidder ? ' (bid)' : members.includes(s.id) ? ' (partner)' : ''}
+                </td>
+                <td>{pts(snap, s.id)} pts</td>
+                <td className="kt-delta">{score > 0 ? `+${score}` : score}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Everything the bid winner and the bidders send. */
+export const auctionSend = (sendRules: ((i: RulesIntent) => void) | undefined) => ({
+  bid: (amount: number) => sendRules?.({ type: 'bid', amount }),
+  pass: () => sendRules?.({ type: 'pass' }),
+  trump: (suit: Suit) => sendRules?.({ type: 'chooseTrump', suit }),
+  partners: (cards: string[]) => sendRules?.({ type: 'callPartners', cards }),
+});

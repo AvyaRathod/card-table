@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "kaali-teeri",
+  "name": "Kaali Teeri",
+  "players": {
+    "min": 4,
+    "max": 8
+  },
+  "deck": {
+    "base": "standard52",
+    "dealEvenly": true
+  },
+  "zones": [
+    {
+      "id": "draw",
+      "owner": "table",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {
+        "take": "top",
+        "put": "gm",
+        "shuffle": "gm"
+      }
+    },
+    {
+      "id": "hand",
+      "owner": "each",
+      "layout": "fan",
+      "visibility": "owner",
+      "perms": {
+        "take": "owner",
+        "put": "owner",
+        "reorder": "owner"
+      }
+    },
+    {
+      "id": "trick",
+      "owner": "table",
+      "layout": "spread",
+      "visibility": "all",
+      "perms": {
+        "put": "any"
+      }
+    },
+    {
+      "id": "won",
+      "owner": "each",
+      "layout": "stack",
+      "visibility": "none",
+      "perms": {}
+    }
+  ],
+  "counters": [
+    {
+      "id": "points",
+      "owner": "each",
+      "initial": 0
+    },
+    {
+      "id": "score",
+      "owner": "each",
+      "initial": 0
+    }
+  ],
+  "setup": [
+    {
+      "shuffle": "draw"
+    },
+    {
+      "deal": {
+        "from": "draw",
+        "to": "hand",
+        "count": "all"
+      }
+    }
+  ],
+  "turns": {
+    "order": "clockwise",
+    "enforce": true
+  },
+  "turn": {
+    "pattern": "trick",
+    "trickZone": "trick",
+    "wonZone": "won",
+    "auction": {
+      "opening": 125,
+      "step": 5
+    }
+  },
+  "cardOrder": {
+    "ace": "high",
+    "values": {
+      "default": 0,
+      "cards": [
+        {
+          "rank": "3",
+          "suit": "S",
+          "value": 30
+        },
+        {
+          "rank": [
+            "A",
+            "K",
+            "Q",
+            "J",
+            "10"
+          ],
+          "value": 10
+        },
+        {
+          "rank": "5",
+          "value": 5
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "follow suit",
+      "mode": "block",
+      "legal": {
+        "followsSuit": true
+      }
+    },
+    {
+      "when": "trickComplete",
+      "then": {
+        "points": {
+          "who": "self",
+          "counter": "points",
+          "add": {
+            "sum": "trick"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -209,6 +209,13 @@ export const TurnDef = z.union([
       trickZone: id.optional(),
       wonZone: id.optional(),
       firstLead: z.union([z.literal('afterDealer'), z.strictObject({ holds: CardCode })]).optional(),
+      /**
+       * Auction before play (Kaali Teeri): bid from `opening` up in `step`s (max = the deck's card points), the winner
+       * picks trump and calls `partners` cards (default by player count: 4 → 1, 5–7 → 2, 8 → 3) and leads.
+       */
+      auction: z
+        .strictObject({ opening: z.number().int().positive(), step: z.number().int().positive(), partners: z.number().int().positive().optional() })
+        .optional(),
     }),
     z.strictObject({
       pattern: z.literal('bet-round'),
@@ -237,6 +244,10 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('challenge') }),
   /** Let the last claim stand (challenge window), or pass your turn (play-and-claim). */
   z.strictObject({ type: z.literal('pass') }),
+  /** Auction: bid this many points (pass = drop out of the auction). */
+  z.strictObject({ type: z.literal('bid'), amount: z.number().int().positive() }),
+  /** Auction winner: the cards whose holders secretly join their team. */
+  z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
 ]);
 export type RulesIntent = z.infer<typeof RulesIntent>;
 
@@ -247,12 +258,14 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('claim'), count: z.number().int().positive(), rank: Rank }),
   z.strictObject({ type: z.literal('challenge') }),
   z.strictObject({ type: z.literal('pass') }),
+  z.strictObject({ type: z.literal('bid'), amount: z.number().int().positive() }),
+  z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
 ]);
 export type RulesAction = z.infer<typeof RulesAction>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
-  phase: z.enum(['idle', 'draw', 'discard', 'play', 'window', 'chooseTrump', 'dealing', 'over']),
+  phase: z.enum(['idle', 'draw', 'discard', 'play', 'window', 'chooseTrump', 'dealing', 'over', 'bid']),
   round: z.number().int().positive(),
   dealer: seat.nullable(),
   /** 1 = engine turn order, -1 = reversed. */
@@ -261,11 +274,28 @@ export const RulesView = z.strictObject({
   /** Suit named by chooseSuit; the next play matches it instead of the top card's suit. */
   chosenSuit: Suit.nullable(),
   /** `seat` must send this RulesIntent before play goes on. */
-  prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump']), seat }).nullable(),
+  prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump', 'callPartners']), seat }).nullable(),
   /** play-and-claim: the last claim (who, which rank, how many face-down cards). */
   claim: z.strictObject({ seat, rank: Rank.nullable(), count: z.number().int().nonnegative() }).nullable(),
   /** Seats that let the current claim stand. */
   passes: z.array(seat),
   winners: z.array(seat),
+  /**
+   * Auction games only. `high`/`bidder` = the highest bid so far and who made it (the bid winner once play starts).
+   * `partners` = seats revealed by playing a called card; holders who have not played theirs stay secret.
+   */
+  auction: z
+    .strictObject({
+      opening: z.number().int(),
+      step: z.number().int().positive(),
+      max: z.number().int().positive(),
+      high: z.number().int().nullable(),
+      bidder: seat.nullable(),
+      passed: z.array(seat),
+      partnerCount: z.number().int().positive(),
+      partnerCards: z.array(CardCode),
+      partners: z.array(seat),
+    })
+    .optional(),
 });
 export type RulesView = z.infer<typeof RulesView>;

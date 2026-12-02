@@ -64,3 +64,17 @@ describe('deck hash', () => {
     expect(verifyDeck(h, [order[1]!, order[0]!, ...order.slice(2)], 'salt')).toBe(false);
   });
 });
+
+describe('dealEvenly', () => {
+  it('drops 2s (clubs first) until the deck splits evenly', () => {
+    const d = { base: 'standard52' as const, copies: 1, jokers: 0, dealEvenly: true };
+    expect(buildDeck(d, 4)).toHaveLength(52);
+    expect(buildDeck(d, 5)).toHaveLength(50);
+    expect(buildDeck(d, 5)).not.toContain('2C#0');
+    expect(buildDeck(d, 5)).not.toContain('2D#0');
+    expect(buildDeck(d, 6)).toHaveLength(48);
+    expect(buildDeck(d, 7)).toHaveLength(49);
+    expect(buildDeck(d, 7)).toContain('2S#0');
+    expect(buildDeck({ ...d, dealEvenly: false }, 5)).toHaveLength(52);
+  });
+});

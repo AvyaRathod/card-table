@@ -404,3 +404,68 @@ input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height
   .guide-buttons .btn { min-height: 34px; }
   .rules-btn { width: 34px; }
 }
+
+/* Kaali Teeri: bid strip, bidding panel, trump / partner pickers, hand result, end result. */
+.kt-strip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; background: var(--felt-3); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; margin-bottom: 6px; font-size: 14px; }
+.kt-strip strong { font-size: 16px; }
+.kt-muted { color: var(--muted); font-weight: 400; }
+.kt-suit { font-size: 20px; line-height: 1; }
+.kt-suit.red, .kt-suit-btn.red .kt-big, .kt-card.red { color: #ff6b6b; }
+.kt-score strong { color: var(--accent); }
+.kt-badge { background: var(--good); color: #062b14; }
+.kt-passed { background: var(--panel-2); color: var(--muted); }
+.kt-bid { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+.kt-stepper { display: flex; gap: 4px; align-items: center; }
+.kt-stepper .btn.small { min-width: 44px; min-height: 44px; font-size: 18px; font-weight: 800; }
+.kt-bid-btn { min-height: 48px; min-width: 120px; font-size: 18px; font-weight: 800; }
+.kt-pass { min-height: 48px; }
+.kt-secret { margin: 0 0 6px; background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 5px 10px; font-size: 14px; font-weight: 700; }
+.kt-pop {
+  /* Near the top, so your hand stays visible below it while you choose. */
+  position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 34; width: min(440px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); overflow-y: auto;
+  background: var(--felt-3); border: 2px solid var(--accent); border-radius: 16px; padding: 10px 12px 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.kt-pop-head { margin: 0; font-size: 18px; font-weight: 800; }
+.kt-pop-sub { margin: 2px 0 8px; font-size: 14px; color: var(--muted); }
+.kt-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kt-suit-btn { display: flex; flex-direction: column; align-items: center; min-height: 70px; padding: 4px; }
+.kt-big { font-size: 30px; line-height: 1.1; }
+.kt-n { font-size: 13px; color: var(--muted); }
+.kt-grid { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.kt-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.kt-card { min-height: 40px; padding: 0 4px; font-size: 16px; font-weight: 800; }
+.kt-card:disabled { opacity: 0.3; text-decoration: line-through; }
+.kt-confirm { width: 100%; min-height: 48px; font-size: 16px; }
+.kt-hand {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 33; pointer-events: auto; text-align: center;
+  background: var(--felt-3); border: 2px solid var(--good); border-radius: 16px; padding: 8px 14px 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: pop 0.2s ease-out;
+}
+.kt-hand-head { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+.kt-hand-cards { display: flex; justify-content: center; gap: 4px; --cw: 44px; }
+.kt-reveal { margin: 6px 0 0; font-weight: 800; color: var(--accent); font-size: 16px; }
+.kt-result { margin: 0 0 12px; text-align: left; }
+.kt-result-head { margin: 0 0 4px; font-size: 22px; font-weight: 900; color: var(--good); }
+.kt-result.missed .kt-result-head { color: var(--danger); }
+.kt-result-line { margin: 0 0 4px; font-size: 15px; }
+.kt-result-you { margin: 0 0 6px; font-size: 17px; font-weight: 800; color: var(--accent); }
+.kt-scores { border-collapse: collapse; width: 100%; font-size: 15px; }
+.kt-scores td { padding: 3px 8px 3px 0; border-top: 1px solid var(--line); }
+.kt-scores tr.bid-team td:first-child { font-weight: 800; }
+.kt-delta { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .kt-strip { font-size: 12px; padding: 2px 8px; margin-bottom: 4px; gap: 0 8px; }
+  .kt-strip strong { font-size: 13px; }
+  .kt-suit { font-size: 15px; }
+  .kt-secret { font-size: 12px; padding: 2px 8px; margin-bottom: 4px; }
+  .kt-bid { margin-bottom: 4px; }
+  .kt-bid-btn, .kt-pass { min-height: 40px; }
+  .kt-stepper .btn.small { min-height: 40px; min-width: 40px; }
+  .game-kaali-teeri .table-area { --cw: 40px; }
+  .kt-pop { top: 46px; transform: translateX(-50%); width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 50px); }
+  .kt-suit-btn { min-height: 56px; }
+  .kt-card { min-height: 34px; }
+  .kt-hand { top: 44px; transform: translateX(-50%); }
+  /* The strip makes the table side wide: split the screen evenly so the players keep two tiles a row. */
+  .table.game-kaali-teeri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.game-kaali-teeri .table-area, .game-kaali-teeri .mine { -webkit-user-select: none; user-select: none; }

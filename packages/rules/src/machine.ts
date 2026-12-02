@@ -16,7 +16,7 @@ import {
   type ZoneRef,
   zoneKey,
 } from '@cardtable/schema';
-import { face, isCode, list } from './cards';
+import { cardValue, face, isCode, list } from './cards';
 import {
   type Ctx,
   type RuleIntent,
@@ -42,7 +42,9 @@ export type Pattern =
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
-  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string } };
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef };
+
+export type AuctionDef = { opening: number; step: number; partners?: number };
 
 /** The def's turn pattern with defaults filled in. No `turn` = free; bet-round (Phase 4) runs as free for now. */
 export function patternOf(def: GameDef): Pattern {
@@ -66,6 +68,7 @@ export function patternOf(def: GameDef): Pattern {
         trickZone: ('trickZone' in t && t.trickZone) || 'trick',
         wonZone: ('wonZone' in t && t.wonZone) || 'won',
         firstLead: ('firstLead' in t && t.firstLead) || 'afterDealer',
+        ...('auction' in t && t.auction ? { auction: t.auction } : {}),
       };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
@@ -100,7 +103,9 @@ export type Allowed =
   | { type: 'chooseTrump' }
   | { type: 'claim'; max: number; rank: Rank | null }
   | { type: 'challenge' }
-  | { type: 'pass' };
+  | { type: 'pass' }
+  | { type: 'bid' }
+  | { type: 'callPartners' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
@@ -108,6 +113,7 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
+  if (rs.phase === 'bid') return state.turn === seat ? [{ type: 'bid' }, { type: 'pass' }] : [];
   const hand = { zone: handZone(def), seat };
   if (p.pattern === 'play-and-claim') {
     const c = rs.claim;
@@ -146,7 +152,8 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   if (intent.type !== 'move') return null;
   const zones = patternZones(p);
   if (!zones.includes(intent.from.zone) && !zones.includes(intent.to.zone)) return null;
-  if (rs.prompt) return `waiting for ${rs.prompt.seat} to choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`;
+  if (rs.prompt) return `waiting for ${rs.prompt.seat} to ${rs.prompt.kind === 'callPartners' ? 'call partner cards' : `choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`}`;
+  if (rs.phase === 'bid') return 'bidding comes first';
   const ok = allowedIntents(def, state, rs, seat).some(
     (a) => a.type === 'move' && a.from.some((r) => zoneKey(r) === zoneKey(intent.from)) && a.to.some((r) => zoneKey(r) === zoneKey(intent.to)) && pickCount(intent) <= a.max,
   );
@@ -302,6 +309,8 @@ function trumpChooser(run: Run): SeatId | null {
 function beginRound(run: Run) {
   Object.assign(run.rs, { trick: [], claim: null, pendingClaim: null, passes: [], turnPasses: 0, chosenSuit: null, prompt: null, winners: [], skip: 0, autoPasses: 0, phase: 'idle' });
   run.rs.trump = trumpForRound(run.def, run.rs.round);
+  const p = patternOf(run.def);
+  if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
   const chooser = trumpChooser(run);
   if (chooser) {
     run.rs.phase = 'chooseTrump';
@@ -324,7 +333,7 @@ function firstLead(run: Run) {
 function startTurn(run: Run) {
   const { rs, state, def } = run;
   const seat = state.turn;
-  if (!seat || rs.phase === 'over' || rs.phase === 'chooseTrump') return;
+  if (!seat || rs.phase === 'over' || rs.phase === 'chooseTrump' || rs.phase === 'bid') return;
   const p = patternOf(def);
   rs.phase = p.pattern === 'draw-discard' ? 'draw' : p.pattern === 'free' ? 'idle' : 'play';
   fire(run, 'turnStart', { self: seat, played: [] });
@@ -360,6 +369,7 @@ const hasEndGame = (def: GameDef) => (def.rules ?? []).some((r) => 'when' in r &
 function endRound(run: Run) {
   const { rs } = run;
   if (rs.phase === 'over' || rs.phase === 'dealing') return;
+  if (rs.auction) scoreAuction(run);
   fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
   run.roundOver = false;
   if (rs.gameWinners || !hasEndGame(run.def)) {
@@ -485,6 +495,8 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
   if (!led) rs.trickSize = turnOrder(run.state).filter((s) => s === seat || cardsAt(run.state, { zone: hand, seat: s }).length).length;
   if (def.cardOrder?.trump === 'firstOffSuit' && !rs.trump && led && card.suit && card.suit !== led.suit) rs.trump = card.suit;
   rs.trick.push({ seat, card: card.id });
+  const a = rs.auction;
+  if (a && seat !== a.bidder && !a.partners.includes(seat) && a.partnerCards.some((code) => isCode(card, code))) a.partners.push(seat);
   fire(run, 'played', { ...ctx, led }, p.trickZone);
   if (settleRound(run)) return;
   const holders = () => turnOrder(run.state).filter((s) => cardsAt(run.state, { zone: hand, seat: s }).length);
@@ -509,6 +521,75 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
   turnTo(run, next);
 }
 
+// ---- auction (Kaali Teeri): bid → trump → partner cards → tricks → score ----
+
+/** Partner cards by player count when the def doesn't say: 4 → 1, 5–7 → 2, 8+ → 3. */
+export const defaultPartners = (players: number) => (players <= 4 ? 1 : players <= 7 ? 2 : 3);
+
+/** Points on every card in play (the most anyone can bid). */
+function deckPoints(run: Run) {
+  return Object.values(run.state.zones).reduce((n, z) => n + z.cards.reduce((m, c) => m + cardValue(run.def, face(c.id), () => false), 0), 0);
+}
+
+function startAuction(run: Run, def: AuctionDef) {
+  const { rs, state } = run;
+  const order = turnOrder(state);
+  rs.phase = 'bid';
+  rs.auction = {
+    opening: def.opening, step: def.step, max: deckPoints(run), high: null, bidder: null, passed: [],
+    partnerCount: def.partners ?? defaultPartners(order.length), partnerCards: [], partners: [],
+  };
+  turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
+}
+
+function auctionPass(run: Run, seat: SeatId) {
+  run.rs.auction!.passed.push(seat);
+  nextBidder(run, seat);
+}
+
+/** After a bid or pass by `seat`: the next bidder still in, the winner, or (nobody bid) a lower opening and a new auction. */
+function nextBidder(run: Run, seat: SeatId) {
+  const { rs, state } = run;
+  const a = rs.auction!;
+  const left = turnOrder(state).filter((s) => !a.passed.includes(s));
+  if (a.bidder && (a.high === a.max || (left.length === 1 && left[0] === a.bidder))) {
+    rs.phase = 'chooseTrump';
+    rs.prompt = { kind: 'chooseTrump', seat: a.bidder };
+    run.log.push(`${a.bidder} won the bid at ${a.high}`);
+    return turnTo(run, a.bidder);
+  }
+  if (!left.length) {
+    a.opening = Math.max(a.step, a.opening - a.step);
+    a.passed = [];
+    run.log.push(`nobody bid: the opening bid drops to ${a.opening}`);
+    return turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
+  }
+  let next = stepSeat(state, rs, seat, 1);
+  while (a.passed.includes(next)) next = stepSeat(state, rs, next, 1);
+  turnTo(run, next);
+}
+
+/** Round end: the bid team (bidder + revealed partners) needs MORE than the bid. Made: bidder +2×bid, partners +bid. Missed: bidder −bid, opponents +bid. */
+function scoreAuction(run: Run) {
+  const { rs, def } = run;
+  const a = rs.auction!;
+  if (!a.bidder || a.high === null) return;
+  const p = patternOf(def);
+  const won = p.pattern === 'trick' ? p.wonZone : 'won';
+  const each = def.zones.find((z) => z.id === won)?.owner === 'each';
+  const took = (s: SeatId) => (each ? cardsAt(run.state, { zone: won, seat: s }) : []).reduce((n, c) => n + cardValue(def, c, () => false), 0);
+  const team = [a.bidder, ...a.partners];
+  const others = turnOrder(run.state).filter((s) => !team.includes(s));
+  const made = team.reduce((n, s) => n + took(s), 0) > a.high;
+  rs.winners = made ? team : others;
+  run.log.push(made ? `the bid team made ${a.high}` : `the bid team missed ${a.high}`);
+  if (!def.counters.some((c) => c.id === 'score' && c.owner === 'each')) return;
+  const add = (s: SeatId, delta: number) => delta && emit(run, { type: 'counter', counter: { counter: 'score', seat: s }, delta });
+  add(a.bidder, made ? 2 * a.high : -a.high);
+  for (const s of a.partners) add(s, made ? a.high : 0);
+  for (const s of others) add(s, made ? 0 : a.high);
+}
+
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
 
 /** How long everyone else has to call bluff after a claim (play-and-claim 'window'); then the claim stands (skipTurn). */
@@ -528,6 +609,7 @@ export const viewOf = (rs: RulesState): RulesView => ({
   claim: rs.claim && { seat: rs.claim.seat, rank: rs.claim.rank, count: rs.claim.cards.length },
   passes: rs.passes,
   winners: rs.winners,
+  ...(rs.auction ? { auction: rs.auction } : {}),
 });
 
 /** A rules intent as everyone may see it. */
@@ -541,6 +623,13 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   const run = newRun(def, state, rs0);
   const { rs } = run;
   if (rs.phase === 'over' || rs.phase === 'dealing' || !state.turn) return out(run);
+  if (rs.phase === 'bid') {
+    run.log.push(`time ran out for ${state.turn}: pass`);
+    auctionPass(run, state.turn);
+    return out(run);
+  }
+  // shortcut: no timeout for the bid winner's trump/partner choice (the table waits), add defaults if groups stall.
+  if (rs.auction && rs.prompt) return out(run);
   const trumpPending = rs.prompt?.kind === 'chooseTrump';
   const from = rs.phase === 'window' && rs.claim ? rs.claim.seat : state.turn;
   Object.assign(rs, { prompt: null, passes: [], turnTarget: null });
@@ -573,8 +662,38 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       rs.prompt = null;
       rs.phase = 'idle';
       run.log.push(`${seat} chose trump ${ri.suit}`);
+      if (rs.auction) {
+        rs.phase = 'chooseTrump';
+        rs.prompt = { kind: 'callPartners', seat };
+        break;
+      }
       firstLead(run);
       break;
+    case 'bid': {
+      const a = rs.auction!;
+      const least = a.high === null ? a.opening : a.high + a.step;
+      if (ri.amount < least) return { ok: false, reason: `bid at least ${least}` };
+      if (ri.amount > a.max) return { ok: false, reason: `the most you can bid is ${a.max}` };
+      if ((ri.amount - a.opening) % a.step) return { ok: false, reason: `bids go up in steps of ${a.step}` };
+      a.high = ri.amount;
+      a.bidder = seat;
+      nextBidder(run, seat);
+      break;
+    }
+    case 'callPartners': {
+      const a = rs.auction!;
+      const codes = [...new Set(ri.cards)];
+      if (codes.length !== a.partnerCount) return { ok: false, reason: `call ${a.partnerCount} different partner card${a.partnerCount > 1 ? 's' : ''}` };
+      const mine = cardsAt(state, { zone: handZone(def), seat });
+      if (codes.some((code) => mine.some((c) => isCode(c, code)))) return { ok: false, reason: 'call cards you do not hold' };
+      const inPlay = Object.values(state.zones).flatMap((z) => z.cards.map((c) => face(c.id)));
+      if (!codes.every((code) => inPlay.some((c) => isCode(c, code)))) return { ok: false, reason: 'that card is not in this deck' };
+      a.partnerCards = codes;
+      rs.prompt = null;
+      rs.phase = 'idle';
+      turnTo(run, seat); // the bid winner leads
+      break;
+    }
     case 'claim': {
       if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
       if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };
@@ -602,7 +721,8 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       break;
     }
     case 'pass':
-      if (rs.phase === 'window') {
+      if (rs.phase === 'bid') auctionPass(run, seat);
+      else if (rs.phase === 'window') {
         rs.passes.push(seat);
         if (rs.passes.length >= turnOrder(state).length - 1) {
           rs.phase = 'play';

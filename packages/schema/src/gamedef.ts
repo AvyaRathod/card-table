@@ -106,6 +106,8 @@ export const DeckDef = z.strictObject({
   copies: z.number().int().positive().default(1),
   jokers: z.number().int().nonnegative().default(0),
   removeRanks: z.array(Rank).optional(),
+  /** Drop the lowest cards (2♣ 2♦ 2♥ 2♠, then 3s…) so the deck splits evenly among the players (Kaali Teeri with 5–8 players). */
+  dealEvenly: z.boolean().optional(),
 });
 export type DeckDef = z.infer<typeof DeckDef>;
 

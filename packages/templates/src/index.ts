@@ -111,7 +111,48 @@ export const solitaire: GameDef = {
   counters: [],
 };
 
+/**
+ * Kaali Teeri (Kali Tiggi): bid for the right to name trump and call secret partner cards, then win tricks for points.
+ * 3♠ = 30, A K Q J 10 = 10, 5s = 5: 250 in all. The deck drops 2s so it deals evenly (5 → 2♣ 2♦ out, 6 → all four 2s).
+ * docs/rule-library/games/16-kaali-teeri.md.
+ */
+export const kaaliTeeri: GameDef = {
+  schema: 1,
+  id: 'kaali-teeri',
+  name: 'Kaali Teeri',
+  players: { min: 4, max: 8 },
+  deck: { base: 'standard52', copies: 1, jokers: 0, dealEvenly: true },
+  zones: [
+    drawPile,
+    hand,
+    { id: 'trick', owner: 'table', layout: 'spread', visibility: 'all', perms: { put: 'any' } },
+    { id: 'won', owner: 'each', layout: 'stack', visibility: 'none', perms: {} },
+  ],
+  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: DEAL_ALL } }],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', auction: { opening: 125, step: 5 } },
+  counters: [
+    { id: 'points', owner: 'each', initial: 0 },
+    { id: 'score', owner: 'each', initial: 0 },
+  ],
+  cardOrder: {
+    ace: 'high',
+    values: {
+      default: 0,
+      cards: [
+        { rank: '3', suit: 'S', value: 30 },
+        { rank: ['A', 'K', 'Q', 'J', '10'], value: 10 },
+        { rank: '5', value: 5 },
+      ],
+    },
+  },
+  rules: [
+    { id: 'follow suit', mode: 'block', legal: { followsSuit: true } },
+    { when: 'trickComplete', then: { points: { who: 'self', counter: 'points', add: { sum: 'trick' } } } },
+  ],
+};
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, solitaire];
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';
