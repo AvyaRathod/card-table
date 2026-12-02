@@ -356,7 +356,9 @@ export function effect(run: Run, c: Ctx, e: Effect) {
   else if ('reverse' in e) {
     if (turnOrder(run.state).length <= 2) rs.skip += 1;
     else rs.dir = rs.dir === 1 ? -1 : 1;
-  } else if ('draw' in e) for (const seat of players(c, e.who ?? 'self')) moveCards(run, { zone: drawZone(run.def) }, { zone: handZone(run.def), seat }, e.draw);
+  } else if ('draw' in e)
+    // shortcut: an empty draw pile just draws fewer cards (no discard reshuffle), add a reshuffle effect if a group hits it.
+    for (const seat of players(c, e.who ?? 'self')) moveCards(run, { zone: drawZone(run.def) }, { zone: handZone(run.def), seat }, e.draw);
   else if ('chooseSuit' in e) rs.prompt = { kind: 'chooseSuit', seat: c.self ?? fail('no player to choose') };
   else if ('move' in e) {
     const from = resolveZones(c, e.move.from)[0] ?? fail('no source zone');
