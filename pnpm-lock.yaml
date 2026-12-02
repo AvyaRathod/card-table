@@ -107,6 +107,10 @@ importers:
       '@cardtable/schema':
         specifier: workspace:*
         version: link:../schema
+    devDependencies:
+      '@cardtable/engine':
+        specifier: workspace:*
+        version: link:../engine
 
   packages/schema:
     dependencies:

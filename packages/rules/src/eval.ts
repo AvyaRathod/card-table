@@ -1,0 +1,378 @@
+import {
+  type Amount,
+  type Card,
+  type CardId,
+  type Cond,
+  type Effect,
+  type GameDef,
+  type GameIntent,
+  type GameState,
+  type PlayerRef,
+  type Rank,
+  type RuleZoneRef,
+  type SeatId,
+  type Suit,
+  type ZoneRef,
+  counterKey,
+  zoneKey,
+} from '@cardtable/schema';
+import { cardValue, colourOf, face, list, matchesFilter, ruleRank, strength, wildTest } from './cards';
+import { compareScores, minDeadwood, teenPattiScore } from './forms';
+
+/** Rules-side game state the engine doesn't keep (GameState is frozen). Plain JSON; persist it beside the game. */
+export interface RulesState {
+  round: number;
+  dealer: SeatId | null;
+  /** 1 = engine turn order, -1 = reversed by a `reverse` effect. */
+  dir: 1 | -1;
+  phase: 'idle' | 'draw' | 'discard' | 'play' | 'window' | 'chooseTrump' | 'dealing' | 'over';
+  /** Extra seats to skip on the next pattern advance. */
+  skip: number;
+  trump: Suit | null;
+  /** Suit named by `chooseSuit`; replaces the top card's suit for `matchesTop` until the next play. */
+  chosenSuit: Suit | null;
+  /** A seat must answer before play goes on. */
+  prompt: { kind: 'chooseSuit' | 'chooseTrump'; seat: SeatId } | null;
+  trick: { seat: SeatId; card: CardId }[];
+  /** Seats that hold cards when the trick was led (the trick completes when they have all played). */
+  trickSize: number;
+  /** play-and-claim: the last play and its claim. */
+  claim: { seat: SeatId; rank: Rank | null; cards: CardId[] } | null;
+  pendingClaim: Rank | null;
+  challenger: SeatId | null;
+  /** play-and-claim: window passes, or consecutive turn passes. */
+  passes: SeatId[];
+  turnPasses: number;
+  /** System skips are on their way to this seat; turn events before it are ignored. */
+  turnTarget: SeatId | null;
+  /** Turns passed automatically in a row (guards against an endless noLegalPlay loop). */
+  autoPasses: number;
+  winners: SeatId[];
+  gameWinners: SeatId[] | null;
+  lastActor: SeatId | null;
+}
+
+/** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */
+export interface RuleIntent {
+  actor: SeatId | null;
+  intent: GameIntent;
+}
+
+export interface Ctx {
+  def: GameDef;
+  state: GameState;
+  rs: RulesState;
+  self: SeatId | null;
+  /** Owner of the trigger zone. */
+  owner?: SeatId | null;
+  /** Zone being played to. */
+  target?: ZoneRef;
+  /** Cards just played (or being played); the last one lands on top and is the one checked. */
+  played: Card[];
+  /** Target zone cards before the move. */
+  targetBefore?: Card[];
+  /** Led card of the current trick, as it was before this play. */
+  led?: Card | null;
+  /** Cards that are leaving their zone (legal checks): `forms` ignores them. */
+  leaving?: Set<CardId>;
+}
+
+class RuleError extends Error {}
+export const fail = (m: string): never => {
+  throw new RuleError(m);
+};
+
+// ---- seats, teams, counters ----
+
+/** Playing seats in the engine's turn order (seats order, reversed for counterclockwise). */
+export function turnOrder(state: GameState): SeatId[] {
+  const p = state.seats.filter((s) => s.plays && s.role !== 'spectator').map((s) => s.id);
+  return state.def.turns.order === 'clockwise' ? p : p.reverse();
+}
+
+/** The seat `n` steps from `seat` in rules direction (`dir`). */
+export function stepSeat(state: GameState, rs: RulesState, seat: SeatId, n: number): SeatId {
+  const order = turnOrder(state);
+  const i = order.indexOf(seat);
+  const k = (((i + n * rs.dir) % order.length) + order.length) % order.length;
+  return order[k]!;
+}
+
+/** Team id of a seat with `teams: "opposite"`: "team1" for the 1st, 3rd, … playing seat in seat order. */
+export function teamOf(state: GameState, seat: SeatId): string {
+  const i = state.seats.filter((s) => s.plays && s.role !== 'spectator').findIndex((s) => s.id === seat);
+  return `team${(i % 2) + 1}`;
+}
+const teamSeats = (state: GameState, team: string) => turnOrder(state).filter((s) => teamOf(state, s) === team);
+
+/** Counter instance for a seat: `each` → the seat's, `team` → its team's ("tricks@team1"), `table` → the shared one. */
+export function counterRef(def: GameDef, state: GameState, id: string, seat: SeatId | null) {
+  const c = def.counters.find((x) => x.id === id) ?? fail(`no counter "${id}"`);
+  if (c.owner === 'table') return { counter: id };
+  if (!seat) return fail(`counter "${id}" needs a player`);
+  return { counter: id, seat: c.owner === 'team' ? teamOf(state, seat) : seat };
+}
+export function counterValue(def: GameDef, state: GameState, id: string, seat: SeatId | null): number {
+  const ref = counterRef(def, state, id, seat);
+  return state.counters[counterKey(ref)] ?? def.counters.find((x) => x.id === id)!.initial;
+}
+
+// ---- zones ----
+
+/** The per-player hand zone ("hand", else the first `each` zone; "hand" when there is none, which then matches nothing). */
+export const handZone = (def: GameDef) =>
+  def.zones.find((z) => z.id === 'hand' && z.owner === 'each')?.id ?? def.zones.find((z) => z.owner === 'each')?.id ?? 'hand';
+export const cardsAt = (state: GameState, r: ZoneRef): Card[] => (state.zones[zoneKey(r)]?.cards ?? []).map((c) => face(c.id));
+
+/** True if a selector item ("discard", "tableau*") names this zone id. */
+export const selMatches = (sel: string, zone: string) => (sel.endsWith('*') ? new RegExp(`^${sel.slice(0, -1)}\\d+$`).test(zone) : sel === zone);
+
+function zoneIds(def: GameDef, id: string): string[] {
+  const ids = def.zones.map((z) => z.id).filter((z) => selMatches(id, z));
+  return ids.length ? ids : fail(`no zone "${id}"`);
+}
+
+/** Zone instances a rule zone ref names (not "played"). */
+export function resolveZones(c: Ctx, ref: RuleZoneRef): ZoneRef[] {
+  if (ref === 'target') return [c.target ?? fail('no target zone here')];
+  const id = typeof ref === 'string' ? ref : ref.zone;
+  const of = typeof ref === 'string' ? undefined : ref.of;
+  return zoneIds(c.def, id).flatMap((zone) => {
+    if (c.def.zones.find((z) => z.id === zone)!.owner === 'table') return [{ zone }];
+    const seats = of === 'all' ? turnOrder(c.state) : of ? players(c, of) : [c.self ?? fail(`zone "${zone}" needs a player`)];
+    return seats.map((seat) => ({ zone, seat }));
+  });
+}
+
+function cardsOf(c: Ctx, ref: RuleZoneRef): Card[] {
+  if (ref === 'played') return c.played;
+  if (ref === 'target' && c.targetBefore) return c.targetBefore;
+  return resolveZones(c, ref).flatMap((r) => cardsAt(c.state, r));
+}
+
+// ---- players ----
+
+export function trickWinner(def: GameDef, rs: RulesState): SeatId | null {
+  const plays = rs.trick.map((p) => ({ seat: p.seat, c: face(p.card) }));
+  const led = plays[0]?.c.suit;
+  const pool = plays.filter((p) => rs.trump && p.c.suit === rs.trump);
+  const cands = pool.length ? pool : plays.filter((p) => p.c.suit === led);
+  let best = cands[0];
+  for (const p of cands) if (strength(def, p.c.rank) > strength(def, best!.c.rank)) best = p;
+  return best?.seat ?? null;
+}
+
+export function players(c: Ctx, ref: PlayerRef): SeatId[] {
+  const self = () => c.self ?? fail('no acting player here');
+  if (typeof ref === 'string')
+    switch (ref) {
+      case 'self':
+        return [self()];
+      case 'owner':
+        return [c.owner ?? fail('no zone owner here')];
+      case 'next':
+        return [stepSeat(c.state, c.rs, self(), 1)];
+      case 'prev':
+        return [stepSeat(c.state, c.rs, self(), -1)];
+      case 'others':
+        return turnOrder(c.state).filter((s) => s !== self());
+      case 'opponents': {
+        const s = self();
+        return turnOrder(c.state).filter((x) => x !== s && (!c.def.teams || teamOf(c.state, x) !== teamOf(c.state, s)));
+      }
+      case 'trickWinner':
+        return [trickWinner(c.def, c.rs) ?? fail('no trick in play')];
+      case 'claimer':
+        return [c.rs.claim?.seat ?? fail('no claim')];
+      case 'challenger':
+        return [c.rs.challenger ?? fail('no challenger')];
+    }
+  if ('bestHand' in ref) {
+    // shortcut: only Teen Patti order; poker fails (degrades to a log flag) until the Phase 4 bet-round work.
+    if (ref.bestHand.order === 'poker') fail('poker hand order is not supported yet');
+    let best: { seat: SeatId; score: number[] } | null = null;
+    for (const seat of turnOrder(c.state)) {
+      const score = teenPattiScore(cardsAt(c.state, { zone: ref.bestHand.zone, seat }));
+      if (!best || compareScores(score, best.score) > 0) best = { seat, score };
+    }
+    return best ? [best.seat] : [];
+  }
+  // most / least: candidates are teams if the first counter is team-owned, else seats; later ids break ties.
+  const ids = list('most' in ref ? ref.most : ref.least);
+  const sign = 'most' in ref ? 1 : -1;
+  const team = c.def.counters.find((x) => x.id === ids[0])?.owner === 'team';
+  const cands = team ? [...new Set(turnOrder(c.state).map((s) => teamOf(c.state, s)))].map((t) => teamSeats(c.state, t)) : turnOrder(c.state).map((s) => [s]);
+  const key = (seats: SeatId[]) => ids.map((id) => sign * counterValue(c.def, c.state, id, seats[0]!));
+  return cands.reduce((a, b) => (compareScores(key(b), key(a)) > 0 ? b : a));
+}
+
+// ---- amounts and conditions ----
+
+export function amount(c: Ctx, a: Amount): number {
+  if (typeof a === 'number') return a;
+  if (a === 'round') return c.rs.round;
+  let v: number;
+  const wild = wildTest(c.def, c.state);
+  if ('count' in a) v = cardsOf(c, a.count).filter((x) => !a.where || matchesFilter(x, a.where)).length;
+  else if ('sum' in a) v = cardsOf(c, a.sum).filter((x) => !a.where || matchesFilter(x, a.where)).reduce((s, x) => s + cardValue(c.def, x, wild), 0);
+  else if ('deadwood' in a) v = deadwood(c, cardsOf(c, a.deadwood), { groups: 'setOrRun', size: 3 });
+  else v = counterValue(c.def, c.state, a.counter, players(c, a.of ?? 'self')[0] ?? null);
+  v = v * (a.times ?? 1) + (a.plus ?? 0);
+  return a.max === undefined ? v : Math.min(v, a.max);
+}
+
+function deadwood(c: Ctx, cards: Card[], f: { groups: 'set' | 'run' | 'setOrRun'; size?: number; minRuns?: number; minPureRuns?: number }) {
+  const wild = wildTest(c.def, c.state);
+  const ace = c.def.cardOrder?.ace ?? 'high';
+  return minDeadwood(cards, { ...f, size: f.size ?? 3, ace, isWild: wild, value: (x) => cardValue(c.def, x, wild) });
+}
+
+const OPS = { eq: (a: number, b: number) => a === b, ne: (a: number, b: number) => a !== b, lt: (a: number, b: number) => a < b, lte: (a: number, b: number) => a <= b, gt: (a: number, b: number) => a > b, gte: (a: number, b: number) => a >= b };
+
+const checked = (c: Ctx) => c.played.at(-1) ?? fail('no card played');
+
+function topOf(c: Ctx, zone: RuleZoneRef): Card | undefined {
+  return cardsOf(c, zone).at(-1);
+}
+
+export function cond(c: Ctx, k: Cond): boolean {
+  if ('any' in k) return k.any.some((x) => cond(c, x));
+  if ('all' in k) return k.all.every((x) => cond(c, x));
+  if ('not' in k) return !cond(c, k.not);
+  if ('cmp' in k) return OPS[k.cmp[1]](amount(c, k.cmp[0]), amount(c, k.cmp[2]));
+  if ('rank' in k) return list(k.rank).map(ruleRank).includes(checked(c).rank);
+  if ('suit' in k) return list(k.suit).includes(checked(c).suit!);
+  if ('colour' in k) return colourOf(checked(c).suit) === k.colour;
+  if ('followsSuit' in k) return !c.led || checked(c).suit === c.led.suit;
+  if ('matchesClaim' in k) {
+    const cl = c.rs.claim ?? fail('no claim');
+    return cl.cards.every((id) => face(id).rank === cl.rank);
+  }
+  if ('matchesTop' in k) {
+    const zone = k.zone ?? 'target';
+    const top = topOf(c, zone);
+    if (!top) return false;
+    const card = checked(c);
+    const suit = zone === 'target' && c.rs.chosenSuit ? c.rs.chosenSuit : top.suit;
+    return k.matchesTop.some((a) =>
+      a === 'rank' ? card.rank === top.rank : a === 'suit' ? !!suit && card.suit === suit : !!top.suit && colourOf(card.suit) === colourOf(suit),
+    );
+  }
+  if ('rankVs' in k) {
+    const ref = k.rankVs.card === 'led' ? c.led : topOf(c, k.rankVs.zone ?? 'target');
+    if (!ref) return false;
+    const d = strength(c.def, checked(c).rank) - strength(c.def, ref.rank);
+    return { higher: d > 0, lower: d < 0, next: d === 1, prev: d === -1 }[k.rankVs.cmp];
+  }
+  // forms: the cards left in `of` after this play (or the played cards themselves).
+  const of = k.forms.of ?? 'played';
+  const cards = of === 'played' ? c.played : cardsOf(c, of).filter((x) => !c.leaving?.has(x.id));
+  return deadwood(c, cards, k.forms) <= (k.forms.maxDeadwood ?? 0);
+}
+
+// ---- effects ----
+
+/** Outputs of one rules step; `state` is a working copy that tracks the emitted intents. */
+export interface Run {
+  def: GameDef;
+  state: GameState;
+  rs: RulesState;
+  intents: RuleIntent[];
+  log: string[];
+  roundOver: boolean;
+  /** Set by `endTrick`: who leads next. */
+  trickEnded: SeatId | null;
+}
+
+/** Engine-order successor (what the engine's `skip`/`endTurn` gives). */
+export function engineNext(state: GameState): SeatId | null {
+  const order = turnOrder(state);
+  const i = state.turn ? order.indexOf(state.turn) : -1;
+  return order[(i + 1) % order.length] ?? null;
+}
+
+/** Track an intent in the working state (approximate: shuffles keep order, deals take from the top). */
+function simulate(s: GameState, i: GameIntent): GameState {
+  const zones = { ...s.zones };
+  const mv = (from: string, to: string, pos: number[], faceUp?: boolean) => {
+    const src = zones[from]?.cards ?? [];
+    const moved = pos.map((p) => src[p]!).map((c) => (faceUp === undefined ? c : { ...c, faceUp }));
+    zones[from] = { cards: src.filter((_, p) => !pos.includes(p)) };
+    zones[to] = { cards: [...(zones[to]?.cards ?? []), ...moved] };
+  };
+  switch (i.type) {
+    case 'move': {
+      const src = zones[zoneKey(i.from)]?.cards ?? [];
+      const p = i.cards;
+      const pos = 'top' in p ? Array.from({ length: Math.min(p.top, src.length) }, (_, k) => src.length - 1 - k) : 'at' in p ? p.at : p.ids.map((id) => src.findIndex((c) => c.id === id));
+      mv(zoneKey(i.from), zoneKey(i.to), pos, i.faceUp);
+      return { ...s, zones };
+    }
+    case 'deal': {
+      const seats = turnOrder(s);
+      for (let k = 0; k < i.count && zones[zoneKey(i.from)]!.cards.length; k++)
+        for (const seat of seats) {
+          const n = zones[zoneKey(i.from)]!.cards.length;
+          if (n) mv(zoneKey(i.from), zoneKey({ zone: i.to, seat }), [n - 1]);
+        }
+      return { ...s, zones };
+    }
+    case 'counter': {
+      const key = counterKey(i.counter);
+      return { ...s, counters: { ...s.counters, [key]: (s.counters[key] ?? 0) + i.delta } };
+    }
+    case 'skip':
+      return { ...s, turn: engineNext(s) };
+    case 'end':
+      return { ...s, phase: 'ended' };
+    default:
+      return s;
+  }
+}
+
+export function emit(run: Run, intent: GameIntent, actor: SeatId | null = null) {
+  run.intents.push({ actor, intent });
+  run.state = simulate(run.state, intent);
+}
+
+/** Move `count` top cards (or all) between zone instances; no-op when the source is empty. */
+export function moveCards(run: Run, from: ZoneRef, to: ZoneRef, count: number | 'all', faceUp?: boolean) {
+  const n = run.state.zones[zoneKey(from)]?.cards.length ?? 0;
+  const k = count === 'all' ? n : Math.min(count, n);
+  if (!k) return;
+  emit(run, { type: 'move', from, to, cards: count === 'all' ? { at: Array.from({ length: n }, (_, i) => i) } : { top: k }, ...(faceUp === undefined ? {} : { faceUp }) });
+}
+
+export function drawZone(def: GameDef): string {
+  const t = typeof def.turn === 'object' ? def.turn : undefined;
+  if (t?.pattern === 'play-or-draw' && t.drawFrom) return t.drawFrom;
+  if (t?.pattern === 'draw-discard' && t.drawFrom) return t.drawFrom[0]!;
+  return def.zones.find((z) => z.id === 'draw')?.id ?? def.zones.find((z) => z.owner === 'table')!.id;
+}
+
+export function effect(run: Run, c: Ctx, e: Effect) {
+  const { rs } = run;
+  if ('skip' in e) rs.skip += e.skip;
+  else if ('reverse' in e) {
+    if (turnOrder(run.state).length <= 2) rs.skip += 1;
+    else rs.dir = rs.dir === 1 ? -1 : 1;
+  } else if ('draw' in e) for (const seat of players(c, e.who ?? 'self')) moveCards(run, { zone: drawZone(run.def) }, { zone: handZone(run.def), seat }, e.draw);
+  else if ('chooseSuit' in e) rs.prompt = { kind: 'chooseSuit', seat: c.self ?? fail('no player to choose') };
+  else if ('move' in e) {
+    const from = resolveZones(c, e.move.from)[0] ?? fail('no source zone');
+    const to = resolveZones(c, e.move.to)[0] ?? fail('no destination zone');
+    moveCards(run, from, to, e.move.count, e.move.faceUp);
+  } else if ('points' in e) {
+    const id = e.points.counter ?? 'points';
+    const delta = Math.round(amount(c, e.points.add));
+    const refs = new Map(players(c, e.points.who).map((s) => { const r = counterRef(run.def, run.state, id, s); return [counterKey(r), r]; }));
+    if (delta) for (const r of refs.values()) emit(run, { type: 'counter', counter: r, delta });
+  } else if ('endRound' in e) run.roundOver = true;
+  else if ('win' in e) {
+    rs.winners = players(c, e.win);
+    run.roundOver = true;
+  } else if ('endGame' in e) {
+    rs.gameWinners = players(c, e.endGame);
+    run.roundOver = true;
+  } else if ('endTrick' in e) run.trickEnded = trickWinner(run.def, rs) ?? fail('no trick in play');
+}

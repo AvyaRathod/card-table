@@ -1,0 +1,582 @@
+import {
+  type Card,
+  type CardId,
+  type Event,
+  type GameDef,
+  type GameIntent,
+  type GameState,
+  type Rank,
+  type Rule,
+  type SeatId,
+  type Suit,
+  type Trigger,
+  type ZoneRef,
+  zoneKey,
+} from '@cardtable/schema';
+import { face, isCode, list } from './cards';
+import {
+  type Ctx,
+  type RuleIntent,
+  type RulesState,
+  type Run,
+  cardsAt,
+  cond,
+  counterValue,
+  effect,
+  emit,
+  handZone,
+  moveCards,
+  selMatches,
+  stepSeat,
+  trickWinner,
+  turnOrder,
+} from './eval';
+
+// ---- patterns (I1) ----
+
+export type Pattern =
+  | { pattern: 'free' }
+  | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
+  | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
+  | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string } };
+
+/** The def's turn pattern with defaults filled in. No `turn` = free; bet-round (Phase 4) runs as free for now. */
+export function patternOf(def: GameDef): Pattern {
+  const t = typeof def.turn === 'string' ? { pattern: def.turn } : (def.turn ?? { pattern: 'free' as const });
+  switch (t.pattern) {
+    case 'draw-discard':
+      return { pattern: t.pattern, drawFrom: ('drawFrom' in t && t.drawFrom) || ['draw', 'discard'], discardTo: ('discardTo' in t && t.discardTo) || ['discard'] };
+    case 'play-or-draw':
+      return { pattern: t.pattern, playTo: ('playTo' in t && t.playTo) || 'discard', drawFrom: ('drawFrom' in t && t.drawFrom) || 'draw' };
+    case 'play-and-claim':
+      return {
+        pattern: t.pattern,
+        playTo: ('playTo' in t && t.playTo) || 'centre',
+        maxCards: ('maxCards' in t && t.maxCards) || 4,
+        sameClaim: !('sameClaim' in t) || t.sameClaim !== false,
+        clearTo: ('clearTo' in t && t.clearTo) || 'out',
+      };
+    case 'trick':
+      return {
+        pattern: t.pattern,
+        trickZone: ('trickZone' in t && t.trickZone) || 'trick',
+        wonZone: ('wonZone' in t && t.wonZone) || 'won',
+        firstLead: ('firstLead' in t && t.firstLead) || 'afterDealer',
+      };
+    default:
+      // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
+      return { pattern: 'free' };
+  }
+}
+
+/** Zones a `legal` or `played` rule without `zone` applies to; null = any zone. */
+function defaultZones(p: Pattern): string[] | null {
+  switch (p.pattern) {
+    case 'free':
+      return null;
+    case 'draw-discard':
+      return p.discardTo;
+    case 'trick':
+      return [p.trickZone];
+    default:
+      return [p.playTo];
+  }
+}
+
+const ruleZoneMatches = (r: Rule, p: Pattern, zone: string) => {
+  const sel = 'zone' in r && r.zone !== undefined ? list(r.zone) : defaultZones(p);
+  return !sel || sel.some((s) => selMatches(s, zone));
+};
+
+/** What a seat may do now under the pattern. `any` = no pattern limits (free play): whatever zone perms allow. Moves not touching the pattern's zones are always allowed. */
+export type Allowed =
+  | { type: 'any' }
+  | { type: 'move'; from: ZoneRef[]; to: ZoneRef[]; max: number }
+  | { type: 'chooseSuit' }
+  | { type: 'chooseTrump' }
+  | { type: 'claim'; max: number; rank: Rank | null }
+  | { type: 'challenge' }
+  | { type: 'pass' };
+
+export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
+  const p = patternOf(def);
+  if (rs.phase === 'over' || state.phase !== 'playing') return [];
+  if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
+  if (p.pattern === 'free') return [{ type: 'any' }];
+  if (rs.phase === 'dealing' || rs.turnTarget) return [];
+  const hand = { zone: handZone(def), seat };
+  if (p.pattern === 'play-and-claim') {
+    const c = rs.claim;
+    if (rs.phase === 'window') return c && c.seat !== seat && !rs.passes.includes(seat) ? [{ type: 'challenge' }, { type: 'pass' }] : [];
+    if (state.turn !== seat) return [];
+    const rank = p.sameClaim && c ? c.rank : null;
+    return [{ type: 'claim', max: p.maxCards, rank }, ...(c ? [{ type: 'pass' as const }] : [])];
+  }
+  if (state.turn !== seat) return [];
+  if (p.pattern === 'draw-discard')
+    return rs.phase === 'draw'
+      ? [{ type: 'move', from: p.drawFrom.map((zone) => ({ zone })), to: [hand], max: 1 }]
+      : [{ type: 'move', from: [hand], to: p.discardTo.map((zone) => ({ zone })), max: 1 }];
+  if (p.pattern === 'play-or-draw')
+    return [
+      { type: 'move', from: [hand], to: [{ zone: p.playTo }], max: 1 },
+      { type: 'move', from: [{ zone: p.drawFrom }], to: [hand], max: 1 },
+    ];
+  return [{ type: 'move', from: [hand], to: [{ zone: p.trickZone }], max: 1 }];
+}
+
+const patternZones = (p: Pattern): string[] =>
+  p.pattern === 'draw-discard' ? [...p.drawFrom, ...p.discardTo]
+  : p.pattern === 'play-or-draw' ? [p.playTo, p.drawFrom]
+  : p.pattern === 'play-and-claim' ? [p.playTo, p.clearTo]
+  : p.pattern === 'trick' ? [p.trickZone, p.wonZone]
+  : [];
+
+const pickCount = (i: Extract<GameIntent, { type: 'move' }>) => ('ids' in i.cards ? i.cards.ids.length : 'top' in i.cards ? i.cards.top : i.cards.at.length);
+
+/** Why the pattern forbids this intent now, or null. */
+function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: SeatId, intent: GameIntent): string | null {
+  const p = patternOf(def);
+  if (p.pattern === 'free' || rs.phase === 'over') return null;
+  if (intent.type === 'endTurn') return 'turns pass automatically in this game';
+  if (intent.type !== 'move') return null;
+  const zones = patternZones(p);
+  if (!zones.includes(intent.from.zone) && !zones.includes(intent.to.zone)) return null;
+  if (rs.prompt) return `waiting for ${rs.prompt.seat} to choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`;
+  const ok = allowedIntents(def, state, rs, seat).some(
+    (a) => a.type === 'move' && a.from.some((r) => zoneKey(r) === zoneKey(intent.from)) && a.to.some((r) => zoneKey(r) === zoneKey(intent.to)) && pickCount(intent) <= a.max,
+  );
+  if (ok) return null;
+  if (p.pattern === 'play-and-claim') return 'play with a claim';
+  return state.turn !== seat ? 'not your turn' : p.pattern === 'draw-discard' ? (rs.phase === 'draw' ? 'draw first' : 'discard one card') : 'not a move this pattern allows now';
+}
+
+// ---- enforcement (I2) ----
+
+export interface Verdict {
+  verdict: 'ok' | 'warn' | 'block';
+  /** Rule ids ("rule 3" when a rule has no id; "turn" = the turn pattern). */
+  ruleIds: string[];
+  messages: string[];
+}
+
+const ruleId = (r: Rule, i: number) => r.id ?? `rule ${i + 1}`;
+
+function pickedCards(state: GameState, i: Extract<GameIntent, { type: 'move' }>): Card[] {
+  const src = state.zones[zoneKey(i.from)]?.cards ?? [];
+  const p = i.cards;
+  const slots = 'ids' in p ? p.ids.map((id) => src.find((c) => c.id === id)) : 'top' in p ? src.slice(-p.top).reverse() : p.at.map((k) => src[k]);
+  return slots.filter((c) => !!c).map((c) => face(c.id));
+}
+
+const ledCard = (rs: RulesState) => (rs.trick[0] ? face(rs.trick[0].card) : null);
+
+/** Every non-note legal rule that applies to a move into `to`: the failing ones. Errors count as failures in warn mode. */
+function legalFailures(def: GameDef, state: GameState, rs: RulesState, seat: SeatId, to: ZoneRef, played: Card[]) {
+  const p = patternOf(def);
+  const out: { rule: Rule; id: string; msg: string; mode: 'block' | 'warn' }[] = [];
+  const base: Ctx = { def, state, rs, self: seat, target: to, played, targetBefore: cardsAt(state, to), led: ledCard(rs), leaving: new Set(played.map((c) => c.id)) };
+  (def.rules ?? []).forEach((r, i) => {
+    if (!('legal' in r) || r.mode === 'note' || !ruleZoneMatches(r, p, to.zone)) return;
+    try {
+      if (cond(base, r.legal)) return;
+      // Trick pattern fails open: if no card in hand passes, any card does.
+      if (p.pattern === 'trick') {
+        const hand = cardsAt(state, { zone: handZone(def), seat });
+        if (!hand.some((c) => cond({ ...base, played: [c], leaving: new Set([c.id]) }, r.legal))) return;
+      }
+      out.push({ rule: r, id: ruleId(r, i), msg: `${ruleId(r, i)}: not a legal play`, mode: r.mode === 'block' ? 'block' : 'warn' });
+    } catch (e) {
+      out.push({ rule: r, id: ruleId(r, i), msg: `${ruleId(r, i)} could not be checked: ${(e as Error).message}`, mode: 'warn' });
+    }
+  });
+  return out;
+}
+
+/**
+ * Check a player's intent before the engine applies it. Block = refuse; Warn = allow, log the flag (GM may undo); ok.
+ * Rules never block the GM (a wrong rule must not freeze the game), and evaluator errors degrade to Warn.
+ * Pattern violations block when `turns.enforce`, else warn.
+ */
+export function checkIntent(def: GameDef, state: GameState, rs: RulesState, seat: SeatId, intent: GameIntent): Verdict {
+  const v: Verdict = { verdict: 'ok', ruleIds: [], messages: [] };
+  const add = (mode: 'warn' | 'block', id: string, msg: string) => {
+    if (mode === 'block' || v.verdict === 'ok') v.verdict = mode;
+    v.ruleIds.push(id);
+    v.messages.push(msg);
+  };
+  try {
+    const why = patternViolation(def, state, rs, seat, intent);
+    if (why) add(def.turns.enforce ? 'block' : 'warn', 'turn', why);
+    if (intent.type === 'move') for (const f of legalFailures(def, state, rs, seat, intent.to, pickedCards(state, intent))) add(f.mode, f.id, f.msg);
+  } catch (e) {
+    add('warn', 'error', `rules could not check this move: ${(e as Error).message}`);
+  }
+  if (v.verdict === 'block' && state.seats.find((s) => s.id === seat)?.role === 'gm') v.verdict = 'warn';
+  return v;
+}
+
+/** True if `seat` has a card that passes every block/warn legal rule for the pattern's play zone. */
+export function hasLegalPlay(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): boolean {
+  const p = patternOf(def);
+  const zone = defaultZones(p)?.[0];
+  if (!zone) return true;
+  return cardsAt(state, { zone: handZone(def), seat }).some((c) => !legalFailures(def, state, rs, seat, { zone }, [c]).length);
+}
+
+/** Notes everyone sees: note rules, rules in Note mode, and `def.notes`. */
+export function notesOf(def: GameDef): string[] {
+  return [...(def.rules ?? []).flatMap((r) => ('note' in r ? [r.note] : [])), ...(def.notes ?? [])];
+}
+
+// ---- the machine ----
+
+export interface RulesOut {
+  rs: RulesState;
+  /** Apply in order, after any intents already queued. */
+  intents: RuleIntent[];
+  /** Flags for the game log (rule errors, stuck turns, results). */
+  log: string[];
+}
+
+const newRun = (def: GameDef, state: GameState, rs: RulesState): Run => ({
+  def,
+  state,
+  rs: JSON.parse(JSON.stringify(rs)) as RulesState,
+  intents: [],
+  log: [],
+  roundOver: false,
+  trickEnded: null,
+});
+const out = (run: Run): RulesOut => ({ rs: run.rs, intents: run.intents, log: run.log });
+
+/** Run every `when` rule for `trigger` (block and warn modes; note rules only display). */
+function fire(run: Run, trigger: Trigger, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, zone?: string) {
+  const p = patternOf(run.def);
+  (run.def.rules ?? []).forEach((r, i) => {
+    if (!('when' in r) || r.when !== trigger || r.mode === 'note') return;
+    if (zone !== undefined && (trigger === 'played' || trigger === 'zoneEmpty') && !ruleZoneMatches(r, p, zone)) return;
+    if (trigger === 'zoneEmpty' && !('zone' in r && r.zone)) return;
+    for (const self of r.each ? turnOrder(run.state) : [ctx.self]) {
+      const c = (): Ctx => ({ ...ctx, def: run.def, state: run.state, rs: run.rs, self });
+      try {
+        if (r.if && !cond(c(), r.if)) continue;
+        for (const e of list(r.then)) effect(run, c(), e);
+      } catch (e) {
+        run.log.push(`${ruleId(r, i)} skipped: ${(e as Error).message}`);
+      }
+    }
+  });
+}
+
+/** Give the turn to `seat`: emit engine skips (the engine has no set-turn intent), or start the turn now if it already holds it. */
+function turnTo(run: Run, seat: SeatId) {
+  if (run.state.turn === seat) return startTurn(run);
+  const order = turnOrder(run.state);
+  if (!order.includes(seat)) return;
+  run.rs.turnTarget = seat;
+  // shortcut: up to N-1 GM skips (extra `turn` events in the log) since the engine has no set-turn intent, replace with one when it does.
+  while (run.state.turn !== seat) emit(run, { type: 'skip' });
+}
+
+function trumpForRound(def: GameDef, round: number): Suit | null {
+  const t = def.cardOrder?.trump;
+  if (!t || t === 'none' || t === 'firstOffSuit' || (typeof t === 'object' && 'choose' in t)) return null;
+  if (typeof t === 'string') return t;
+  const s = t.rotate[(round - 1) % t.rotate.length]!;
+  return s === 'none' ? null : s;
+}
+
+function trumpChooser(run: Run): SeatId | null {
+  const t = run.def.cardOrder?.trump;
+  const ref = (typeof t === 'object' && 'choose' in t ? t.choose : undefined) ?? run.def.setup.find((s) => s.chooseTrump)?.chooseTrump;
+  if (!ref) return null;
+  const { rs, state } = run;
+  if (ref === 'dealer') return rs.dealer;
+  if (ref === 'afterDealer') return stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1);
+  return turnOrder(state).reduce((a, b) => (counterValue(run.def, state, ref.most, b) > counterValue(run.def, state, ref.most, a) ? b : a));
+}
+
+function beginRound(run: Run) {
+  Object.assign(run.rs, { trick: [], claim: null, pendingClaim: null, passes: [], turnPasses: 0, chosenSuit: null, prompt: null, winners: [], skip: 0, autoPasses: 0, phase: 'idle' });
+  run.rs.trump = trumpForRound(run.def, run.rs.round);
+  const chooser = trumpChooser(run);
+  if (chooser) {
+    run.rs.phase = 'chooseTrump';
+    run.rs.prompt = { kind: 'chooseTrump', seat: chooser };
+    return;
+  }
+  firstLead(run);
+}
+
+function firstLead(run: Run) {
+  const p = patternOf(run.def);
+  let seat = stepSeat(run.state, { ...run.rs, dir: 1 }, run.rs.dealer!, 1);
+  if (p.pattern === 'trick' && p.firstLead !== 'afterDealer') {
+    const code = p.firstLead.holds;
+    seat = turnOrder(run.state).find((s) => cardsAt(run.state, { zone: handZone(run.def), seat: s }).some((c) => isCode(c, code))) ?? seat;
+  }
+  turnTo(run, seat);
+}
+
+function startTurn(run: Run) {
+  const { rs, state, def } = run;
+  const seat = state.turn;
+  if (!seat || rs.phase === 'over' || rs.phase === 'chooseTrump') return;
+  const p = patternOf(def);
+  rs.phase = p.pattern === 'draw-discard' ? 'draw' : p.pattern === 'free' ? 'idle' : 'play';
+  fire(run, 'turnStart', { self: seat, played: [] });
+  if (settleRound(run)) return;
+  if ((p.pattern === 'play-or-draw' || p.pattern === 'trick') && !hasLegalPlay(def, run.state, rs, seat)) {
+    if (++rs.autoPasses > turnOrder(state).length) return void run.log.push('nobody can play: waiting for the GM');
+    const n = run.intents.length;
+    fire(run, 'noLegalPlay', { self: seat, played: [] });
+    if (settleRound(run)) return;
+    // play-or-draw: drawing ends the turn.
+    if (p.pattern === 'play-or-draw' && run.intents.length > n) advance(run, seat);
+  }
+}
+
+/** Pass the turn on from `seat` (direction, skips, pending prompt). */
+function advance(run: Run, seat: SeatId) {
+  if (run.rs.prompt) return;
+  const steps = 1 + run.rs.skip;
+  run.rs.skip = 0;
+  turnTo(run, stepSeat(run.state, run.rs, seat, steps));
+}
+
+/** If an effect ended the round, run the round end; returns true when play stops here. */
+function settleRound(run: Run): boolean {
+  if (!run.roundOver) return false;
+  run.roundOver = false;
+  endRound(run);
+  return true;
+}
+
+const hasEndGame = (def: GameDef) => (def.rules ?? []).some((r) => 'when' in r && list(r.then).some((e) => 'endGame' in e));
+
+function endRound(run: Run) {
+  const { rs } = run;
+  if (rs.phase === 'over' || rs.phase === 'dealing') return;
+  fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
+  run.roundOver = false;
+  if (rs.gameWinners || !hasEndGame(run.def)) {
+    rs.phase = 'over';
+    const w = rs.gameWinners ?? rs.winners;
+    run.log.push(w.length ? `winner: ${w.join(', ')}` : 'game over');
+    emit(run, { type: 'end' });
+    return;
+  }
+  newRound(run);
+}
+
+/** Collect every card into the deck zone, shuffle, re-run setup for the next round, then wait for the deal (sentinel skip). */
+function newRound(run: Run) {
+  const { def, rs } = run;
+  rs.round += 1;
+  rs.dealer = stepSeat(run.state, { ...rs, dir: 1 }, rs.dealer!, 1);
+  rs.phase = 'dealing';
+  rs.dir = 1;
+  const deck = def.zones.find((z) => z.owner === 'table')!.id;
+  for (const key of Object.keys(run.state.zones)) {
+    if (key === deck) continue;
+    const i = key.indexOf('@');
+    moveCards(run, i < 0 ? { zone: key } : { zone: key.slice(0, i), seat: key.slice(i + 1) }, { zone: deck }, 'all', false);
+  }
+  for (const st of def.setup) {
+    if ('shuffle' in st) emit(run, { type: 'shuffle', zone: { zone: st.shuffle } });
+    else if ('deal' in st) {
+      const count = st.deal.byRound ? st.deal.byRound[(rs.round - 1) % st.deal.byRound.length]! : st.deal.count;
+      // shortcut: a deal step's faceUp is ignored on later rounds (the deal intent has no faceUp), fine for every F2 game.
+      emit(run, { type: 'deal', from: { zone: st.deal.from }, to: st.deal.to, count });
+    } else moveCards(run, { zone: st.move.from }, { zone: st.move.to }, st.move.count, st.move.faceUp ?? false);
+  }
+  emit(run, { type: 'skip' });
+}
+
+/** Rules state before the first turn. Dealer = last seat in turn order, so "after dealer" is the engine's first turn. */
+export function initRules(state: GameState): RulesState {
+  const order = turnOrder(state);
+  return {
+    round: 1, dealer: order.at(-1) ?? null, dir: 1, phase: 'idle', skip: 0, trump: null, chosenSuit: null, prompt: null,
+    trick: [], trickSize: 0, claim: null, pendingClaim: null, challenger: null, passes: [], turnPasses: 0,
+    turnTarget: null, autoPasses: 0, winners: [], gameWinners: null, lastActor: null,
+  };
+}
+
+/** Call once after Engine.init's setup events are committed. */
+export function startRules(def: GameDef, state: GameState): RulesOut {
+  const run = newRun(def, state, initRules(state));
+  beginRound(run);
+  return out(run);
+}
+
+/**
+ * Call for every committed event, in order (player and system), with the state after it.
+ * Player moves fire `played`/`zoneEmpty` and drive the pattern; turn events start turns; system events (actor null) are bookkeeping.
+ */
+export function afterEvent(def: GameDef, state: GameState, rs0: RulesState, event: Event): RulesOut {
+  const run = newRun(def, state, rs0);
+  const { rs } = run;
+  if (state.phase === 'ended') rs.phase = 'over';
+  if (rs.phase === 'over') return out(run);
+  if (event.kind === 'turn') {
+    if (rs.phase === 'dealing') {
+      // The sentinel skip after a re-deal: the new hands are real now.
+      rs.phase = 'idle';
+      beginRound(run);
+    } else if (rs.turnTarget) {
+      if (event.seat === rs.turnTarget) {
+        rs.turnTarget = null;
+        startTurn(run);
+      }
+    } else if (event.actor !== null) startTurn(run);
+    return out(run);
+  }
+  if (event.kind === 'moved' && event.actor !== null && rs.phase !== 'dealing') onPlayerMove(run, event as Extract<Event, { kind: 'moved' }>);
+  return out(run);
+}
+
+function onPlayerMove(run: Run, ev: Extract<Event, { kind: 'moved' }>) {
+  const { def, rs } = run;
+  const p = patternOf(def);
+  const actor = ev.actor!;
+  rs.lastActor = actor;
+  const hand = handZone(def);
+  const fromHand = ev.from.zone === hand && ev.from.seat === actor;
+  const toHand = ev.to.zone === hand && ev.to.seat === actor;
+  const isTurn = run.state.turn === actor;
+  const played = ev.cards.map((c) => face(c.id));
+  const after = cardsAt(run.state, ev.to);
+  const ctx = { self: actor, owner: ev.to.seat ?? null, target: ev.to, played, targetBefore: after.slice(0, after.length - played.length) };
+
+  const isPlay = fromHand && isTurn && rs.phase === 'play' && !rs.prompt;
+  if (p.pattern === 'trick' && isPlay && ev.to.zone === p.trickZone) return trickPlay(run, ctx, p);
+  if (p.pattern === 'play-and-claim' && fromHand && ev.to.zone === p.playTo) {
+    rs.claim = { seat: actor, rank: rs.pendingClaim ?? rs.claim?.rank ?? null, cards: played.map((c) => c.id) };
+    rs.pendingClaim = null;
+    rs.turnPasses = 0;
+    rs.passes = [];
+    rs.phase = 'window';
+  }
+  if (p.pattern === 'play-or-draw' && isPlay && ev.to.zone === p.playTo) {
+    rs.chosenSuit = null;
+    rs.autoPasses = 0;
+  }
+  fire(run, 'played', { ...ctx, led: null }, ev.to.zone);
+  if (!run.state.zones[zoneKey(ev.from)]?.cards.length) fire(run, 'zoneEmpty', { ...ctx, owner: ev.from.seat ?? null }, ev.from.zone);
+  if (settleRound(run)) return;
+
+  if (p.pattern === 'draw-discard' && isTurn) {
+    if (rs.phase === 'draw' && toHand && p.drawFrom.includes(ev.from.zone)) rs.phase = 'discard';
+    else if (rs.phase === 'discard' && fromHand && p.discardTo.includes(ev.to.zone)) advance(run, actor);
+  }
+  const onTurn = isTurn && rs.phase === 'play' && !rs.prompt;
+  if (p.pattern === 'play-or-draw' && onTurn && ((fromHand && ev.to.zone === p.playTo) || (toHand && ev.from.zone === p.drawFrom))) advance(run, actor);
+}
+
+function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<Pattern, { pattern: 'trick' }>) {
+  const { def, rs } = run;
+  const seat = ctx.self!;
+  const card = ctx.played.at(-1)!;
+  const led = ledCard(rs);
+  const hand = handZone(def);
+  if (!led) rs.trickSize = turnOrder(run.state).filter((s) => s === seat || cardsAt(run.state, { zone: hand, seat: s }).length).length;
+  if (def.cardOrder?.trump === 'firstOffSuit' && !rs.trump && led && card.suit && card.suit !== led.suit) rs.trump = card.suit;
+  rs.trick.push({ seat, card: card.id });
+  fire(run, 'played', { ...ctx, led }, p.trickZone);
+  if (settleRound(run)) return;
+  const holders = () => turnOrder(run.state).filter((s) => cardsAt(run.state, { zone: hand, seat: s }).length);
+  if (run.trickEnded) {
+    const lead = run.trickEnded;
+    run.trickEnded = null;
+    rs.trick = [];
+    return holders().length <= 1 ? endRound(run) : turnTo(run, lead);
+  }
+  if (rs.trick.length >= rs.trickSize) {
+    const w = trickWinner(def, rs)!;
+    fire(run, 'trickComplete', { self: w, played: [] });
+    const won = def.zones.find((z) => z.id === p.wonZone);
+    moveCards(run, { zone: p.trickZone }, won?.owner === 'each' ? { zone: p.wonZone, seat: w } : { zone: p.wonZone }, 'all', false);
+    rs.trick = [];
+    rs.lastActor = w;
+    if (settleRound(run)) return;
+    return holders().length <= 1 ? endRound(run) : turnTo(run, w);
+  }
+  let next = stepSeat(run.state, rs, seat, 1);
+  while (next !== seat && !cardsAt(run.state, { zone: hand, seat: next }).length) next = stepSeat(run.state, rs, next, 1);
+  turnTo(run, next);
+}
+
+// ---- rules intents (the parts of a turn the engine has no intent for) ----
+
+export type RulesIntent =
+  | { type: 'chooseSuit'; suit: Suit }
+  | { type: 'chooseTrump'; suit: Suit }
+  /** play-and-claim: play these cards face down, claiming `rank`. */
+  | { type: 'claim'; cards: CardId[]; rank: Rank }
+  | { type: 'challenge' }
+  | { type: 'pass' };
+
+export type RulesIntentResult = ({ ok: true } & RulesOut) | { ok: false; reason: string };
+
+/** Apply a rules intent from `seat`. Returned intents are already approved: apply them without checkIntent. */
+export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState, seat: SeatId, ri: RulesIntent): RulesIntentResult {
+  const run = newRun(def, state, rs0);
+  const { rs } = run;
+  const p = patternOf(def);
+  const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
+  if (!allowed) return { ok: false, reason: `you can't ${ri.type} now` };
+  switch (ri.type) {
+    case 'chooseSuit':
+      rs.chosenSuit = ri.suit;
+      rs.prompt = null;
+      run.log.push(`${seat} chose ${ri.suit}`);
+      advance(run, seat);
+      break;
+    case 'chooseTrump':
+      rs.trump = ri.suit;
+      rs.prompt = null;
+      rs.phase = 'idle';
+      run.log.push(`${seat} chose trump ${ri.suit}`);
+      firstLead(run);
+      break;
+    case 'claim': {
+      if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
+      if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };
+      if (allowed.rank && ri.rank !== allowed.rank) return { ok: false, reason: `the claim must stay ${allowed.rank}` };
+      rs.pendingClaim = ri.rank;
+      emit(run, { type: 'move', from: { zone: handZone(def), seat }, to: { zone: p.playTo }, cards: { ids: ri.cards }, faceUp: false }, seat);
+      break;
+    }
+    case 'challenge':
+      rs.challenger = seat;
+      rs.phase = 'play';
+      fire(run, 'challenge', { self: seat, played: [] });
+      if (settleRound(run)) break;
+      advance(run, rs.claim!.seat);
+      rs.claim = null;
+      break;
+    case 'pass':
+      if (rs.phase === 'window') {
+        rs.passes.push(seat);
+        if (rs.passes.length >= turnOrder(state).length - 1) {
+          rs.phase = 'play';
+          advance(run, rs.claim!.seat);
+        }
+      } else if (p.pattern === 'play-and-claim') {
+        rs.turnPasses += 1;
+        if (rs.turnPasses >= turnOrder(state).length - 1) {
+          // Everyone else passed: the stack is cleared and the last player to play leads.
+          moveCards(run, { zone: p.playTo }, { zone: p.clearTo }, 'all', false);
+          const lead = rs.claim!.seat;
+          rs.claim = null;
+          rs.turnPasses = 0;
+          turnTo(run, lead);
+        } else advance(run, seat);
+      }
+      break;
+  }
+  return { ok: true, ...out(run) };
+}
