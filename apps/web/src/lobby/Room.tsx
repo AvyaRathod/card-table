@@ -1,0 +1,160 @@
+'use client';
+import { engine } from '@cardtable/engine';
+import type { Transport } from '@cardtable/schema';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
+import { type WsOptions, WsTransport } from '../net/ws';
+import { LiveTable, Successor } from '../table/LiveTable';
+import { useRoom } from '../table/useRoom';
+import { joinLink } from './api';
+import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
+
+const FATAL_TEXT: Record<string, string> = {
+  'room-not-found': 'There is no room with that code.',
+  'room-closed': 'This room has closed.',
+  'bad-token': 'Your seat in this room is no longer valid.',
+  denied: 'The GM did not let you in.',
+  'rate-limited': 'Too many join attempts. Wait a minute and try again.',
+};
+
+/** One online room: connects with the stored seat (or join request), then shows the lobby or the live table. */
+export function Room({ code, connect = (o) => new WsTransport(o) }: { code: string; connect?: (o: WsOptions) => Transport }) {
+  const [rec, setRec] = useState<SeatRecord | null | undefined>(undefined);
+  const [transport, setTransport] = useState<Transport | null>(null);
+  const room = useRoom(transport, engine);
+
+  useEffect(() => {
+    let t: Transport | undefined;
+    let live = true;
+    void getSeat(code).then((r) => {
+      if (!live) return;
+      setRec(r ?? null);
+      if (!r) return;
+      t = connect({ code, seatToken: r.token, name: r.name, onToken: (token) => void saveSeat({ ...r, token }) });
+      setTransport(t);
+    });
+    return () => {
+      live = false;
+      t?.close();
+    };
+  }, [code]);
+
+  // A refused seat or join can't be retried with the same record.
+  useEffect(() => {
+    if (room.fatal === 'bad-token' || room.fatal === 'denied') void forgetSeat(code);
+  }, [room.fatal, code]);
+
+  if (rec === undefined) return <main className="loading">Loading…</main>;
+  if (rec === null || room.fatal)
+    return (
+      <main className="home">
+        <p>{room.fatal === 'denied' && room.seat ? 'The GM removed you from this game.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
+        {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a href={`/join#${code}`}>Join room {code}</a>}
+        <p>
+          <a href="/">Home</a>
+        </p>
+      </main>
+    );
+  if (!room.seat)
+    return (
+      <main className="loading" role="status">
+        {rec.token ? 'Connecting…' : `Asked to join ${code}. Waiting for the GM to let you in…`}
+        {room.error && <p role="alert">{room.error}</p>}
+      </main>
+    );
+  if (room.snapshot)
+    return (
+      <main className="play">
+        <LiveTable room={room} online />
+      </main>
+    );
+  return <Lobby code={code} room={room} />;
+}
+
+function Lobby({ code, room }: { code: string; room: ReturnType<typeof useRoom> }) {
+  const gm = room.role === 'gm';
+  const seats = room.lobby?.seats ?? [];
+  return (
+    <main className="home lobby">
+      {room.status !== 'open' && (
+        <div className="banner" role="status">
+          Reconnecting…
+        </div>
+      )}
+      <p className="room-code" aria-label="Room code">
+        {code}
+      </p>
+      {gm && <Share code={code} />}
+      {gm && room.lobby && room.lobby.pending.length > 0 && (
+        <section aria-label="Waiting to join">
+          <h2>Waiting to join</h2>
+          <ul>
+            {room.lobby.pending.map((p) => (
+              <li key={p.joinId}>
+                {p.name}{' '}
+                <button type="button" className="chip" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
+                  Let in
+                </button>{' '}
+                <button type="button" className="chip" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
+                  Deny
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section aria-label="At the table">
+        <h2>At the table</h2>
+        <ul>
+          {seats.map((s) => (
+            <li key={s.id}>
+              {s.name}
+              {s.id === room.seat && ' (you)'}
+              {s.role === 'gm' && <span className="badge">GM</span>}
+              {!s.plays && ' · dealing'}
+              {!s.connected && ' · offline'}
+            </li>
+          ))}
+        </ul>
+      </section>
+      {gm && seats.length > 1 && <Successor room={room} />}
+      {/* shortcut: no pre-start remove — RoomIntent has no removeSeat; the GM removes players in-game (GameIntent remove). */}
+      {gm ? (
+        <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
+          Start game
+        </button>
+      ) : (
+        <p>Waiting for the GM to start…</p>
+      )}
+      {room.error && (
+        <p className="toast" role="alert">
+          {room.error}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function Share({ code }: { code: string }) {
+  const link = joinLink(code);
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    QRCode.toString(link, { type: 'svg', margin: 1 }).then(setQr, () => setQr(null));
+  }, [link]);
+  return (
+    <section className="share" aria-label="Invite">
+      {qr && <img className="qr" alt={`QR code for ${link}`} src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`} />}
+      <p>
+        <a href={link}>{link}</a>{' '}
+        <button type="button" className="chip" onClick={() => void navigator.clipboard?.writeText(link)}>
+          Copy
+        </button>
+        {typeof navigator !== 'undefined' && 'share' in navigator && (
+          <button type="button" className="chip" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>
+            Share
+          </button>
+        )}
+      </p>
+    </section>
+  );
+}

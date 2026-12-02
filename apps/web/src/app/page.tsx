@@ -1,15 +1,24 @@
+import { templates } from '@cardtable/templates';
 import Link from 'next/link';
-import { templates } from '../table/fixtures';
 
 export default function Home() {
   return (
     <main className="home">
       <h1>Card Table</h1>
-      <p>Play on this device, no network needed.</p>
+      <p>
+        <Link href="/create" className="primary">
+          Create a room
+        </Link>{' '}
+        <Link href="/join" className="primary">
+          Join with a code
+        </Link>
+      </p>
+      <h2>Play on this device</h2>
+      <p>No network needed.</p>
       <ul>
-        {Object.entries(templates).map(([key, def]) => (
-          <li key={key}>
-            <Link href={`/play?t=${key}&p=${def.players.min}`}>{def.name}</Link>
+        {templates.map((def) => (
+          <li key={def.id}>
+            <Link href={`/play?t=${def.id}&p=${def.players.min}`}>{def.name}</Link>
           </li>
         ))}
       </ul>

@@ -119,3 +119,34 @@ a { color: var(--accent); }
 
 .selbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; background: rgba(0, 0, 0, 0.35); border-radius: 10px; padding: 6px 8px; }
 .selbar span { flex: 1 1 auto; }
+
+/* Live game chrome */
+.banner { background: var(--accent); color: #222; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin-bottom: 6px; }
+.statusline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
+.turnline { font-weight: 600; color: var(--accent); }
+.sending { color: var(--muted); }
+.gmbar { display: flex; gap: 6px; margin-left: auto; align-items: center; flex-wrap: wrap; }
+.players { position: relative; }
+.players summary { list-style: none; }
+.players[open] > ul, .players[open] > .successor { background: var(--felt-2); }
+.players ul { margin: 4px 0; padding: 6px 10px; border-radius: 8px; list-style: none; }
+.players li { margin: 4px 0; }
+.successor { display: block; padding: 6px 10px; border-radius: 8px; }
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 10; }
+.overlay-box { background: var(--felt-2); border-radius: 12px; padding: 16px 24px; text-align: center; }
+.overlay-box h2 { margin: 0 0 8px; }
+
+/* Lobby and forms */
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; }
+.form label.option { flex-direction: row; align-items: center; gap: 8px; }
+.form fieldset { border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+input, select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.4); background: var(--panel); color: inherit; }
+input[type='radio'], input[type='checkbox'] { padding: 0; }
+.code-input { font-size: 22px; letter-spacing: 4px; text-transform: uppercase; font-family: ui-monospace, monospace; }
+.primary { display: inline-block; background: var(--accent); color: #222; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.primary:disabled { opacity: 0.5; }
+.room-code { font: 700 40px ui-monospace, monospace; letter-spacing: 6px; text-align: center; margin: 8px 0; }
+.share { text-align: center; word-break: break-all; }
+.qr { width: 200px; height: 200px; background: #fff; border-radius: 8px; }
+.lobby ul { padding-left: 20px; }
