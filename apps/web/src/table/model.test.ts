@@ -1,0 +1,60 @@
+import { GameDef, type RedactedEvent } from '@cardtable/schema';
+import { describe as group, expect, it } from 'vitest';
+import { fixtures, templates } from './fixtures';
+import { can, describe, sortedOrder, toPick } from './model';
+
+const rummy = fixtures[0]!;
+const snap = rummy.snapshot;
+
+group('fixtures', () => {
+  it.each(Object.entries(templates))('%s template is a valid GameDef', (_k, def) => {
+    expect(GameDef.safeParse(def).success).toBe(true);
+  });
+});
+
+group('can (permission mirror)', () => {
+  it('take: top allows only the top card, for any seat', () => {
+    expect(can(snap, 's1', { zone: 'draw' }, 'take', [51])).toBe(true);
+    expect(can(snap, 's1', { zone: 'draw' }, 'take', [0])).toBe(false);
+  });
+  it('owner perms apply only to your own instance; omitted perm = gm', () => {
+    expect(can(snap, 's1', { zone: 'hand', seat: 's1' }, 'reorder')).toBe(true);
+    expect(can(snap, 's1', { zone: 'hand', seat: 's3' }, 'reorder')).toBe(false);
+    expect(can(snap, 's1', { zone: 'draw' }, 'shuffle')).toBe(false);
+  });
+  it('the GM passes every check', () => {
+    expect(can(snap, 's2', { zone: 'draw' }, 'shuffle')).toBe(true);
+    expect(can(snap, 's2', { zone: 'hand', seat: 's3' }, 'take', [0])).toBe(true);
+  });
+});
+
+group('toPick', () => {
+  it('uses ids for visible cards, top for hidden top cards, positions otherwise', () => {
+    expect(toPick([{ hidden: true }, { id: '7S#0', faceUp: true }], [1])).toEqual({ ids: ['7S#0'] });
+    expect(toPick([{ hidden: true }, { hidden: true }, { hidden: true }], [2])).toEqual({ top: 1 });
+    expect(toPick([{ hidden: true }, { hidden: true }, { hidden: true }], [0])).toEqual({ at: [0] });
+  });
+});
+
+it('sortedOrder groups by suit or rank, jokers last', () => {
+  const ids = ['KH#0', 'JK#0', '2S#0', 'AH#0', '2H#0'];
+  expect(sortedOrder(ids, 'suit')).toEqual(['2S#0', 'AH#0', '2H#0', 'KH#0', 'JK#0']);
+  expect(sortedOrder(ids, 'rank')).toEqual(['AH#0', '2S#0', '2H#0', 'KH#0', 'JK#0']);
+});
+
+group('describe (log sentences)', () => {
+  const ev = (e: Partial<RedactedEvent> & Pick<RedactedEvent, 'kind'>) => ({ seq: 1, at: 0, actor: 's3', ...e }) as RedactedEvent;
+  it.each<[RedactedEvent, string]>([
+    [ev({ kind: 'moved', from: { zone: 'draw' }, to: { zone: 'hand', seat: 's3' }, positions: [9], cards: [{ hidden: true }] }), 'Meera drew 1 card from Draw pile'],
+    [ev({ kind: 'moved', actor: 's1', from: { zone: 'discard' }, to: { zone: 'hand', seat: 's1' }, positions: [3], cards: [{ id: '7S#0', faceUp: true }] }), 'You drew 7♠ from Discard pile'],
+    [ev({ kind: 'moved', from: { zone: 'hand', seat: 's3' }, to: { zone: 'discard' }, positions: [2], cards: [{ id: 'QH#1', faceUp: true }] }), "Meera played Q♥ from Meera's hand to Discard pile"],
+    [ev({ kind: 'moved', actor: null, from: { zone: 'draw' }, to: { zone: 'hand', seat: 's2' }, positions: [1, 2], cards: [{ hidden: true }, { hidden: true }] }), "Dealer dealt 2 cards to Asha's hand"],
+    [ev({ kind: 'moved', from: { zone: 'hand', seat: 's3' }, to: { zone: 'melds', seat: 's3' }, positions: [0, 1], cards: [{ id: 'JK#0', faceUp: true }, { hidden: true }] }), "Meera moved Joker and 1 hidden card from Meera's hand to Meera's melds"],
+    [ev({ kind: 'shuffled', zone: { zone: 'draw' }, cards: [] }), 'Meera shuffled Draw pile'],
+    [ev({ kind: 'peeked', zone: { zone: 'hand', seat: 's3' }, positions: [0, 1], cards: [{ hidden: true }, { hidden: true }] }), "Meera peeked at 2 cards in Meera's hand"],
+    [ev({ kind: 'turn', seat: 's1' }), 'Your turn'],
+    [ev({ kind: 'counter', counter: { counter: 'points', seat: 's1' }, delta: 5, value: 12 }), 'Meera changed your points by +5 (now 12)'],
+  ])('%#: %s', (e, text) => {
+    expect(describe(e, snap, 's1')).toBe(text);
+  });
+});
