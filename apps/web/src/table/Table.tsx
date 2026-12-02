@@ -28,9 +28,10 @@ import {
   zoneHelp,
   zoneLabel,
 } from './model';
-import { AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
+import { AuctionResult, AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
 import { BidChips, BidsStrip, NextRound, bidLine } from './Judgement';
 import { RoundSummary, Scoreboard } from './Rounds';
+import { OrientationPrompt } from './Orientation';
 import { RulesSheet } from './Rules';
 import { type TurnSound, shouldChime, turnChime, unlockAudio } from './sound';
 
@@ -148,7 +149,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   }, [snap.seq]);
   // Whose turn: a pill that pops in at the top and fades (the current player's chip stays highlighted).
   // Not during a bluff-call window: the turn still sits with the claimer and the popup says what is happening.
-  const turnText = snap.turn && snap.phase === 'playing' && rv?.phase !== 'window' && !finished(snap.turn) ? (snap.turn === viewer ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
+  const turnText = snap.turn && snap.phase === 'playing' && rv?.phase !== 'window' && rv?.phase !== 'summary' && !finished(snap.turn) ? (snap.turn === viewer ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
   useEffect(() => {
     setTurnToast(turnText);
     if (!turnText) return;
@@ -528,7 +529,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
       <section className="area table-area" aria-label="Table">
         <h2 className="area-title">Table</h2>
-        {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} />}
+        {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} log={log} />}
         {auction && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
         {auction && <SecretNote snap={snap} viewer={viewer} a={auction} />}
         {bids && <BidsStrip snap={snap} b={bids} />}
@@ -638,10 +639,19 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           Play the selected cards on the {zoneLabel(snap, viewer, pileRef)}
         </button>
       )}
-      {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} onPick={kt.trump} />}
-      {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} onCall={kt.partners} />}
+      {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} log={log} onPick={kt.trump} />}
+      {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} log={log} onCall={kt.partners} />}
       {(auction || bids) && <HandToast snap={snap} viewer={viewer} log={log} />}
-      {rv?.history && <RoundSummary snap={snap} viewer={viewer} next={bids && <NextRound snap={snap} b={bids} />} />}
+      {rv?.history && (
+        <RoundSummary
+          snap={snap}
+          viewer={viewer}
+          log={log}
+          sendRules={sendRules}
+          next={bids && <NextRound snap={snap} b={bids} />}
+          outcome={auction && <AuctionResult snap={snap} viewer={viewer} a={auction} brief />}
+        />
+      )}
       {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {/* Bluff plays by drag (or tapping the pile); other games keep their named buttons. */}
@@ -670,6 +680,9 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
 
       {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} />}
+      {trick && me >= 0 && snap.phase === 'playing' && (
+        <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
+      )}
       {rulesOpen && <RulesSheet def={def} onClose={closeRules} />}
       {tour >= 0 && (
         <div className="coach" role="dialog" aria-modal="true" aria-label="Quick tour">

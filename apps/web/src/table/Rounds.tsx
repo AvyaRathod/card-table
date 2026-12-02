@@ -1,8 +1,10 @@
 'use client';
 // Multi-round games (rules.rounds / rules.history, any pattern): round summary, score sheet, Scores sheet, final standings.
 // Bid / Won columns show only in exact-bid games (Judgement), whose results carry them.
-import { type RulesView, type SeatId, type Snapshot, counterKey } from '@cardtable/schema';
-import { useState } from 'react';
+import { NEXT_ROUND_SECONDS } from '@cardtable/rules';
+import { type RedactedEvent, type RulesIntent, type RulesView, type SeatId, type Snapshot, counterKey } from '@cardtable/schema';
+import { type ReactNode, useEffect, useState } from 'react';
+import { nextRoundDeadline, secondsLeft } from './hints';
 import { ordinal, seatName, suitSymbol } from './model';
 
 type History = NonNullable<RulesView['history']>;
@@ -11,12 +13,86 @@ const players = (snap: Snapshot) => snap.seats.filter((s) => s.plays).map((s) =>
 export const Trump = ({ suit }: { suit: RulesView['trump'] }) =>
   suit ? <strong className={`kt-suit${suit === 'H' || suit === 'D' ? ' red' : ''}`}>{suitSymbol(suit)}</strong> : <strong>none</strong>;
 
-/** The round that just ended: who scored what. Shown once per round to whoever is watching; `next` = what comes now. */
-export function RoundSummary({ snap, viewer, next }: { snap: Snapshot; viewer: SeatId; next?: React.ReactNode }) {
+/** Ticks while mounted, for countdowns. */
+export function useNow(ms = 250) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/** "42s" with a shrinking bar: `deadline` from the log (server time), else `seconds` from when this mounted. */
+export function Countdown({ deadline, seconds, label }: { deadline: number | null; seconds: number; label: (left: number) => ReactNode }) {
+  const now = useNow();
+  const [opened] = useState(() => Date.now());
+  const left = secondsLeft(deadline ?? opened + seconds * 1000, now, seconds);
+  return (
+    <span className="countdown" role="timer" aria-label={`${left} seconds left`}>
+      <span className="cd-text">{label(left)}</span>
+      <span className="cd-bar" aria-hidden="true">
+        <span style={{ width: `${(left / seconds) * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Between rounds of a GameDef.rounds game (rules phase `summary`): the next deal comes by itself after a short pause, or
+ * when the host taps Next round. After the last round the host ends the game or keeps going; everyone else waits.
+ */
+function RoundControls({ snap, gm, log, sendRules }: { snap: Snapshot; gm: boolean; log: RedactedEvent[]; sendRules?: (i: RulesIntent) => void }) {
+  const rv = snap.rules!;
+  const [more, setMore] = useState(3);
+  if (rv.round < (rv.rounds ?? 0))
+    return (
+      <div className="rc">
+        <Countdown deadline={nextRoundDeadline(log)} seconds={NEXT_ROUND_SECONDS} label={(n) => `Round ${rv.round + 1} of ${rv.rounds} deals in ${n}s`} />
+        {gm && sendRules && (
+          <button type="button" className="btn primary-btn rc-main" onClick={() => sendRules({ type: 'nextRound' })}>
+            Next round
+          </button>
+        )}
+      </div>
+    );
+  if (!gm || !sendRules) return <p className="rc-wait">Waiting for the host to decide: end the game here, or keep going…</p>;
+  return (
+    <div className="rc" role="group" aria-label="Game over or keep going">
+      <p className="rc-ask">
+        Game over after {rv.round} round{rv.round > 1 ? 's' : ''} — end game here or keep going?
+      </p>
+      <div className="rc-more">
+        <button type="button" className="btn small" aria-label="One round fewer" disabled={more <= 1} onClick={() => setMore(more - 1)}>
+          −
+        </button>
+        <button type="button" className="btn primary-btn rc-main" onClick={() => sendRules({ type: 'continueGame', extraRounds: more })}>
+          Keep going: +{more} round{more > 1 ? 's' : ''}
+        </button>
+        <button type="button" className="btn small" aria-label="One round more" disabled={more >= 20} onClick={() => setMore(more + 1)}>
+          +
+        </button>
+      </div>
+      <button type="button" className="btn rc-end" onClick={() => sendRules({ type: 'endGame' })}>
+        End game here
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The round that just ended: who scored what. `next` = what comes now; `outcome` = a game's own result line (Kaali
+ * Teeri: did the bid team make it). Games that deal on at once (Judgement) show it once per round to whoever is
+ * watching; GameDef.rounds games hold it on screen for everyone while the rules wait (phase `summary`).
+ */
+export function RoundSummary(p: { snap: Snapshot; viewer: SeatId; next?: ReactNode; outcome?: ReactNode; log?: RedactedEvent[]; sendRules?: (i: RulesIntent) => void }) {
+  const { snap, viewer, next, outcome } = p;
   const h: History = snap.rules?.history ?? [];
   const [seen, setSeen] = useState(() => h.length); // only rounds finished while you watch
   const last = h.at(-1);
-  if (!last || h.length <= seen || snap.phase !== 'playing') return null;
+  const held = snap.rules?.phase === 'summary';
+  if (!last || snap.phase !== 'playing' || (!held && (snap.def.rounds || h.length <= seen))) return null;
+  const gm = snap.seats.find((s) => s.id === viewer)?.role === 'gm';
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const bids = last.results.some((r) => r.bid !== undefined);
   const mine = last.results.find((r) => r.seat === viewer);
@@ -25,8 +101,10 @@ export function RoundSummary({ snap, viewer, next }: { snap: Snapshot; viewer: S
     <div className="overlay jd-summary-backdrop">
       <div className="overlay-box jd-summary" role="dialog" aria-label="Round result">
         <h2>
-          Round {last.round} done{head}
+          Round {last.round}
+          {snap.def.rounds ? ` of ${snap.rules!.rounds}` : ''} done{head}
         </h2>
+        {outcome}
         <table className="kt-scores jd-table">
           <thead>
             <tr>
@@ -50,9 +128,13 @@ export function RoundSummary({ snap, viewer, next }: { snap: Snapshot; viewer: S
           </tbody>
         </table>
         {next && <p className="jd-next">{next}</p>}
-        <button type="button" className="btn primary-btn" onClick={() => setSeen(h.length)}>
-          Next round
-        </button>
+        {held ? (
+          <RoundControls snap={snap} gm={gm} log={p.log ?? []} sendRules={p.sendRules} />
+        ) : (
+          <button type="button" className="btn primary-btn" onClick={() => setSeen(h.length)}>
+            Next round
+          </button>
+        )}
       </div>
     </div>
   );

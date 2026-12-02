@@ -167,15 +167,18 @@ const kaaliTeeri: HowToPlay = {
   ],
   onYourTurn: [
     'Bidding: tap Bid to go higher (+5 each time, opening 125), or Pass. Passing is final. Last bidder left wins.',
-    'Bid winner: pick a trump suit, then call partner cards you do not hold (1 card with 4 players, 2 with 5–7, 3 with 8). Whoever holds one is secretly on your team.',
+    'Bid winner: you have 60 seconds to pick a trump suit, then call partner cards you do not hold (1 card with 4 players, 2 with 5–7, 3 with 8). Whoever holds one is secretly on your team. If time runs out, the app picks your longest suit and the best cards you don’t hold.',
     'Play: drag one card onto the Middle. You must follow the suit led if you can. Otherwise play trump (it can win) or any card.',
     'Highest trump wins the hand; with no trump, the highest card of the led suit. The winner takes the points and leads next.',
+    'Bidding is easiest with your phone upright; for the hands, turn it sideways.',
   ],
   winning: [
     'Points: 3♠ = 30 · every A, K, Q, J, 10 = 10 · every 5 = 5 · the rest 0. 250 in all.',
     'A partner is revealed the moment they play a called card.',
     'When all cards are played: the bid team made it if it took MORE than the bid (equal is not enough).',
     'Made it: bid winner scores 2× the bid, each partner 1× the bid, others 0. Missed: bid winner loses the bid, each other player scores the bid.',
+    'The host picks how many rounds to play (5 unless changed). Scores add up; the deal moves one seat on each round. After each round everyone sees the scores, then the next round deals.',
+    'After the last round the host ends the game or keeps going for more rounds. Highest total wins.',
   ],
   appChecks: 'The app runs everything: bidding, turns, follow suit, who wins each hand, partner reveals and the score.',
   glossary: [
@@ -190,7 +193,8 @@ const kaaliTeeri: HowToPlay = {
   ],
   variations: [
     'Odd player counts: 2s are taken out so the deal is even (5 players: 2♣ 2♦; 6 players: all four 2s). They score nothing.',
-    'Two decks for 6–8 players (500 points, opening 250). Not supported by the app yet.',
+    'Two decks (host’s choice): 6 players get 17 cards each (one 2♣ and one 2♦ out), 8 players 13 each. 500 points, opening bid 250.',
+    'Two decks: if two identical cards are played in one hand, the second one wins. Only the first copy of a called card played makes a partner; whoever plays the other copy is not one. You can’t call a card you hold a copy of.',
   ],
   zones: {
     draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },

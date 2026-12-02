@@ -46,6 +46,8 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
   if (snap.phase === 'paused') return { ...base, text: 'Paused by the host.' };
 
   if (r) {
+    if (r.phase === 'summary')
+      return { ...base, turn: null, text: r.round < (r.rounds ?? 0) ? `Round ${r.round} is over. The next round deals in a moment.` : `All ${r.round} rounds played. The host decides: end here or keep going.` };
     const claim = claimPattern(snap.def);
     // Bluff plays on until one player is left: winners are finishers, in order.
     if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
