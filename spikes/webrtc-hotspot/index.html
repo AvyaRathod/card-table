@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hotspot WebRTC Test</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+      :root { color-scheme: light dark; font: 15px/1.4 system-ui, sans-serif; }
+      body { margin: 0 auto; padding: 12px 16px 40px; max-width: 720px; }
+      h1 { font-size: 1.2em; margin: 0 0 8px; }
+      h2 { font-size: 1em; margin: 16px 0 6px; }
+      button { font: inherit; padding: 8px 12px; margin: 2px 4px 2px 0; }
+      textarea { width: 100%; box-sizing: border-box; font: 12px monospace; height: 4.5em; }
+      input[type='text'] { font: inherit; padding: 6px; width: 60%; }
+      canvas#qr { display: block; width: min(100%, 360px); height: auto; image-rendering: pixelated; background: #fff; margin: 6px 0; }
+      video { width: min(100%, 360px); display: block; }
+      table { border-collapse: collapse; width: 100%; font-size: 12px; }
+      td, th { border: 1px solid #8884; padding: 3px 4px; text-align: left; vertical-align: top; }
+      #log { font: 11px/1.35 monospace; white-space: pre-wrap; max-height: 40vh; overflow: auto; border: 1px solid #8884; padding: 6px; }
+      #chat { font-size: 13px; max-height: 20vh; overflow: auto; border: 1px solid #8884; padding: 6px; min-height: 2em; }
+      .hide { display: none; }
+      .muted { opacity: 0.7; font-size: 12px; }
+      .warn { color: #c60; }
+    </style>
+  </head>
+  <body>
+    <h1>Hotspot WebRTC test</h1>
+    <div class="muted" id="env"></div>
+
+    <section id="pick">
+      <h2>Role</h2>
+      <button id="beHost">I am the host (GM)</button>
+      <button id="bePlayer">I am a player</button>
+    </section>
+
+    <section id="handshake" class="hide">
+      <div id="hostCtl" class="hide">
+        <button id="addPeer">Add player (show offer)</button>
+        <button id="scanAnswer">Scan player's answer</button>
+      </div>
+      <div id="playerCtl" class="hide">
+        <button id="scanOffer">Scan host's offer</button>
+      </div>
+      <div id="status" class="muted"></div>
+      <canvas id="qr" class="hide"></canvas>
+      <div id="qrInfo" class="muted"></div>
+      <video id="video" class="hide" playsinline muted></video>
+      <button id="stopScan" class="hide">Stop camera</button>
+      <details>
+        <summary>Manual fallback (copy/paste)</summary>
+        <div class="muted">Code to send:</div>
+        <textarea id="out" readonly></textarea>
+        <button id="copy">Copy</button>
+        <div class="muted">Paste received code:</div>
+        <textarea id="in"></textarea>
+        <button id="apply">Apply pasted code</button>
+      </details>
+    </section>
+
+    <section id="live" class="hide">
+      <h2>Peers</h2>
+      <table>
+        <thead><tr><th>#</th><th>conn / ice / dc</th><th>RTT ms (last / avg)</th><th>sent / recv</th><th>selected pair</th></tr></thead>
+        <tbody id="peers"></tbody>
+      </table>
+      <h2>Chat (broadcast)</h2>
+      <div id="chat"></div>
+      <input id="msg" type="text" placeholder="message" /> <button id="send">Send</button>
+    </section>
+
+    <h2>Log</h2>
+    <button id="copyLog">Copy log</button>
+    <div id="log"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

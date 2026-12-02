@@ -1,0 +1,22 @@
+{
+  "name": "webrtc-hotspot-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "phone": "vite build && vite preview --host --port 8443",
+    "test": "vitest run src",
+    "e2e": "vite build && node e2e/connect.mjs"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "playwright": "1.65.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}
