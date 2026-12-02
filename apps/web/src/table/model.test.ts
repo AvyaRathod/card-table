@@ -1,14 +1,14 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
-import { fixtures, templates } from './fixtures';
+import { blindTeenPatti, fixtures } from './fixtures';
 import { can, describe, sortedOrder, toPick } from './model';
 
 const rummy = fixtures[0]!;
 const snap = rummy.snapshot;
 
 group('fixtures', () => {
-  it.each(Object.entries(templates))('%s template is a valid GameDef', (_k, def) => {
-    expect(GameDef.safeParse(def).success).toBe(true);
+  it('the blind Teen Patti fixture is a valid GameDef', () => {
+    expect(GameDef.safeParse(blindTeenPatti).success).toBe(true);
   });
 });
 

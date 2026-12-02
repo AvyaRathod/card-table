@@ -1,66 +1,20 @@
-import type { CardId, GameDef, RedactedEvent, Seat, SeatId, Snapshot, ViewCard, ZoneDef } from '@cardtable/schema';
+import type { CardId, GameDef, RedactedEvent, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
+import { bluff, rummy, solitaire } from '@cardtable/templates';
 
-// shortcut: local copies of the four built-in games until @cardtable/templates (Lane F) lands; switch /play to that package at merge.
-const hand: ZoneDef = { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: { take: 'owner', put: 'owner', reorder: 'owner' } };
-const base: Pick<GameDef, 'schema' | 'setup' | 'turns' | 'counters'> = { schema: 1, setup: [], turns: { order: 'clockwise', enforce: false }, counters: [] };
-
-export type TemplateKey = 'rummy' | 'teenpatti' | 'bluff' | 'solitaire';
-
-export const templates: Record<TemplateKey, GameDef> = {
-  rummy: {
-    ...base,
-    id: 'rummy-13',
-    name: '13-card Rummy',
-    players: { min: 2, max: 6 },
-    deck: { base: 'standard52', copies: 2, jokers: 2 },
-    zones: [
-      { id: 'draw', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'gm', shuffle: 'gm' } },
-      { id: 'discard', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
-      hand,
-      { id: 'melds', owner: 'each', layout: 'spread', visibility: 'all', perms: { put: 'owner' } },
-    ],
-    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 13 } }, { move: { from: 'draw', to: 'discard', count: 1, faceUp: true } }],
-    counters: [{ id: 'points', owner: 'each', initial: 0 }],
-  },
-  teenpatti: {
-    ...base,
-    id: 'teen-patti',
-    name: 'Teen Patti',
-    players: { min: 3, max: 6 },
-    deck: { base: 'standard52', copies: 1, jokers: 0 },
-    zones: [
-      { id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} },
-      { id: 'hand', owner: 'each', layout: 'fan', visibility: 'none', perms: { take: 'owner', look: 'owner' } },
-    ],
-    setup: [{ shuffle: 'deck' }, { deal: { from: 'deck', to: 'hand', count: 3 } }],
-    counters: [{ id: 'pot', owner: 'table', initial: 0 }, { id: 'chips', owner: 'each', initial: 100 }],
-  },
-  bluff: {
-    ...base,
-    id: 'bluff',
-    name: 'Bluff',
-    players: { min: 3, max: 8 },
-    deck: { base: 'standard52', copies: 1, jokers: 0 },
-    zones: [
-      { id: 'centre', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'any', put: 'any' } },
-      hand,
-    ],
-    setup: [{ shuffle: 'centre' }, { deal: { from: 'centre', to: 'hand', count: 7 } }],
-  },
-  solitaire: {
-    ...base,
-    id: 'solitaire',
-    name: 'Solitaire',
-    players: { min: 1, max: 1 },
-    deck: { base: 'standard52', copies: 1, jokers: 0 },
-    zones: [
-      { id: 'stock', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'any', put: 'any', shuffle: 'any' } },
-      { id: 'waste', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
-      ...[1, 2, 3, 4].map((i): ZoneDef => ({ id: `f${i}`, owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } })),
-      ...[1, 2, 3, 4, 5, 6, 7].map((i): ZoneDef => ({ id: `t${i}`, owner: 'table', layout: 'spread', visibility: 'none', perms: { take: 'any', put: 'any' } })),
-    ],
-    setup: [{ shuffle: 'stock' }],
-  },
+/** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
+export const blindTeenPatti: GameDef = {
+  schema: 1,
+  id: 'teen-patti-blind',
+  name: 'Teen Patti (blind)',
+  players: { min: 3, max: 6 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [
+    { id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} },
+    { id: 'hand', owner: 'each', layout: 'fan', visibility: 'none', perms: { take: 'owner', look: 'owner' } },
+  ],
+  setup: [{ shuffle: 'deck' }, { deal: { from: 'deck', to: 'hand', count: 3 } }],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [{ id: 'pot', owner: 'table', initial: 0 }, { id: 'chips', owner: 'each', initial: 100 }],
 };
 
 const up = (id: CardId): ViewCard => ({ id, faceUp: true });
@@ -92,10 +46,10 @@ const rummyHand = ['AS#0', '5S#0', '9S#1', 'KH#0', '2H#0', '7H#1', '10D#0', 'JD#
 export const fixtures: Fixture[] = [
   {
     name: 'Rummy',
-    def: templates.rummy,
+    def: rummy,
     viewer: 's1',
     snapshot: snap(
-      templates.rummy,
+      rummy,
       rummySeats,
       {
         draw: hidden(52),
@@ -121,19 +75,20 @@ export const fixtures: Fixture[] = [
   },
   {
     name: 'Teen Patti',
-    def: templates.teenpatti,
+    def: blindTeenPatti,
     viewer: 's1',
-    snapshot: snap(templates.teenpatti, seats('Ravi', 'Asha', 'Meera'), { deck: hidden(43), 'hand@s1': hidden(3), 'hand@s2': hidden(3), 'hand@s3': hidden(3) }, 's1'),
+    snapshot: snap(blindTeenPatti, seats('Ravi', 'Asha', 'Meera'), { deck: hidden(43), 'hand@s1': hidden(3), 'hand@s2': hidden(3), 'hand@s3': hidden(3) }, 's1'),
     log: [],
   },
   {
     name: 'Bluff',
-    def: templates.bluff,
+    def: bluff,
     viewer: 's1',
     snapshot: snap(
-      templates.bluff,
+      bluff,
       seats('Ravi', 'Asha', 'Meera', 'Dev', 'Kabir'),
       {
+        draw: [],
         centre: hidden(9),
         'hand@s1': ['2S#0', '2D#0', '6C#0', '9H#0', 'QS#0', 'QC#0', 'KD#0'].map(own),
         'hand@s2': hidden(8),
@@ -148,10 +103,10 @@ export const fixtures: Fixture[] = [
   },
   {
     name: 'Solitaire',
-    def: templates.solitaire,
+    def: solitaire,
     viewer: 's1',
     snapshot: snap(
-      templates.solitaire,
+      solitaire,
       seats('You'),
       {
         stock: hidden(18),

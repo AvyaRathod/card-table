@@ -1,47 +1,96 @@
 'use client';
-import type { Engine, GameIntent, RedactedEvent, SeatId, ServerMsg, Snapshot, Transport } from '@cardtable/schema';
-import { useCallback, useEffect, useState } from 'react';
+import type { Engine, ErrorCode, GameIntent, RedactedEvent, Role, RoomIntent, SeatId, ServerMsg, Snapshot, Transport, TransportStatus } from '@cardtable/schema';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { predict } from '../net/predict';
 
 export interface RoomView {
   seat: SeatId | null;
+  role: Role | null;
+  /** Server truth: the last snapshot plus every confirmed event. Own pending moves are layered on top by `shown`. */
   snapshot: Snapshot | null;
+  /** Own intents sent but not yet confirmed or rejected, oldest first. */
+  pending: { reqId: string; intent: GameIntent }[];
   log: RedactedEvent[];
   error: string | null;
+  /** Non-error notice (e.g. a recorded GM vote). */
+  info: string | null;
+  /** Set when the room refused the connection for good (bad token, denied, closed...). */
+  fatal: ErrorCode | null;
+  /** Latest `lobby` message: seats with connection status, join requests, GM successor and handover votes. Keeps coming after start. */
+  lobby: Omit<Extract<ServerMsg, { type: 'lobby' }>, 'type'> | null;
 }
 
-const empty: RoomView = { seat: null, snapshot: null, log: [], error: null };
+export const emptyRoom: RoomView = { seat: null, role: null, snapshot: null, pending: [], log: [], error: null, info: null, fatal: null, lobby: null };
 
-/** Fold one ServerMsg into what the table renders. Events are applied with the engine's client-side reduce. */
-export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: ServerMsg): RoomView {
+/** Connection-ending error codes: reconnecting won't help. */
+export const FATAL: ReadonlySet<ErrorCode> = new Set(['room-not-found', 'room-closed', 'bad-token', 'denied', 'rate-limited']);
+
+export type RoomAction = ServerMsg | { type: 'sent'; reqId: string; intent: GameIntent };
+
+/** Fold one ServerMsg (or a local send) into what the table renders. Events are applied with the engine's client-side reduce. */
+export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: RoomAction): RoomView {
+  const done = (reqId?: string) => (reqId ? r.pending.filter((p) => p.reqId !== reqId) : r.pending);
   switch (msg.type) {
-    case 'welcome':
-      return { ...empty, seat: msg.seat, snapshot: msg.snapshot }; // drop the log: it was redacted for whoever held the seat view before
+    case 'sent':
+      return { ...r, pending: [...r.pending, { reqId: msg.reqId, intent: msg.intent }] };
+    case 'welcome': {
+      // Same seat + null snapshot = resume: keep what we hold, missed events follow. A new seat (pass-and-play) drops the log: it was redacted for the old view.
+      const keep = msg.seat === r.seat && !msg.snapshot;
+      return { ...r, seat: msg.seat, role: msg.role, snapshot: keep ? r.snapshot : msg.snapshot, log: msg.seat === r.seat ? r.log : [], error: null, fatal: null };
+    }
     case 'snapshot':
       return { ...r, snapshot: msg.snapshot };
-    case 'event':
-      return { ...r, snapshot: r.snapshot && engine.reduce(r.snapshot, msg.event), log: [...r.log, msg.event], error: null };
+    case 'event': {
+      // A replayed event we already hold (resume/retry): only its reqId ack matters.
+      if (!r.snapshot || msg.event.seq <= r.snapshot.seq) return { ...r, pending: done(msg.reqId) };
+      return { ...r, snapshot: engine.reduce(r.snapshot, msg.event), log: [...r.log, msg.event], pending: done(msg.reqId), error: null };
+    }
     case 'reject':
-      return { ...r, error: msg.reason };
+      // A GM-handover vote short of a majority comes back as a reject, but it counted: info, not an error.
+      if (msg.reason.startsWith('vote recorded')) return { ...r, pending: done(msg.reqId), error: null, info: `V${msg.reason.slice(1)}` };
+      return { ...r, pending: done(msg.reqId), error: msg.reason, info: null };
     case 'error':
-      return { ...r, error: msg.message };
+      return { ...r, error: msg.message, fatal: FATAL.has(msg.code) ? msg.code : r.fatal };
     case 'lobby':
-      return r;
+      return { ...r, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes } };
   }
 }
 
+/** Server snapshot with own pending intents predicted on top (re-predicted from the intent each time, so others' moves rebase them). */
+export function shown(engine: Pick<Engine, 'reduce'>, r: RoomView): Snapshot | null {
+  let s = r.snapshot;
+  for (const p of r.pending) {
+    const evs = s && r.seat ? predict(s, r.seat, p.intent) : null;
+    if (evs) for (const e of evs) s = engine.reduce(s!, e);
+  }
+  return s;
+}
+
 let req = 0;
+// Unique across page loads: the room remembers recent reqIds per seat, so a reload restarting at r1 would replay an old result.
+const nextReqId = () => `${Date.now().toString(36)}.${++req}`;
 
 /** Subscribe to a Transport and expose the table view plus `send(intent)`. Transport-agnostic (in-process, WebSocket, WebRTC). */
 export function useRoom(transport: Transport | null, engine: Pick<Engine, 'reduce'>) {
-  const [room, setRoom] = useState<RoomView>(empty);
+  const [room, dispatch] = useReducer((r: RoomView, a: RoomAction | null) => (a ? roomReducer(engine, r, a) : emptyRoom), emptyRoom);
+  const [status, setStatus] = useState<TransportStatus>(transport?.status ?? 'connecting');
   useEffect(() => {
     if (!transport) return;
-    setRoom(empty);
-    return transport.onMessage((msg) => setRoom((r) => roomReducer(engine, r, msg)));
-  }, [transport, engine]);
+    dispatch(null);
+    setStatus(transport.status);
+    const offMsg = transport.onMessage(dispatch);
+    const offStatus = transport.onStatus(setStatus);
+    return () => (offMsg(), offStatus());
+  }, [transport]);
   const send = useCallback(
-    (intent: GameIntent) => transport?.send({ type: 'intent', reqId: `r${++req}`, intent }),
+    (intent: GameIntent) => {
+      const reqId = nextReqId();
+      dispatch({ type: 'sent', reqId, intent }); // before send: in-process replies synchronously
+      transport?.send({ type: 'intent', reqId, intent });
+    },
     [transport],
   );
-  return { ...room, send };
+  const sendRoom = useCallback((intent: RoomIntent) => transport?.send({ type: 'intent', reqId: nextReqId(), intent }), [transport]);
+  const snapshot = useMemo(() => shown(engine, room), [engine, room]);
+  return { ...room, snapshot, status, send, sendRoom };
 }

@@ -1,7 +1,6 @@
 import type { ClientMsg, Engine, Event, EventBody, GameDef, GameIntent, GameState, Rng, Seat, SeatId, ServerMsg, Transport } from '@cardtable/schema';
 import { GameIntent as GameIntentSchema } from '@cardtable/schema';
-
-export const cryptoRng: Rng = { nextUint32: () => crypto.getRandomValues(new Uint32Array(1))[0]! };
+import { cryptoRng } from '@cardtable/engine';
 
 /**
  * In-process room (R9: single-player / pass-and-play, no network). Runs the engine in the browser,
@@ -18,7 +17,7 @@ export class InProcessTransport implements Transport {
     private engine: Engine,
     def: GameDef,
     private seats: Seat[],
-    private rng: Rng = cryptoRng,
+    private rng: Rng = cryptoRng(),
     private now: () => number = Date.now,
   ) {
     this.viewer = seats[0]!.id;

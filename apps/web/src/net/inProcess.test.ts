@@ -1,8 +1,9 @@
 import type { Seat, ServerMsg } from '@cardtable/schema';
 import { fakeEngine } from '@cardtable/schema/testing';
 import { describe, expect, it } from 'vitest';
-import { templates } from '../table/fixtures';
-import { roomReducer } from '../table/useRoom';
+import { engine, seededRng } from '@cardtable/engine';
+import { rummy, solitaire } from '@cardtable/templates';
+import { emptyRoom, roomReducer } from '../table/useRoom';
 import { InProcessTransport } from './inProcess';
 
 const seats: Seat[] = [
@@ -12,7 +13,7 @@ const seats: Seat[] = [
 const rng = { nextUint32: () => 7 };
 
 function room() {
-  const t = new InProcessTransport(fakeEngine, templates.rummy, seats, rng, () => 1000);
+  const t = new InProcessTransport(fakeEngine, rummy, seats, rng, () => 1000);
   const msgs: ServerMsg[] = [];
   t.onMessage((m) => msgs.push(m));
   return { t, msgs };
@@ -43,7 +44,7 @@ describe('InProcessTransport', () => {
     const { t, msgs } = room();
     t.send({ type: 'intent', reqId: 'r1', intent: { type: 'start' } });
     expect(msgs[0]).toMatchObject({ type: 'reject', reqId: 'r1' });
-    const refusing = new InProcessTransport({ ...fakeEngine, apply: () => ({ ok: false, reason: 'not your turn' }) }, templates.rummy, seats, rng);
+    const refusing = new InProcessTransport({ ...fakeEngine, apply: () => ({ ok: false, reason: 'not your turn' }) }, rummy, seats, rng);
     const got: ServerMsg[] = [];
     refusing.onMessage((m) => got.push(m));
     refusing.send({ type: 'intent', reqId: 'r9', intent: { type: 'endTurn' } });
@@ -63,10 +64,44 @@ describe('InProcessTransport', () => {
     t.send({ type: 'hello', roomCode: 'local', lastSeq: 0 });
     t.send({ type: 'intent', reqId: 'r1', intent: { type: 'endTurn' } });
     t.send({ type: 'intent', reqId: 'r2', intent: { type: 'start' } });
-    const view = msgs.reduce((r, m) => roomReducer(fakeEngine, r, m), { seat: null, snapshot: null, log: [], error: null } as Parameters<typeof roomReducer>[1]);
+    const view = msgs.reduce((r, m) => roomReducer(fakeEngine, r, m), emptyRoom);
     expect(view.seat).toBe('s1');
     expect(view.snapshot).toMatchObject({ seq: 2, turn: 's1' });
     expect(view.log).toHaveLength(1);
     expect(view.error).toBeTruthy();
+  });
+});
+
+describe('offline Solitaire on the real engine (R9)', () => {
+  it('deals Klondike and plays draw, move and flip through InProcessTransport', () => {
+    const t = new InProcessTransport(engine, solitaire, [{ id: 's1', name: 'You', role: 'gm', plays: true }], seededRng(42), () => 0);
+    let view = emptyRoom;
+    t.onMessage((m) => (view = roomReducer(engine, view, m)));
+    t.send({ type: 'hello', roomCode: 'local', lastSeq: 0 });
+    const zone = (k: string) => view.snapshot!.zones[k]!.cards;
+    const visible = (k: string) => zone(k).filter((c) => !('hidden' in c));
+
+    // Dealt: tableau i holds i cards with only the top one face up; 24 left in the stock.
+    expect(zone('stock')).toHaveLength(24);
+    for (let i = 1; i <= 7; i++) {
+      expect(zone(`t${i}`)).toHaveLength(i);
+      expect(visible(`t${i}`)).toEqual([zone(`t${i}`).at(-1)]);
+    }
+
+    // Draw: stock top → waste lands face up and visible.
+    t.send({ type: 'intent', reqId: 'r1', intent: { type: 'move', from: { zone: 'stock' }, to: { zone: 'waste' }, cards: { top: 1 } } });
+    expect(zone('stock')).toHaveLength(23);
+    expect(visible('waste')).toHaveLength(1);
+
+    // Move t2's face-up card onto t1 by id, then flip the card it uncovered.
+    const top = zone('t2').at(-1) as { id: string };
+    t.send({ type: 'intent', reqId: 'r2', intent: { type: 'move', from: { zone: 't2' }, to: { zone: 't1' }, cards: { ids: [top.id] } } });
+    expect(zone('t1').map((c) => ('id' in c ? c.id : '?')).at(-1)).toBe(top.id);
+    expect(zone('t2')).toEqual([{ hidden: true }]);
+    t.send({ type: 'intent', reqId: 'r3', intent: { type: 'flip', zone: { zone: 't2' }, cards: { at: [0] } } });
+    expect(visible('t2')).toHaveLength(1);
+
+    expect(view.error).toBeNull();
+    expect(view.log.map((e) => e.kind).slice(-3)).toEqual(['moved', 'moved', 'flipped']);
   });
 });

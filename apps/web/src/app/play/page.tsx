@@ -1,20 +1,20 @@
 'use client';
+import { engine } from '@cardtable/engine';
 import type { Seat } from '@cardtable/schema';
+import { solitaire, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { InProcessTransport } from '../../net/inProcess';
-import { engine } from '../../net/inProcessEngine';
-import { type TemplateKey, templates } from '../../table/fixtures';
-import { Table } from '../../table/Table';
+import { LiveTable } from '../../table/LiveTable';
 import { useRoom } from '../../table/useRoom';
 
-/** Single-player / pass-and-play on one device (R9): `/play?t=rummy&p=2`. Static page; params are read in the browser. */
+/** Single-player / pass-and-play on one device (R9): `/play?t=rummy-13&p=2`. Static page; params are read in the browser. */
 export default function Play() {
   const [transport, setTransport] = useState<InProcessTransport | null>(null);
-  const { seat, snapshot, log, error, send } = useRoom(transport, engine);
+  const room = useRoom(transport, engine);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    const def = templates[(q.get('t') ?? 'solitaire') as TemplateKey] ?? templates.solitaire;
+    const def = templates.find((t) => t.id === q.get('t')) ?? solitaire;
     const n = Math.min(def.players.max, Math.max(def.players.min, Number(q.get('p')) || def.players.min));
     const seats: Seat[] = Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `Player ${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
     const t = new InProcessTransport(engine, def, seats);
@@ -25,6 +25,7 @@ export default function Play() {
   // Subscribed by useRoom's effect (declared first), so the welcome is not missed.
   useEffect(() => transport?.send({ type: 'hello', roomCode: 'local', lastSeq: 0 }), [transport]);
 
+  const { snapshot, seat } = room;
   if (!snapshot || !seat || !transport) return <main className="loading">Loading…</main>;
   return (
     <main className="play">
@@ -37,8 +38,7 @@ export default function Play() {
           ))}
         </nav>
       )}
-      {error && <div className="toast" role="alert">{error}</div>}
-      <Table def={snapshot.def} snapshot={snapshot} viewer={seat} send={send} log={log} />
+      <LiveTable room={room} />
     </main>
   );
 }
