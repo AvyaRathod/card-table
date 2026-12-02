@@ -17,7 +17,6 @@ import {
   type ServerMsg,
 } from '@cardtable/schema';
 import {
-  CHALLENGE_SECONDS,
   type RuleIntent,
   type RulesOut,
   type RulesState,
@@ -26,6 +25,7 @@ import {
   afterEvent,
   applyRulesIntent,
   checkIntent,
+  deadline,
   skipTurn,
   startRules,
   viewOf,
@@ -60,7 +60,7 @@ const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
 const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin', 'setSuccessor']);
 const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENTS.has(i.type);
-const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass', 'bid', 'callPartners']);
+const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass', 'bid', 'callPartners', 'nextRound', 'continueGame', 'endGame']);
 const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENTS.has(i.type);
 /** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
 const hasRules = (def: GameDef) => def.turn !== undefined || !!def.rules?.length;
@@ -80,8 +80,9 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  *   req:<seat>     last REQ_KEEP ReqResults for that seat
  *   gmGoneAt       ms when the GM's last socket closed (absent while connected)
  *   votes          {voter: candidate} GM votes cast while the GM is away
- *   turnAt         ms when the running turn timer expires (absent when no timer is running); while a play-and-claim
- *                  challenge window is open it is the window's deadline (CHALLENGE_SECONDS), whatever turnSeconds says
+ *   turnAt         ms when the running turn timer expires (absent when no timer is running), or the rules' own deadline
+ *                  whatever turnSeconds says (packages/rules `deadline`: a bluff-call window, the auction winner's
+ *                  trump/partner pick, the pause between rounds)
  *   rules          RulesState at `head` (games with `turn`/`rules` only), written in the same transaction as the events.
  *                  Stored, not rebuilt by replaying afterEvent: RulesIntents (claim, pass…) change it without events
  *                  that carry their private details, so the log alone can't reproduce it.
@@ -423,13 +424,13 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.transaction(async (txn) => {
       for (const [k, v] of Object.entries(puts)) await (v === undefined ? txn.delete(k) : txn.put(k, v));
     });
-    const windowMoved = (rs?.phase === 'window') !== (this.rs?.phase === 'window'); // a challenge window opened or closed
+    const timerMoved = deadline(rs, null).key !== deadline(this.rs, null).key; // e.g. a challenge window opened or closed
     this.state = s;
     this.rs = rs;
     if (puts.meta) this.meta = puts.meta as Meta;
     const kinds = new Set(committed.map(([e]) => e.kind));
     for (const [e] of committed) if (e.kind === 'gmChanged') await this.clearAway(e.seat);
-    if (kinds.has('turn') || kinds.has('phase') || kinds.has('ended') || windowMoved) await this.armTimer();
+    if (kinds.has('turn') || kinds.has('phase') || kinds.has('ended') || timerMoved) await this.armTimer();
     else if (kinds.has('gmChanged') || kinds.has('seatRemoved')) await this.schedule();
 
     for (const { ws, att } of this.sockets()) {
@@ -444,10 +445,10 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Restart the turn timer for the current turn, or clear it when nothing is ticking (no alarm keeps an idle room awake).
-   * An open challenge window always ticks (CHALLENGE_SECONDS); on expiry the alarm's skipTurn lets the claim stand.
+   * A rules deadline (challenge window, trump/partner pick, round pause) always ticks; on expiry the alarm's skipTurn acts.
    */
   async armTimer() {
-    const t = this.rs?.phase === 'window' ? CHALLENGE_SECONDS : this.meta!.turnSeconds;
+    const t = deadline(this.rs, this.meta!.turnSeconds).seconds;
     this.turnAt = t && this.state?.phase === 'playing' && this.state.turn ? Date.now() + t * 1000 : undefined;
     if (this.turnAt === undefined) await this.ctx.storage.delete('turnAt');
     else await this.ctx.storage.put('turnAt', this.turnAt);

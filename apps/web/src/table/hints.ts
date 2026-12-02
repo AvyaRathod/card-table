@@ -1,4 +1,4 @@
-import { CHALLENGE_SECONDS, hookBan } from '@cardtable/rules';
+import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS, hookBan } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
 import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
 
@@ -46,6 +46,8 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
   if (snap.phase === 'paused') return { ...base, text: 'Paused by the host.' };
 
   if (r) {
+    if (r.phase === 'summary')
+      return { ...base, turn: null, text: r.round < (r.rounds ?? 0) ? `Round ${r.round} is over. The next round deals in a moment.` : `All ${r.round} rounds played. The host decides: end here or keep going.` };
     const claim = claimPattern(snap.def);
     // Bluff plays on until one player is left: winners are finishers, in order.
     if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
@@ -183,5 +185,16 @@ export function windowDeadline(log: RedactedEvent[]): number | null {
   return e ? e.at + CHALLENGE_SECONDS * 1000 : null;
 }
 
-/** Whole seconds left before `deadline`, 0…CHALLENGE_SECONDS (clamped: a phone clock ahead of the server must not show 25s). */
-export const secondsLeft = (deadline: number, now: number) => Math.max(0, Math.min(CHALLENGE_SECONDS, Math.ceil((deadline - now) / 1000)));
+type RulesEvent = Extract<RedactedEvent, { kind: 'rules' }>;
+/** A rules deadline (packages/rules `deadline`): the `at` of the last `rules` event that started it + its seconds; null if the log no longer has it. */
+const startedAt = (log: RedactedEvent[], started: (e: RulesEvent) => boolean, seconds: number) => {
+  const e = log.findLast((e): e is RulesEvent => e.kind === 'rules' && started(e));
+  return e ? e.at + seconds * 1000 : null;
+};
+/** The auction winner's trump + partner pick runs out (PICK_SECONDS from the won bid). */
+export const pickDeadline = (log: RedactedEvent[]) => startedAt(log, (e) => e.view.prompt?.kind === 'chooseTrump' && !!e.view.auction, PICK_SECONDS);
+/** The next round deals (NEXT_ROUND_SECONDS after the round ended). */
+export const nextRoundDeadline = (log: RedactedEvent[]) => startedAt(log, (e) => e.view.phase === 'summary', NEXT_ROUND_SECONDS);
+
+/** Whole seconds left before `deadline`, 0…max (clamped: a phone clock ahead of the server must not show 25s of 20). */
+export const secondsLeft = (deadline: number, now: number, max = CHALLENGE_SECONDS) => Math.max(0, Math.min(max, Math.ceil((deadline - now) / 1000)));

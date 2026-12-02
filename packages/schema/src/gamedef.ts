@@ -132,6 +132,12 @@ export const GameDef = z
     rules: z.array(Rule).optional(),
     /** Player-enforced rules the block library can't express, shown to everyone. */
     notes: z.array(z.string()).optional(),
+    /**
+     * Rules games: play this many rounds, scores adding up on the `score` counter (packages/rules recordRound). After
+     * each round the scores show (phase `summary`) until the next deal; after the last the GM ends the game or plays
+     * more. The create screen lets the GM change it.
+     */
+    rounds: z.number().int().positive().max(50).optional(),
   })
   .superRefine((def, ctx) => {
     const issue = (message: string, path: (string | number)[]) => ctx.addIssue({ code: 'custom', message, path });

@@ -1,7 +1,7 @@
 import type { ClientMsg, Engine, Event, EventBody, GameDef, GameIntent, GameState, Rng, RulesAction, Seat, SeatId, ServerMsg, Transport } from '@cardtable/schema';
 import { GameIntent as GameIntentSchema, RulesIntent as RulesIntentSchema } from '@cardtable/schema';
 import { cryptoRng } from '@cardtable/engine';
-import { CHALLENGE_SECONDS, type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, skipTurn, startRules, viewOf } from '@cardtable/rules';
+import { type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, deadline, skipTurn, startRules, viewOf } from '@cardtable/rules';
 
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
@@ -23,8 +23,8 @@ export class InProcessTransport implements Transport {
   private rs: RulesState | null = null;
   /** Last REPLAY committed events with the state before each, for actAs. */
   private history: [Event, GameState][] = [];
-  /** Open challenge window's deadline, as the room's alarm: on expiry the claim stands (skipTurn). */
-  private windowTimer?: ReturnType<typeof setTimeout>;
+  /** The rules' own deadline (challenge window, trump/partner pick, round pause), as the room's alarm: on expiry skipTurn. No turn timer here. */
+  private timer?: { key: string; t: ReturnType<typeof setTimeout> };
 
   constructor(
     private engine: Engine,
@@ -85,21 +85,21 @@ export class InProcessTransport implements Transport {
 
   close(): void {
     this.listeners.clear();
-    clearTimeout(this.windowTimer);
+    clearTimeout(this.timer?.t);
   }
 
-  /** Arm the challenge deadline when a window opens, drop it once the window closes (as Room.armTimer). */
-  private armWindow() {
-    const open = this.rs?.phase === 'window';
-    if (open && !this.windowTimer)
-      this.windowTimer = setTimeout(() => {
-        this.windowTimer = undefined;
-        if (this.rs?.phase === 'window') this.commit([], null, undefined, { out: skipTurn(this.state.def, this.state, this.rs) });
-      }, CHALLENGE_SECONDS * 1000);
-    if (!open && this.windowTimer) {
-      clearTimeout(this.windowTimer);
-      this.windowTimer = undefined;
-    }
+  /** Arm the rules deadline when one starts, drop it when the state moves on (as Room.armTimer). */
+  private armTimer() {
+    const { key, seconds } = deadline(this.rs, null);
+    if (this.timer?.key === key) return;
+    clearTimeout(this.timer?.t);
+    this.timer = undefined;
+    if (!seconds || this.state.phase === 'ended') return;
+    const t = setTimeout(() => {
+      this.timer = undefined;
+      if (this.rs && deadline(this.rs, null).key === key) this.commit([], null, undefined, { out: skipTurn(this.state.def, this.state, this.rs) });
+    }, seconds * 1000);
+    this.timer = { key, t };
   }
 
   private welcome(at: GameState = this.state) {
@@ -146,7 +146,7 @@ export class InProcessTransport implements Transport {
       const view = viewOf(this.rs);
       if (step?.action || JSON.stringify(view) !== JSON.stringify(this.state.rules))
         push({ kind: 'rules', view, ...(step?.action ? { action: step.action } : {}) }, step?.action ? actor : null);
-      this.armWindow();
+      this.armTimer();
     }
   }
 

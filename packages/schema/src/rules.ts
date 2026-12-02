@@ -255,6 +255,12 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
   /** Auction winner: the cards whose holders secretly join their team. */
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
+  /** GM, between rounds (`rounds` games): deal the next round now instead of waiting out the pause. */
+  z.strictObject({ type: z.literal('nextRound') }),
+  /** GM, after the last round: play this many more rounds. */
+  z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
+  /** GM, between rounds: end the game now; the highest total wins. */
+  z.strictObject({ type: z.literal('endGame') }),
 ]);
 export type RulesIntent = z.infer<typeof RulesIntent>;
 
@@ -267,6 +273,9 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('pass') }),
   z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
+  z.strictObject({ type: z.literal('nextRound') }),
+  z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
+  z.strictObject({ type: z.literal('endGame') }),
 ]);
 export type RulesAction = z.infer<typeof RulesAction>;
 
@@ -284,7 +293,8 @@ export type RoundResult = z.infer<typeof RoundResult>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
-  phase: z.enum(['idle', 'draw', 'discard', 'play', 'window', 'chooseTrump', 'dealing', 'over', 'bid']),
+  /** `summary` = a round of a `rounds` game is over: the scores show until the next deal (or the GM's continue/end). */
+  phase: z.enum(['idle', 'draw', 'discard', 'play', 'window', 'chooseTrump', 'dealing', 'over', 'bid', 'summary']),
   round: z.number().int().positive(),
   dealer: seat.nullable(),
   /** 1 = engine turn order, -1 = reversed. */
@@ -314,9 +324,14 @@ export const RulesView = z.strictObject({
       partnerCount: z.number().int().positive(),
       partnerCards: z.array(CardCode),
       partners: z.array(seat),
+      /** Called cards whose first copy has been played. With two decks only that copy reveals a partner. */
+      spent: z.array(CardCode).optional(),
     })
     .optional(),
-  /** Multi-round games: rounds in the game (the last one ends it) and every scored round so far (the score sheet). */
+  /**
+   * Multi-round games: rounds in the game and every scored round so far (the score sheet). The last round ends the
+   * game, except with GameDef.rounds: then the GM may add more (`continueGame`), so the count can grow.
+   */
   rounds: z.number().int().positive().optional(),
   history: z.array(RoundResult).optional(),
   /** Exact-bid games only (trick `bids`): this round's cards per hand, and bids and tricks won by seat. */

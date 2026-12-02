@@ -1,5 +1,5 @@
 'use client';
-import { type JudgementOptions, judgementDef, rulesFor, templates } from '@cardtable/templates';
+import { type JudgementOptions, judgementDef, kaaliTeeriDef, rulesFor, templates } from '@cardtable/templates';
 import { type FormEvent, useState } from 'react';
 import { RulesSheet } from '../table/Rules';
 import { createRoom } from './api';
@@ -15,13 +15,18 @@ export function Create({ onCreated }: { onCreated: (code: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [rules, setRules] = useState<string | null>(null);
   const [jd, setJd] = useState<Required<JudgementOptions>>({ rounds: 'taash', maxCards: 7, scoring: 'taash' });
+  const [rounds, setRounds] = useState(5); // games with GameDef.rounds
+  const [decks, setDecks] = useState<1 | 2>(1); // Kaali Teeri
+  const template = templates.find((t) => t.id === id)!;
+  /** The def to create: the template with the GM's choices. */
+  const chosen = () => (id === 'judgement' ? judgementDef(jd) : id === 'kaali-teeri' ? kaaliTeeriDef({ decks, rounds }) : template.rounds ? { ...template, rounds } : template);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const { code, gmToken } = await createRoom(id === 'judgement' ? judgementDef(jd) : templates.find((t) => t.id === id)!, name.trim(), plays, timer ? { turnSeconds: Number(timer) } : {});
+      const { code, gmToken } = await createRoom(chosen(), name.trim(), plays, timer ? { turnSeconds: Number(timer) } : {});
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
       onCreated(code);
     } catch (err) {
@@ -50,6 +55,42 @@ export function Create({ onCreated }: { onCreated: (code: string) => void }) {
           </div>
         ))}
       </fieldset>
+      {id === 'kaali-teeri' && (
+        <fieldset className="kt-setup">
+          <legend>Kaali Teeri setup</legend>
+          <div className="kt-decks" role="radiogroup" aria-label="Decks">
+            <label className="option">
+              <input type="radio" name="decks" checked={decks === 1} onChange={() => setDecks(1)} />
+              <span>
+                <strong>1 deck</strong> <small>4–8 players · 250 points · opening bid 125</small>
+              </span>
+            </label>
+            <label className="option">
+              <input type="radio" name="decks" checked={decks === 2} onChange={() => setDecks(2)} />
+              <span>
+                <strong>2 decks</strong> <small>6–8 players · 500 points · opening bid 250</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      )}
+      {template.rounds !== undefined && (
+        <div className="rounds-step" role="group" aria-label="Rounds">
+          <span className="rounds-label">
+            Rounds
+            <small>Scores add up. You can play more at the end.</small>
+          </span>
+          <button type="button" className="btn small" aria-label="Fewer rounds" disabled={rounds <= 1} onClick={() => setRounds(rounds - 1)}>
+            −
+          </button>
+          <output className="rounds-n" aria-live="polite">
+            {rounds}
+          </output>
+          <button type="button" className="btn small" aria-label="More rounds" disabled={rounds >= 50} onClick={() => setRounds(rounds + 1)}>
+            +
+          </button>
+        </div>
+      )}
       {id === 'judgement' && (
         <fieldset className="jd-setup">
           <legend>Judgement setup</legend>

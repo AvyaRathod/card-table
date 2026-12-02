@@ -527,3 +527,63 @@ input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height
   .table.game-judgement { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 .game-judgement .table-area, .game-judgement .mine { -webkit-user-select: none; user-select: none; }
+
+/* Countdowns (pick clock, next round), round controls, rounds stepper, decks choice, rotate prompt. */
+.countdown { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cd-text { font-weight: 700; font-variant-numeric: tabular-nums; }
+.countdown .cd-bar { flex: none; width: 100%; }
+.kt-pop-clock { margin: 0 0 8px; font-size: 14px; }
+.kt-clock { min-width: 110px; font-size: 13px; }
+.rc { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; text-align: left; }
+.rc-main { min-height: 48px; font-size: 16px; flex: 1; }
+.rc-ask { margin: 0; font-size: 17px; font-weight: 800; }
+.rc-more { display: flex; gap: 6px; align-items: center; }
+.rc-more .btn.small { min-width: 44px; min-height: 44px; font-size: 18px; font-weight: 800; }
+.rc-end { min-height: 44px; }
+.rc-wait { margin: 10px 0 0; font-weight: 700; color: var(--accent); }
+.rounds-step { display: flex; align-items: center; gap: 8px; }
+.rounds-label { flex: 1; display: flex; flex-direction: column; font-weight: 600; }
+.rounds-label small { font-weight: 400; color: var(--muted); }
+.rounds-step .btn.small { min-width: 44px; min-height: 44px; font-size: 20px; font-weight: 800; }
+.rounds-n { min-width: 2.2ch; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kt-decks { display: flex; flex-direction: column; gap: 6px; }
+.form .kt-decks label.option { flex-direction: row; align-items: center; gap: 10px; }
+.kt-decks small { color: var(--muted); }
+.rotate { position: fixed; inset: 0; z-index: 45; background: var(--felt-2); display: grid; place-items: center; padding: 24px; text-align: center; }
+.rotate-box { max-width: 320px; }
+.rotate-icon { width: 96px; height: 96px; color: var(--accent); animation: tilt 1.8s ease-in-out infinite; }
+@keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-icon { animation: none; } }
+.rotate h2 { margin: 12px 0 6px; font-size: 22px; }
+.rotate p { margin: 0 0 18px; color: var(--muted); }
+.linkish { background: none; border: 0; color: var(--ink); text-decoration: underline; font: inherit; font-size: 16px; padding: 12px; cursor: pointer; }
+.rotate-tip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 35; display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.82); color: #fff; border-radius: 12px; padding: 4px 6px 4px 12px; font-size: 14px; white-space: nowrap; }
+/* Kaali Teeri sideways: up to 8 players and 17-card hands on one 390px-tall screen. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .game-kaali-teeri .opponent { padding: 2px 8px; border-radius: 9px; }
+  .game-kaali-teeri .opp-name { font-size: 13px; }
+  .game-kaali-teeri .opp-meta { font-size: 12px; line-height: 1.2; }
+  .game-kaali-teeri .opponents { gap: 4px; }
+  .game-kaali-teeri .badge { font-size: 11px; padding: 0 5px; }
+  /* Your hand's name and count are obvious here; the cards get the room. */
+  .game-kaali-teeri .mine .zone header { display: none; }
+  .game-kaali-teeri .mine .cards, .game-kaali-teeri .mine .layout-fan .cards { padding-top: 6px; }
+  .game-kaali-teeri .my-counters { font-size: 12px; min-height: 30px; display: flex; align-items: center; }
+  /* Big hands reach the right edge: the sort buttons sit on the points line under them. */
+  .game-kaali-teeri .mine .hand-tools { top: auto; bottom: 2px; }
+  .game-kaali-teeri .table-area .zone header { font-size: 12px; margin-bottom: 0; }
+  .game-kaali-teeri .log summary { min-height: 30px; font-size: 13px; }
+  /* Round summary / continue prompt: fits 390px tall without scrolling to the buttons. */
+  .jd-summary { padding: 10px 16px; }
+  .jd-summary h2 { font-size: 16px; margin-bottom: 4px; }
+  .jd-summary .kt-result { margin-bottom: 4px; }
+  .jd-summary .kt-result-head { font-size: 16px; }
+  .jd-summary .kt-result-line, .jd-summary .kt-result-you { font-size: 13px; margin-bottom: 2px; }
+  .jd-summary .kt-scores { font-size: 13px; }
+  .jd-summary .kt-scores td { padding: 1px 8px 1px 0; }
+  .rc { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 6px; gap: 6px; }
+  .rc .countdown { flex: 1 1 200px; }
+  .rc-ask { flex-basis: 100%; font-size: 14px; }
+  .rc-main, .rc-end { min-height: 40px; }
+  .rc-more .btn.small { min-width: 40px; min-height: 40px; }
+}

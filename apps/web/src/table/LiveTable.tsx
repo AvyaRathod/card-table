@@ -78,7 +78,7 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
           <div className="overlay-box">
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
-            {snap.phase === 'ended' && snap.rules?.auction && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
+            {snap.phase === 'ended' && snap.rules?.auction && !snap.rules.history?.length && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
             {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
             {snap.phase === 'paused' &&
               (gm ? (

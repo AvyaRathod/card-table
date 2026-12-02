@@ -112,46 +112,60 @@ export const solitaire: GameDef = {
   counters: [],
 };
 
+/** Kaali Teeri setup choices on the create screen. */
+export interface KaaliTeeriOptions {
+  /** 2 = the two-deck tables of kalinitidi.com: 6 players (102 cards) or 8 (104), 500 points, opening bid 250. */
+  decks?: 1 | 2;
+  /** Rounds to play; the GM may add more at the end. */
+  rounds?: number;
+}
+
 /**
  * Kaali Teeri (Kali Tiggi): bid for the right to name trump and call secret partner cards, then win tricks for points.
- * 3♠ = 30, A K Q J 10 = 10, 5s = 5: 250 in all. The deck drops 2s so it deals evenly (5 → 2♣ 2♦ out, 6 → all four 2s).
- * docs/rule-library/games/16-kaali-teeri.md.
+ * 3♠ = 30, A K Q J 10 = 10, 5s = 5: 250 in all per deck. The deck drops 2s so it deals evenly (5 → 2♣ 2♦ out, 6 → all
+ * four 2s; two decks at 6 → two 2s out). docs/rule-library/games/16-kaali-teeri.md.
  */
-export const kaaliTeeri: GameDef = {
-  schema: 1,
-  id: 'kaali-teeri',
-  name: 'Kaali Teeri',
-  players: { min: 4, max: 8 },
-  deck: { base: 'standard52', copies: 1, jokers: 0, dealEvenly: true },
-  zones: [
-    drawPile,
-    hand,
-    { id: 'trick', owner: 'table', layout: 'spread', visibility: 'all', perms: { put: 'any' } },
-    { id: 'won', owner: 'each', layout: 'stack', visibility: 'none', perms: {} },
-  ],
-  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: DEAL_ALL } }],
-  turns: { order: 'clockwise', enforce: true },
-  turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', auction: { opening: 125, step: 5 } },
-  counters: [
-    { id: 'points', owner: 'each', initial: 0 },
-    { id: 'score', owner: 'each', initial: 0 },
-  ],
-  cardOrder: {
-    ace: 'high',
-    values: {
-      default: 0,
-      cards: [
-        { rank: '3', suit: 'S', value: 30 },
-        { rank: ['A', 'K', 'Q', 'J', '10'], value: 10 },
-        { rank: '5', value: 5 },
-      ],
+export function kaaliTeeriDef({ decks = 1, rounds = 5 }: KaaliTeeriOptions = {}): GameDef {
+  const two = decks === 2;
+  return {
+    schema: 1,
+    id: 'kaali-teeri',
+    name: 'Kaali Teeri',
+    players: two ? { min: 6, max: 8 } : { min: 4, max: 8 },
+    deck: { base: 'standard52', copies: two ? 2 : 1, jokers: 0, dealEvenly: true },
+    rounds,
+    zones: [
+      drawPile,
+      hand,
+      { id: 'trick', owner: 'table', layout: 'spread', visibility: 'all', perms: { put: 'any' } },
+      { id: 'won', owner: 'each', layout: 'stack', visibility: 'none', perms: {} },
+    ],
+    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: DEAL_ALL } }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', auction: { opening: two ? 250 : 125, step: 5 } },
+    counters: [
+      { id: 'points', owner: 'each', initial: 0 },
+      { id: 'score', owner: 'each', initial: 0 },
+    ],
+    cardOrder: {
+      ace: 'high',
+      values: {
+        default: 0,
+        cards: [
+          { rank: '3', suit: 'S', value: 30 },
+          { rank: ['A', 'K', 'Q', 'J', '10'], value: 10 },
+          { rank: '5', value: 5 },
+        ],
+      },
     },
-  },
-  rules: [
-    { id: 'follow suit', mode: 'block', legal: { followsSuit: true } },
-    { when: 'trickComplete', then: { points: { who: 'self', counter: 'points', add: { sum: 'trick' } } } },
-  ],
-};
+    rules: [
+      { id: 'follow suit', mode: 'block', legal: { followsSuit: true } },
+      { when: 'trickComplete', then: { points: { who: 'self', counter: 'points', add: { sum: 'trick' } } } },
+    ],
+  };
+}
+
+export const kaaliTeeri = kaaliTeeriDef();
 
 /** Judgement setup choices (taash.in plays `taash`, 7 cards, `taash` scoring). */
 export interface JudgementOptions {

@@ -16,7 +16,7 @@ import {
   type ZoneRef,
   zoneKey,
 } from '@cardtable/schema';
-import { cardValue, face, isCode, list } from './cards';
+import { cardValue, face, isCode, list, strength } from './cards';
 import {
   type Ctx,
   type RuleIntent,
@@ -108,11 +108,20 @@ export type Allowed =
   | { type: 'challenge' }
   | { type: 'pass' }
   | { type: 'bid' }
-  | { type: 'callPartners' };
+  | { type: 'callPartners' }
+  | { type: 'nextRound' }
+  | { type: 'continueGame' }
+  | { type: 'endGame' };
+
+const isGm = (state: GameState, seat: SeatId) => state.seats.find((s) => s.id === seat)?.role === 'gm';
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
   if (rs.phase === 'over' || state.phase !== 'playing') return [];
+  if (rs.phase === 'summary') {
+    if (!isGm(state, seat)) return [];
+    return rs.rounds && rs.round >= rs.rounds ? [{ type: 'continueGame' }, { type: 'endGame' }] : [{ type: 'nextRound' }, { type: 'endGame' }];
+  }
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
@@ -156,6 +165,7 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   if (intent.type !== 'move') return null;
   const zones = patternZones(p);
   if (!zones.includes(intent.from.zone) && !zones.includes(intent.to.zone)) return null;
+  if (rs.phase === 'summary') return 'the round is over: the next deal is coming';
   if (rs.prompt) return `waiting for ${rs.prompt.seat} to ${rs.prompt.kind === 'callPartners' ? 'call partner cards' : `choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`}`;
   if (rs.phase === 'bid') return 'bidding comes first';
   const ok = allowedIntents(def, state, rs, seat).some(
@@ -376,11 +386,12 @@ const hasEndGame = (def: GameDef) => (def.rules ?? []).some((r) => 'when' in r &
 
 function endRound(run: Run) {
   const { rs } = run;
-  if (rs.phase === 'over' || rs.phase === 'dealing') return;
+  if (rs.phase === 'over' || rs.phase === 'dealing' || rs.phase === 'summary') return;
   if (rs.auction) scoreAuction(run);
   if (rs.bids) scoreBids(run);
   fire(run, 'roundEnd', { self: rs.lastActor, played: [] });
   run.roundOver = false;
+  if (run.def.rounds && !rs.gameWinners) return roundSummary(run);
   if (rs.gameWinners || (!hasEndGame(run.def) && !(rs.rounds && rs.round < rs.rounds))) {
     rs.phase = 'over';
     const w = rs.gameWinners ?? rs.winners;
@@ -389,6 +400,37 @@ function endRound(run: Run) {
     return;
   }
   newRound(run);
+}
+
+// ---- multi-round games (GameDef.rounds): round summary → next deal, and the GM's continue / end after the last ----
+
+/** The round is on the score sheet (recordRound); the scores show until the next deal, or after the last round the GM decides. */
+function roundSummary(run: Run) {
+  run.rs.phase = 'summary';
+  run.rs.prompt = null;
+  run.log.push(`round ${run.rs.round} of ${run.rs.rounds} over`);
+}
+
+/** Next round: every counter but `score` starts fresh (this round's points), then collect, shuffle and deal. */
+function nextRound(run: Run) {
+  for (const c of run.def.counters) {
+    if (c.id === 'score') continue;
+    for (const [key, value] of Object.entries(run.state.counters)) {
+      const at = key.indexOf('@');
+      if ((at < 0 ? key : key.slice(0, at)) !== c.id || value === c.initial) continue;
+      emit(run, { type: 'counter', counter: at < 0 ? { counter: c.id } : { counter: c.id, seat: key.slice(at + 1) }, delta: c.initial - value });
+    }
+  }
+  newRound(run);
+}
+
+/** Game over: the highest running total wins (ties share it). */
+function finishGame(run: Run) {
+  const { rs } = run;
+  rs.gameWinners = rs.winners = topTotals(run);
+  rs.phase = 'over';
+  run.log.push(`game over after ${rs.round} round${rs.round > 1 ? 's' : ''}: winner ${rs.winners.join(', ')}`);
+  emit(run, { type: 'end' });
 }
 
 /** Collect every card into the deck zone, shuffle, re-run setup for the next round, then wait for the deal (sentinel setTurn). */
@@ -421,6 +463,7 @@ export function initRules(state: GameState): RulesState {
     round: 1, dealer: order.at(-1) ?? null, dir: 1, phase: 'idle', skip: 0, trump: null, chosenSuit: null, prompt: null,
     trick: [], trickSize: 0, claim: null, pendingClaim: null, challenger: null, passes: [], turnPasses: 0,
     turnTarget: null, autoPasses: 0, winners: [], gameWinners: null, lastActor: null,
+    ...(state.def.rounds ? { rounds: state.def.rounds, history: [] } : {}),
   };
 }
 
@@ -505,7 +548,12 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: Extract<
   if (def.cardOrder?.trump === 'firstOffSuit' && !rs.trump && led && card.suit && card.suit !== led.suit) rs.trump = card.suit;
   rs.trick.push({ seat, card: card.id });
   const a = rs.auction;
-  if (a && seat !== a.bidder && !a.partners.includes(seat) && a.partnerCards.some((code) => isCode(card, code))) a.partners.push(seat);
+  // A called card reveals its player as a partner; with two decks only its first copy played does.
+  const called = a?.partnerCards.find((code) => isCode(card, code) && !a.spent?.includes(code));
+  if (a && called) {
+    a.spent = [...(a.spent ?? []), called];
+    if (seat !== a.bidder && !a.partners.includes(seat)) a.partners.push(seat);
+  }
   fire(run, 'played', { ...ctx, led }, p.trickZone);
   if (settleRound(run)) return;
   const holders = () => turnOrder(run.state).filter((s) => cardsAt(run.state, { zone: hand, seat: s }).length);
@@ -547,7 +595,7 @@ function startAuction(run: Run, def: AuctionDef) {
   rs.phase = 'bid';
   rs.auction = {
     opening: def.opening, step: def.step, max: deckPoints(run), high: null, bidder: null, passed: [],
-    partnerCount: def.partners ?? defaultPartners(order.length), partnerCards: [], partners: [],
+    partnerCount: def.partners ?? defaultPartners(order.length), partnerCards: [], partners: [], spent: [],
   };
   turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
 }
@@ -593,11 +641,13 @@ function scoreAuction(run: Run) {
   const made = team.reduce((n, s) => n + took(s), 0) > a.high;
   rs.winners = made ? team : others;
   run.log.push(made ? `the bid team made ${a.high}` : `the bid team missed ${a.high}`);
+  const results = turnOrder(run.state).map((seat) => ({
+    seat,
+    points: seat === a.bidder ? (made ? 2 * a.high! : -a.high!) : team.includes(seat) ? (made ? a.high! : 0) : made ? 0 : a.high!,
+  }));
+  if (rs.rounds) return recordRound(run, results);
   if (!def.counters.some((c) => c.id === 'score' && c.owner === 'each')) return;
-  const add = (s: SeatId, delta: number) => delta && emit(run, { type: 'counter', counter: { counter: 'score', seat: s }, delta });
-  add(a.bidder, made ? 2 * a.high : -a.high);
-  for (const s of a.partners) add(s, made ? a.high : 0);
-  for (const s of others) add(s, made ? 0 : a.high);
+  for (const r of results) if (r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
 }
 
 // ---- exact bids (Judgement / Kachuful): bid tricks → play → score → next deal, for `byRound` rounds ----
@@ -651,7 +701,8 @@ function scoreBids(run: Run) {
 
 /**
  * Multi-round games (any pattern): add a round's points to each seat's `score` counter (if the def has one) and to
- * `rs.history`. After round `rs.rounds` the highest total wins (ties share); endRound then ends the game.
+ * `rs.history`. After round `rs.rounds` the highest total wins (ties share); endRound then ends the game. With
+ * GameDef.rounds the GM decides instead (roundSummary → continueGame / endGame).
  */
 function recordRound(run: Run, results: NonNullable<RulesState['history']>[number]['results'], extra: { cards?: number } = {}) {
   const { rs, def } = run;
@@ -659,17 +710,40 @@ function recordRound(run: Run, results: NonNullable<RulesState['history']>[numbe
   for (const r of results) if (hasScore && r.points) emit(run, { type: 'counter', counter: { counter: 'score', seat: r.seat }, delta: r.points });
   const history = (rs.history ??= []);
   history.push({ round: rs.round, trump: rs.trump, ...extra, results });
-  if (rs.rounds && rs.round < rs.rounds) return;
+  if (def.rounds || (rs.rounds && rs.round < rs.rounds)) return;
+  rs.gameWinners = rs.winners = topTotals(run);
+}
+
+/** Seats with the highest score-sheet total (ties share). */
+function topTotals(run: Run): SeatId[] {
+  const history = run.rs.history ?? [];
   const total = (s: SeatId) => history.reduce((n, h) => n + (h.results.find((r) => r.seat === s)?.points ?? 0), 0);
   const order = turnOrder(run.state);
   const best = Math.max(...order.map(total));
-  rs.gameWinners = rs.winners = order.filter((s) => total(s) === best);
+  return order.filter((s) => total(s) === best);
 }
 
 // ---- rules intents (the parts of a turn the engine has no intent for) ----
 
 /** How long everyone else has to call bluff after a claim (play-and-claim 'window'); then the claim stands (skipTurn). */
 export const CHALLENGE_SECONDS = 20;
+/** How long the auction winner has for trump and partner cards together; then skipTurn picks for them. */
+export const PICK_SECONDS = 60;
+/** How long the round summary shows before the next deal (skipTurn), unless the GM deals sooner. */
+export const NEXT_ROUND_SECONDS = 15;
+
+/**
+ * The room's one deadline in this rules state: `key` names it (re-arm when it changes, not on every event) and `seconds`
+ * is its length (null = no deadline). Rules deadlines run whatever the turn timer says; `turn` falls back to it.
+ * When it runs out, the room calls skipTurn.
+ */
+export function deadline(rs: RulesState | null, turnSeconds: number | null): { key: string; seconds: number | null } {
+  if (rs?.phase === 'window') return { key: 'window', seconds: CHALLENGE_SECONDS };
+  if (rs?.auction && rs.prompt) return { key: 'pick', seconds: PICK_SECONDS };
+  // After the last round the GM decides: no clock.
+  if (rs?.phase === 'summary') return { key: 'summary', seconds: rs.rounds && rs.round < rs.rounds ? NEXT_ROUND_SECONDS : null };
+  return { key: 'turn', seconds: turnSeconds };
+}
 
 export type { RulesIntent };
 
@@ -693,6 +767,37 @@ export const viewOf = (rs: RulesState): RulesView => ({
 /** A rules intent as everyone may see it. */
 export const actionOf = (ri: RulesIntent): RulesAction => (ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length } : ri);
 
+/** The suit `seat` holds most of (ties: ♠ ♥ ♦ ♣). */
+function longestSuit(run: Run, seat: SeatId): Suit {
+  const mine = cardsAt(run.state, { zone: handZone(run.def), seat });
+  return (['S', 'H', 'D', 'C'] as Suit[]).reduce((best, s) => (mine.filter((c) => c.suit === s).length > mine.filter((c) => c.suit === best).length ? s : best));
+}
+
+/** The `n` cards worth most (then highest rank, trump first, ♠ ♥ ♦ ♣) that are in the deck and that `seat` holds no copy of. */
+function bestCalls(run: Run, seat: SeatId, n: number): string[] {
+  const mine = cardsAt(run.state, { zone: handZone(run.def), seat });
+  const all = Object.values(run.state.zones).flatMap((z) => z.cards.map((c) => face(c.id)));
+  const pool = [...new Map(all.filter((c) => c.suit && !mine.some((m) => m.rank === c.rank && m.suit === c.suit)).map((c) => [`${c.rank}${c.suit}`, c])).values()];
+  const suit = (c: Card) => (c.suit === run.rs.trump ? -1 : 'SHDC'.indexOf(c.suit!));
+  pool.sort((a, b) => cardValue(run.def, b, () => false) - cardValue(run.def, a, () => false) || strength(run.def, b.rank) - strength(run.def, a.rank) || suit(a) - suit(b));
+  return pool.slice(0, n).map((c) => `${c.rank}${c.suit}`);
+}
+
+/** Auction winner's trump: then the partner-card prompt. */
+function setTrump(run: Run, seat: SeatId, suit: Suit) {
+  run.rs.trump = suit;
+  run.rs.phase = 'chooseTrump';
+  run.rs.prompt = { kind: 'callPartners', seat };
+}
+
+/** Auction winner's partner cards: then the winner leads. */
+function setPartners(run: Run, seat: SeatId, codes: string[]) {
+  run.rs.auction!.partnerCards = codes;
+  run.rs.prompt = null;
+  run.rs.phase = 'idle';
+  turnTo(run, seat);
+}
+
 /**
  * The turn timer ran out: move on the way the pattern would. An open prompt or challenge window is dropped
  * (no suit/trump chosen, the claim stands). Call instead of the engine's `skip` in games with rules.
@@ -700,6 +805,10 @@ export const actionOf = (ri: RulesIntent): RulesAction => (ri.type === 'claim' ?
 export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): RulesOut {
   const run = newRun(def, state, rs0);
   const { rs } = run;
+  if (rs.phase === 'summary') {
+    if (rs.rounds && rs.round < rs.rounds) nextRound(run);
+    return out(run);
+  }
   if (rs.phase === 'over' || rs.phase === 'dealing' || !state.turn) return out(run);
   if (rs.phase === 'bid' && rs.bids) {
     const amount = hookBan(rs.bids, rs.dealer, state.turn) === 0 ? 1 : 0;
@@ -707,13 +816,20 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
     placeBid(run, state.turn, amount);
     return out(run);
   }
+  if (rs.auction && rs.prompt) {
+    // PICK_SECONDS ran out: the suit they hold most of, and the best cards they don't hold.
+    const seat = rs.prompt.seat;
+    if (rs.prompt.kind === 'chooseTrump') setTrump(run, seat, longestSuit(run, seat));
+    const codes = bestCalls(run, seat, rs.auction.partnerCount);
+    run.log.push(`time ran out for ${seat}: trump ${rs.trump}, partner card${codes.length > 1 ? 's' : ''} ${codes.join(', ')}`);
+    setPartners(run, seat, codes);
+    return out(run);
+  }
   if (rs.phase === 'bid') {
     run.log.push(`time ran out for ${state.turn}: pass`);
     auctionPass(run, state.turn);
     return out(run);
   }
-  // shortcut: no timeout for the bid winner's trump/partner choice (the table waits), add defaults if groups stall.
-  if (rs.auction && rs.prompt) return out(run);
   const trumpPending = rs.prompt?.kind === 'chooseTrump';
   const from = rs.phase === 'window' && rs.claim ? rs.claim.seat : state.turn;
   Object.assign(rs, { prompt: null, passes: [], turnTarget: null });
@@ -735,7 +851,7 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
   const { rs } = run;
   const p = patternOf(def);
   const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
-  if (!allowed) return { ok: false, reason: `you can't ${ri.type} now` };
+  if (!allowed) return { ok: false, reason: rs.phase === 'summary' && !isGm(state, seat) ? 'only the host can do that' : `you can't ${ri.type} now` };
   switch (ri.type) {
     case 'chooseSuit':
       rs.chosenSuit = ri.suit;
@@ -744,15 +860,14 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       advance(run, seat);
       break;
     case 'chooseTrump':
+      run.log.push(`${seat} chose trump ${ri.suit}`);
+      if (rs.auction) {
+        setTrump(run, seat, ri.suit);
+        break;
+      }
       rs.trump = ri.suit;
       rs.prompt = null;
       rs.phase = 'idle';
-      run.log.push(`${seat} chose trump ${ri.suit}`);
-      if (rs.auction) {
-        rs.phase = 'chooseTrump';
-        rs.prompt = { kind: 'callPartners', seat };
-        break;
-      }
       firstLead(run);
       break;
     case 'bid': {
@@ -781,12 +896,20 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       if (codes.some((code) => mine.some((c) => isCode(c, code)))) return { ok: false, reason: 'call cards you do not hold' };
       const inPlay = Object.values(state.zones).flatMap((z) => z.cards.map((c) => face(c.id)));
       if (!codes.every((code) => inPlay.some((c) => isCode(c, code)))) return { ok: false, reason: 'that card is not in this deck' };
-      a.partnerCards = codes;
-      rs.prompt = null;
-      rs.phase = 'idle';
-      turnTo(run, seat); // the bid winner leads
+      setPartners(run, seat, codes); // the bid winner leads
       break;
     }
+    case 'nextRound':
+      nextRound(run);
+      break;
+    case 'continueGame':
+      rs.rounds = rs.round + ri.extraRounds;
+      run.log.push(`the host added ${ri.extraRounds} round${ri.extraRounds > 1 ? 's' : ''}`);
+      nextRound(run);
+      break;
+    case 'endGame':
+      finishGame(run);
+      break;
     case 'claim': {
       if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
       if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };

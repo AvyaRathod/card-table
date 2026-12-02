@@ -1,7 +1,7 @@
 'use client';
 import { engine } from '@cardtable/engine';
 import type { Seat } from '@cardtable/schema';
-import { type JudgementOptions, judgementDef, solitaire, templates } from '@cardtable/templates';
+import { type JudgementOptions, judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { InProcessTransport } from '../../net/inProcess';
 import { LiveTable } from '../../table/LiveTable';
@@ -19,7 +19,9 @@ export default function Play() {
     const def =
       q.get('t') === 'judgement'
         ? judgementDef({ rounds: (q.get('rounds') as JudgementOptions['rounds']) || undefined, maxCards: Number(q.get('max')) || undefined, scoring: (q.get('scoring') as JudgementOptions['scoring']) || undefined })
-        : (templates.find((t) => t.id === q.get('t')) ?? solitaire);
+        : q.get('t') === 'kaali-teeri'
+          ? kaaliTeeriDef({ decks: q.get('d') === '2' ? 2 : 1, rounds: Number(q.get('r')) || undefined }) // &d=2 two decks, &r=3 rounds
+          : (templates.find((t) => t.id === q.get('t')) ?? solitaire);
     const n = Math.min(def.players.max, Math.max(def.players.min, Number(q.get('p')) || def.players.min));
     const seats: Seat[] = Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `Player ${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
     const t = new InProcessTransport(engine, def, seats);

@@ -113,8 +113,87 @@ describe('Kaali Teeri: header strip and play', () => {
     expect(lastHand(play.snapshot, log)).toEqual({ seq: 7, winner: 's3', cards: ['2H#0', 'KH#0', 'AH#0'], points: 20, revealed: ['s3'] });
   });
 
+  it('two decks: the secret note says the first copy played counts, and goes once that copy is out', () => {
+    const two = { ...play.snapshot.def, deck: { ...play.snapshot.def.deck, copies: 2 } };
+    const auction = { ...play.snapshot.rules!.auction!, partnerCards: ['KH', 'KS'], partners: [] };
+    setup(play, withRules(play, { auction }, { def: two }));
+    expect(screen.getByText(/play it before anyone plays the other copy and you join Asha’s team/)).toBeTruthy();
+    cleanup();
+    setup(play, withRules(play, { auction: { ...auction, spent: ['KH'] } }, { def: two }));
+    expect(screen.queryByText(/Secret:/)).toBeNull();
+  });
+
+  it('the bid winner sees a 60s clock on the pickers; the others see it in the strip', () => {
+    const now = Date.now();
+    const auction = { ...bidding.snapshot.rules!.auction!, bidder: 's1' };
+    const rules = { ...bidding.snapshot.rules!, phase: 'chooseTrump' as const, prompt: { kind: 'chooseTrump' as const, seat: 's1' }, auction };
+    const log: RedactedEvent[] = [{ seq: 9, at: now - 18_000, actor: 's2', kind: 'rules', view: rules, action: { type: 'pass' } }];
+    setup(bidding, { ...bidding.snapshot, rules }, 's1', log);
+    expect(within(screen.getByRole('dialog', { name: 'Pick trump' })).getByRole('timer').textContent).toMatch(/^42s left, then the app picks for you/);
+    cleanup();
+    setup(bidding, { ...bidding.snapshot, rules }, 's2', log);
+    expect(within(strip()).getByRole('timer').textContent).toBe('42s to pick');
+  });
+
   it('hint: waiting for the bid winner to call partners', () => {
     const snap = withRules(play, { phase: 'chooseTrump', prompt: { kind: 'callPartners', seat: 's2' } });
     expect(hint(snap, 's1').text).toBe('Asha is calling 2 secret partner cards…');
+  });
+});
+
+describe('Kaali Teeri: rounds', () => {
+  /** Round `round` of `rounds` just ended (rules phase summary): Asha's team made 165; scores so far on the counters. */
+  const summary = (round: number, rounds: number, gm: string) => {
+    const results = [
+      { seat: 's1', points: 0 },
+      { seat: 's2', points: 330 },
+      { seat: 's3', points: 165 },
+      { seat: 's4', points: 0 },
+      { seat: 's5', points: 0 },
+    ];
+    return withRules(
+      play,
+      { phase: 'summary', round, rounds, history: [{ round, trump: 'H', results }] },
+      {
+        def: { ...play.snapshot.def, rounds },
+        seats: play.snapshot.seats.map((x) => ({ ...x, role: x.id === gm ? 'gm' : 'player' })),
+        counters: { ...play.snapshot.counters, 'points@s2': 120, 'points@s3': 60, 'score@s1': -50, 'score@s2': 330, 'score@s3': 165, 'score@s4': 0, 'score@s5': 0 },
+      },
+    );
+  };
+  const log = (at: number): RedactedEvent[] => [{ seq: 50, at, actor: null, kind: 'rules', view: summary(1, 5, 's1').rules! }];
+
+  it('round summary: did the bid team make it, each player this round and in total; the GM can deal now, everyone sees the clock', () => {
+    const { sendRules } = setup(play, summary(1, 5, 's1'), 's1', log(Date.now() - 5_000));
+    const box = screen.getByRole('dialog', { name: 'Round result' });
+    expect(box.textContent).toContain('Round 1 of 5 done');
+    expect(box.textContent).toContain('The bid team made it!');
+    expect(box.textContent).toMatch(/Asha\+330330/); // this round, then the running total
+    expect(box.textContent).toMatch(/You0-50/);
+    expect(within(box).getByRole('timer').textContent).toBe('Round 2 of 5 deals in 10s');
+    fireEvent.click(within(box).getByRole('button', { name: 'Next round' }));
+    expect(sendRules).toHaveBeenLastCalledWith({ type: 'nextRound' });
+    cleanup();
+    setup(play, summary(1, 5, 's2'), 's1', log(Date.now()));
+    expect(within(screen.getByRole('dialog', { name: 'Round result' })).queryByRole('button', { name: 'Next round' })).toBeNull();
+  });
+
+  it('after the last round the GM is asked: end here or keep going (+3 by default, adjustable); players wait', () => {
+    const { sendRules } = setup(play, summary(5, 5, 's1'), 's1', []);
+    const ask = screen.getByRole('group', { name: 'Game over or keep going' });
+    expect(ask.textContent).toContain('Game over after 5 rounds — end game here or keep going?');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep going: +3 rounds' }));
+    expect(sendRules).toHaveBeenLastCalledWith({ type: 'continueGame', extraRounds: 3 });
+    fireEvent.click(within(ask).getByRole('button', { name: 'One round fewer' }));
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep going: +2 rounds' }));
+    expect(sendRules).toHaveBeenLastCalledWith({ type: 'continueGame', extraRounds: 2 });
+    fireEvent.click(within(ask).getByRole('button', { name: 'End game here' }));
+    expect(sendRules).toHaveBeenLastCalledWith({ type: 'endGame' });
+    cleanup();
+    setup(play, summary(5, 5, 's2'), 's1', []);
+    expect(screen.queryByRole('group', { name: 'Game over or keep going' })).toBeNull();
+    const box = screen.getByRole('dialog', { name: 'Round result' });
+    expect(box.textContent).toContain('Waiting for the host to decide');
+    expect(box.textContent).toContain('Asha'); // the standings are on screen while you wait
   });
 });

@@ -174,7 +174,13 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
                 ? `${who} bid ${a.amount}`
                 : a.type === 'callPartners'
                   ? `${who} called partner card${a.cards.length > 1 ? 's' : ''} ${a.cards.map(codeText).join(', ')}`
-                  : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+                  : a.type === 'nextRound'
+                    ? `${who} dealt the next round`
+                    : a.type === 'continueGame'
+                      ? `${who} added ${a.extraRounds} round${a.extraRounds > 1 ? 's' : ''}`
+                      : a.type === 'endGame'
+                        ? `${who} ended the game`
+                        : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
       if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');
       // Play-to-last: say each new finish once, and who is left holding cards at the end.
       const news = w.filter((s) => !finishedBefore.includes(s)).map((s) => `${name(s)} finished ${ordinal(w.indexOf(s) + 1)}!`);
