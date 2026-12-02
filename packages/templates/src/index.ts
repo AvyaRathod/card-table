@@ -1,2 +1,89 @@
-// Placeholder; see PLAN.md for the owning lane.
-export {};
+import type { GameDef, SetupStep, ZoneDef } from '@cardtable/schema';
+
+const drawPile: ZoneDef = { id: 'draw', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'gm', shuffle: 'gm' } };
+const hand: ZoneDef = { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: { take: 'owner', put: 'owner', reorder: 'owner' } };
+
+/** 13-card Rummy, exactly as in the PRD. */
+export const rummy: GameDef = {
+  schema: 1,
+  id: 'rummy-13',
+  name: '13-card Rummy',
+  players: { min: 2, max: 6 },
+  deck: { base: 'standard52', copies: 2, jokers: 2 },
+  zones: [
+    drawPile,
+    { id: 'discard', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
+    hand,
+    { id: 'melds', owner: 'each', layout: 'spread', visibility: 'all', perms: { put: 'owner' } },
+  ],
+  setup: [
+    { shuffle: 'draw' },
+    { deal: { from: 'draw', to: 'hand', count: 13 } },
+    { move: { from: 'draw', to: 'discard', count: 1, faceUp: true } },
+  ],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [{ id: 'points', owner: 'each', initial: 0 }],
+};
+
+/** Teen Patti: 3 face-down cards each, a chip pot, folded hands go to the muck; show = reveal your hand. */
+export const teenPatti: GameDef = {
+  schema: 1,
+  id: 'teen-patti',
+  name: 'Teen Patti',
+  players: { min: 3, max: 6 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [drawPile, hand, { id: 'muck', owner: 'table', layout: 'stack', visibility: 'none', perms: { put: 'any' } }],
+  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 3 } }],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [
+    { id: 'chips', owner: 'each', initial: 100 },
+    { id: 'pot', owner: 'table', initial: 0 },
+  ],
+};
+
+/** Bluff / Cheat: the whole deck dealt out, cards played face down to the centre, anyone may flip the last set. */
+export const bluff: GameDef = {
+  schema: 1,
+  id: 'bluff',
+  name: 'Bluff',
+  players: { min: 3, max: 8 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [drawPile, hand, { id: 'centre', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'any', put: 'any' } }],
+  // count 52 deals until the deck runs out, whatever the number of players.
+  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 52 } }],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [],
+  notes: [
+    'On your turn play 1–4 cards face down to the centre and claim their rank out loud.',
+    'Anyone may call bluff: flip the last set played. If it was a lie the player takes the centre pile, otherwise the caller does.',
+  ],
+};
+
+const tableau = [1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`);
+
+/** Klondike Solitaire (draw 1) for one player: stock, waste, 4 foundations, 7 tableau piles. */
+export const solitaire: GameDef = {
+  schema: 1,
+  id: 'klondike',
+  name: 'Solitaire',
+  players: { min: 1, max: 1 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [
+    { id: 'stock', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'any' } },
+    { id: 'waste', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
+    ...[1, 2, 3, 4].map((n): ZoneDef => ({ id: `f${n}`, owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } })),
+    ...tableau.map((id): ZoneDef => ({ id, owner: 'table', layout: 'spread', visibility: 'none', perms: { take: 'any', put: 'any' } })),
+  ],
+  setup: [
+    { shuffle: 'stock' },
+    ...tableau.flatMap((to, i): SetupStep[] => [
+      ...(i ? [{ move: { from: 'stock', to, count: i } }] : []),
+      { move: { from: 'stock', to, count: 1, faceUp: true } },
+    ]),
+  ],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [],
+};
+
+/** Built-in templates, in picker order. */
+export const templates: GameDef[] = [teenPatti, rummy, bluff, solitaire];
