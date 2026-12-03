@@ -3,5 +3,6 @@ export * from './cards';
 export * from './gamedef';
 export * from './state';
 export * from './protocol';
+export * from './nearby';
 export type * from './interfaces';
 export * from './rules';

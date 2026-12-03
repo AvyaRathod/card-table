@@ -820,3 +820,19 @@ body:has(.play) {
   .seated .table-area { inset: 24% 6px 8px; --cw: 54px; }
   .seated .mine .layout-fan { --cw: 56px; } /* 13 cards still fit one arc on a 390px phone */
 }
+
+/* Nearby (same network): GM lobby list + the global invite toast. */
+.nearby-list { list-style: none; padding: 0 !important; }
+.nearby-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nearby-name { font-weight: 700; flex: 1; min-width: 6ch; }
+.nearby-state { font-size: 14px; opacity: 0.85; }
+.nearby-state.joining { color: var(--accent); opacity: 1; font-weight: 700; }
+.nearby-note, .nearby-fine, .nearby-empty { font-size: 14px; opacity: 0.85; }
+.nearby-toggle { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.invite-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top)); z-index: 50;
+  width: min(420px, calc(100vw - 32px)); background: var(--felt-3); color: var(--ink); border: 2px solid var(--accent);
+  border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.invite-toast p { margin: 0 0 10px; font-size: 18px; line-height: 1.3; }
+.invite-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
