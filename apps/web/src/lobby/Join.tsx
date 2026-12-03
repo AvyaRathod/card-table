@@ -1,5 +1,6 @@
 'use client';
 import { type FormEvent, useEffect, useState } from 'react';
+import { getProfile, setName as saveName } from '../profile';
 import { normalizeCode } from './api';
 import { getSeat, saveSeat } from './db';
 
@@ -9,11 +10,13 @@ export function Join({ onJoin, initialCode = '' }: { onJoin: (code: string) => v
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setRaw(initialCode), [initialCode]);
+  useEffect(() => setName((n) => n || getProfile().name), []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const code = normalizeCode(raw);
     if (!code) return setError('Codes are 6 letters and digits (no 0, O, 1 or I).');
+    saveName(name);
     const prev = await getSeat(code);
     // Already seated here (e.g. reopened the link): keep the token, rejoin the same seat.
     await saveSeat(prev?.token ? prev : { code, name: name.trim() });

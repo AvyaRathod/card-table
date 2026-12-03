@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { type WsOptions, WsTransport } from '../net/ws';
+import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
@@ -92,6 +93,11 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
         {code}
       </p>
       {gm && <Share code={code} />}
+      {gm && (
+        <section id="nearby-slot">
+          <NearbyPlayers code={code} gameName={gameName ?? 'cards'} from={seats.find((s) => s.id === room.seat)?.name} />
+        </section>
+      )}
       {gm && room.lobby && room.lobby.pending.length > 0 && (
         <section aria-label="Waiting to join">
           <h2>Waiting to join</h2>

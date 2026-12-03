@@ -1,6 +1,7 @@
 'use client';
 import { type JudgementOptions, judgementDef, kaaliTeeriDef, rulesFor, templates } from '@cardtable/templates';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { getProfile, setName as saveName } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { createRoom } from './api';
 import { saveSeat } from './db';
@@ -10,6 +11,7 @@ export function Create({ onCreated }: { onCreated: (code: string) => void }) {
   const [id, setId] = useState(templates[0]!.id);
   const [name, setName] = useState('');
   const [plays, setPlays] = useState(true);
+  useEffect(() => setName((n) => n || getProfile().name), []);
   const [timer, setTimer] = useState(''); // seconds per turn; empty = no timer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export function Create({ onCreated }: { onCreated: (code: string) => void }) {
     try {
       const { code, gmToken } = await createRoom(chosen(), name.trim(), plays, timer ? { turnSeconds: Number(timer) } : {});
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
+      saveName(name);
       onCreated(code);
     } catch (err) {
       setError(`Could not create the room: ${(err as Error).message}`);
