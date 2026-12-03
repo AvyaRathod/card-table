@@ -13,17 +13,22 @@ import {
   claimPattern,
   claimText,
   describe,
+  fanArc,
   fanRows,
   handRef,
+  hueOf,
+  initials,
   isVisible,
   ordinal,
   pileActions,
   rankName,
   sameZone,
   seatName,
+  seatSpots,
   sortedOrder,
   stillIn,
   toPick,
+  tossOf,
   trickPattern,
   zoneHelp,
   zoneLabel,
@@ -120,6 +125,30 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const placeOf = (s: SeatId) => ordinal(rv!.winners.indexOf(s) + 1);
   const over = !!claim && !!rv && (rv.phase === 'over' || snap.phase === 'ended');
   const [standingsClosed, setStandingsClosed] = useState(false);
+
+  // Seats around the table: you at the bottom, the others left → top → right in turn order.
+  const spots = seatSpots(opponents.length);
+  /** Unit vector from the table's centre toward a seat (you = straight down): where its cards come from and land. */
+  const dirOf = (s: SeatId | null | undefined): { x: number; y: number } | null => {
+    if (!s) return null;
+    if (s === viewer) return { x: 0, y: 1 };
+    const at = spots[opponents.findIndex((o) => o.id === s)];
+    if (!at) return null;
+    const v = { x: at.x - 0.5, y: (at.y - 0.5) * 0.8 };
+    const len = Math.hypot(v.x, v.y) || 1;
+    return { x: v.x / len, y: v.y / len };
+  };
+  /** Who played into `key`: the latest move of card `id` there, or (no id) the latest move there at all. */
+  const playedBy = (key: string, id?: string): SeatId | null => {
+    const moves = log.filter((e): e is Extract<RedactedEvent, { kind: 'moved' }> => e.kind === 'moved' && zoneKey(e.to) === key);
+    const m = id ? moves.findLast((e) => e.cards.some((c) => isVisible(c) && c.id === id)) : moves.at(-1);
+    return m ? (m.from.seat ?? m.actor) : null;
+  };
+  /** A trick's cards in play order were laid by the seats before the one to play now (when the log is short). */
+  const trickSeat = (pos: number, n: number): SeatId | null => {
+    const t = players.findIndex((s) => s.id === snap.turn);
+    return t < 0 ? null : players[(((t - n + pos) % players.length) + players.length) % players.length]!.id;
+  };
 
   // First game on this device: a 3-step tour. Storage can throw (private mode); then just skip it.
   useEffect(() => {
@@ -323,9 +352,19 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     const ref: ZoneRef = seat ? { zone: z.id, seat } : { zone: z.id };
     const key = zoneKey(ref);
     const isClaimPile = claim && z.id === (claim.playTo ?? 'centre');
+    const isTrick = !!trick && !seat && z.id === (trick.trickZone ?? 'trick');
+    // The pile you play on is cards tossed on the felt: Bluff's in a heap, a trick's toward each player's side.
+    const toss: TossProps | undefined =
+      isClaimPile || isTrick
+        ? {
+            trick: isTrick,
+            from: (c, p, n) => dirOf(isTrick ? (playedBy(key, isVisible(c) ? c.id : undefined) ?? trickSeat(p, n)) : playedBy(key)),
+          }
+        : undefined;
     return (
       <Zone
         key={key}
+        toss={toss}
         z={z}
         label={opts.mini ? (zoneHelp(def, z.id)?.name ?? z.id) : zoneLabel(snap, viewer, ref)}
         purpose={!opts.mini && firstView && !seat ? zoneHelp(def, z.id)?.purpose : undefined}
@@ -367,15 +406,15 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     if (!hand) return [];
     const cards = cardsOf(hand);
     const out: ReactNode[] = [];
-    const btn = (label: string, onClick: () => void) => (
-      <button key={label} type="button" className="btn small" onClick={onClick}>
-        {label}
+    const btn = (label: string, onClick: () => void, shown: ReactNode = label) => (
+      <button key={label} type="button" className="btn small tool" aria-label={label} title={label} onClick={onClick}>
+        {shown}
       </button>
     );
     if (cards.length > 1 && cards.every(isVisible) && can(snap, viewer, hand, 'reorder')) {
       const ids = cards.map((c) => c.id);
-      out.push(btn('Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') })));
-      out.push(btn('Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') })));
+      out.push(btn('Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') }), <><span className="tool-k">Sort</span> <span className="red-ink">♥</span>♠</>));
+      out.push(btn('Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') }), <><span className="tool-k">Sort</span> A‑K</>));
     }
     if (!claim && !auction && !bids && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
     for (const z of def.zones) {
@@ -398,38 +437,57 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const pass = rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
 
   return (
-    <div className={`table game-${def.id}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
+    <div className={`table game-${def.id}${hand ? ' seated' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
       {turnToast && (
         <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn">
           {turnToast}
         </div>
       )}
-      <div className="guide">
-        <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
-          {sel && dragPlay && targetsOf(sel).size ? `${sel.positions.length} selected: drag onto the ${zoneLabel(snap, viewer, pileRef!)} (or tap it) to play.` : h.text}
-        </p>
-        <div className="guide-buttons">
-          {h.endTurn && (
-            <button type="button" className={`btn${h.done ? ' primary-btn' : ''}`} onClick={() => send({ type: 'endTurn' })}>
-              End turn
+      <header className="hud">
+        <div className="guide">
+          <details className="log">
+            <summary aria-label="Moves">
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+              <span className="log-last">{lines.at(-1)?.text ?? 'No moves yet'}</span>
+            </summary>
+            <ol>
+              {lines.map((l) => (
+                <li key={l.seq} className={l.warn ? 'warn' : undefined}>
+                  {l.text}
+                </li>
+              ))}
+            </ol>
+          </details>
+          <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
+            {sel && dragPlay && targetsOf(sel).size ? `${sel.positions.length} selected: drag onto the ${zoneLabel(snap, viewer, pileRef!)} (or tap it) to play.` : h.text}
+          </p>
+          <div className="guide-buttons">
+            {h.endTurn && (
+              <button type="button" className={`btn${h.done ? ' primary-btn' : ''}`} onClick={() => send({ type: 'endTurn' })}>
+                End turn
+              </button>
+            )}
+            {pass && (
+              <button type="button" className="btn small pass-btn" onClick={() => sendRules?.({ type: 'pass' })}>
+                Pass
+              </button>
+            )}
+            {rv?.rounds && rv.rounds > 1 && (
+              <button type="button" className="btn small" onClick={() => setScoresOpen(true)}>
+                Scores
+              </button>
+            )}
+            <button type="button" className="btn icon-btn rules-btn" onClick={() => setRulesOpen(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
+              ?
             </button>
-          )}
-          {pass && (
-            <button type="button" className="btn small" onClick={() => sendRules?.({ type: 'pass' })}>
-              Pass
-            </button>
-          )}
-          {rv?.rounds && rv.rounds > 1 && (
-            <button type="button" className="btn small" onClick={() => setScoresOpen(true)}>
-              Scores
-            </button>
-          )}
-          <button type="button" className="btn rules-btn" onClick={() => setRulesOpen(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
-            ?
-          </button>
-          {hostMenu}
+            {hostMenu}
+          </div>
         </div>
-      </div>
+        {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} log={log} />}
+        {bids && <BidsStrip snap={snap} b={bids} />}
+      </header>
 
       {claim && rv?.phase === 'window' && rv.claim && (
         <ChallengeWindow
@@ -481,44 +539,67 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
       )}
 
+      <div className="stage">
       {opponents.length > 0 && (
         <section className="area opponents-area" aria-label="Other players">
           <h2 className="area-title">Other players</h2>
           <div className="opponents">
-            {opponents.map((s) => {
+            {opponents.map((s, i) => {
               const held = eachZones.reduce((n, z) => n + cardsOf({ zone: z.id, seat: s.id }).length, 0);
               const handCount = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
+              const at = spots[i]!;
+              const fan = Math.min(handCount, 5);
               return (
-                <div key={s.id} className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}`}>
-                  <div className="opp-name">
+                <div
+                  key={s.id}
+                  className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}${at.x > 0.75 ? ' at-right' : at.x < 0.25 ? ' at-left' : ''}`}
+                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ['--hue' as string]: hueOf(s.name) }}
+                >
+                  <div className="seat-row">
+                    <span className="avatar" aria-hidden="true">
+                      {initials(s.name)}
+                    </span>
                     {online && <span className={`dot${online[s.id] ? ' on' : ''}`} aria-label={online[s.id] ? 'online' : 'offline'} />}
+                    {handCount > 0 && (
+                      <span className="opp-fan" aria-hidden="true">
+                        {Array.from({ length: fan }, (_, k) => (
+                          <span key={k} className="mini-back" style={{ ['--i' as string]: k - (fan - 1) / 2 }} />
+                        ))}
+                        <span className="opp-count">{handCount}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="opp-name">
                     <span className="opp-label">{s.name}</span>
+                  </div>
+                  <div className="opp-meta">
+                    <span className="sr-only">
+                      {handCount} card{handCount === 1 ? '' : 's'}
+                      {snap.turn === s.id ? ', playing now' : ''}
+                    </span>
+                    {bids && <span className="tag jd-line">{bidLine(snap, bids, s.id)}</span>}
+                    {bids && <span className="tag">{value('score', s.id)} pts</span>}
+                    {seatCounters.map((c) => (
+                      <span key={c.id} className="tag">
+                        {value(c.id, s.id)} {c.id}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="opp-badges">
                     {s.role === 'gm' && <span className="badge">Host</span>}
                     {auction?.bidder === s.id && <span className="badge kt-badge">{rv?.phase === 'bid' ? `High ${auction.high}` : `Bid ${auction.high}`}</span>}
                     {auction?.partners.includes(s.id) && <span className="badge kt-badge">Partner</span>}
                     {rv?.phase === 'bid' && auction?.passed.includes(s.id) && <span className="badge kt-passed">Passed</span>}
                     {bids && rv?.dealer === s.id && <span className="badge kt-passed">Dealer</span>}
+                    {claim ? (
+                      <>
+                        {finished(s.id) && <span className="badge opp-place">Finished {placeOf(s.id)}</span>}
+                        {over && !finished(s.id) && <span className="badge opp-place last">Last</span>}
+                      </>
+                    ) : (
+                      rv?.winners.includes(s.id) && <span className="badge opp-place">Winner</span>
+                    )}
                   </div>
-                  {bids && <div className="jd-line">{bidLine(snap, bids, s.id)}</div>}
-                  <div className="opp-meta">
-                    {handCount} card{handCount === 1 ? '' : 's'}
-                    {bids && ` · ${value('score', s.id)} pts`}
-                    {seatCounters.map((c) => (
-                      <span key={c.id}>
-                        {' '}
-                        · {value(c.id, s.id)} {c.id}
-                      </span>
-                    ))}
-                  </div>
-                  {snap.turn === s.id && <div className="opp-turn">Playing now</div>}
-                  {claim ? (
-                    <>
-                      {finished(s.id) && <div className="opp-place">Finished {placeOf(s.id)}</div>}
-                      {over && !finished(s.id) && <div className="opp-place last">Last</div>}
-                    </>
-                  ) : (
-                    rv?.winners.includes(s.id) && <div className="opp-turn">Winner</div>
-                  )}
                   {eachZones.map((z) => zone(z, s.id, { mini: true }))}
                 </div>
               );
@@ -529,12 +610,13 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
       <section className="area table-area" aria-label="Table">
         <h2 className="area-title">Table</h2>
-        {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} log={log} />}
         {auction && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
-        {auction && <SecretNote snap={snap} viewer={viewer} a={auction} />}
-        {bids && <BidsStrip snap={snap} b={bids} />}
         {bids && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
         <div className="middle">
+          {hand && snap.phase === 'playing' && (() => {
+            const d = dirOf(snap.turn);
+            return d && <div className="turn-ring" aria-hidden="true" style={{ ['--deg' as string]: `${(Math.atan2(d.y, d.x) * 180) / Math.PI}deg` }} />;
+          })()}
           {def.zones
             .filter((z) => z.owner === 'table' && !offTable.has(z.id) && !(zoneHelp(def, z.id)?.hideWhenEmpty && !cardsOf({ zone: z.id }).length))
             .map((z) => zone(z, undefined))}
@@ -547,35 +629,25 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           ))}
         </div>
       </section>
-
-      <details className="log">
-        <summary>
-          <span className="log-title">Moves</span> <span className="log-last">{lines.at(-1)?.text ?? 'No moves yet'}</span>
-        </summary>
-        <ol>
-          {lines.map((l) => (
-            <li key={l.seq} className={l.warn ? 'warn' : undefined}>
-              {l.text}
-            </li>
-          ))}
-        </ol>
-      </details>
+      </div>
 
       {me >= 0 && (eachZones.length > 0 || seatCounters.length > 0) && (
         <section className={`area mine${snap.turn === viewer ? ' turn' : ''}`} aria-label="Your cards">
           <h2 className="area-title">Your cards</h2>
-          {bids && (
-            <p className="jd-me">
-              You: <strong>{bidLine(snap, bids, viewer)}</strong> · {value('score', viewer)} pts{rv?.dealer === viewer ? ' · you deal' : ''}
-            </p>
-          )}
-          {[...eachZones]
-            .sort((a, b) => Number(a.id === hand?.zone) - Number(b.id === hand?.zone)) /* hand last, at the very bottom */
-            .map((z) => zone(z, viewer))}
-          {(() => {
-            const tools = handTools();
-            return tools.length > 0 && <div className="hand-tools">{tools}</div>;
-          })()}
+          <div className="me-bar">
+            <div className="me-seat">
+              <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(players[me]!.name) }}>
+                {initials(players[me]!.name)}
+              </span>
+              {auction?.bidder === viewer && <span className="badge kt-badge">{rv?.phase === 'bid' ? `High ${auction.high}` : `Bid ${auction.high}`}</span>}
+              {auction?.partners.includes(viewer) && <span className="badge kt-badge">Partner</span>}
+              {auction && <SecretNote snap={snap} viewer={viewer} a={auction} />}
+              {bids && (
+                <p className="jd-me">
+                  You: <strong>{bidLine(snap, bids, viewer)}</strong> · {value('score', viewer)} pts{rv?.dealer === viewer ? ' · you deal' : ''}
+                </p>
+              )}
+            </div>
           {seatCounters.length > 0 && (
             <div className="my-counters">
               {seatCounters.map((c) => (
@@ -613,6 +685,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               )}
             </div>
           )}
+            {(() => {
+              const tools = handTools();
+              return tools.length > 0 && <div className="hand-tools">{tools}</div>;
+            })()}
+          </div>
+          {[...eachZones]
+            .sort((a, b) => Number(a.id === hand?.zone) - Number(b.id === hand?.zone)) /* hand last, at the very bottom */
+            .map((z) => zone(z, viewer))}
         </section>
       )}
 
@@ -889,9 +969,54 @@ interface ZoneProps {
   mini?: boolean;
   onZone: () => void;
   onCard: (pos: number) => void;
+  /** Draw the cards tossed on the felt instead of in a row. */
+  toss?: TossProps;
 }
 
-function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, mini, onZone, onCard }: ZoneProps) {
+interface TossProps {
+  /** A trick: each card lies toward the side of the player who played it. Else one loose heap (Bluff). */
+  trick: boolean;
+  /** Direction (unit vector from the centre) of the player a card came from; null = unknown. */
+  from: (c: ViewCard, pos: number, n: number) => { x: number; y: number } | null;
+}
+
+/** Cards a heap shows: the rest are under them anyway. */
+const HEAP_SHOWN = 12;
+
+/** Cards on the felt: each at its own stable tilt; cards that arrive while you watch fly in from their player. */
+function Tossed({ cards, toss, zoneKey: zk }: { cards: ViewCard[]; toss: TossProps; zoneKey: string }) {
+  const keyOf = (c: ViewCard, p: number) => (isVisible(c) ? c.id : `h${p}`);
+  const shown = cards.map((c, p) => ({ c, p, k: keyOf(c, p) })).slice(toss.trick ? 0 : -HEAP_SHOWN);
+  // Cards already here when the table opened just lie there; only later arrivals are thrown.
+  const born = useRef<Set<string> | null>(null);
+  born.current ??= new Set(shown.map((s) => s.k));
+  for (const k of born.current) if (!shown.some((s) => s.k === k)) born.current.delete(k);
+  return (
+    <div className={`toss${toss.trick ? ' trick' : ' heap'}`}>
+      {shown.map(({ c, p, k }) => {
+        const t = tossOf(isVisible(c) ? c.id : `${zk}:${p}`);
+        const d = toss.from(c, p, cards.length);
+        return (
+          <span
+            key={k}
+            className={`card static tossed${born.current!.has(k) ? '' : ' thrown'}`}
+            style={{
+              ['--dx' as string]: t.dx,
+              ['--dy' as string]: t.dy,
+              ['--r' as string]: t.rot,
+              ['--vx' as string]: d?.x ?? 0,
+              ['--vy' as string]: d?.y ?? 0,
+            }}
+          >
+            <CardFace card={c} />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, mini, onZone, onCard, toss }: ZoneProps) {
   const stack = z.layout === 'stack';
   // Stacks show only the top card; everything else shows every card, bottom → top.
   const shown = stack ? cards.slice(-1).map((c) => ({ c, p: cards.length - 1 })) : cards.map((c, p) => ({ c, p }));
@@ -913,10 +1038,23 @@ function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, draggin
   const rows = fan && fit.cw ? fanRows(shown.length, fit.width, fit.cw) : [shown.length];
   const start = (r: number) => rows.slice(0, r).reduce((a, b) => a + b, 0);
   if (mini && (!cards.some(isVisible) || z.layout === 'fan')) return null; // opponent tiles show hidden hands as a count only
+  const card = (c: ViewCard, p: number, style?: Record<string, string | number>) => (
+    <button
+      key={isVisible(c) ? c.id : `h${p}`}
+      type="button"
+      className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}`}
+      aria-pressed={selected.includes(p)}
+      onClick={(e) => (e.stopPropagation(), onCard(p))}
+      onPointerDown={onCardDown && ((e) => onCardDown(p, e))}
+      style={style}
+    >
+      <CardFace card={c} />
+    </button>
+  );
   return (
     <section
       ref={ref}
-      className={`zone layout-${z.layout}${mini ? ' mini' : ''}${target ? ' target' : ''}${over ? ' over' : ''}${focused ? ' focused' : ''}${glow ? ' glow' : ''}`}
+      className={`zone layout-${z.layout}${mini ? ' mini' : ''}${toss ? ' tossed-zone' : ''}${target ? ' target' : ''}${over ? ' over' : ''}${focused ? ' focused' : ''}${glow ? ' glow' : ''}`}
       aria-label={label}
       data-zone={mini ? undefined : key}
       onClick={onZone}
@@ -930,30 +1068,29 @@ function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, draggin
         {badge && <span className="claim-badge">{badge}</span>}
       </header>
       {purpose && <p className="purpose">{purpose}</p>}
-      {shown.length === 0 ? (
+      {toss ? (
+        <>
+          {cards.length === 0 && <span className="card empty" aria-label="empty" />}
+          <Tossed cards={cards} toss={toss} zoneKey={key} />
+        </>
+      ) : shown.length === 0 ? (
         <div className="cards">
           <span className="card empty" aria-label="empty" />
         </div>
+      ) : fan ? (
+        // Held like real cards: each row turns around a pivot below the screen; back rows sit higher so their corners show.
+        <div className="cards hand-fan" style={{ ['--rows' as string]: rows.length }}>
+          {rows.map((k, r) => {
+            const arc = fanArc(k, fit.width, fit.cw || 60);
+            return shown.slice(start(r), start(r) + k).map(({ c, p }, i) => card(c, p, { ['--a']: `${arc.angles[i]!.toFixed(2)}deg`, ['--pv']: `${Math.round(arc.pivot)}px`, ['--back']: rows.length - 1 - r }));
+          })}
+        </div>
       ) : (
-        rows.map((k, r) => {
-          const row = shown.slice(start(r), start(r) + k);
-          return (
-            <div key={r} className="cards" style={fan ? { ['--n' as string]: Math.max(k, 1) } : undefined}>
-              {row.map(({ c, p }) => (
-                <button
-                  key={isVisible(c) ? c.id : `h${p}`}
-                  type="button"
-                  className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}`}
-                  aria-pressed={selected.includes(p)}
-                  onClick={(e) => (e.stopPropagation(), onCard(p))}
-                  onPointerDown={onCardDown && ((e) => onCardDown(p, e))}
-                >
-                  <CardFace card={c} />
-                </button>
-              ))}
-            </div>
-          );
-        })
+        rows.map((k, r) => (
+          <div key={r} className="cards">
+            {shown.slice(start(r), start(r) + k).map(({ c, p }) => card(c, p))}
+          </div>
+        ))
       )}
     </section>
   );

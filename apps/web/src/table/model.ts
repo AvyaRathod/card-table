@@ -359,3 +359,61 @@ export function fanRows(n: number, width: number, cw: number): number[] {
   const per = Math.ceil(n / rows);
   return Array.from({ length: rows }, (_, i) => Math.min(per, n - i * per)).filter((k) => k > 0);
 }
+
+/** Most a fan card turns at the ends of a hand, and between neighbours (small hands), in degrees. */
+const FAN_MAX_DEG = 10;
+const FAN_STEP_DEG = 5;
+/** Widest gap between fanned cards, as a share of the card width (small hands). */
+const FAN_GAP = 0.62;
+
+/**
+ * One row of a held hand: cards turned around a pivot below the screen, like cards held in one hand.
+ * Returns the gap between card centres (px), each card's angle (deg) and the pivot's distance below the card bottoms (px).
+ * The gap never drops under FAN_SHOW of a card, so every corner index shows (fanRows picks the rows).
+ */
+export function fanArc(k: number, width: number, cw: number): { gap: number; angles: number[]; pivot: number } {
+  if (k <= 1) return { gap: 0, angles: k ? [0] : [], pivot: 0 };
+  // The end cards lean out a little past their slot: keep a bit of margin for them.
+  const gap = Math.max(cw * FAN_SHOW, Math.min(cw * FAN_GAP, (width - cw * 1.4) / (k - 1)));
+  const half = ((k - 1) / 2) * gap;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  // Far enough down that the end cards turn at most FAN_MAX_DEG and neighbours at most FAN_STEP_DEG.
+  const pivot = Math.max(half / Math.sin(rad(FAN_MAX_DEG)), gap / Math.sin(rad(FAN_STEP_DEG)));
+  const angles = Array.from({ length: k }, (_, i) => (Math.asin(((i - (k - 1) / 2) * gap) / pivot) * 180) / Math.PI);
+  return { gap, angles, pivot };
+}
+
+/** Where the other players sit, as fractions (0–1) of the space above your hand: left, over the top, right, in turn order. */
+export function seatSpots(k: number): { x: number; y: number }[] {
+  const at = (t: number) => ({ x: 0.5 - 0.5 * Math.cos(t), y: 0.5 - 0.5 * Math.sin(t) });
+  if (k === 1) return [at(Math.PI / 2)];
+  if (k === 2) return [at(Math.PI / 4), at((3 * Math.PI) / 4)];
+  return Array.from({ length: k }, (_, i) => at((Math.PI * i) / (k - 1)));
+}
+
+/** A small stable hash (FNV-1a), so every phone draws the same card at the same tilt. */
+export function hashOf(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  // Final mix (murmur3 fmix32): seeds that differ only in the last character still land far apart.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** A tossed card's look: offset and tilt, each in -0.5…0.5, the same for the same seed on every phone. */
+export function tossOf(seed: string): { dx: number; dy: number; rot: number } {
+  const h = hashOf(seed);
+  const part = (shift: number) => ((h >>> shift) & 255) / 255 - 0.5;
+  return { dx: part(0), dy: part(8), rot: part(16) };
+}
+
+/** "Asha Rao" → "AR", "Player 2" → "P2"; and a hue from the name for the avatar circle. */
+export const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => [...w][0]?.toUpperCase() ?? '')
+    .join('') || '?';
+export const hueOf = (name: string) => hashOf(name) % 360;
