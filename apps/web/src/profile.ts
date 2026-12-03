@@ -6,11 +6,19 @@ import { useEffect, useState } from 'react';
  * `id` is a random device id used for nearby presence/invites; it is not a secret and not an account.
  */
 export type Profile = { id: string; name: string };
+/** Game options a player can set before a game; see lobby/GameOptions. */
+export type GameOpts = { rounds: number; decks: 1 | 2; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' } };
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;
   /** Last game picked on the landing page. */
   lastGame?: string;
+  /** The first-visit "What should we call you?" sheet was shown (answered or skipped). */
+  askedName?: boolean;
+  /** Last pass-and-play setup. */
+  local?: { game: string; players: number; names: string[]; opts: GameOpts };
+  /** Last create-room options, per game id. */
+  create?: Record<string, { opts: GameOpts; timer: string; plays: boolean }>;
   /** Show me to other Card Table users on the same network. Default on. */
   nearbyVisible?: boolean;
   /** Dismissed the one-line "people on your network can see your name" note. */

@@ -68,7 +68,8 @@ const COACH = [
 /** Pointer travel (px) before a press on a hand card becomes a drag instead of a tap. */
 const DRAG_START = 8;
 const REVEAL_MS = 4000;
-const TOAST_MS = 2200;
+/** The turn toast's whole life; the CSS fade (`toast` keyframes) runs for the same 2s. */
+const TOAST_MS = 2000;
 
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
@@ -439,7 +440,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   return (
     <div className={`table game-${def.id}${hand ? ' seated' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
       {turnToast && (
-        <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn">
+        // A tap dismisses it at once; it's removed from the DOM after TOAST_MS, so it never blocks taps once faded.
+        <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn" onClick={() => setTurnToast(null)}>
           {turnToast}
         </div>
       )}

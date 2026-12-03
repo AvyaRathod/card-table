@@ -1,0 +1,230 @@
+'use client';
+import type { GameDef, ViewCard } from '@cardtable/schema';
+import { rulesFor, templates } from '@cardtable/templates';
+import { useRouter } from 'next/navigation';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Join } from '../lobby/Join';
+import { getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
+import { CardFace } from '../table/Card';
+import { hueOf, initials } from '../table/model';
+import { RulesSheet } from '../table/Rules';
+
+/** One line per built-in game for its card on the home page; other games fall back to the rules summary. */
+const PITCH: Record<string, string> = {
+  'teen-patti': 'Three cards, bold bets, steady nerves.',
+  'rummy-13': 'Draw, discard, and build your sets first.',
+  bluff: 'Lie with a straight face. Catch the liars.',
+  'kaali-teeri': 'Bid, pick trump, find your secret partners.',
+  judgement: 'Call your tricks exactly. Not one more.',
+  klondike: 'Classic patience: just you and the deck.',
+};
+/** Cards fanned on each game's card ("" = face down). Drawn with the table's own card faces. */
+const ART: Record<string, string[]> = {
+  'teen-patti': ['AS', 'AH', 'AD'],
+  'rummy-13': ['6H', '7H', '8H', '9H'],
+  bluff: ['', '', 'KS'],
+  'kaali-teeri': ['AH', '3S', 'KD'],
+  judgement: ['QC', 'AS', 'KS', '10D'],
+  klondike: ['KS', 'QH', 'JC', '10H'],
+};
+const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
+
+export function GameArt({ id }: { id: string }) {
+  const cards = ART[id] ?? ['', 'AS', ''];
+  return (
+    <div className="game-art" aria-hidden="true">
+      {cards.map((c, i) => (
+        <span key={i} className="card static art-card" style={{ ['--a' as string]: i - (cards.length - 1) / 2 }}>
+          <CardFace card={(c ? { id: `${c}#0`, faceUp: true } : { hidden: true }) as ViewCard} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function Avatar({ name, small }: { name: string; small?: boolean }) {
+  return (
+    <span className={`avatar${small ? ' small' : ''}`} aria-hidden="true" style={{ ['--hue' as string]: hueOf(name || '?') }}>
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Bottom sheet: closes on Escape or a tap on the backdrop. */
+function Sheet({ label, onClose, children, className = '' }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className={`sheet ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Edit the name; `first` = the one-time "What should we call you?" ask, otherwise the full profile with remembered choices. */
+export function ProfileSheet({ first = false, onClose }: { first?: boolean; onClose: () => void }) {
+  const profile = useProfile();
+  const prefs = usePrefs();
+  const [name, setDraft] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  // Once loaded: later storage events must not overwrite what is being typed.
+  useEffect(() => setDraft(getProfile().name), [profile?.id]);
+  useEffect(() => input.current?.focus(), []);
+  const close = () => {
+    setPref('askedName', true);
+    onClose();
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setName(name);
+    close();
+  };
+  return (
+    <Sheet label={first ? 'What should we call you?' : 'Your profile'} onClose={close} className="profile-sheet">
+      <form className="form" onSubmit={save}>
+        <header className="sheet-head">
+          <h2>{first ? 'What should we call you?' : 'Your profile'}</h2>
+        </header>
+        {first && <p className="muted">Friends see this name at the table. You can change it any time.</p>}
+        <div className="profile-row">
+          <Avatar name={name} />
+          <label className="grow">
+            Your name
+            <input ref={input} maxLength={40} value={name} onChange={(e) => setDraft(e.target.value)} autoComplete="nickname" placeholder="e.g. Asha" />
+          </label>
+        </div>
+        {!first && prefs?.upright && (
+          <div className="pref-row">
+            <span>
+              <strong>Rotate prompt is off</strong>
+              <small>You chose “Play upright anyway”.</small>
+            </span>
+            <button type="button" className="btn small" onClick={() => setPref('upright', false)}>
+              Show it again
+            </button>
+          </div>
+        )}
+        {!first && (
+          <label className="pref-row option">
+            <span>
+              <strong>Show me to people on this network</strong>
+              <small>People using Card Table on the same network can see your name.</small>
+            </span>
+            <input type="checkbox" checked={prefs?.nearbyVisible !== false} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
+          </label>
+        )}
+        <p className="device-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+            <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <circle cx="12" cy="18" r="1.2" fill="currentColor" />
+          </svg>
+          Saved on this device only. No account needed.
+        </p>
+        <div className="sheet-buttons">
+          <button type="button" className="secondary" onClick={close}>
+            {first ? 'Skip for now' : 'Cancel'}
+          </button>
+          <button type="submit" className="primary" disabled={first && !name.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+/** A game picked on the home page: what it is, the rules, and the two ways to play it. */
+export function GameSheet({ def, onClose }: { def: GameDef; onClose: () => void }) {
+  const [rules, setRules] = useState(false);
+  const multi = def.players.max > 1;
+  const pick = () => setPref('lastGame', def.id);
+  return (
+    <Sheet label={def.name} onClose={onClose} className="game-sheet">
+      <header className="sheet-head">
+        <h2>{def.name}</h2>
+        <button type="button" className="btn" onClick={onClose}>
+          Close
+        </button>
+      </header>
+      <div className="game-sheet-top">
+        <GameArt id={def.id} />
+        <div>
+          <p className="players-pill">{playersText(def)}</p>
+          <p className="teaser">{rulesFor(def)?.summary}</p>
+          <button type="button" className="btn small" onClick={() => setRules(true)}>
+            Full rules
+          </button>
+        </div>
+      </div>
+      <div className="play-choices">
+        <a href={`/play?t=${def.id}`} className="choice" onClick={pick}>
+          <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
+          <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
+        </a>
+        {multi && (
+          <a href={`/create?t=${def.id}`} className="choice primary-choice" onClick={pick}>
+            <strong>Play online with friends</strong>
+            <span>Everyone on their own phone. Invite with a link, QR or code.</span>
+          </a>
+        )}
+      </div>
+      {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
+    </Sheet>
+  );
+}
+
+/** Landing page: your profile, join by code, and a card per game. */
+export function Home() {
+  const router = useRouter();
+  const profile = useProfile();
+  const prefs = usePrefs();
+  const [game, setGame] = useState<GameDef | null>(null);
+  const [editing, setEditing] = useState(false);
+  // Asked once on a first visit; skipping counts as answered.
+  const askName = !!profile && !!prefs && !profile.name && !prefs.askedName;
+  return (
+    <main className="home landing">
+      <header className="landing-head">
+        <span className="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
+            <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
+            <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
+          </svg>
+          Card Table
+        </span>
+        <button type="button" className="profile-chip" onClick={() => setEditing(true)} aria-label="Your profile">
+          <Avatar name={profile?.name ?? ''} small />
+          <span>{profile?.name || 'Add your name'}</span>
+        </button>
+      </header>
+      <section className="join-card" aria-label="Join a game">
+        <h2>Join a game</h2>
+        <p className="muted">Got a code from a friend? Type it here.</p>
+        <Join compact onJoin={(c) => router.push(`/room#${c}`)} />
+      </section>
+      <h2 className="grid-title">Start a game</h2>
+      <ul className="game-grid">
+        {templates.map((def) => (
+          <li key={def.id}>
+            <button type="button" className={`game-card${prefs?.lastGame === def.id ? ' last' : ''}`} onClick={() => (setGame(def), setPref('lastGame', def.id))}>
+              <GameArt id={def.id} />
+              <strong>{def.name}</strong>
+              <small>
+                {playersText(def)}
+                {prefs?.lastGame === def.id && ' · last played'}
+              </small>
+              <span>{PITCH[def.id] ?? rulesFor(def)?.summary}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {game && <GameSheet def={game} onClose={() => setGame(null)} />}
+      {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
+    </main>
+  );
+}

@@ -1,6 +1,7 @@
 'use client';
 // Trick games: bidding and picks are laid out for an upright phone, the tricks for a phone on its side.
 import { useEffect, useState } from 'react';
+import { getPrefs, setPref } from '../profile';
 
 /** 'landscape' = tricks are being played, 'portrait' = bidding / picking, null = leave the phone as it is. */
 export type Want = 'landscape' | 'portrait' | null;
@@ -27,7 +28,8 @@ type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void> };
 /**
  * When play starts, try to lock the screen sideways (works installed or fullscreen); if that is not possible and the
  * phone is upright, a full-screen "turn your phone" card with a way to play upright anyway. When bidding starts again
- * the lock is released and an upright phone is only suggested, never required.
+ * the lock is released and an upright phone is only suggested, never required. "Play upright anyway" is remembered on
+ * this device (profile prefs) and can be undone in the profile sheet.
  */
 export function OrientationPrompt({ want }: { want: Want }) {
   const upright = useMedia(PHONE_UPRIGHT);
@@ -48,8 +50,9 @@ export function OrientationPrompt({ want }: { want: Want }) {
     } catch {}
   }, [want]);
 
+  const remembered = typeof window !== 'undefined' && !!getPrefs().upright;
   // A lock that worked turns the screen, so `upright` goes false; no need to track whether it did.
-  if (want === 'landscape' && upright && dismissed !== 'landscape')
+  if (want === 'landscape' && upright && dismissed !== 'landscape' && !remembered)
     return (
       <div className="rotate" role="dialog" aria-label="Turn your phone sideways">
         <div className="rotate-box">
@@ -60,7 +63,7 @@ export function OrientationPrompt({ want }: { want: Want }) {
           </svg>
           <h2>Turn your phone sideways to play</h2>
           <p>The cards and the table fit best that way.</p>
-          <button type="button" className="linkish" onClick={() => setDismissed('landscape')}>
+          <button type="button" className="linkish" onClick={() => (setPref('upright', true), setDismissed('landscape'))}>
             Play upright anyway
           </button>
         </div>

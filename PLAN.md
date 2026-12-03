@@ -11,6 +11,18 @@ Source of truth for scope: `Card Table PWA — PRD.md`. This file is the source 
 - **Merge order:** orchestrator merges lanes into `main` one at a time, re-runs the full check after each, and sends conflicts back to the owning lane.
 - **Human gates (you):** steps that need real phones, accounts, or product decisions. Marked 🧍 below. Nothing after a gate starts until it passes.
 
+## User flow
+
+Guest profile and choices live in `localStorage` on this device only (`apps/web/src/profile.ts`); no accounts.
+
+1. **Home `/`.** Profile chip at the top (avatar with initials + name; tap → profile sheet: edit name, undo "Play upright anyway", "Saved on this device only"). First visit with no name: a friendly "What should we call you?" sheet, skippable, asked once.
+2. **Join a game** card (prominent): type a code → if the name is known, ask to join straight away (`/room#CODE`); else `/join#CODE` asks for the name. Shared links `/join#CODE` keep working.
+3. **Game grid:** one big card per game: original CSS/SVG fanned-card art, name, player range, one-line pitch. The last game picked is highlighted.
+4. **Tap a game → game sheet:** "how it works" teaser + "Full rules" (the how-to-play sheet), and two big choices:
+   - **Play on this phone** → `/play?t=ID`: player count, player names (player 1 = your name), game options → Start. Remembers the last setup. Old `/play?t=ID&p=N` links start straight away.
+   - **Play online with friends** → `/create?t=ID`: game options (remembered per game), your name, timer → Create room → `/room#CODE` lobby with invite link, QR and code, plus a `#nearby-slot` section for nearby players (built in `apps/web/src/nearby`).
+5. **Name everywhere:** Create, Join and pass-and-play prefill it from the profile; editing it there updates the profile.
+
 ## 2. Stack decisions (defaults; change before Wave 0 if you disagree)
 
 | Decision | Choice | Why |

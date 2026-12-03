@@ -1,0 +1,95 @@
+'use client';
+import type { GameDef } from '@cardtable/schema';
+import { judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
+import type { GameOpts } from '../profile';
+
+export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
+
+/** The def to play: the template with the chosen options. Unknown ids fall back to Solitaire. */
+export function defFor(id: string, o: GameOpts): GameDef {
+  if (id === 'judgement') return judgementDef(o.jd);
+  if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds });
+  const t = templates.find((x) => x.id === id) ?? solitaire;
+  return t.rounds ? { ...t, rounds: o.rounds } : t;
+}
+
+/** The options a game has (rounds, decks, Judgement setup); renders nothing for games without any. Used by Create and pass-and-play. */
+export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts; onChange: (o: GameOpts) => void }) {
+  const template = templates.find((t) => t.id === id);
+  const { rounds, decks, jd } = opts;
+  const set = (p: Partial<GameOpts>) => onChange({ ...opts, ...p });
+  const setJd = (p: Partial<GameOpts['jd']>) => set({ jd: { ...jd, ...p } });
+  return (
+    <>
+      {id === 'kaali-teeri' && (
+        <fieldset className="kt-setup">
+          <legend>Kaali Teeri setup</legend>
+          <div className="kt-decks" role="radiogroup" aria-label="Decks">
+            <label className="option">
+              <input type="radio" name="decks" checked={decks === 1} onChange={() => set({ decks: 1 })} />
+              <span>
+                <strong>1 deck</strong> <small>4–8 players · 250 points · opening bid 125</small>
+              </span>
+            </label>
+            <label className="option">
+              <input type="radio" name="decks" checked={decks === 2} onChange={() => set({ decks: 2 })} />
+              <span>
+                <strong>2 decks</strong> <small>6–8 players · 500 points · opening bid 250</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      )}
+      {template?.rounds !== undefined && (
+        <div className="rounds-step" role="group" aria-label="Rounds">
+          <span className="rounds-label">
+            Rounds
+            <small>Scores add up. You can play more at the end.</small>
+          </span>
+          <button type="button" className="btn small" aria-label="Fewer rounds" disabled={rounds <= 1} onClick={() => set({ rounds: rounds - 1 })}>
+            −
+          </button>
+          <output className="rounds-n" aria-live="polite">
+            {rounds}
+          </output>
+          <button type="button" className="btn small" aria-label="More rounds" disabled={rounds >= 50} onClick={() => set({ rounds: rounds + 1 })}>
+            +
+          </button>
+        </div>
+      )}
+      {id === 'judgement' && (
+        <fieldset className="jd-setup">
+          <legend>Judgement setup</legend>
+          <label>
+            Rounds{' '}
+            <select value={jd.rounds} onChange={(e) => setJd({ rounds: e.target.value as typeof jd.rounds })}>
+              <option value="taash">{jd.maxCards} → 1, then a blind round (taash.in)</option>
+              <option value="down">{jd.maxCards} → 1</option>
+              <option value="downUp">
+                {jd.maxCards} → 1 → {jd.maxCards}
+              </option>
+            </select>
+          </label>
+          <label>
+            Most cards{' '}
+            <select value={jd.maxCards} onChange={(e) => setJd({ maxCards: Number(e.target.value) })}>
+              {Array.from({ length: 11 }, (_, i) => i + 3).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                  {n > 7 ? ` (up to ${Math.floor(52 / n)} players)` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Scoring{' '}
+            <select value={jd.scoring} onChange={(e) => setJd({ scoring: e.target.value as typeof jd.scoring })}>
+              <option value="taash">Exact bid: 10, or 10 × bid from 2 up · miss: −5 / −10 / −10 × bid</option>
+              <option value="tenPlusBid">Exact bid: 10 + bid · miss: 0</option>
+            </select>
+          </label>
+        </fieldset>
+      )}
+    </>
+  );
+}

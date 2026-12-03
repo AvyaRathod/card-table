@@ -163,6 +163,23 @@ describe('what to do now', () => {
     expect(screen.queryByRole('button', { name: 'End turn' })).toBeNull();
   });
 
+  it('turn toast: gone after exactly 2s, and a tap dismisses it at once', () => {
+    vi.useFakeTimers();
+    try {
+      setup(rummy);
+      act(() => void vi.advanceTimersByTime(1990));
+      expect(screen.getByRole('status', { name: 'Turn' })).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(10));
+      expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    cleanup();
+    setup(rummy);
+    fireEvent.click(screen.getByRole('status', { name: 'Turn' }));
+    expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
+  });
+
   it('on your turn: hint, glowing piles and an End turn button', () => {
     const { send, zone } = setup(rummy, 's1', { ...rummy.snapshot, turn: 's1' });
     expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe('Your turn');
