@@ -285,7 +285,7 @@ describe('trick', () => {
     // Counterclockwise: dealer s1, after dealer = s4.
     expect(r.rs.prompt).toEqual({ kind: 'chooseTrump', seat: 's4' });
     expect(r.check('s4', mv('s4', r.hand('s4')[0]!.split('#')[0]!, 'trick')).verdict).toBe('block');
-    expect(r.check('s1', mv('s1', r.hand('s1')[0]!.split('#')[0]!, 'trick')).verdict).toBe('warn'); // GM: warn, never block
+    expect(r.check('s1', mv('s1', r.hand('s1')[0]!.split('#')[0]!, 'trick')).verdict).toBe('block'); // GM playing their own hand: blocked like anyone
     expect(r.rule('s2', { type: 'chooseTrump', suit: 'H' }).ok).toBe(false);
     r.rule('s4', { type: 'chooseTrump', suit: 'H' });
     expect(r.rs.trump).toBe('H');

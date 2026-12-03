@@ -220,7 +220,8 @@ function legalFailures(def: GameDef, state: GameState, rs: RulesState, seat: Sea
 
 /**
  * Check a player's intent before the engine applies it. Block = refuse; Warn = allow, log the flag (GM may undo); ok.
- * Rules never block the GM (a wrong rule must not freeze the game), and evaluator errors degrade to Warn.
+ * Rules don't block the GM moving other cards (a wrong rule must not freeze the game); the GM's own hand plays by the
+ * rules. Evaluator errors degrade to Warn.
  * Pattern violations block when `turns.enforce`, else warn.
  */
 export function checkIntent(def: GameDef, state: GameState, rs: RulesState, seat: SeatId, intent: GameIntent): Verdict {
@@ -237,7 +238,9 @@ export function checkIntent(def: GameDef, state: GameState, rs: RulesState, seat
   } catch (e) {
     add('warn', 'error', `rules could not check this move: ${(e as Error).message}`);
   }
-  if (v.verdict === 'block' && state.seats.find((s) => s.id === seat)?.role === 'gm') v.verdict = 'warn';
+  // The GM may override rules on other cards, but playing from their own hand they follow the rules like everyone.
+  const ownHand = intent.type === 'move' && intent.from.zone === handZone(def) && intent.from.seat === seat;
+  if (v.verdict === 'block' && !ownHand && state.seats.find((s) => s.id === seat)?.role === 'gm') v.verdict = 'warn';
   return v;
 }
 

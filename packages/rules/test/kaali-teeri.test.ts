@@ -110,6 +110,24 @@ describe('Kaali Teeri (auction trick game)', () => {
     expect(r.rs.phase).toBe('over');
   });
 
+  it('the host (GM) must follow suit too when playing their own cards', () => {
+    const r = room(kt, 4, 3);
+    r.rule('s1', { type: 'pass' });
+    r.rule('s2', { type: 'bid', amount: 125 });
+    for (const s of ['s3', 's4']) r.rule(s, { type: 'pass' });
+    r.rule('s2', { type: 'chooseTrump', suit: 'S' });
+    r.rig({ 'hand@s1': ['2C', '9H', 'AS'], 'hand@s2': ['AH', '3D'], 'hand@s3': ['5H', '4D'], 'hand@s4': ['6H', 'KD'] });
+    expect(r.rule('s2', { type: 'callPartners', cards: ['5H'] }).ok).toBe(true);
+    r.play('s2', 'AH', 'trick');
+    r.play('s3', '5H', 'trick');
+    r.play('s4', '6H', 'trick');
+    // s1 holds 9H: neither a club nor a trump may be played.
+    expect(r.play('s1', '2C', 'trick')).toMatchObject({ verdict: 'block', ruleIds: ['follow suit'] });
+    expect(r.play('s1', 'AS', 'trick')).toMatchObject({ verdict: 'block', ruleIds: ['follow suit'] });
+    r.play('s1', '9H', 'trick');
+    expect(r.state.turn).toBe('s2');
+  });
+
   it('trump beats the led suit, and a timed-out bidder passes', () => {
     const r = room(kt, 4, 5);
     r.rule('s1', { type: 'bid', amount: 125 });

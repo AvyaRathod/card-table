@@ -40,10 +40,11 @@ describe('Crazy Eights (PRD 4 blocks) over the real engine', () => {
     }
   });
 
-  it('the GM is never blocked by a rule (warn instead)', () => {
+  it('the GM plays their own hand by the rules, but moving other cards only warns', () => {
     const r = room(withMode('block'), 2);
-    r.rig({ 'hand@s1': ['KS'], discard: ['3H'] });
-    expect(r.check('s1', { type: 'move', from: { zone: 'hand', seat: 's1' }, to: { zone: 'discard' }, cards: { ids: [id('KS')] } }).verdict).toBe('warn');
+    r.rig({ 'hand@s1': ['KS'], 'hand@s2': ['QS'], discard: ['3H'] });
+    expect(r.check('s1', { type: 'move', from: { zone: 'hand', seat: 's1' }, to: { zone: 'discard' }, cards: { ids: [id('KS')] } }).verdict).toBe('block');
+    expect(r.check('s1', { type: 'move', from: { zone: 'hand', seat: 's2' }, to: { zone: 'discard' }, cards: { ids: [id('QS')] } }).verdict).toBe('warn');
   });
 
   it('plays a full game: match, 8 → choose suit, no legal play → draw 1, empty hand → win', () => {
