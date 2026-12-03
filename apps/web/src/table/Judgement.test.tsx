@@ -101,7 +101,7 @@ describe('Judgement table', () => {
     const sheet = snap.rules!.history![0]!;
     const summary = screen.getByRole('dialog', { name: 'Round result' });
     expect(summary.textContent).toContain('Round 1 done');
-    for (const r of sheet.results) expect(summary.textContent).toContain(r.points ? `✓ +${r.points}` : '✗ 0');
+    for (const r of sheet.results) expect(summary.textContent).toContain(r.points > 0 ? `✓ +${r.points}` : `✗ ${r.points}`);
     expect(summary.textContent).toContain('Next: round 2 of 3, 2 cards, trump ♦');
     fireEvent.click(within(summary).getByRole('button', { name: 'Next round' }));
     expect(screen.queryByRole('dialog', { name: 'Round result' })).toBeNull();
@@ -141,7 +141,7 @@ describe('Judgement table', () => {
     const winners = v.snapshot!.rules!.winners;
     expect(winners).toHaveLength(3); // three bid 0 and took none: 10 each
     const list = screen.getAllByRole('listitem');
-    expect(list.map((li) => li.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/^1st.*10 pts$/), expect.stringMatching(/^4th.*0 pts$/)]));
+    expect(list.map((li) => li.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/^1st.*10 pts$/), expect.stringMatching(/^4th.*-5 pts$/)]));
     expect(screen.getByText(/share the win/)).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Score sheet' }).textContent).toContain('Total');
   });

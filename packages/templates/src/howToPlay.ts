@@ -220,7 +220,7 @@ const judgement: HowToPlay = {
   ],
   winning: [
     'Win exactly your bid: bid 0 or 1 = 10 points, bid 2 or more = 10 × your bid (bid 4, won 4 = 40).',
-    'Win more or fewer than you bid: 0 points for the round.',
+    'Win more or fewer than you bid: you lose points. Bid 0 = −5, bid 1 = −10, bid 2 or more = −10 × your bid (bid 3, won 2 = −30).',
     'Default game: 8 rounds of 7, 6, 5, 4, 3, 2, 1, 1 cards. Trump goes ♠ ♦ ♣ ♥ and repeats. The dealer moves one seat each round.',
     'Round 8 is blind: bid before you look at your card. After the last round the highest total wins; ties share the win.',
   ],

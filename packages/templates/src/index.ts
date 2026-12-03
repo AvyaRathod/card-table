@@ -173,7 +173,7 @@ export interface JudgementOptions {
   rounds?: 'taash' | 'down' | 'downUp';
   /** Cards in the biggest hand, 1–13. Above 7 the table seats fewer players (52 cards must go round). */
   maxCards?: number;
-  /** `taash`: made 0 or 1 = 10, made 2+ = 10 × bid. `tenPlusBid`: made = 10 + bid. Missed = 0 either way. */
+  /** `taash`: made 0 or 1 = 10, made 2+ = 10 × bid. `tenPlusBid`: made = 10 + bid. Missed (`taash`): bid 0 = -5, bid 1 = -10, bid n = -10n; missed (`tenPlusBid`) = 0. */
   scoring?: 'taash' | 'tenPlusBid';
 }
 

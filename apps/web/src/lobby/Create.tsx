@@ -116,8 +116,8 @@ export function Create({ onCreated }: { onCreated: (code: string) => void }) {
           <label>
             Scoring{' '}
             <select value={jd.scoring} onChange={(e) => setJd({ ...jd, scoring: e.target.value as typeof jd.scoring })}>
-              <option value="taash">Exact bid: 10, or 10 × bid from 2 up (taash.in)</option>
-              <option value="tenPlusBid">Exact bid: 10 + bid</option>
+              <option value="taash">Exact bid: 10, or 10 × bid from 2 up · miss: −5 / −10 / −10 × bid</option>
+              <option value="tenPlusBid">Exact bid: 10 + bid · miss: 0</option>
             </select>
           </label>
         </fieldset>

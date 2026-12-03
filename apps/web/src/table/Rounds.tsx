@@ -96,7 +96,7 @@ export function RoundSummary(p: { snap: Snapshot; viewer: SeatId; next?: ReactNo
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const bids = last.results.some((r) => r.bid !== undefined);
   const mine = last.results.find((r) => r.seat === viewer);
-  const head = !mine ? '' : bids ? (mine.points ? ` · you made it! +${mine.points}` : ` · you missed (bid ${mine.bid}, won ${mine.won})`) : ` · you ${mine.points >= 0 ? '+' : ''}${mine.points}`;
+  const head = !mine ? '' : bids ? (mine.points > 0 ? ` · you made it! +${mine.points}` : ` · you missed (bid ${mine.bid}, won ${mine.won})`) : ` · you ${mine.points >= 0 ? '+' : ''}${mine.points}`;
   return (
     <div className="overlay jd-summary-backdrop">
       <div className="overlay-box jd-summary" role="dialog" aria-label="Round result">
@@ -121,7 +121,7 @@ export function RoundSummary(p: { snap: Snapshot; viewer: SeatId; next?: ReactNo
                 <td>{name(r.seat)}</td>
                 {bids && <td>{r.bid}</td>}
                 {bids && <td>{r.won}</td>}
-                <td className="kt-delta pts">{bids ? (r.points ? `✓ +${r.points}` : '✗ 0') : r.points > 0 ? `+${r.points}` : r.points}</td>
+                <td className="kt-delta pts">{bids ? (r.points > 0 ? `✓ +${r.points}` : `✗ ${r.points}`) : r.points > 0 ? `+${r.points}` : r.points}</td>
                 <td className="kt-delta">{total(snap, r.seat)}</td>
               </tr>
             ))}

@@ -666,7 +666,9 @@ export function hookBan(b: Pick<NonNullable<RulesView['bids']>, 'bids' | 'cards'
 }
 
 /** Points for one round: missed = 0; made = 10 for 0 or 1 and 10 × bid above (taash), or 10 + bid. */
-export const bidPoints = (scoring: BidsDef['scoring'], bid: number, won: number) => (bid !== won ? 0 : scoring === 'tenPlusBid' ? 10 + bid : bid <= 1 ? 10 : 10 * bid);
+/** `taash`: made 0/1 = 10, made n = 10n; missed bid 0 = -5, missed 1 = -10, missed n = -10n. `tenPlusBid`: made = 10 + bid, missed = 0. */
+export const bidPoints = (scoring: BidsDef['scoring'], bid: number, won: number) =>
+  scoring === 'tenPlusBid' ? (bid === won ? 10 + bid : 0) : bid === won ? (bid <= 1 ? 10 : 10 * bid) : bid === 0 ? -5 : -10 * bid;
 
 function startBids(run: Run, def: BidsDef) {
   const { rs, state } = run;

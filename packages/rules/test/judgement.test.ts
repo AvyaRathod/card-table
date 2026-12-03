@@ -97,8 +97,8 @@ describe('Judgement (exact bids, many rounds)', () => {
     expect(hookBan({ cards: 3, bids: { a: 2, b: 2 } }, 'c', 'c')).toBeNull();
   });
 
-  it('scoring: made 0 / 1 = 10, made 2+ = 10 × bid, missed = 0 (taash); 10 + bid (variant)', () => {
-    expect([bidPoints('taash', 0, 0), bidPoints('taash', 1, 1), bidPoints('taash', 4, 4), bidPoints('taash', 2, 1), bidPoints('taash', 0, 1)]).toEqual([10, 10, 40, 0, 0]);
+  it('scoring: made 0 / 1 = 10, made 2+ = 10 × bid, missed = -5 / -10 / -10 × bid (taash); 10 + bid (variant)', () => {
+    expect([bidPoints('taash', 0, 0), bidPoints('taash', 1, 1), bidPoints('taash', 4, 4), bidPoints('taash', 2, 1), bidPoints('taash', 0, 1), bidPoints('taash', 1, 0), bidPoints('taash', 3, 5)]).toEqual([10, 10, 40, -20, -5, -10, -30]);
     expect([bidPoints('tenPlusBid', 0, 0), bidPoints('tenPlusBid', 3, 3), bidPoints('tenPlusBid', 3, 2)]).toEqual([10, 13, 0]);
 
     // A rigged 2-card round, trump ♠: s1 takes both tricks.
@@ -114,10 +114,10 @@ describe('Judgement (exact bids, many rounds)', () => {
     expect(r.rs.history![0]!.results).toEqual([
       { seat: 's1', bid: 2, won: 2, points: 20 },
       { seat: 's2', bid: 0, won: 0, points: 10 },
-      { seat: 's3', bid: 1, won: 0, points: 0 },
+      { seat: 's3', bid: 1, won: 0, points: -10 },
       { seat: 's4', bid: 0, won: 0, points: 10 },
     ]);
-    expect(SEATS.map((s) => score(r, s))).toEqual([20, 10, 0, 10]);
+    expect(SEATS.map((s) => score(r, s))).toEqual([20, 10, -10, 10]);
     // Round 2: 1 card, trump ♦, s1 deals, s2 bids first; this round's bids/won are fresh.
     expect(r.rs).toMatchObject({ round: 2, phase: 'bid', trump: 'D', dealer: 's1', bids: { cards: 1, bids: {}, won: {} } });
     expect(r.state.turn).toBe('s2');
@@ -145,8 +145,8 @@ describe('Judgement (exact bids, many rounds)', () => {
     r.drain();
     expect(r.rs.bids!.bids).toEqual({ s1: 0, s2: 1, s3: 1 });
     for (const [s, c] of [['s1', '2C'], ['s2', '3C'], ['s3', 'AH']] as const) r.play(s, c, 'trick');
-    // s2 won the clubs trick (AH is off-suit): s1 made 0, s2 made 1, s3 missed.
-    expect(['s1', 's2', 's3'].map((s) => score(r, s))).toEqual([10, 10, 0]);
+    // s2 won the clubs trick (AH is off-suit): s1 made 0, s2 made 1, s3 missed a bid of 1.
+    expect(['s1', 's2', 's3'].map((s) => score(r, s))).toEqual([10, 10, -10]);
     expect(r.rs.winners).toEqual(['s1', 's2']);
   });
 });
