@@ -1,38 +1,57 @@
 'use client';
 import { engine } from '@cardtable/engine';
-import type { Seat } from '@cardtable/schema';
+import type { GameDef, Seat } from '@cardtable/schema';
 import { type JudgementOptions, judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
+import { PlaySetup } from '../../lobby/PlaySetup';
+import { getPrefs } from '../../profile';
 import { InProcessTransport } from '../../net/inProcess';
 import { LiveTable } from '../../table/LiveTable';
 import { claimPattern, ordinal } from '../../table/model';
 import { useRoom } from '../../table/useRoom';
 
-/** Single-player / pass-and-play on one device (R9): `/play?t=rummy-13&p=2`. Static page; params are read in the browser. */
+/**
+ * Single-player / pass-and-play on one device (R9). `/play?t=judgement` opens the setup (players, names, options);
+ * old links with a player count (`/play?t=rummy-13&p=2`, plus Judgement / Kaali Teeri params) start straight away.
+ * Static page; params are read in the browser.
+ */
 export default function Play() {
   const [transport, setTransport] = useState<InProcessTransport | null>(null);
+  const [setupFor, setSetupFor] = useState<string | null>(null);
   const room = useRoom(transport, engine);
+
+  const start = (def: GameDef, names: string[]) => {
+    const seats: Seat[] = names.map((name, i) => ({ id: `s${i + 1}`, name, role: i ? 'player' : 'gm', plays: true }));
+    setSetupFor(null);
+    setTransport(new InProcessTransport(engine, def, seats));
+  };
+  useEffect(() => () => transport?.close(), [transport]);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    const id = q.get('t') ?? getPrefs().lastGame ?? solitaire.id;
+    if (!q.has('p')) return setSetupFor(id);
     // Judgement setup from the URL: &rounds=taash|down|downUp&max=7&scoring=taash|tenPlusBid.
     const def =
-      q.get('t') === 'judgement'
+      id === 'judgement'
         ? judgementDef({ rounds: (q.get('rounds') as JudgementOptions['rounds']) || undefined, maxCards: Number(q.get('max')) || undefined, scoring: (q.get('scoring') as JudgementOptions['scoring']) || undefined })
-        : q.get('t') === 'kaali-teeri'
+        : id === 'kaali-teeri'
           ? kaaliTeeriDef({ decks: q.get('d') === '2' ? 2 : 1, rounds: Number(q.get('r')) || undefined }) // &d=2 two decks, &r=3 rounds
-          : (templates.find((t) => t.id === q.get('t')) ?? solitaire);
+          : (templates.find((t) => t.id === id) ?? solitaire);
     const n = Math.min(def.players.max, Math.max(def.players.min, Number(q.get('p')) || def.players.min));
-    const seats: Seat[] = Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `Player ${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
-    const t = new InProcessTransport(engine, def, seats);
-    setTransport(t);
-    return () => t.close();
+    start(def, Array.from({ length: n }, (_, i) => `Player ${i + 1}`));
   }, []);
 
   // Subscribed by useRoom's effect (declared first), so the welcome is not missed.
   useEffect(() => transport?.send({ type: 'hello', roomCode: 'local', lastSeq: 0 }), [transport]);
 
   const { snapshot, seat } = room;
+  if (setupFor)
+    return (
+      <main className="home">
+        <PlaySetup game={setupFor} onStart={start} />
+      </main>
+    );
   if (!snapshot || !seat || !transport) return <main className="loading">Loading…</main>;
   return (
     <main className="play">

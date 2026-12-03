@@ -92,6 +92,8 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
         {code}
       </p>
       {gm && <Share code={code} />}
+      {/* Slot for "Nearby players" (same Wi-Fi, app open): filled by apps/web/src/nearby, not built here. Empty = no space taken. */}
+      <section id="nearby-slot" className="nearby-slot" aria-label="Nearby players" />
       {gm && room.lobby && room.lobby.pending.length > 0 && (
         <section aria-label="Waiting to join">
           <h2>Waiting to join</h2>

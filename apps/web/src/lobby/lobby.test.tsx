@@ -57,6 +57,7 @@ const lobby = (pending: { joinId: string; name: string }[] = []): ServerMsg => (
 
 beforeEach(async () => {
   transport = undefined as unknown as FakeTransport;
+  localStorage.clear();
   await db.seats.clear();
 });
 afterEach(() => (cleanup(), vi.unstubAllGlobals()));
