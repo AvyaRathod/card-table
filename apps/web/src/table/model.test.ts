@@ -1,7 +1,7 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
-import { FAN_SHOW, can, describe, fanRows, sortedOrder, toPick } from './model';
+import { FAN_SHOW, can, describe, fanArc, fanRows, initials, seatSpots, sortedOrder, toPick, tossOf } from './model';
 
 group('fanRows', () => {
   const W = 350; // hand width on a 390px phone
@@ -24,6 +24,32 @@ group('fanRows', () => {
   it('one row until measured; nothing for an empty hand', () => {
     expect(fanRows(26, 0, cw)).toEqual([26]);
     expect(fanRows(0, W, cw)).toEqual([]);
+  });
+});
+
+group('held hand and seats', () => {
+  it('fanArc: corners keep FAN_SHOW of a card, the ends turn at most 10°, symmetric', () => {
+    for (const k of [2, 5, 13, 18, 26]) {
+      const { gap, angles } = fanArc(k, 800, 60);
+      expect(gap).toBeGreaterThanOrEqual(60 * FAN_SHOW);
+      expect(Math.max(...angles.map(Math.abs))).toBeLessThanOrEqual(10.0001);
+      expect(angles[0]).toBeCloseTo(-angles.at(-1)!);
+    }
+    expect(fanArc(1, 800, 60).angles).toEqual([0]);
+  });
+  it('seatSpots: one player opposite you; three at left, top, right', () => {
+    expect(seatSpots(1)[0]!.x).toBeCloseTo(0.5);
+    expect(seatSpots(1)[0]!.y).toBeCloseTo(0);
+    const [l, t, r] = seatSpots(3);
+    expect(l!.x).toBeCloseTo(0);
+    expect(t!.y).toBeCloseTo(0);
+    expect(r!.x).toBeCloseTo(1);
+  });
+  it('tossOf is stable per seed; initials read a name', () => {
+    expect(tossOf('KS#0')).toEqual(tossOf('KS#0'));
+    expect(tossOf('KS#0')).not.toEqual(tossOf('KS#1'));
+    expect(initials('Player 2')).toBe('P2');
+    expect(initials('asha rao')).toBe('AR');
   });
 });
 

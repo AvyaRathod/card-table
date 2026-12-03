@@ -106,7 +106,14 @@ function HostMenu({ room, online }: { room: Room; online: boolean }) {
   const { send, seat } = room;
   return (
     <details className="host">
-      <summary className="btn">Host ▾</summary>
+      <summary className="btn icon-btn" aria-label="Host menu" title="Host menu">
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+          <circle cx="9" cy="7" r="2" />
+          <circle cx="15" cy="12" r="2" />
+          <circle cx="8" cy="17" r="2" />
+        </svg>
+      </summary>
       <div className="host-panel" role="group" aria-label="Host controls">
         <p className="host-note">Only you (the host) see these.</p>
         {snap.phase === 'playing' ? (
