@@ -1,0 +1,71 @@
+'use client';
+import { useEffect, useState } from 'react';
+
+/**
+ * Guest profile and remembered choices, kept on this device only (localStorage).
+ * `id` is a random device id used for nearby presence/invites; it is not a secret and not an account.
+ */
+export type Profile = { id: string; name: string };
+export type Prefs = {
+  /** Player chose "Play upright anyway": don't show the rotate prompt again. */
+  upright?: boolean;
+  /** Last game picked on the landing page. */
+  lastGame?: string;
+  /** Show me to other Card Table users on the same network. Default on. */
+  nearbyVisible?: boolean;
+  [k: string]: unknown;
+};
+
+const PROFILE = 'cardtable.profile';
+const PREFS = 'cardtable.prefs';
+const EVENT = 'cardtable:storage';
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Private mode / storage blocked: the choice just isn't remembered.
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
+}
+
+export function getProfile(): Profile {
+  const p = read<Profile>(PROFILE);
+  if (p?.id) return { id: p.id, name: typeof p.name === 'string' ? p.name : '' };
+  const fresh = { id: crypto.randomUUID(), name: '' };
+  write(PROFILE, fresh);
+  return fresh;
+}
+
+export const setName = (name: string) => write(PROFILE, { ...getProfile(), name: name.trim().slice(0, 40) });
+
+export const getPrefs = (): Prefs => read<Prefs>(PREFS) ?? {};
+export const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => write(PREFS, { ...getPrefs(), [k]: v });
+
+/** Re-renders when the profile or prefs change in this tab or another one. Null until mounted (SSR-safe). */
+function useStored<T>(get: () => T): T | null {
+  const [v, setV] = useState<T | null>(null);
+  useEffect(() => {
+    const update = () => setV(get());
+    update();
+    window.addEventListener(EVENT, update);
+    window.addEventListener('storage', update);
+    return () => {
+      window.removeEventListener(EVENT, update);
+      window.removeEventListener('storage', update);
+    };
+  }, [get]);
+  return v;
+}
+
+export const useProfile = () => useStored(getProfile);
+export const usePrefs = () => useStored(getPrefs);
