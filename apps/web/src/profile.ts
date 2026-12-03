@@ -21,6 +21,8 @@ export type Prefs = {
   create?: Record<string, { opts: GameOpts; timer: string; plays: boolean }>;
   /** Show me to other Card Table users on the same network. Default on. */
   nearbyVisible?: boolean;
+  /** Dismissed the one-line "people on your network can see your name" note. */
+  nearbyNoted?: boolean;
   [k: string]: unknown;
 };
 

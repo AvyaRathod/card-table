@@ -109,6 +109,15 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             </button>
           </div>
         )}
+        {!first && (
+          <label className="pref-row option">
+            <span>
+              <strong>Show me to people on this network</strong>
+              <small>People using Card Table on the same network can see your name.</small>
+            </span>
+            <input type="checkbox" checked={prefs?.nearbyVisible !== false} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
+          </label>
+        )}
         <p className="device-note">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
             <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />

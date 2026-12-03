@@ -110,6 +110,8 @@ describe('home flow', () => {
     const sheet = screen.getByRole('dialog', { name: 'Your profile' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Show it again' }));
     expect(getPrefs().upright).toBe(false);
+    fireEvent.click(within(sheet).getByLabelText(/Show me to people on this network/));
+    expect(getPrefs().nearbyVisible).toBe(false);
     fireEvent.change(within(sheet).getByLabelText('Your name'), { target: { value: 'Meera' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(getProfile().name).toBe('Meera');

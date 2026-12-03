@@ -53,7 +53,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
       {game ? (
         <p className="muted">
           {rulesFor(template)?.summary}{' '}
-          <button type="button" className="linkish" onClick={() => setRules(id)}>
+          <button type="button" className="linkish inline" onClick={() => setRules(id)}>
             How to play
           </button>
         </p>

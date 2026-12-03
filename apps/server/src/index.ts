@@ -1,10 +1,15 @@
 import { GameDef } from '@cardtable/schema';
+import { type Nearby, networkHash } from './nearby';
 import type { Room } from './room';
 
+export { Nearby } from './nearby';
 export { Room } from './room';
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
+  NEARBY: DurableObjectNamespace<Nearby>;
+  /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
+  NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
   ALLOWED_ORIGIN?: string;
 }
@@ -42,6 +47,15 @@ export default {
         if (gmToken) return json({ code, gmToken }, 201);
       }
       return json({ error: 'could not allocate a room code' }, 503);
+    }
+
+    // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
+    if (req.method === 'GET' && url.pathname === '/nearby/ws') {
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
+      const allowed = env.ALLOWED_ORIGIN ?? '*';
+      if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
+      const hash = await networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
+      return env.NEARBY.get(env.NEARBY.idFromName(hash)).fetch(new Request(req.url, { headers: { Upgrade: 'websocket' } }));
     }
 
     const ws = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/ws$/.exec(url.pathname);
