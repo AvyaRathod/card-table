@@ -72,7 +72,7 @@ export function OrientationPrompt({ want }: { want: Want }) {
   if (want === 'portrait' && sideways && dismissed !== 'portrait')
     return (
       <div className="rotate-tip" role="status">
-        <span>Tip: bidding is easier with your phone upright.</span>
+        <span>Bidding is easier upright</span>
         <button type="button" className="btn small" aria-label="Dismiss tip" onClick={() => setDismissed('portrait')}>
           ✕
         </button>

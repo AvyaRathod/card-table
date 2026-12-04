@@ -2,6 +2,7 @@ import type { GameIntent, RulesIntent } from '@cardtable/schema';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
+import { teenPatti as teenPattiDef } from '@cardtable/templates';
 import { type Fixture, fixtures } from './fixtures';
 import { Table } from './Table';
 
@@ -31,9 +32,10 @@ describe('layout (R5)', () => {
     expect(screen.getByRole('img', { name: '5♥' })).toBeTruthy(); // opponent melds are face up
   });
 
-  it('labels piles with a plain name and, before your first move, what they are for', () => {
+  it('labels piles with a plain name only: what they are for lives in the rules sheet', () => {
     const { zone } = setup(rummy);
-    expect(within(zone('Discard pile')).getByText(/anyone may take it/)).toBeTruthy();
+    expect(within(zone('Discard pile')).getByText('Discard pile')).toBeTruthy();
+    expect(within(zone('Discard pile')).queryByText(/anyone may take it/)).toBeNull();
   });
 
   it('puts the hand last, below your other zones', () => {
@@ -62,7 +64,8 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
     const { send, bar, tapCard } = setup(rummy);
     tapCard('your hand', 'A♠');
     tapCard('your hand', '5♠');
-    expect(within(bar()).getByText('A♠ 5♠ selected · from your hand')).toBeTruthy();
+    expect(within(bar()).getByText('A♠ 5♠')).toBeTruthy();
+    expect(bar().closest('.thumb')).toBeTruthy(); // under your thumb, not at the top
     expect(within(bar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Discard', 'Put in melds']);
     fireEvent.click(within(bar()).getByRole('button', { name: 'Discard' }));
     expect(send).toHaveBeenCalledWith({ type: 'move', from: { zone: 'hand', seat: 's1' }, to: { zone: 'discard' }, cards: { ids: ['AS#0', '5S#0'] } });
@@ -77,7 +80,7 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
     tapCard('your hand', 'K♥');
     fireEvent.click(zone('Draw pile'));
     expect(send).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('alert').textContent).toBe("You can't put those cards on Draw pile.");
+    expect(screen.getByRole('alert').textContent).toBe("Can't go on Draw pile");
   });
 
   it('tapping a selected card again deselects it', () => {
@@ -90,7 +93,7 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
   it('tap a pile to see what you can do: Draw a card / Take the top card', () => {
     const { send, zone, bar } = setup(rummy);
     fireEvent.click(zone('Draw pile'));
-    expect(within(bar()).getByText(/Face down/)).toBeTruthy();
+    expect(within(bar()).getByText('Draw pile · 52')).toBeTruthy();
     fireEvent.click(within(bar()).getByRole('button', { name: 'Draw a card' }));
     expect(send).toHaveBeenCalledWith({ type: 'move', from: { zone: 'draw' }, to: { zone: 'hand', seat: 's1' }, cards: { top: 1 } });
     fireEvent.click(zone('Discard pile'));
@@ -103,7 +106,7 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
     fireEvent.click(within(bar()).getByRole('button', { name: 'To column 1' }));
     expect(send).toHaveBeenCalledWith({ type: 'move', from: { zone: 'waste' }, to: { zone: 't1' }, cards: { ids: ['8D#0'] } });
     tapCard('Column 4', 'J♦');
-    expect(within(bar()).getByText('J♦ 10♠ selected · from Column 4')).toBeTruthy();
+    expect(within(bar()).getByText('J♦ 10♠')).toBeTruthy();
     fireEvent.click(within(bar()).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(zone('Stock'));
     expect(within(bar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Turn over onto Waste']);
@@ -127,6 +130,14 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
     expect(screen.getByRole('button', { name: 'Shuffle (host)' })).toBeTruthy();
   });
 
+  it('Teen Patti: Bet, Fold and End turn all sit in the thumb dock', () => {
+    const def = teenPattiDef;
+    render(<Table def={def} snapshot={{ ...teenPatti.snapshot, def, turn: 's1' }} viewer="s1" send={() => {}} log={[]} coach={false} />);
+    const dock = document.querySelector('.thumb') as HTMLElement;
+    for (const name of ['Bet 1', 'End turn']) expect(within(dock).getByRole('button', { name })).toBeTruthy();
+    expect(within(dock).getAllByRole('button').some((b) => /Fold/.test(b.textContent ?? ''))).toBe(true);
+  });
+
   it('Teen Patti (blind): your face-down cards can be peeked (look: owner) but not sorted', () => {
     const { send, zone, bar } = setup(teenPatti);
     expect(screen.queryByRole('button', { name: /Sort/ })).toBeNull();
@@ -138,7 +149,7 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
   it("tapping another player's cards explains why nothing happens", () => {
     setup(rummy);
     fireEvent.click(within(document.querySelector('.opponent') as HTMLElement).getByRole('img', { name: '5♥' }));
-    expect(screen.getByRole('alert').textContent).toBe("Those are Asha's cards.");
+    expect(screen.getByRole('alert').textContent).toBe("Asha's cards");
   });
 
   it('Show my cards is offered for your own hand', () => {
@@ -149,12 +160,12 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
 });
 
 describe('what to do now', () => {
-  it('names whose turn it is in a toast that fades, and says what you should do', () => {
+  it('names whose turn it is in a toast that fades; no hint text while you wait', () => {
     vi.useFakeTimers();
     try {
       setup(rummy);
       expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe("Dev's turn");
-      expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Waiting for Dev/);
+      expect(screen.queryByRole('status', { name: 'What to do now' })).toBeNull();
       act(() => void vi.advanceTimersByTime(2500));
       expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
     } finally {
@@ -180,11 +191,12 @@ describe('what to do now', () => {
     expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
   });
 
-  it('on your turn: hint, glowing piles and an End turn button', () => {
+  it('on your turn: a short hint, glowing piles and an End turn button in the thumb dock', () => {
     const { send, zone } = setup(rummy, 's1', { ...rummy.snapshot, turn: 's1' });
     expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe('Your turn');
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Draw 1 card/);
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Draw a card');
     expect(zone('Draw pile').classList).toContain('glow');
+    expect(screen.getByRole('button', { name: 'End turn' }).closest('.thumb')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }));
     expect(send).toHaveBeenCalledWith({ type: 'endTurn' });
   });
@@ -213,7 +225,7 @@ describe('Bluff (rules game)', () => {
 
   it('select two cards, drag one onto the pile: both are played with the round’s fixed rank, no prompt', () => {
     const { sendRules, tapCard } = setup(bluff);
-    expect(within(pile()).getByText('This round: Kings')).toBeTruthy();
+    expect(within(pile()).getByText('Kings')).toBeTruthy();
     tapCard('your hand', '2♠');
     tapCard('your hand', '6♣');
     expect(screen.queryByRole('toolbar')).toBeNull(); // no button bar in Bluff
@@ -228,7 +240,7 @@ describe('Bluff (rules game)', () => {
   it('dragging an unselected card adds it to the selection; dropping elsewhere cancels', () => {
     const { sendRules, tapCard } = setup(bluff);
     tapCard('your hand', '2♠');
-    dragToPile('Q♠', () => document.querySelector('.log'));
+    dragToPile('Q♠', () => document.querySelector('.guide'));
     expect(document.querySelector('.drag-ghost')!.querySelectorAll('.card')).toHaveLength(2);
     release();
     expect(sendRules).not.toHaveBeenCalled();
@@ -264,7 +276,7 @@ describe('Bluff (rules game)', () => {
     expect(pile().classList).not.toContain('over');
     release();
     expect(sendRules).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe("Wait for your turn. It's Meera's turn.");
+    expect(screen.getByRole('alert').textContent).toBe('Not your turn');
   });
 
   it('a claim: every other player gets the Call bluff / Pass popup with a 20s countdown', () => {
@@ -273,7 +285,7 @@ describe('Bluff (rules game)', () => {
     const sendRules = vi.fn();
     render(<Table def={bluffClaim.def} snapshot={bluffClaim.snapshot} viewer="s1" send={() => {}} sendRules={sendRules} log={log} coach={false} />);
     const pop = screen.getByRole('dialog', { name: 'Call bluff?' });
-    expect(pop.textContent).toMatch(/Kabir played 2 cards as Kings — call bluff\?/);
+    expect(pop.textContent).toMatch(/^Kabir: 2 Kings/);
     expect(within(pop).getByLabelText(`${CHALLENGE_SECONDS - 5} seconds left`)).toBeTruthy();
     fireEvent.click(within(pop).getByRole('button', { name: 'Call bluff' }));
     expect(sendRules).toHaveBeenCalledWith({ type: 'challenge' });
@@ -285,7 +297,7 @@ describe('Bluff (rules game)', () => {
     for (const viewer of ['s5', 's2']) {
       setup(bluffClaim, viewer);
       expect(screen.queryByRole('dialog', { name: 'Call bluff?' })).toBeNull();
-      expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Waiting for others… \d+s/);
+      expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/: 2 Kings · \d+s/);
       cleanup();
     }
   });
@@ -296,7 +308,7 @@ describe('Bluff (rules game)', () => {
       const called = fixtures.find((f) => f.name === 'Bluff: bluff called')!;
       setup(called, 's3');
       const r = screen.getByRole('alertdialog', { name: 'Bluff call result' });
-      expect(r.textContent).toMatch(/^Bluff! Kabir takes the pileAsha plays first, any rank/);
+      expect(r.textContent).toMatch(/^Bluff! Kabir takes the pileAsha leads/);
       expect(within(r).getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['K♠', '4♦']);
       act(() => void vi.advanceTimersByTime(4500));
       expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -308,7 +320,7 @@ describe('Bluff (rules game)', () => {
   it('play to the last player: finished players get a place badge, you watch once you finish, no bluff popup', () => {
     const fin = fixtures.find((f) => f.name === 'Bluff: you finished')!;
     setup(fin);
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('You finished 2nd! Watching…');
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('You finished 2nd!');
     const meera = [...document.querySelectorAll('.opponent')].find((o) => o.textContent?.includes('Meera'))!;
     expect(meera.className).toMatch(/finished/);
     expect(within(meera as HTMLElement).getByText('Finished 1st')).toBeTruthy();
@@ -318,10 +330,10 @@ describe('Bluff (rules game)', () => {
     const snap = { ...fin.snapshot, rules: { ...fin.snapshot.rules!, phase: 'window' as const, claim: { seat: 's5', rank: '7' as const, count: 1 } } };
     setup(fin, 's1', snap);
     expect(screen.queryByRole('dialog', { name: 'Call bluff?' })).toBeNull();
-    expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Kabir played 1 card as 7/);
+    expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Kabir: 1 7/);
   });
 
-  it('at the end: standings 1st…last with the loser marked; the log says who finished', () => {
+  it('at the end: standings 1st…last with the loser marked; the line says where you came', () => {
     const end = fixtures.find((f) => f.name === 'Bluff: game over')!;
     setup(end);
     const s = screen.getByRole('dialog', { name: 'Standings' });
@@ -335,7 +347,7 @@ describe('Bluff (rules game)', () => {
     expect(s.querySelector('li.loser')?.textContent).toMatch(/Dev/);
     const dev = [...document.querySelectorAll('.opponent')].find((o) => o.textContent?.includes('Dev'))!;
     expect(within(dev as HTMLElement).getByText('Last')).toBeTruthy();
-    expect(document.querySelector('.log-last')?.textContent).toBe('Meera finished 1st! You finished 2nd! Kabir finished 3rd! Asha finished 4th! Game over: Dev is last.');
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Game over · You: 2nd');
     fireEvent.click(within(s).getByRole('button', { name: 'See the table' }));
     expect(screen.queryByRole('dialog', { name: 'Standings' })).toBeNull();
   });
@@ -348,17 +360,12 @@ describe('Bluff (rules game)', () => {
   });
 });
 
-describe('action log (R8)', () => {
-  it('renders events as sentences with hidden cards hidden; the latest line is always visible', () => {
+describe('no move log', () => {
+  it('the table shows no moves list or history tab', () => {
     setup(rummy);
-    const log = document.querySelector('.log') as HTMLElement;
-    expect(within(log).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
-      'Game started',
-      "Asha moved 4♥, 5♥ and 6♥ from Asha's hand to Asha's melds",
-      'Meera drew 1 card from Draw pile',
-      "Dev's turn",
-    ]);
-    expect(log.querySelector('summary')!.textContent).toMatch(/Dev's turn/);
+    expect(document.querySelector('.log')).toBeNull();
+    expect(screen.queryByLabelText('Moves')).toBeNull();
+    expect(screen.queryByText('Meera drew 1 card from Draw pile')).toBeNull();
   });
 });
 

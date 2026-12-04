@@ -48,14 +48,14 @@ function show(view: ReturnType<ReturnType<typeof game>['as']>, viewer: string) {
   render(<Table def={view.snapshot!.def} snapshot={view.snapshot!} viewer={viewer} send={send} sendRules={sendRules} log={view.log} coach={false} />);
   return { sendRules };
 }
-const guide = () => screen.getByRole('status', { name: 'What to do now' }).textContent;
+const guide = () => screen.queryByRole('status', { name: 'What to do now' })?.textContent ?? null;
 
 describe('Judgement table', () => {
   it('strip, bid chips 0…cards; the dealer’s forbidden number is greyed out and explained', () => {
     const g = game();
     const { sendRules } = show(g.as('s1'), 's1');
     const strip = screen.getByRole('status', { name: 'Round' }).textContent;
-    expect(strip).toContain('Round 1 of 8');
+    expect(strip).toContain('Round 1/8');
     expect(strip).toContain('7 cards');
     expect(strip).toContain('Trump ♠');
     const chips = screen.getByRole('group', { name: 'Your bid' });
@@ -63,7 +63,7 @@ describe('Judgement table', () => {
     expect(within(chips).getAllByRole('button').some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
     fireEvent.click(within(chips).getByRole('button', { name: 'Bid 2' }));
     expect(sendRules).toHaveBeenLastCalledWith({ type: 'bid', amount: 2 });
-    expect(guide()).toMatch(/how many of the 7 tricks will you win/);
+    expect(guide()).toBeNull(); // the bid chips say it
     cleanup();
 
     // The room refuses passing and the dealer's hook number.
@@ -75,15 +75,16 @@ describe('Judgement table', () => {
     const dealer = screen.getByRole('group', { name: 'Your bid' });
     expect(within(dealer).getByRole('button', { name: "Can't bid 1" })).toHaveProperty('disabled', true);
     expect(within(dealer).getByRole('button', { name: 'Bid 0' })).toHaveProperty('disabled', false);
-    expect(dealer.textContent).toContain('Not 1: the others bid 6, and 6 + 1 = 7 cards. Someone has to miss.');
-    expect(guide()).toMatch(/You deal, so you bid last\. Tap a number \(not 1\)/);
+    expect(dealer.textContent).toContain('Dealer: not 1');
+    expect(screen.getByRole('status', { name: 'Round' }).textContent).toContain('Bids 6/7');
     // Others' tiles: their bids.
     expect(screen.getAllByText('bid 2 · won 0')).toHaveLength(3);
     cleanup();
 
     show(g.as('s2'), 's2');
     expect(screen.queryByRole('group', { name: 'Your bid' })).toBeNull();
-    expect(guide()).toMatch(/Bidding: waiting for Dev/);
+    expect(guide()).toBeNull();
+    expect(screen.getByText('bidding…')).toBeTruthy(); // Dev's tile
   });
 
   it('round end: the summary shows who made their bid; Scores opens the sheet; the next round has a new trump and fewer cards', () => {
@@ -105,7 +106,7 @@ describe('Judgement table', () => {
     expect(summary.textContent).toContain('Next: round 2 of 3, 2 cards, trump ♦');
     fireEvent.click(within(summary).getByRole('button', { name: 'Next round' }));
     expect(screen.queryByRole('dialog', { name: 'Round result' })).toBeNull();
-    expect(screen.getByRole('status', { name: 'Round' }).textContent).toMatch(/Round 2 of 3.*2 cards.*Trump ♦/);
+    expect(screen.getByRole('status', { name: 'Round' }).textContent).toMatch(/Round 2\/3.*2 cards.*Trump ♦/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Scores' }));
     const board = screen.getByRole('dialog', { name: 'Scores' });
@@ -120,7 +121,7 @@ describe('Judgement table', () => {
     g.send('s4', { type: 'bid', amount: 0 });
     g.playRound();
     show(g.as('s2'), 's2');
-    expect(screen.getByRole('status', { name: 'Round' }).textContent).toContain('Blind round: bid before you look');
+    expect(screen.getByRole('status', { name: 'Round' }).textContent).toContain('Blind round');
     const hand = screen.getByRole('region', { name: 'your hand' });
     expect(hand.querySelector('svg[role="img"]')?.getAttribute('aria-label') ?? '').not.toMatch(/[♠♥♦♣]/);
     cleanup();

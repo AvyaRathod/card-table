@@ -22,9 +22,8 @@ const strip = () => screen.getByRole('status', { name: 'Bid' });
 describe('Kaali Teeri: bidding panel', () => {
   it('your turn: shows the high bid, offers Bid (high + 5) and Pass; +5 / − change the amount', () => {
     const { sendRules } = setup(bidding);
-    expect(strip().textContent).toContain('High bid: Asha 165');
-    expect(strip().textContent).toContain('Passed: Dev');
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Bid 170 or more, or Pass/);
+    expect(strip().textContent).toBe('High: Asha 165');
+    expect(screen.queryByRole('status', { name: 'What to do now' })).toBeNull(); // the bid panel says it
     const panel = screen.getByRole('group', { name: 'Your bid' });
     fireEvent.click(within(panel).getByRole('button', { name: 'Bid 170' }));
     expect(sendRules).toHaveBeenLastCalledWith({ type: 'bid', amount: 170 });
@@ -42,7 +41,8 @@ describe('Kaali Teeri: bidding panel', () => {
   it("not your turn: no panel, the line says who you're waiting for", () => {
     setup(bidding, { ...bidding.snapshot, turn: 's3' });
     expect(screen.queryByRole('group', { name: 'Your bid' })).toBeNull();
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/Asha has the high bid, 165\. Waiting for Meera/);
+    expect(strip().textContent).toBe('High: Asha 165');
+    expect(screen.queryByRole('status', { name: 'What to do now' })).toBeNull();
   });
 
   it('the bid winner picks trump (suits show how many you hold), then partner cards you do not hold', () => {
@@ -59,7 +59,7 @@ describe('Kaali Teeri: bidding panel', () => {
     expect(confirm()).toHaveProperty('disabled', true);
     fireEvent.click(within(call).getByRole('button', { name: 'A♥' }));
     fireEvent.click(within(call).getByRole('button', { name: 'K♠' }));
-    expect(confirm().textContent).toBe('Call A♥, K♠ and lead');
+    expect(confirm().textContent).toBe('Call A♥, K♠');
     fireEvent.click(confirm());
     expect(s.sendRules).toHaveBeenLastCalledWith({ type: 'callPartners', cards: ['AH', 'KS'] });
   });
@@ -69,20 +69,19 @@ describe('Kaali Teeri: header strip and play', () => {
   it('shows bid, trump, partner cards with who is revealed, and the running points', () => {
     setup(play);
     const t = strip().textContent!;
-    expect(t).toContain('Bid: Asha 165');
-    expect(t).toContain('Trump: ♥');
-    expect(t).toContain('Partners: A♥, K♠');
-    expect(t).toContain('revealed: Meera');
+    expect(t).toContain('Asha 165');
+    expect(t).toContain('♥');
+    expect(t).toContain('Partners A♥, K♠');
     // Bid team = Asha 40 + Meera 30; needs more than 165; everyone else 25 + 0 + 10.
-    expect(screen.getByLabelText('Points').textContent).toBe('Bid team 70 (needs 166) · Others 35');
-    expect(screen.getAllByText('Partner').length).toBe(1);
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toMatch(/drag a ♥ card to the Middle/);
+    expect(screen.getByLabelText('Points').textContent).toBe('Bid team 70/166 · Others 35');
+    expect(screen.getAllByText('Partner').length).toBe(1); // Meera, revealed: a badge on her seat
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Play a ♥ (any if none)');
   });
 
   it('you hold a called card: a private note says you are secretly on the bidder’s team', () => {
     setup(play, withRules(play, { auction: { ...play.snapshot.rules!.auction!, partnerCards: ['KH', 'KS'], partners: [] } }));
-    expect(screen.getByText(/Secret: you hold K♥, so you are on Asha’s team/)).toBeTruthy();
-    expect(strip().textContent).toContain('still secret');
+    expect(screen.getByText('Secret: you’re on Asha’s team (K♥)')).toBeTruthy();
+    expect(screen.queryByText('Partner')).toBeNull(); // nobody revealed yet
   });
 
   it('drag (or tap a card, then the Middle) plays one card; no button bar, no manual point buttons', () => {
@@ -91,7 +90,7 @@ describe('Kaali Teeri: header strip and play', () => {
     fireEvent.click(card('K♥'));
     fireEvent.click(card('9♥')); // a new tap replaces the selection: one card per hand
     expect(screen.queryByRole('toolbar')).toBeNull();
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('1 selected: drag onto the Middle (or tap it) to play.');
+    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Drag onto the Middle');
     fireEvent.click(screen.getByRole('region', { name: 'Middle' }));
     expect(send).toHaveBeenCalledWith({ type: 'move', from: { zone: 'hand', seat: 's1' }, to: { zone: 'trick' }, cards: { ids: ['9H#0'] } });
     expect(screen.queryByRole('button', { name: 'points plus 1' })).toBeNull();
@@ -117,7 +116,7 @@ describe('Kaali Teeri: header strip and play', () => {
     const two = { ...play.snapshot.def, deck: { ...play.snapshot.def.deck, copies: 2 } };
     const auction = { ...play.snapshot.rules!.auction!, partnerCards: ['KH', 'KS'], partners: [] };
     setup(play, withRules(play, { auction }, { def: two }));
-    expect(screen.getByText(/play it before anyone plays the other copy and you join Asha’s team/)).toBeTruthy();
+    expect(screen.getByText('Secret: K♥ · play it first to join Asha')).toBeTruthy();
     cleanup();
     setup(play, withRules(play, { auction: { ...auction, spent: ['KH'] } }, { def: two }));
     expect(screen.queryByText(/Secret:/)).toBeNull();
@@ -129,15 +128,15 @@ describe('Kaali Teeri: header strip and play', () => {
     const rules = { ...bidding.snapshot.rules!, phase: 'chooseTrump' as const, prompt: { kind: 'chooseTrump' as const, seat: 's1' }, auction };
     const log: RedactedEvent[] = [{ seq: 9, at: now - 18_000, actor: 's2', kind: 'rules', view: rules, action: { type: 'pass' } }];
     setup(bidding, { ...bidding.snapshot, rules }, 's1', log);
-    expect(within(screen.getByRole('dialog', { name: 'Pick trump' })).getByRole('timer').textContent).toMatch(/^42s left, then the app picks for you/);
+    expect(within(screen.getByRole('dialog', { name: 'Pick trump' })).getByRole('timer').textContent).toBe('42s');
     cleanup();
     setup(bidding, { ...bidding.snapshot, rules }, 's2', log);
-    expect(within(strip()).getByRole('timer').textContent).toBe('42s to pick');
+    expect(within(strip()).getByRole('timer').textContent).toBe('42s');
   });
 
   it('hint: waiting for the bid winner to call partners', () => {
     const snap = withRules(play, { phase: 'chooseTrump', prompt: { kind: 'callPartners', seat: 's2' } });
-    expect(hint(snap, 's1').text).toBe('Asha is calling 2 secret partner cards…');
+    expect(hint(snap, 's1').text).toBe('Asha calls partners…');
   });
 });
 
