@@ -201,7 +201,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -255,6 +255,12 @@ export const TurnDef = z.union([
       vote: z.boolean().optional(),
       rando: z.boolean().optional(),
     }),
+    /**
+     * Spin the bottle (Truth or Dare, text deck: prompts = truths, answers = dares). The bottle's neck picks the asker,
+     * its base the answerer; the answerer picks truth or dare, the asker secretly gets 5 options (their hand) and picks
+     * one for everyone to see, then taps done. Fixed zones: dares, truths, usedDares, usedTruths, prompt, hand.
+     */
+    z.strictObject({ pattern: z.literal('spin') }),
     z.strictObject({
       pattern: z.literal('bet-round'),
       pot: id.optional(),
@@ -294,6 +300,16 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('submit'), cards: z.array(CardId).min(1).max(2) }),
   /** judge pattern: the judge picks (or, voting, a player votes for) revealed submission `group` (index in RulesView.judge.groups). */
   z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative() }),
+  /** spin pattern: spin the bottle (the last asker, or the GM). */
+  z.strictObject({ type: z.literal('spin') }),
+  /** spin pattern: the answerer picks dare (true) or truth (false). */
+  z.strictObject({ type: z.literal('choose'), dare: z.boolean() }),
+  /** spin pattern: the asker swaps the 5 options for 5 new ones (twice a round). */
+  z.strictObject({ type: z.literal('redraw') }),
+  /** spin pattern: the asker puts this option (a card in their hand) up for everyone. */
+  z.strictObject({ type: z.literal('ask'), card: CardId }),
+  /** spin pattern: the asker says the truth/dare was done; next spin. (`pass`: the answerer, or asker, logs a pass.) */
+  z.strictObject({ type: z.literal('done') }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -314,6 +330,11 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('nextRound') }),
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   z.strictObject({ type: z.literal('endGame') }),
+  z.strictObject({ type: z.literal('spin') }),
+  z.strictObject({ type: z.literal('choose'), dare: z.boolean() }),
+  z.strictObject({ type: z.literal('redraw') }),
+  z.strictObject({ type: z.literal('ask'), card: CardId }),
+  z.strictObject({ type: z.literal('done') }),
   /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
   z.strictObject({ type: z.literal('submit'), count: z.number().int().positive() }),
   z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative().optional() }),
@@ -407,6 +428,24 @@ export const RulesView = z.strictObject({
       groups: z.array(z.array(CardId)).nullable(),
       scores: z.record(seat, z.number().int().nonnegative()),
       last: z.strictObject({ prompt: CardId, winners: z.array(z.strictObject({ seat, cards: z.array(CardId) })) }).nullable(),
+    })
+    .optional(),
+  /**
+   * spin pattern. `step`: spin → spinning (waiting for the server's random) → choose (answerer) → pick (asker, options
+   * in their hand) → perform. `angle` = where the neck points, degrees clockwise from the first seat at the top, seats
+   * evenly spaced in turn order; `spins` counts spins (animate when it changes). `passes` per seat.
+   */
+  spin: z
+    .strictObject({
+      step: z.enum(['spin', 'spinning', 'choose', 'pick', 'perform']),
+      asker: seat.nullable(),
+      answerer: seat.nullable(),
+      angle: z.number(),
+      spins: z.number().int().nonnegative(),
+      dare: z.boolean().nullable(),
+      prompt: CardId.nullable(),
+      redraws: z.number().int().nonnegative(),
+      passes: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
 });

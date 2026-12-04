@@ -1,5 +1,6 @@
 import { type Cond, DEAL_ALL, type GameDef, MAX_CUSTOM_CARDS, MAX_CUSTOM_LEN, type Rule, type SetupStep, type ZoneDef } from '@cardtable/schema';
 import { PACKS, blanks } from './packs';
+import { TOD_PACKS } from './truthOrDare';
 
 /** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
 const HAND_SIZE = 7;
@@ -399,9 +400,44 @@ export function fillBlankDef({ pack = 'family', target = 7, vote = false, rando 
 
 export const fillBlank = fillBlankDef();
 
+/** Truth or Dare setup: `couples` (flirty, partners only) or `singles` (spicy, with willing players). Adults only. */
+export type TodMode = 'couples' | 'singles';
+
+/**
+ * Truth or Dare (spin the bottle), on a text deck: truths are the prompts, dares the answers (truthOrDare.ts). The
+ * bottle (server random) picks the asker and answerer; packages/rules `spin` pattern runs the round.
+ */
+export function truthOrDareDef(mode: TodMode = 'couples'): GameDef {
+  const pack = `tod-${mode}`;
+  const p = TOD_PACKS[pack]!;
+  const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
+  return {
+    schema: 1,
+    id: 'truth-or-dare',
+    name: 'Truth or Dare',
+    players: { min: 2, max: 12 },
+    deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length },
+    zones: [
+      pile('dares'),
+      pile('truths'),
+      pile('usedDares'),
+      pile('usedTruths'),
+      { id: 'prompt', owner: 'table', layout: 'stack', visibility: 'all', perms: {} },
+      { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: {} },
+    ],
+    setup: [{ move: { from: 'dares', to: 'truths', count: p.prompts.length } }, { shuffle: 'dares' }, { shuffle: 'truths' }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'spin' },
+    counters: [],
+  };
+}
+
+export const truthOrDare = truthOrDareDef();
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCardColour, fillBlank, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCardColour, fillBlank, truthOrDare, solitaire];
 
 export { PACKS, type Pack } from './packs';
+export { TOD_PACKS } from './truthOrDare';
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';

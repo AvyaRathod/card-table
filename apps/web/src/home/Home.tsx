@@ -9,6 +9,7 @@ import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '..
 import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
+import { Bottle } from '../table/TruthOrDare';
 
 /** One line per built-in game for its card on the home page; other games fall back to the rules summary. */
 const PITCH: Record<string, string> = {
@@ -18,6 +19,7 @@ const PITCH: Record<string, string> = {
   'kaali-teeri': 'Bid, pick trump, find your secret partners.',
   judgement: 'Call your tricks exactly. Not one more.',
   'fill-blank': 'Fill in the blank. Funniest card wins.',
+  'truth-or-dare': 'Spin the bottle. Truth or dare? Adults only.',
   klondike: 'Classic patience: just you and the deck.',
   [LAST_CARD]: 'Match colour or number. Empty your hand first.',
 };
@@ -39,6 +41,12 @@ export function GameArt({ id }: { id: string }) {
       <div className="game-art fb-art" aria-hidden="true">
         <span className="fb-art-prompt">Lunch was ruined by ____.</span>
         <span className="fb-art-answer">A very confused llama.</span>
+      </div>
+    );
+  if (id === 'truth-or-dare')
+    return (
+      <div className="game-art tod-art" aria-hidden="true">
+        <Bottle />
       </div>
     );
   const cards = ART[id] ?? ['', 'AS', ''];

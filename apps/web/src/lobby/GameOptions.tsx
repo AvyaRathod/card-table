@@ -1,6 +1,6 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
+import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, truthOrDareDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
 import { type GameOpts, getPrefs, setPref } from '../profile';
 
 export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
@@ -48,6 +48,7 @@ export function defFor(id: string, o: GameOpts): GameDef {
   if (gameId(id) === LAST_CARD) return lastCardDef(o.lc);
   if (id === 'judgement') return judgementDef(o.jd);
   if (id === 'fill-blank') return fillBlankDef(o.fb);
+  if (id === 'truth-or-dare') return truthOrDareDef(o.tod);
   if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
   const t = templates.find((x) => x.id === id) ?? solitaire;
   return t.rounds ? { ...t, rounds: o.rounds } : t;
@@ -159,6 +160,25 @@ export function GameOptions({ id, opts, onChange, shared }: { id: string; opts: 
             <input type="checkbox" checked={!!fb.rando} onChange={(e) => setFb({ rando: e.target.checked })} />
             Add Rando (plays random cards)
           </label>
+        </fieldset>
+      )}
+      {id === 'truth-or-dare' && (
+        <fieldset className="variants" role="radiogroup" aria-label="Mode">
+          <legend>Mode (adults only)</legend>
+          {(
+            [
+              ['couples', 'Couples', 'Flirty, with your own partner only.'],
+              ['singles', 'Singles', 'Spicy: kisses, lap dances, 7 minutes in heaven. Willing players only.'],
+            ] as const
+          ).map(([m, label, about]) => (
+            <label key={m} className={`option variant${(opts.tod ?? 'couples') === m ? ' picked' : ''}`}>
+              <input type="radio" name="tod-mode" checked={(opts.tod ?? 'couples') === m} onChange={() => set({ tod: m })} />
+              <span>
+                <strong>{label}</strong>
+                <small>{about}</small>
+              </span>
+            </label>
+          ))}
         </fieldset>
       )}
       {id === 'judgement' && (

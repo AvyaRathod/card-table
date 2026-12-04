@@ -70,6 +70,8 @@ export interface RulesState {
    * only shows who is done, until `last` names the round's winners.
    */
   judge?: Omit<NonNullable<RulesView['judge']>, 'submitted' | 'voted'> & { rando: boolean; subs: Record<string, CardId[]>; votes: Record<SeatId, number> };
+  /** spin pattern (Truth or Dare). All public (RulesView.spin): the asker's options are private as their hand. */
+  spin?: NonNullable<RulesView['spin']>;
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

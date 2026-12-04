@@ -200,7 +200,7 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
                       ? `${who} added ${a.extraRounds} round${a.extraRounds > 1 ? 's' : ''}`
                       : a.type === 'submit'
                         ? `${who} played`
-                        : a.type === 'pick'
+                        : a.type === 'pick' || a.type === 'spin' || a.type === 'choose' || a.type === 'redraw' || a.type === 'ask' || a.type === 'done'
                           ? ''
                           : a.type === 'endGame'
                         ? `${who} ended the game`

@@ -49,6 +49,11 @@ export default function Play() {
   useEffect(() => transport?.send({ type: 'hello', roomCode: 'local', lastSeq: 0 }), [transport]);
 
   const { snapshot, seat } = room;
+  // Truth or Dare on one phone: the screen follows whoever acts next (answerer, then asker).
+  const follow = snapshot && typeof snapshot.def.turn === 'object' && snapshot.def.turn.pattern === 'spin' ? snapshot.turn : null;
+  useEffect(() => {
+    if (follow && follow !== seat) transport?.actAs(follow);
+  }, [follow]);
   if (setupFor)
     return (
       <main className="home">

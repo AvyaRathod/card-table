@@ -395,8 +395,31 @@ const fillBlank: HowToPlay = {
   },
 };
 
+const truthOrDare: HowToPlay = {
+  summary: 'Spin the bottle. The neck picks who asks, the base who answers. Truth or dare? Adults only.',
+  goal: 'No winner: have fun. Anyone can pass, and nobody does anything they are not up for.',
+  onScreen: ['Everyone sits in a circle around the bottle.', 'Neck = asks. Base = answers.'],
+  onYourTurn: [
+    'Tap Spin. The bottle stops on two players.',
+    'The answerer taps Truth or Dare.',
+    'The asker gets 5 secret options (Shuffle for new ones, twice) and taps one. Everyone sees it.',
+    'Answer or do it. The asker taps Done, and the asker spins next. Not up for it? Pass.',
+  ],
+  winning: ['No points. The host ends the game from the host menu.'],
+  appChecks: 'The app spins the bottle (truly random), deals the options, keeps them secret from the answerer and counts passes.',
+  variations: ['Couples: flirty, partners only. Nothing with anyone else’s partner.', 'Singles: spicy, with willing players only.'],
+  zones: {
+    dares: { name: 'Dares', purpose: 'Dares still to come.' },
+    truths: { name: 'Truths', purpose: 'Truths still to come.' },
+    usedDares: { name: 'Used dares', purpose: 'Shuffled back in when the deck runs low.' },
+    usedTruths: { name: 'Used truths', purpose: 'Shuffled back in when the deck runs low.' },
+    prompt: { name: 'This round', purpose: 'The truth or dare everyone sees.' },
+    hand: { name: 'Options', purpose: 'The asker’s 5 options. Only the asker sees them.' },
+  },
+};
+
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, 'truth-or-dare': truthOrDare, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

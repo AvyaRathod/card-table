@@ -6,6 +6,7 @@ import { FinalStandings } from './Rounds';
 import { AuctionResult } from './KaaliTeeri';
 import { claimPattern, plainReason, toPick } from './model';
 import { Table } from './Table';
+import { TruthOrDare, isTruthOrDare } from './TruthOrDare';
 import type { useRoom } from './useRoom';
 
 type Room = ReturnType<typeof useRoom>;
@@ -69,7 +70,9 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
-      {isFillBlank(snap.def) ? (
+      {isTruthOrDare(snap.def) ? (
+        <TruthOrDare snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      ) : isFillBlank(snap.def) ? (
         <FillBlank snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
       ) : (
       <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}

@@ -48,7 +48,8 @@ export type Pattern =
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string; liar: boolean }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
   | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef }
-  | { pattern: 'judge'; target: number; vote: boolean; rando: boolean };
+  | { pattern: 'judge'; target: number; vote: boolean; rando: boolean }
+  | { pattern: 'spin' };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
 export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean };
@@ -80,6 +81,8 @@ export function patternOf(def: GameDef): Pattern {
       };
     case 'judge':
       return { pattern: t.pattern, target: ('target' in t && t.target) || 7, vote: 'vote' in t && !!t.vote, rando: 'rando' in t && !!t.rando };
+    case 'spin':
+      return { pattern: 'spin' };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
       return { pattern: 'free' };
@@ -91,6 +94,7 @@ function defaultZones(p: Pattern): string[] | null {
   switch (p.pattern) {
     case 'free':
     case 'judge':
+    case 'spin':
       return null;
     case 'draw-discard':
       return p.discardTo;
@@ -122,7 +126,8 @@ export type Allowed =
   | { type: 'continueGame' }
   | { type: 'endGame' }
   | { type: 'submit' }
-  | { type: 'pick' };
+  | { type: 'pick' }
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' };
 
 const isGm = (state: GameState, seat: SeatId) => state.seats.find((s) => s.id === seat)?.role === 'gm';
 
@@ -135,6 +140,7 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   }
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'judge') return judgeAllowed(state, rs, seat);
+  if (p.pattern === 'spin') return spinAllowed(state, rs, seat);
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
   if (rs.phase === 'bid') return state.turn === seat ? (rs.bids ? [{ type: 'bid' }] : [{ type: 'bid' }, { type: 'pass' }]) : [];
@@ -176,6 +182,7 @@ const patternZones = (p: Pattern): string[] =>
   : p.pattern === 'play-and-claim' ? [p.playTo, p.clearTo]
   : p.pattern === 'trick' ? [p.trickZone, p.wonZone]
   : p.pattern === 'judge' ? Object.values(J)
+  : p.pattern === 'spin' ? Object.values(S)
   : [];
 
 const pickCount = (i: Extract<GameIntent, { type: 'move' }>) => ('ids' in i.cards ? i.cards.ids.length : 'top' in i.cards ? i.cards.top : i.cards.at.length);
@@ -200,6 +207,7 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   if (p.pattern === 'play-or-draw' && rs.phase === 'window') return 'wait for Liar! calls';
   if (p.pattern === 'play-or-draw' && rs.drawStack?.bluff && state.turn === seat) return `challenge the +${rs.drawStack.count} or take it`;
   if (p.pattern === 'judge') return 'pick cards and tap Submit';
+  if (p.pattern === 'spin') return 'use the buttons';
   return state.turn !== seat ? 'not your turn' : p.pattern === 'draw-discard' ? (rs.phase === 'draw' ? 'draw first' : 'discard one card') : 'not a move this pattern allows now';
 }
 
@@ -360,6 +368,7 @@ function beginRound(run: Run) {
   run.rs.trump = trumpForRound(run.def, run.rs.round);
   const p = patternOf(run.def);
   if (p.pattern === 'judge') return startJudge(run, p);
+  if (p.pattern === 'spin') return startSpin(run);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
   if (p.pattern === 'trick' && p.bids) return startBids(run, p.bids);
   const chooser = trumpChooser(run);
@@ -542,6 +551,10 @@ export function afterEvent(def: GameDef, state: GameState, rs0: RulesState, even
   if (rs.phase === 'over') return out(run);
   if (rs.judge) {
     judgeEvent(run, event);
+    return out(run);
+  }
+  if (rs.spin) {
+    spinEvent(run, event);
     return out(run);
   }
   if (event.kind === 'turn') {
@@ -812,6 +825,7 @@ export const NEXT_ROUND_SECONDS = 15;
  * When it runs out, the room calls skipTurn.
  */
 export function deadline(rs: RulesState | null, turnSeconds: number | null): { key: string; seconds: number | null } {
+  if (rs?.spin) return { key: 'spin', seconds: null }; // a party game at its own pace: no turn timer
   if (rs?.judge && (rs.phase === 'play' || rs.phase === 'window'))
     return { key: `judge:${rs.round}:${rs.phase}`, seconds: turnSeconds ?? (rs.phase === 'play' ? SUBMIT_SECONDS : JUDGE_SECONDS) };
   if (rs?.phase === 'window') return { key: 'window', seconds: CHALLENGE_SECONDS };
@@ -842,6 +856,7 @@ export const viewOf = (rs: RulesState): RulesView => ({
   ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
   ...(rs.bids ? { bids: rs.bids } : {}),
   ...(rs.judge ? { judge: judgeView(rs.judge) } : {}),
+  ...(rs.spin ? { spin: rs.spin } : {}),
 });
 
 /** A rules intent as everyone may see it. */
@@ -893,6 +908,7 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
     if (rs.phase === 'play' || rs.phase === 'window') judgeTimeout(run);
     return out(run);
   }
+  if (rs.spin) return out(run);
   if (rs.phase === 'summary') {
     if (rs.rounds && rs.round < rs.rounds) nextRound(run);
     return out(run);
@@ -949,6 +965,10 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
   const p = patternOf(def);
   const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
   if (!allowed) return { ok: false, reason: rs.phase === 'summary' && !isGm(state, seat) ? 'only the host can do that' : `you can't ${ri.type} now` };
+  if (rs.spin) {
+    const why = spinIntent(run, seat, ri);
+    return why ? { ok: false, reason: why } : { ok: true, ...out(run) };
+  }
   switch (ri.type) {
     case 'swapHands': {
       if (ri.seat === seat || !activeOrder(state, rs).includes(ri.seat)) return { ok: false, reason: 'pick another player' };
@@ -1323,4 +1343,150 @@ function judgeTimeout(run: Run) {
   if (!Object.keys(j.subs).length) return nextJudgeRound(run);
   rs.phase = 'idle';
   emit(run, { type: 'shuffle', zone: { zone: J.sub } });
+}
+
+// ---- spin (Truth or Dare): spin → the server's random picks asker (neck) and answerer (base) → truth or dare → the asker's 5 options → done ----
+
+/** The spin pattern's fixed table zones. Truths are the text deck's prompts, dares its answers. */
+const S = { dares: 'dares', truths: 'truths', usedDares: 'usedDares', usedTruths: 'usedTruths', prompt: 'prompt' };
+/** Options the asker gets, and how many times a round they may swap them for new ones. */
+export const OPTIONS = 5;
+export const REDRAWS = 2;
+/** Cards a spin's shuffle needs: their relative ranks are the random numbers (see spinResult). */
+const SPIN_CARDS = 16;
+
+type Spin = NonNullable<RulesState['spin']>;
+
+function spinAllowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
+  const t = rs.spin!;
+  const a: Allowed[] = [];
+  if (t.step === 'spin' && (seat === state.turn || isGm(state, seat))) a.push({ type: 'spin' });
+  if (t.step === 'choose' && seat === t.answerer) a.push({ type: 'choose' });
+  if (t.step === 'pick' && seat === t.asker) a.push({ type: 'ask' }, ...(t.redraws < REDRAWS ? [{ type: 'redraw' as const }] : []));
+  if (t.step === 'perform' && seat === t.asker) a.push({ type: 'done' });
+  // Pass: the answerer, or the asker for them (one phone passed around).
+  if ((t.step === 'perform' || t.step === 'pick') && (seat === t.answerer || seat === t.asker)) a.push({ type: 'pass' });
+  return a;
+}
+
+function startSpin(run: Run) {
+  const order = turnOrder(run.state);
+  run.rs.phase = 'play';
+  run.rs.spin = { step: 'spin', asker: null, answerer: null, angle: 0, spins: 0, dare: null, prompt: null, redraws: 0, passes: {} };
+  if (order[0]) turnTo(run, order[0]);
+}
+
+/** Relative rank of card i among cards 0..i of a uniformly shuffled pile: uniform on 0..i, independent for each i (Lehmer code). */
+const rankAt = (ids: string[], i: number) => ids.slice(0, i).filter((x) => x < ids[i]!).length;
+
+/**
+ * Where the bottle stops, from a crypto-shuffled pile of at least SPIN_CARDS cards: the neck lands near seat k
+ * (uniform), off-centre by up to 35% of a seat's slice (never exactly centred), so the base's nearest seat is always one
+ * player, never the asker. Seats sit evenly around the circle in turn order, seat 0 at the top, clockwise. Odd counts:
+ * the base falls between two seats and the nearer one answers.
+ */
+export function spinResult(shuffled: string[], n: number): { asker: number; answerer: number; angle: number } {
+  const k = rankAt(shuffled, n - 1);
+  const off = ((rankAt(shuffled, SPIN_CARDS - 1) + 0.5) / SPIN_CARDS - 0.5) * 0.7;
+  const slice = 360 / n;
+  const base = (k + off + n / 2) % n; // where the base points, in seats
+  const answerer = Math.round(base) % n;
+  return { asker: k, answerer: answerer === k ? (k + 1) % n : answerer, angle: (k + off) * slice };
+}
+
+/** Refill a short pile from its used pile (shuffled). */
+function refill(run: Run, pile: string, used: string, need: number) {
+  if (slots(run.state, { zone: pile }).length >= need) return;
+  moveCards(run, { zone: used }, { zone: pile }, 'all', false);
+  emit(run, { type: 'shuffle', zone: { zone: pile } });
+}
+
+const optionsPile = (t: Spin): [string, string] => (t.dare ? [S.dares, S.usedDares] : [S.truths, S.usedTruths]);
+
+/** Deal the asker 5 options face down (only their phone sees them). */
+function dealOptions(run: Run) {
+  const t = run.rs.spin!;
+  const [pile, used] = optionsPile(t);
+  refill(run, pile, used, OPTIONS);
+  moveCards(run, { zone: pile }, { zone: 'hand', seat: t.asker! }, OPTIONS, false);
+}
+
+/** Clear the round: options and prompt to the used pile; the asker spins next. */
+function nextSpin(run: Run) {
+  const t = run.rs.spin!;
+  if (t.dare !== null) {
+    const used = optionsPile(t)[1];
+    moveCards(run, { zone: 'hand', seat: t.asker! }, { zone: used }, 'all', false);
+    moveCards(run, { zone: S.prompt }, { zone: used }, 'all', false);
+  }
+  Object.assign(t, { step: 'spin', dare: null, prompt: null, redraws: 0 });
+  run.rs.round += 1;
+  if (t.asker) turnTo(run, t.asker);
+}
+
+/** Why the spin pattern refuses this intent, or null once applied. allowedIntents has already checked who and when. */
+function spinIntent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
+  const t = run.rs.spin!;
+  switch (ri.type) {
+    case 'spin':
+      if (turnOrder(run.state).length < 2) return 'needs 2 players';
+      t.step = 'spinning'; // spinEvent finishes it when the shuffle comes back
+      refill(run, S.truths, S.usedTruths, SPIN_CARDS);
+      emit(run, { type: 'shuffle', zone: { zone: S.truths } });
+      return null;
+    case 'choose':
+      Object.assign(t, { step: 'pick', dare: ri.dare });
+      run.log.push(`${t.answerer} chose ${ri.dare ? 'dare' : 'truth'}`);
+      dealOptions(run);
+      turnTo(run, t.asker!);
+      return null;
+    case 'redraw':
+      t.redraws += 1;
+      moveCards(run, { zone: 'hand', seat }, { zone: optionsPile(t)[1] }, 'all', false);
+      dealOptions(run);
+      return null;
+    case 'ask': {
+      const at = slots(run.state, { zone: 'hand', seat }).findIndex((c) => c.id === ri.card);
+      if (at < 0) return 'pick one of your options';
+      // By position: the system may not name cards it can't see (engine pick rule).
+      emit(run, { type: 'move', from: { zone: 'hand', seat }, to: { zone: S.prompt }, cards: { at: [at] }, faceUp: true });
+      Object.assign(t, { step: 'perform', prompt: ri.card });
+      return null;
+    }
+    case 'done':
+      nextSpin(run);
+      return null;
+    case 'pass': {
+      const who = t.answerer!;
+      t.passes[who] = (t.passes[who] ?? 0) + 1;
+      run.log.push(`${who} passed`);
+      nextSpin(run);
+      return null;
+    }
+    default:
+      return `you can't ${ri.type} in this game`;
+  }
+}
+
+function spinEvent(run: Run, e: Event) {
+  const { rs } = run;
+  const t = rs.spin!;
+  if (e.kind === 'turn' && rs.turnTarget && e.seat === rs.turnTarget) rs.turnTarget = null;
+  if (e.kind === 'shuffled' && e.zone.zone === S.truths && t.step === 'spinning') {
+    const order = turnOrder(run.state);
+    const r = spinResult(e.cards.map((c) => c.id), order.length);
+    Object.assign(t, { step: 'choose', asker: order[r.asker]!, answerer: order[r.answerer]!, angle: r.angle, spins: t.spins + 1 });
+    turnTo(run, t.answerer!);
+  }
+  // Someone in this round left: their cards are gone with them or go back; spin again.
+  if (e.kind === 'seatRemoved' && t.step !== 'spin' && (e.seat === t.asker || e.seat === t.answerer)) {
+    if (t.dare !== null) {
+      const used = optionsPile(t)[1];
+      if (e.seat !== t.asker) moveCards(run, { zone: 'hand', seat: t.asker! }, { zone: used }, 'all', false);
+      moveCards(run, { zone: S.prompt }, { zone: used }, 'all', false);
+    }
+    Object.assign(t, { step: 'spin', dare: null, prompt: null, redraws: 0, asker: null, answerer: null });
+    const first = turnOrder(run.state)[0];
+    if (first) turnTo(run, first);
+  }
 }

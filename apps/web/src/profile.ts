@@ -1,5 +1,5 @@
 'use client';
-import type { AnswerMode, FillBlankOptions, LastCardVariant } from '@cardtable/templates';
+import type { AnswerMode, FillBlankOptions, LastCardVariant, TodMode } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 
 /**
@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  */
 export type Profile = { id: string; name: string };
 /** Game options a player can set before a game; see lobby/GameOptions. */
-export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank; `answers` = which answer cards (server snapshots the shared ones). */ fb?: FillBlankOptions & { answers?: AnswerMode }; /** Last Card variation. */ lc?: LastCardVariant };
+export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank; `answers` = which answer cards (server snapshots the shared ones). */ fb?: FillBlankOptions & { answers?: AnswerMode }; /** Last Card variation. */ lc?: LastCardVariant; /** Truth or Dare mode. */ tod?: TodMode };
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;
