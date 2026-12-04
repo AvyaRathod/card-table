@@ -86,7 +86,7 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .game-list span { font-size: 14px; color: var(--muted); }
 
 .form { display: flex; flex-direction: column; gap: 14px; }
-.form label { display: flex; flex-direction: column; gap: 4px; }
+.form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .form label.option { flex-direction: row; align-items: flex-start; gap: 10px; min-height: 44px; }
 .form fieldset { border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; padding: 10px; margin: 0; }
 .form legend { padding: 0 6px; font-weight: 600; }
@@ -94,9 +94,9 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .game-option.picked { border-color: var(--accent); }
 .game-option .btn { align-self: flex-start; }
 .game-option .summary { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
-input, select { font: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; }
+input, select { min-width: 0; font: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; }
 input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
-.code-input { font-size: 22px; letter-spacing: 4px; text-transform: uppercase; font-family: ui-monospace, monospace; }
+.code-input { width: 100%; font-size: 22px; letter-spacing: 4px; text-transform: uppercase; font-family: ui-monospace, monospace; }
 .room-code { font: 700 40px ui-monospace, monospace; letter-spacing: 6px; text-align: center; margin: 8px 0; }
 .lobby-game { text-align: center; margin: 8px 0 0; font-size: 24px; }
 .share { text-align: center; word-break: break-all; }
@@ -843,7 +843,7 @@ body:has(.play), body:has(.home) {
 .join-card h2 { margin: 0; font-size: 21px; }
 .join-card .muted { margin: 2px 0 10px; font-size: 14px; }
 .join-compact { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.join-compact label { flex: 1 1 180px; }
+.join-compact label { flex: 1 1 180px; min-width: 0; }
 .join-compact .primary { flex: 1 1 140px; }
 .join-compact [role='alert'] { flex-basis: 100%; margin: 0; }
 .grid-title { margin: 24px 0 10px; font-size: 21px; }
