@@ -163,6 +163,11 @@ describe('offline Bluff runs the rules in-process, like the room', () => {
       g.as(s);
       g.t.send({ type: 'intent', reqId: `q${s}`, intent: { type: 'pass' } });
     }
+    // The claimer gets a turn too: the pile is cleared only once they pass as well.
+    expect(g.view().snapshot!.zones.centre!.cards).toHaveLength(1);
+    expect(g.view().snapshot!.turn).toBe('s1');
+    g.as('s1');
+    g.t.send({ type: 'intent', reqId: 'qs1', intent: { type: 'pass' } });
     expect(g.view().snapshot!.zones.centre!.cards).toEqual([]);
     expect(g.view().snapshot!.zones.out!.cards).toHaveLength(1);
     expect(g.view().snapshot!.turn).toBe('s1');

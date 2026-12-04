@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
  */
 export type Profile = { id: string; name: string };
 /** Game options a player can set before a game; see lobby/GameOptions. */
-export type GameOpts = { rounds: number; decks: 1 | 2; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' } };
+export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' } };
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;

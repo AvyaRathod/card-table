@@ -118,6 +118,8 @@ export interface KaaliTeeriOptions {
   decks?: 1 | 2;
   /** Rounds to play; the GM may add more at the end. */
   rounds?: number;
+  /** Partner cards the bid winner calls; omitted = by player count (1 for 4, 2 for 5–7, 3 for 8). */
+  partners?: number;
 }
 
 /**
@@ -125,7 +127,7 @@ export interface KaaliTeeriOptions {
  * 3♠ = 30, A K Q J 10 = 10, 5s = 5: 250 in all per deck. The deck drops 2s so it deals evenly (5 → 2♣ 2♦ out, 6 → all
  * four 2s; two decks at 6 → two 2s out). docs/rule-library/games/16-kaali-teeri.md.
  */
-export function kaaliTeeriDef({ decks = 1, rounds = 5 }: KaaliTeeriOptions = {}): GameDef {
+export function kaaliTeeriDef({ decks = 1, rounds = 5, partners }: KaaliTeeriOptions = {}): GameDef {
   const two = decks === 2;
   return {
     schema: 1,
@@ -142,7 +144,7 @@ export function kaaliTeeriDef({ decks = 1, rounds = 5 }: KaaliTeeriOptions = {})
     ],
     setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: DEAL_ALL } }],
     turns: { order: 'clockwise', enforce: true },
-    turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', auction: { opening: two ? 250 : 125, step: 5 } },
+    turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', auction: { opening: two ? 250 : 125, step: 5, ...(partners ? { partners } : {}) } },
     counters: [
       { id: 'points', owner: 'each', initial: 0 },
       { id: 'score', owner: 'each', initial: 0 },

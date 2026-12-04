@@ -125,7 +125,7 @@ describe('play-and-claim (Bluff)', () => {
     expect(r.rule('s1', { type: 'claim', cards: [id('AH')], rank: 'Q' }).ok).toBe(true);
   });
 
-  it('everyone passes their turn: the pile goes to `out` and the last player to play leads any rank', () => {
+  it('everyone passes their turn, the claimer too: the pile goes to `out` and the last player to play leads any rank', () => {
     const r = start();
     r.rule('s1', { type: 'claim', cards: [id('AS')], rank: 'A' });
     r.rule('s2', { type: 'pass' });
@@ -134,6 +134,9 @@ describe('play-and-claim (Bluff)', () => {
     expect(r.rule('s2', { type: 'claim', cards: [id('KS')], rank: 'K' })).toMatchObject({ ok: false, reason: 'the claim must stay A' });
     r.rule('s2', { type: 'pass' });
     r.rule('s3', { type: 'pass' });
+    expect(r.state.zones.centre!.cards).toHaveLength(1); // not yet: the claimer may still play on
+    expect(r.state.turn).toBe('s1');
+    r.rule('s1', { type: 'pass' });
     expect(r.state.zones.centre!.cards).toEqual([]);
     expect(r.state.zones.out!.cards).toHaveLength(1);
     expect(r.state.turn).toBe('s1');

@@ -22,6 +22,12 @@ function playOut(r: ReturnType<typeof room>) {
 }
 
 describe('Kaali Teeri (auction trick game)', () => {
+  it('the host picks how many partners the bid winner calls; at least 2 players stay off the bid team', () => {
+    const withPartners = (n: number) => ({ ...kt, turn: { ...kt.turn, auction: { ...kt.turn.auction, partners: n } } });
+    expect(room(withPartners(2), 6, 7).rs.auction).toMatchObject({ partnerCount: 2 });
+    expect(room(withPartners(3), 4, 7).rs.auction).toMatchObject({ partnerCount: 1 });
+  });
+
   it('full round: bid → trump → partner → tricks → 250 points → score', () => {
     const r = room(kt, 4, 7);
     expect([1, 2, 3, 4].map((i) => r.hand(`s${i}`).length)).toEqual([13, 13, 13, 13]);

@@ -167,7 +167,7 @@ const kaaliTeeri: HowToPlay = {
   ],
   onYourTurn: [
     'Bidding: tap Bid to go higher (+5 each time, opening 125), or Pass. Passing is final. Last bidder left wins.',
-    'Bid winner: you have 60 seconds to pick a trump suit, then call partner cards you do not hold (1 card with 4 players, 2 with 5–7, 3 with 8). Whoever holds one is secretly on your team. If time runs out, the app picks your longest suit and the best cards you don’t hold.',
+    'Bid winner: you have 60 seconds to pick a trump suit, then call partner cards you do not hold (how many is set before the game; Auto = 1 card with 4 players, 2 with 5–7, 3 with 8). Whoever holds one is secretly on your team. If time runs out, the app picks your longest suit and the best cards you don’t hold.',
     'Play: drag one card onto the Middle. You must follow the suit led if you can. Otherwise play trump (it can win) or any card.',
     'Highest trump wins the hand; with no trump, the highest card of the led suit. The winner takes the points and leads next.',
     'Bidding is easiest with your phone upright; for the hands, turn it sideways.',

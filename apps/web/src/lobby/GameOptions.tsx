@@ -8,7 +8,7 @@ export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taas
 /** The def to play: the template with the chosen options. Unknown ids fall back to Solitaire. */
 export function defFor(id: string, o: GameOpts): GameDef {
   if (id === 'judgement') return judgementDef(o.jd);
-  if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds });
+  if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
   const t = templates.find((x) => x.id === id) ?? solitaire;
   return t.rounds ? { ...t, rounds: o.rounds } : t;
 }
@@ -37,6 +37,20 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
                 <strong>2 decks</strong> <small>6–8 players · 500 points · opening bid 250</small>
               </span>
             </label>
+          </div>
+          <div className="kt-decks" role="radiogroup" aria-label="Partners the bid winner calls">
+            <span className="rounds-label">
+              Partners the bid winner calls
+              <small>Auto: 1 with 4 players, 2 with 5–7, 3 with 8.</small>
+            </span>
+            {[0, 1, 2, 3].map((n) => (
+              <label className="option" key={n}>
+                <input type="radio" name="partners" checked={(opts.partners ?? 0) === n} onChange={() => set({ partners: n })} />
+                <span>
+                  <strong>{n ? `${n} partner${n > 1 ? 's' : ''}` : 'Auto'}</strong>
+                </span>
+              </label>
+            ))}
           </div>
         </fieldset>
       )}

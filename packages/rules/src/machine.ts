@@ -598,7 +598,7 @@ function startAuction(run: Run, def: AuctionDef) {
   rs.phase = 'bid';
   rs.auction = {
     opening: def.opening, step: def.step, max: deckPoints(run), high: null, bidder: null, passed: [],
-    partnerCount: def.partners ?? defaultPartners(order.length), partnerCards: [], partners: [], spent: [],
+    partnerCount: Math.min(def.partners ?? defaultPartners(order.length), Math.max(1, order.length - 3)), partnerCards: [], partners: [], spent: [],
   };
   turnTo(run, stepSeat(state, { ...rs, dir: 1 }, rs.dealer!, 1));
 }
@@ -951,9 +951,9 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
         }
       } else if (p.pattern === 'play-and-claim') {
         rs.turnPasses += 1;
-        // Everyone still in, except the claimer, passes in a row (all of them when the claimer has finished).
-        if (rs.turnPasses >= othersThan(state, rs, rs.claim!.seat)) {
-          // Everyone else passed: the stack is cleared and the last player to play leads (turnTo skips them if finished).
+        // Everyone still in passes in a row, the claimer included (claimer finished: everyone else).
+        if (rs.turnPasses >= activeOrder(state, rs).length) {
+          // Everyone passed: the stack is cleared and the last player to play leads (turnTo skips them if finished).
           moveCards(run, { zone: p.playTo }, { zone: p.clearTo }, 'all', false);
           const lead = rs.claim!.seat;
           rs.claim = null;
