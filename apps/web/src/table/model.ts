@@ -59,7 +59,8 @@ export function toPick(cards: ViewCard[], positions: number[]): CardPick {
 }
 
 const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3 } as const;
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+// Playing-card ranks, then the colour deck's 0 and action cards.
+const RANKS = ['0', 'A', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'skip', 'reverse', 'draw2'];
 
 /** Card ids sorted bottom-first by suit then rank (`by: 'suit'`) or rank then suit; jokers last. */
 export function sortedOrder(ids: CardId[], by: 'suit' | 'rank'): CardId[] {
@@ -78,10 +79,25 @@ export function sortedOrder(ids: CardId[], by: 'suit' | 'rank'): CardId[] {
 
 const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' } as const;
 export const suitSymbol = (s: keyof typeof SUIT_SYM) => SUIT_SYM[s];
+
+/** The colour deck's colours (on the suit slots, see schema COLOUR_OF_LETTER): name, glyph (never colour alone), CSS class. */
+export const COLOURS = {
+  S: { name: 'Teal', glyph: '▲', cls: 'teal' },
+  H: { name: 'Rose', glyph: '✦', cls: 'rose' },
+  D: { name: 'Saffron', glyph: '●', cls: 'saffron' },
+  C: { name: 'Plum', glyph: '■', cls: 'plum' },
+} as const;
+export const isColourDeck = (def: GameDef) => def.deck.base === 'colour';
+const SYMBOL_NAME: Record<string, string> = { skip: 'Skip', reverse: 'Reverse', draw2: '+2', wild: 'Wild', wild4: 'Wild +4' };
+/** "Teal 7", "Rose +2", "Wild +4"; playing cards "7♥", "Joker". */
 export const cardText = (id: CardId) => {
   const c = parseCardId(id);
+  const sym = SYMBOL_NAME[c.rank] ?? c.rank;
+  if (/^[otprW]/.test(id)) return c.suit ? `${COLOURS[c.suit].name} ${sym}` : sym;
   return c.suit ? `${c.rank}${SUIT_SYM[c.suit]}` : 'Joker';
 };
+/** A suit as the game says it: "♠", or a colour deck's "Teal". */
+export const suitText = (def: GameDef, s: keyof typeof SUIT_SYM) => (isColourDeck(def) ? COLOURS[s].name : SUIT_SYM[s]);
 
 /** "AS" → "A♠" (a card code, no copy suffix). */
 export const codeText = (code: string) => cardText(`${code}#0`);
@@ -165,7 +181,11 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
       const did = !a
         ? ''
         : a.type === 'claim'
-          ? `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`
+          ? a.rank
+            ? `${who} played ${a.count} card${a.count > 1 ? 's' : ''} face down and ${who === 'You' ? 'say' : 'says'}: ${claimText(a.count, a.rank)}`
+            : `${who} played a card face down`
+          : a.type === 'swapHands'
+            ? `${who} swapped hands with ${seatName(snap, viewer, a.seat)}`
           : a.type === 'challenge'
             ? `${who} called bluff!`
             : a.type === 'pass'
@@ -184,7 +204,7 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
                           ? ''
                           : a.type === 'endGame'
                         ? `${who} ended the game`
-                        : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
+                        : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${suitText(snap.def, a.suit)}`;
       if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');
       // Play-to-last: say each new finish once, and who is left holding cards at the end.
       const news = w.filter((s) => !finishedBefore.includes(s)).map((s) => `${name(s)} finished ${ordinal(w.indexOf(s) + 1)}!`);
@@ -203,7 +223,7 @@ const RANK_NAME: Record<Rank, string> = { A: 'Ace', J: 'Jack', Q: 'Queen', K: 'K
 /** "King" / "Kings", "7" / "7s". */
 export const rankName = (rank: Rank, n = 1) => `${RANK_NAME[rank]}${n === 1 ? '' : 's'}`;
 /** "3 Kings", "1 Ace". */
-export const claimText = (count: number, rank: Rank | null) => (rank ? `${count} ${rankName(rank, count)}` : `${count} card${count > 1 ? 's' : ''}`);
+export const claimText = (count: number, rank?: Rank | null) => (rank ? `${count} ${rankName(rank, count)}` : `${count} card${count > 1 ? 's' : ''}`);
 
 // ---- actions offered for a selection or a pile (named buttons instead of abstract gestures) ----
 
@@ -230,6 +250,8 @@ export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
 export const trickPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'trick' ? def.turn : null);
 /** The play-and-claim turn pattern (Bluff), if this game uses it. */
 export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
+/** Liar's Last Card (play-or-draw with `liar`): cards go down face down; the pattern, if so. */
+export const liarPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-or-draw' && def.turn.liar ? def.turn : null);
 /** 1 → "1st", 2 → "2nd" (tables hold at most 8 players). */
 export const ordinal = (n: number) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
 /** Play-to-last games (Bluff): players who have not finished, in seat order. Once the game is over that is the loser. */
@@ -253,6 +275,11 @@ export function cardActions(snap: Snapshot, viewer: SeatId, sel: Selection): Act
     const r = snap.rules;
     const to = { zone: claim.playTo ?? 'centre' };
     return r?.phase === 'play' && snap.turn === viewer && picked.length <= (claim.maxCards ?? 4) ? [{ label: 'Play face down', claim: true, to }] : [];
+  }
+  const liar = liarPattern(def);
+  if (liar && hand && sameZone(hand, sel.ref)) {
+    const to = { zone: liar.playTo ?? 'discard' };
+    return snap.rules?.phase === 'play' && !snap.rules.prompt && snap.turn === viewer && picked.length === 1 ? [{ label: 'Play face down', claim: true, to }] : [];
   }
   const trick = snap.rules && trickPattern(def);
   if (trick && hand && sameZone(hand, sel.ref)) {

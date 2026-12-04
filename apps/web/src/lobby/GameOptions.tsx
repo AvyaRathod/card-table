@@ -1,12 +1,51 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { fillBlankDef, judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
-import type { GameOpts } from '../profile';
+import { LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, fillBlankDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
+import { type GameOpts, getPrefs, setPref } from '../profile';
 
 export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
 
+/** Old Last Card ids (one home card each before the variation picker) → the Last Card family. */
+export const gameId = (id: string) => (['last-card', 'last-card-stack', 'last-card-draw'].includes(id) ? LAST_CARD : id);
+
+/** A Last Card variation's def by its def id ("last-card-colour-liar"), for rooms that name it. */
+export const lastCardById = (id: string | undefined) => LAST_CARD_VARIANTS.map((v) => lastCardDef(v.id)).find((d) => d.id === id);
+
+/** Options with this device's last Last Card variation (a pref shared by the home sheet, create and pass-and-play). */
+export const withVariant = (o: GameOpts): GameOpts => {
+  const lc = getPrefs().lastCardVariant;
+  return LAST_CARD_VARIANTS.some((v) => v.id === lc) ? { ...o, lc: lc as LastCardVariant } : o;
+};
+
+/** Last Card: pick a variation; each says in one line what it changes. Remembered on this device. */
+export function VariantPicker({ value, onChange }: { value: LastCardVariant; onChange: (v: LastCardVariant) => void }) {
+  return (
+    <fieldset className="variants" role="radiogroup" aria-label="Variation">
+      <legend>Variation</legend>
+      {LAST_CARD_VARIANTS.map((v) => (
+        <label key={v.id} className={`option variant${value === v.id ? ' picked' : ''}`}>
+          <input
+            type="radio"
+            name="lc-variant"
+            checked={value === v.id}
+            onChange={() => {
+              setPref('lastCardVariant', v.id);
+              onChange(v.id);
+            }}
+          />
+          <span>
+            <strong>{v.name}</strong>
+            <small>{v.adds}</small>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /** The def to play: the template with the chosen options. Unknown ids fall back to Solitaire. */
 export function defFor(id: string, o: GameOpts): GameDef {
+  if (gameId(id) === LAST_CARD) return lastCardDef(o.lc);
   if (id === 'judgement') return judgementDef(o.jd);
   if (id === 'fill-blank') return fillBlankDef(o.fb);
   if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
@@ -24,6 +63,7 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
   const setFb = (p: Partial<NonNullable<GameOpts['fb']>>) => set({ fb: { ...fb, ...p } });
   return (
     <>
+      {id === LAST_CARD && <VariantPicker value={opts.lc ?? 'classic'} onChange={(lc) => set({ lc })} />}
       {id === 'kaali-teeri' && (
         <fieldset className="kt-setup">
           <legend>Kaali Teeri setup</legend>

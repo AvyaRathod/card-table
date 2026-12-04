@@ -4,7 +4,7 @@ import { rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { type GameOpts, getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
-import { DEFAULT_OPTS, GameOptions, defFor } from './GameOptions';
+import { DEFAULT_OPTS, GameOptions, defFor, gameId, withVariant } from './GameOptions';
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -12,7 +12,8 @@ const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(de
  * Pass-and-play setup on one phone: how many players, their names (player 1 = your profile name), the game's options.
  * The whole setup is remembered on this device and comes back next time for the same game.
  */
-export function PlaySetup({ game, onStart }: { game: string; onStart: (def: GameDef, names: string[]) => void }) {
+export function PlaySetup({ game: asked, onStart }: { game: string; onStart: (def: GameDef, names: string[]) => void }) {
+  const game = gameId(asked);
   const [opts, setOpts] = useState<GameOpts>(DEFAULT_OPTS);
   const [count, setCount] = useState(0);
   const [names, setNames] = useState<string[]>([]);
@@ -21,7 +22,7 @@ export function PlaySetup({ game, onStart }: { game: string; onStart: (def: Game
     const p = getPrefs();
     const last = p.local?.game === game ? p.local : undefined;
     const o = last?.opts ?? p.create?.[game]?.opts ?? DEFAULT_OPTS;
-    setOpts(o);
+    setOpts(withVariant(o));
     setCount(clamp(last?.players ?? 0, defFor(game, o)));
     const me = getProfile().name;
     const n = last?.names ?? p.local?.names ?? [];

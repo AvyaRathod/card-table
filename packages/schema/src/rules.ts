@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CardId, Rank, Suit } from './cards';
+import { CardId, ColourRank, Rank, Suit } from './cards';
 
 // Rule-block vocabulary v1: docs/rule-library/README.md "Vocabulary decision". Evaluated by packages/rules.
 // Lives here (not in packages/rules) because rules depends on schema; defining it there would be a cycle.
@@ -7,8 +7,8 @@ import { CardId, Rank, Suit } from './cards';
 const id = z.string().min(1);
 const oneOrMany = <T extends z.ZodType>(t: T) => z.union([t, z.array(t).min(1)]);
 
-/** A rank in rule text; "JOKER" names a joker. */
-export const RuleRank = z.union([Rank, z.literal('JOKER')]);
+/** A rank in rule text; "JOKER" names a joker; colour-deck symbols ("skip", "wild4", "0") name colour cards. */
+export const RuleRank = z.union([Rank, z.literal('JOKER'), ColourRank]);
 export type RuleRank = z.infer<typeof RuleRank>;
 
 export const Colour = z.enum(['red', 'black']);
@@ -120,7 +120,18 @@ export const Effect = z.union([
   z.strictObject({ draw: z.number().int().positive(), who: PlayerRef.optional() }),
   z.strictObject({ chooseSuit: z.literal(true) }),
   /** Add n to a draw penalty for the next player: they stack the same rank on it (passing the total on) or draw it all and lose the turn. */
-  z.strictObject({ drawStack: z.number().int().positive() }),
+  z.strictObject({
+    drawStack: z.number().int().positive(),
+    /**
+     * Wild Draw Four: no stacking; the next player may challenge instead of drawing. If the player held a card of the
+     * colour in play they draw it; otherwise the challenger draws it + 2 and misses the turn.
+     */
+    challenge: z.literal(true).optional(),
+  }),
+  /** Seven-Zero 7: the player picks someone to swap hands with (prompt `swapHands`). */
+  z.strictObject({ swapHands: z.literal(true) }),
+  /** Seven-Zero 0: every hand moves one seat on in the direction of play. */
+  z.strictObject({ passHands: z.literal(true) }),
   /** noLegalPlay: draw until a card can be played, then play it (the turn stays). */
   z.strictObject({ drawUntilPlayable: z.literal(true) }),
   z.strictObject({
@@ -199,7 +210,11 @@ export const TurnDef = z.union([
   z.discriminatedUnion('pattern', [
     z.strictObject({ pattern: z.literal('free') }),
     z.strictObject({ pattern: z.literal('draw-discard'), drawFrom: z.array(id).min(1).optional(), discardTo: z.array(id).min(1).optional() }),
-    z.strictObject({ pattern: z.literal('play-or-draw'), playTo: id.optional(), drawFrom: id.optional() }),
+    /**
+     * `liar`: cards go down face down as "it matches"; anyone may call it (challenge window). Caught lying: the card
+     * goes back and the player draws 2. Wrong call: the caller draws 2. Uncalled cards turn up and count as played.
+     */
+    z.strictObject({ pattern: z.literal('play-or-draw'), playTo: id.optional(), drawFrom: id.optional(), liar: z.boolean().optional() }),
     z.strictObject({
       pattern: z.literal('play-and-claim'),
       playTo: id.optional(),
@@ -261,8 +276,10 @@ export const RulesIntent = z.discriminatedUnion('type', [
   /** After an 8 (or any `chooseSuit` effect): the suit the next play must match. */
   z.strictObject({ type: z.literal('chooseSuit'), suit: Suit }),
   z.strictObject({ type: z.literal('chooseTrump'), suit: Suit }),
-  /** play-and-claim: play these hand cards face down, claiming they are all `rank`. */
-  z.strictObject({ type: z.literal('claim'), cards: z.array(CardId).min(1), rank: Rank }),
+  /** play-and-claim: play these hand cards face down, claiming they are all `rank`. Liar's Last Card: one card, no rank ("it matches"). */
+  z.strictObject({ type: z.literal('claim'), cards: z.array(CardId).min(1), rank: Rank.optional() }),
+  /** Seven-Zero: swap hands with this seat. */
+  z.strictObject({ type: z.literal('swapHands'), seat: z.string().min(1) }),
   /** Call the last claim a lie: the claimed cards are flipped face up for everyone, then the rules move the stack. */
   z.strictObject({ type: z.literal('challenge') }),
   /** Let the last claim stand (challenge window), or pass your turn (play-and-claim). */
@@ -288,7 +305,8 @@ export type RulesIntent = z.infer<typeof RulesIntent>;
 export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('chooseSuit'), suit: Suit }),
   z.strictObject({ type: z.literal('chooseTrump'), suit: Suit }),
-  z.strictObject({ type: z.literal('claim'), count: z.number().int().positive(), rank: Rank }),
+  z.strictObject({ type: z.literal('claim'), count: z.number().int().positive(), rank: Rank.optional() }),
+  z.strictObject({ type: z.literal('swapHands'), seat: z.string().min(1) }),
   z.strictObject({ type: z.literal('challenge') }),
   z.strictObject({ type: z.literal('pass') }),
   z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
@@ -327,8 +345,12 @@ export const RulesView = z.strictObject({
   chosenSuit: Suit.nullable(),
   /** Stacked draw penalty (`drawStack`): the player to move stacks the same rank or draws this many. */
   drawStack: z.number().int().positive().optional(),
+  /** The draw is a Wild Draw Four the player to move may challenge (`challenge`) or accept (`pass`). */
+  stackChallenge: z.literal(true).optional(),
+  /** The last challenge (Wild Draw Four or Liar's) until the next play: who called on whom, the outcome, the card if it was shown. */
+  called: z.strictObject({ caller: seat, claimer: seat, lied: z.boolean(), drew: z.number().int().nonnegative(), card: CardId.optional() }).optional(),
   /** `seat` must send this RulesIntent before play goes on. */
-  prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump', 'callPartners']), seat }).nullable(),
+  prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump', 'callPartners', 'swapHands']), seat }).nullable(),
   /** play-and-claim: the last claim (who, which rank, how many face-down cards). */
   claim: z.strictObject({ seat, rank: Rank.nullable(), count: z.number().int().nonnegative() }).nullable(),
   /** Seats that let the current claim stand. */

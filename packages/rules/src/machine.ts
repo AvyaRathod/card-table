@@ -26,6 +26,7 @@ import {
   activeOrder,
   cardsAt,
   cond,
+  swapHands,
   counterValue,
   drawCards,
   drawZone,
@@ -44,7 +45,7 @@ import {
 export type Pattern =
   | { pattern: 'free' }
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
-  | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
+  | { pattern: 'play-or-draw'; playTo: string; drawFrom: string; liar: boolean }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
   | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef }
   | { pattern: 'judge'; target: number; vote: boolean; rando: boolean };
@@ -59,7 +60,7 @@ export function patternOf(def: GameDef): Pattern {
     case 'draw-discard':
       return { pattern: t.pattern, drawFrom: ('drawFrom' in t && t.drawFrom) || ['draw', 'discard'], discardTo: ('discardTo' in t && t.discardTo) || ['discard'] };
     case 'play-or-draw':
-      return { pattern: t.pattern, playTo: ('playTo' in t && t.playTo) || 'discard', drawFrom: ('drawFrom' in t && t.drawFrom) || 'draw' };
+      return { pattern: t.pattern, playTo: ('playTo' in t && t.playTo) || 'discard', drawFrom: ('drawFrom' in t && t.drawFrom) || 'draw', liar: 'liar' in t && !!t.liar };
     case 'play-and-claim':
       return {
         pattern: t.pattern,
@@ -110,6 +111,7 @@ export type Allowed =
   | { type: 'any' }
   | { type: 'move'; from: ZoneRef[]; to: ZoneRef[]; max: number }
   | { type: 'chooseSuit' }
+  | { type: 'swapHands' }
   | { type: 'chooseTrump' }
   | { type: 'claim'; max: number; rank: Rank | null }
   | { type: 'challenge' }
@@ -145,7 +147,17 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
     const rank = p.sameClaim && c ? c.rank : null;
     return [{ type: 'claim', max: p.maxCards, rank }, ...(c ? [{ type: 'pass' as const }] : [])];
   }
+  // Liar's Last Card: a face-down card is on the pile; everyone but its player may call it.
+  if (p.pattern === 'play-or-draw' && rs.phase === 'window')
+    return rs.claim && rs.claim.seat !== seat && !rs.passes.includes(seat) ? [{ type: 'challenge' }, { type: 'pass' }] : [];
   if (state.turn !== seat) return [];
+  // A Wild Draw Four on you: challenge it or take the cards.
+  if (p.pattern === 'play-or-draw' && rs.drawStack?.bluff) return [{ type: 'challenge' }, { type: 'pass' }];
+  if (p.pattern === 'play-or-draw' && p.liar)
+    return [
+      { type: 'claim', max: 1, rank: null },
+      { type: 'move', from: [{ zone: p.drawFrom }], to: [hand], max: 1 },
+    ];
   if (p.pattern === 'draw-discard')
     return rs.phase === 'draw'
       ? [{ type: 'move', from: p.drawFrom.map((zone) => ({ zone })), to: [hand], max: 1 }]
@@ -177,13 +189,16 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   const zones = patternZones(p);
   if (!zones.includes(intent.from.zone) && !zones.includes(intent.to.zone)) return null;
   if (rs.phase === 'summary') return 'the round is over: the next deal is coming';
-  if (rs.prompt) return `waiting for ${rs.prompt.seat} to ${rs.prompt.kind === 'callPartners' ? 'call partner cards' : `choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`}`;
+  if (rs.prompt)
+    return `waiting for ${rs.prompt.seat} to ${rs.prompt.kind === 'callPartners' ? 'call partner cards' : rs.prompt.kind === 'swapHands' ? 'pick a hand to swap with' : `choose ${rs.prompt.kind === 'chooseSuit' ? 'a suit' : 'trump'}`}`;
   if (rs.phase === 'bid') return 'bidding comes first';
   const ok = allowedIntents(def, state, rs, seat).some(
     (a) => a.type === 'move' && a.from.some((r) => zoneKey(r) === zoneKey(intent.from)) && a.to.some((r) => zoneKey(r) === zoneKey(intent.to)) && pickCount(intent) <= a.max,
   );
   if (ok) return null;
-  if (p.pattern === 'play-and-claim') return 'play with a claim';
+  if (p.pattern === 'play-and-claim' || (p.pattern === 'play-or-draw' && p.liar && rs.phase !== 'window')) return 'play with a claim';
+  if (p.pattern === 'play-or-draw' && rs.phase === 'window') return 'wait for Liar! calls';
+  if (p.pattern === 'play-or-draw' && rs.drawStack?.bluff && state.turn === seat) return `challenge the +${rs.drawStack.count} or take it`;
   if (p.pattern === 'judge') return 'pick cards and tap Submit';
   return state.turn !== seat ? 'not your turn' : p.pattern === 'draw-discard' ? (rs.phase === 'draw' ? 'draw first' : 'discard one card') : 'not a move this pattern allows now';
 }
@@ -375,7 +390,9 @@ function startTurn(run: Run) {
   fire(run, 'turnStart', { self: seat, played: [] });
   if (settleRound(run)) return;
   if (!activeOrder(state, rs).includes(seat)) return advance(run, seat); // just finished (a true claim, wrongly called)
-  if ((p.pattern === 'play-or-draw' || p.pattern === 'trick') && !hasLegalPlay(def, run.state, rs, seat)) {
+  if (rs.drawStack?.bluff) return; // challenge or take the Wild Draw Four first
+  // Liar's: a card can always go down (as a lie), so nobody is drawn for automatically.
+  if ((p.pattern === 'trick' || (p.pattern === 'play-or-draw' && !p.liar)) && !hasLegalPlay(def, run.state, rs, seat)) {
     if (++rs.autoPasses > turnOrder(state).length) return void run.log.push('nobody can play: waiting for the GM');
     if (rs.drawStack) return takeStack(run, seat), advance(run, seat);
     const n = run.intents.length;
@@ -558,6 +575,8 @@ function onPlayerMove(run: Run, ev: Extract<Event, { kind: 'moved' }>) {
   const ctx = { self: actor, owner: ev.to.seat ?? null, target: ev.to, played, targetBefore: after.slice(0, after.length - played.length) };
 
   const isPlay = fromHand && isTurn && rs.phase === 'play' && !rs.prompt;
+  // Liar's: the face-down card counts once it stands (liarStand), not now.
+  if (p.pattern === 'play-or-draw' && rs.phase === 'window' && ev.to.zone === p.playTo) return;
   if (p.pattern === 'trick' && isPlay && ev.to.zone === p.trickZone) return trickPlay(run, ctx, p);
   if (p.pattern === 'play-and-claim' && fromHand && ev.to.zone === p.playTo) {
     rs.claim = { seat: actor, rank: rs.pendingClaim ?? rs.claim?.rank ?? null, cards: played.map((c) => c.id) };
@@ -566,11 +585,14 @@ function onPlayerMove(run: Run, ev: Extract<Event, { kind: 'moved' }>) {
     rs.passes = [];
     rs.phase = 'window';
   }
-  if (p.pattern === 'play-or-draw' && isPlay && ev.to.zone === p.playTo) {
-    rs.chosenSuit = null;
+  const shed = p.pattern === 'play-or-draw' && isPlay && ev.to.zone === p.playTo;
+  if (shed) {
     rs.autoPasses = 0;
+    rs.called = null;
   }
   fire(run, 'played', { ...ctx, led: null }, ev.to.zone);
+  // Cleared after the rules ran: a Wild Draw Four checks the colour it went on.
+  if (shed) rs.chosenSuit = null;
   if (!run.state.zones[zoneKey(ev.from)]?.cards.length) fire(run, 'zoneEmpty', { ...ctx, owner: ev.from.seat ?? null }, ev.from.zone);
   if (settleRound(run)) return;
 
@@ -810,6 +832,8 @@ export const viewOf = (rs: RulesState): RulesView => ({
   trump: rs.trump,
   chosenSuit: rs.chosenSuit,
   ...(rs.drawStack ? { drawStack: rs.drawStack.count } : {}),
+  ...(rs.drawStack?.bluff ? { stackChallenge: true as const } : {}),
+  ...(rs.called ? { called: rs.called } : {}),
   prompt: rs.prompt,
   claim: rs.claim && { seat: rs.claim.seat, rank: rs.claim.rank, count: rs.claim.cards.length },
   passes: rs.passes,
@@ -894,6 +918,12 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
     auctionPass(run, state.turn);
     return out(run);
   }
+  const p = patternOf(def);
+  if (rs.phase === 'window' && p.pattern === 'play-or-draw') {
+    run.log.push('nobody called it in time: the card stands');
+    liarStand(run, p);
+    return out(run);
+  }
   const trumpPending = rs.prompt?.kind === 'chooseTrump';
   const from = rs.phase === 'window' && rs.claim ? rs.claim.seat : state.turn;
   Object.assign(rs, { prompt: null, passes: [], turnTarget: null });
@@ -920,6 +950,14 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
   const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
   if (!allowed) return { ok: false, reason: rs.phase === 'summary' && !isGm(state, seat) ? 'only the host can do that' : `you can't ${ri.type} now` };
   switch (ri.type) {
+    case 'swapHands': {
+      if (ri.seat === seat || !activeOrder(state, rs).includes(ri.seat)) return { ok: false, reason: 'pick another player' };
+      rs.prompt = null;
+      swapHands(run, seat, ri.seat);
+      run.log.push(`${seat} swapped hands with ${ri.seat}`);
+      advance(run, seat);
+      break;
+    }
     case 'chooseSuit':
       rs.chosenSuit = ri.suit;
       rs.prompt = null;
@@ -998,7 +1036,18 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       break;
     }
     case 'claim': {
+      if (p.pattern === 'play-or-draw' && p.liar) {
+        const hand = state.zones[zoneKey({ zone: handZone(def), seat })]?.cards ?? [];
+        if (ri.cards.length !== 1 || !hand.some((c) => c.id === ri.cards[0])) return { ok: false, reason: 'play one card from your hand' };
+        // Judged now, against the pile as it is; nobody sees the card unless it is called or stands.
+        const honest = !legalFailures(def, state, rs, seat, { zone: p.playTo }, [face(ri.cards[0]!)]).length;
+        rs.claim = { seat, rank: null, cards: ri.cards, honest };
+        Object.assign(rs, { phase: 'window', passes: [], called: null, challenger: null });
+        emit(run, { type: 'move', from: { zone: handZone(def), seat }, to: { zone: p.playTo }, cards: { ids: ri.cards }, faceUp: false }, seat);
+        break;
+      }
       if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
+      if (!ri.rank) return { ok: false, reason: 'claim a rank' };
       if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };
       if (allowed.rank && ri.rank !== allowed.rank) return { ok: false, reason: `the claim must stay ${allowed.rank}` };
       const hand = state.zones[zoneKey({ zone: handZone(def), seat })]?.cards ?? [];
@@ -1008,6 +1057,10 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       break;
     }
     case 'challenge': {
+      if (p.pattern === 'play-or-draw') {
+        challengeLastCard(run, p, seat);
+        break;
+      }
       rs.challenger = seat;
       rs.phase = 'play';
       // Show everyone the claimed cards, then turn them back down before the rules move the stack into a hand.
@@ -1025,9 +1078,14 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
     }
     case 'pass':
       if (rs.phase === 'bid') auctionPass(run, seat);
-      else if (rs.phase === 'window') {
+      else if (p.pattern === 'play-or-draw' && rs.drawStack?.bluff) {
+        takeStack(run, seat);
+        advance(run, seat);
+      } else if (rs.phase === 'window') {
         rs.passes.push(seat);
-        if (rs.passes.length >= othersThan(state, rs, rs.claim!.seat)) {
+        if (p.pattern === 'play-or-draw') {
+          if (rs.passes.length >= othersThan(state, rs, rs.claim!.seat)) liarStand(run, p);
+        } else if (rs.passes.length >= othersThan(state, rs, rs.claim!.seat)) {
           rs.phase = 'play';
           advance(run, rs.claim!.seat);
         }
@@ -1046,6 +1104,65 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       break;
   }
   return { ok: true, ...out(run) };
+}
+
+// ---- Last Card challenges: Wild Draw Four, and Liar's face-down plays ----
+
+type PlayOrDraw = Extract<Pattern, { pattern: 'play-or-draw' }>;
+
+function challengeLastCard(run: Run, p: PlayOrDraw, seat: SeatId) {
+  const { rs } = run;
+  const four = rs.drawStack?.bluff;
+  if (four) {
+    const n = rs.drawStack!.count;
+    rs.drawStack = null;
+    if (four.lied) {
+      // Caught: the bluffer draws, and the challenger plays on as normal.
+      drawCards(run, four.seat, n);
+      rs.called = { caller: seat, claimer: four.seat, lied: true, drew: n };
+      run.log.push(`${seat} caught ${four.seat}: ${four.seat} draws ${n}`);
+      return startTurn(run);
+    }
+    drawCards(run, seat, n + 2);
+    rs.called = { caller: seat, claimer: four.seat, lied: false, drew: n + 2 };
+    run.log.push(`${four.seat} played it fairly: ${seat} draws ${n + 2}`);
+    return advance(run, seat);
+  }
+  // Liar's: turn the card up for everyone.
+  const claim = rs.claim!;
+  const pile = { zone: p.playTo };
+  const at = (run.state.zones[p.playTo]?.cards.length ?? 1) - 1;
+  emit(run, { type: 'flip', zone: pile, cards: { at: [at] } });
+  rs.challenger = seat;
+  if (claim.honest) {
+    drawCards(run, seat, 2);
+    rs.called = { caller: seat, claimer: claim.seat, lied: false, drew: 2, card: claim.cards[0] };
+    return liarStand(run, p, true);
+  }
+  emit(run, { type: 'move', from: pile, to: { zone: handZone(run.def), seat: claim.seat }, cards: { ids: claim.cards }, faceUp: false });
+  drawCards(run, claim.seat, 2);
+  rs.called = { caller: seat, claimer: claim.seat, lied: true, drew: 2, card: claim.cards[0] };
+  rs.claim = null;
+  rs.phase = 'play';
+  advance(run, claim.seat);
+}
+
+/** Liar's: the face-down card stands (uncalled, or truly matching): it turns up and is played, with its effects. */
+function liarStand(run: Run, p: PlayOrDraw, shown = false) {
+  const { rs } = run;
+  const claim = rs.claim!;
+  const seat = claim.seat;
+  const pile = { zone: p.playTo };
+  const cards = cardsAt(run.state, pile);
+  if (!shown) emit(run, { type: 'flip', zone: pile, cards: { at: [cards.length - 1] } });
+  Object.assign(rs, { claim: null, passes: [], phase: 'play', autoPasses: 0 });
+  const played = claim.cards.map(face);
+  fire(run, 'played', { self: seat, owner: null, target: pile, played, targetBefore: cards.slice(0, -1), led: null }, p.playTo);
+  rs.chosenSuit = null;
+  const hand = { zone: handZone(run.def), seat };
+  if (!cardsAt(run.state, hand).length) fire(run, 'zoneEmpty', { self: seat, owner: seat, played }, hand.zone);
+  if (settleRound(run)) return;
+  advance(run, seat);
 }
 
 // ---- judge (fill-in-the-blank party game): prompt → secret submissions → anonymous reveal → judge's pick → next judge ----

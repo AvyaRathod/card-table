@@ -3,7 +3,7 @@ import { rulesFor, templates } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { getPrefs, getProfile, setName as saveName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
-import { DEFAULT_OPTS, GameOptions, defFor } from './GameOptions';
+import { DEFAULT_OPTS, GameOptions, defFor, gameId, withVariant } from './GameOptions';
 import { createRoom } from './api';
 import { saveSeat } from './db';
 
@@ -12,7 +12,7 @@ import { saveSeat } from './db';
  * POST /rooms → store the GM token → `onCreated(code)`. Name and per-game options are prefilled from this device.
  */
 export function Create({ onCreated, game }: { onCreated: (code: string) => void; game?: string }) {
-  const [id, setId] = useState(templates.find((t) => t.id === game)?.id ?? templates[0]!.id);
+  const [id, setId] = useState(templates.find((t) => t.id === gameId(game ?? ''))?.id ?? templates[0]!.id);
   const [name, setName] = useState('');
   const [plays, setPlays] = useState(true);
   const [timer, setTimer] = useState(''); // seconds per turn; empty = no timer
@@ -25,7 +25,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
   // Each game remembers the options it was last created with.
   useEffect(() => {
     const last = getPrefs().create?.[id];
-    setOpts(last?.opts ?? DEFAULT_OPTS);
+    setOpts(withVariant(last?.opts ?? DEFAULT_OPTS));
     setTimer(last?.timer ?? '');
     setPlays(last?.plays ?? true);
   }, [id]);

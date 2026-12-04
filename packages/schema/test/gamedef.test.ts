@@ -62,7 +62,7 @@ describe('GameDef', () => {
     expect(broken((d) => d.counters.push({ id: 'x', owner: 'team', initial: 0 })).success).toBe(false);
     expect(broken((d) => (d.setup = [{ chooseTrump: 'dealer' }, ...d.setup])).success).toBe(false);
     expect(broken((d) => (d.rules = [{ when: 'turnEnd', then: { skip: 1 } }])).success).toBe(false);
-    expect(broken((d) => (d.rules = [{ legal: { rank: '1' } }])).success).toBe(false);
+    expect(broken((d) => (d.rules = [{ legal: { rank: '11' } }])).success).toBe(false);
     expect(broken((d) => (d.turn = 'poker-night')).success).toBe(false);
   });
 

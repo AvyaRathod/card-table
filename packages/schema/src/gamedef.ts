@@ -122,7 +122,13 @@ const TextDeck = z.strictObject({
   answers: z.number().int().positive(),
 });
 
-export const DeckDef = z.discriminatedUnion('base', [Standard52, TextDeck]);
+/**
+ * Colour cards for the Last Card family (an original deck): 4 colours (Teal, Rose, Saffron, Plum) × two each of 0–9,
+ * Skip, Reverse and Draw Two, plus 4 Wild and 4 Wild Draw Four: 112 cards. Ids in schema/cards.ts.
+ */
+const ColourDeck = z.strictObject({ base: z.literal('colour') });
+
+export const DeckDef = z.discriminatedUnion('base', [Standard52, TextDeck, ColourDeck]);
 export type DeckDef = z.infer<typeof DeckDef>;
 
 /** A whole game, version 1 (PRD "Game definition format"). Cross-references are checked in superRefine. */

@@ -1,4 +1,4 @@
-import { DEAL_ALL, type GameDef, type SetupStep, type ZoneDef } from '@cardtable/schema';
+import { type Cond, DEAL_ALL, type GameDef, type Rule, type SetupStep, type ZoneDef } from '@cardtable/schema';
 import { PACKS, blanks } from './packs';
 
 /** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
@@ -223,7 +223,7 @@ export const judgement = judgementDef();
  * 2 = next player draws 2 and misses a turn; J = skip; Q = reverse. Two decks so 2–8 can play. First empty hand wins.
  * `stack`: a 2 may answer a 2 and the draw grows until someone can't. `drawUntil`: stuck players draw until they can play.
  */
-function lastCardDef(id: string, name: string, variant?: 'stack' | 'drawUntil'): GameDef {
+function playingCardsDef(id: string, name: string, variant?: 'stack' | 'drawUntil'): GameDef {
   return {
     schema: 1,
     id,
@@ -249,9 +249,70 @@ function lastCardDef(id: string, name: string, variant?: 'stack' | 'drawUntil'):
   };
 }
 
-export const lastCard = lastCardDef('last-card', 'Last Card');
-export const lastCardStack = lastCardDef('last-card-stack', 'Last Card: Stack 2s', 'stack');
-export const lastCardDrawUntil = lastCardDef('last-card-draw', 'Last Card: Draw till you play', 'drawUntil');
+/** The playing-card Last Card ("Classic (playing cards)"). The Stack 2s / Draw till you play defs stay for rooms made before the colour deck. */
+export const lastCard = playingCardsDef('last-card', 'Last Card');
+export const lastCardStack = playingCardsDef('last-card-stack', 'Last Card: Stack 2s', 'stack');
+export const lastCardDrawUntil = playingCardsDef('last-card-draw', 'Last Card: Draw till you play', 'drawUntil');
+
+/**
+ * Last Card variations, in picker order. One home card ("Last Card", id LAST_CARD); the variation picks the def.
+ * `adds` = the one line saying what it changes. New variations (e.g. a harsher one, or a two-sided deck) go here
+ * plus a branch in lastCardDef.
+ */
+export const LAST_CARD_VARIANTS = [
+  { id: 'classic', name: 'Classic', adds: 'Play a Wild +4 only with no card of the colour. Smell a bluff? Challenge it.' },
+  { id: 'stack', name: 'Stacking', adds: 'Answer a +2 with a +2 (or +4 with +4): the draw keeps growing.' },
+  { id: 'draw', name: 'Draw till you play', adds: 'Can’t play? Keep drawing until a card fits.' },
+  { id: 'seven-zero', name: 'Seven-Zero', adds: 'A 7 swaps hands with anyone. A 0 moves every hand one seat on.' },
+  { id: 'liar', name: 'Liar’s', adds: 'Cards go down face down. Call “Liar!” on one that doesn’t match.' },
+  { id: 'cards', name: 'Classic (playing cards)', adds: 'A normal deck: 8 is wild, 2 = draw two, J skips, Q reverses.' },
+] as const;
+export type LastCardVariant = (typeof LAST_CARD_VARIANTS)[number]['id'];
+/** The Last Card family's id on the home screen, in prefs and in URLs (= the colour Classic def's id). */
+export const LAST_CARD = 'last-card-colour';
+
+const notLast: Cond = { cmp: [{ count: 'hand' }, 'gt', 0] };
+const sevenZero: Rule[] = [
+  { when: 'played', if: { all: [{ rank: '7' }, notLast] }, then: { swapHands: true } },
+  { when: 'played', if: { all: [{ rank: '0' }, notLast] }, then: { passHands: true } },
+];
+
+/** Last Card on the colour deck (`variant` from LAST_CARD_VARIANTS); `cards` = the playing-card game. */
+export function lastCardDef(variant: LastCardVariant = 'classic'): GameDef {
+  if (variant === 'cards') return lastCard;
+  const v = LAST_CARD_VARIANTS.find((x) => x.id === variant) ?? LAST_CARD_VARIANTS[0];
+  const stack = v.id === 'stack';
+  const liar = v.id === 'liar';
+  const wild = ['wild', 'wild4'] as const;
+  return {
+    schema: 1,
+    id: v.id === 'classic' ? LAST_CARD : `${LAST_CARD}-${v.id}`,
+    name: v.id === 'classic' ? 'Last Card' : `Last Card: ${v.name}`,
+    players: { min: 2, max: 8 },
+    deck: { base: 'colour' },
+    zones: [drawPile, { id: 'discard', owner: 'table', layout: 'stack', visibility: 'top', perms: { put: 'any' } }, hand],
+    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 7 } }, { move: { from: 'draw', to: 'discard', count: 1, faceUp: true } }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: liar ? { pattern: 'play-or-draw', liar: true } : 'play-or-draw',
+    counters: [],
+    rules: [
+      // Liar's keeps this rule to judge face-down cards; the pattern lets any card go down.
+      { id: 'match', mode: 'block', legal: { any: [{ matchesTop: ['suit', 'rank'] }, { rank: [...wild] }] } },
+      { when: 'played', if: { rank: [...wild] }, then: { chooseSuit: true } },
+      { when: 'played', if: { rank: 'draw2' }, then: stack ? { drawStack: 2 } : [{ draw: 2, who: 'next' }, { skip: 1 }] },
+      { when: 'played', if: { rank: 'wild4' }, then: stack ? { drawStack: 4 } : liar ? [{ draw: 4, who: 'next' }, { skip: 1 }] : { drawStack: 4, challenge: true } },
+      { when: 'played', if: { rank: 'skip' }, then: { skip: 1 } },
+      { when: 'played', if: { rank: 'reverse' }, then: { reverse: true } },
+      // Seven-Zero: not on your last card (you have just won).
+      ...(v.id === 'seven-zero' ? sevenZero : []),
+      { when: 'noLegalPlay', then: v.id === 'draw' ? { drawUntilPlayable: true } : { draw: 1 } },
+      { when: 'zoneEmpty', zone: 'hand', then: { win: 'owner' } },
+      { note: 'Say "Last card!" when you are down to one card.' },
+    ],
+  };
+}
+
+export const lastCardColour = lastCardDef();
 
 /** Fill the Blank setup choices. */
 export interface FillBlankOptions {
@@ -303,7 +364,7 @@ export function fillBlankDef({ pack = 'family', target = 7, vote = false, rando 
 export const fillBlank = fillBlankDef();
 
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCard, lastCardStack, lastCardDrawUntil, fillBlank, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCardColour, fillBlank, solitaire];
 
 export { PACKS, type Pack } from './packs';
 

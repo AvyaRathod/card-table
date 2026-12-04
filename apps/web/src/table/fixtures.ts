@@ -1,5 +1,5 @@
 import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
-import { bluff, kaaliTeeri, rummy, solitaire } from '@cardtable/templates';
+import { bluff, kaaliTeeri, lastCardDef, rummy, solitaire } from '@cardtable/templates';
 
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
 export const blindTeenPatti: GameDef = {
@@ -230,4 +230,26 @@ export const fixtures: Fixture[] = [
     },
     log: [],
   },
+  ...lastCardFixtures(),
 ];
+
+/** Last Card (colour deck): the moments with their own controls. */
+function lastCardFixtures(): Fixture[] {
+  const lcSeats = seats('Ravi', 'Asha', 'Meera');
+  const mine = ['t3', 'r7', 'oS', 'p0', 'W', 'tD', 'o9'].map((c) => own(`${c}#0`));
+  const zones = (top: string, extra: Record<string, ViewCard[]> = {}) => ({ draw: hidden(80), discard: [up('r2#1'), up(`${top}#1`)], 'hand@s1': mine, 'hand@s2': hidden(5), 'hand@s3': hidden(3), ...extra });
+  const lc = (v: Parameters<typeof lastCardDef>[0], name: string, top: string, rules: Partial<RulesView>, turn: SeatId, log: RedactedEvent[] = [], extra?: Record<string, ViewCard[]>): Fixture => {
+    const def = lastCardDef(v);
+    return { name, def, viewer: 's1', snapshot: { ...snap(def, lcSeats, zones(top, extra), turn, 12), rules: bluffRules({ dealer: 's3', ...rules }) }, log };
+  };
+  const liarView = bluffRules({ phase: 'window', dealer: 's3', claim: { seat: 's2', rank: null, count: 1 } });
+  return [
+    lc('classic', 'Last Card: your turn', 't5', {}, 's1'),
+    lc('classic', 'Last Card: pick a colour', 'W', { prompt: { kind: 'chooseSuit', seat: 's1' } }, 's1'),
+    lc('classic', 'Last Card: Wild +4 on you', 'W4', { chosenSuit: 'C', drawStack: 4, stackChallenge: true }, 's1'),
+    lc('seven-zero', 'Last Card: swap hands', 'r7', { prompt: { kind: 'swapHands', seat: 's1' } }, 's1'),
+    lc('liar', 'Last Card: Liar?', 't5', { phase: 'window', claim: { seat: 's2', rank: null, count: 1 } }, 's2', [
+      { seq: 12, at: loaded, actor: 's2', kind: 'rules', view: liarView, action: { type: 'claim', count: 1 } },
+    ], { discard: [up('r2#1'), up('t5#1'), { hidden: true }] }),
+  ];
+}

@@ -1,6 +1,6 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
-import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
+import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
 export interface Hint {
@@ -66,10 +66,10 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       const suit = led ? cardText(led.id).slice(-1) : null;
       return { ...base, text: suit ? `Play a ${suit} (any if none)` : 'Lead any card', glow: [trickZone] };
     }
-    if (r.prompt)
-      return r.prompt.seat === viewer
-        ? { ...base, text: `Choose ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'}` }
-        : { ...base, text: `${name(r.prompt.seat)} picks ${r.prompt.kind === 'chooseTrump' ? 'trump' : 'a suit'}…` };
+    if (r.prompt) {
+      const what = r.prompt.kind === 'chooseTrump' ? 'trump' : r.prompt.kind === 'swapHands' ? 'a hand to swap with' : isColourDeck(snap.def) ? 'a colour' : 'a suit';
+      return r.prompt.seat === viewer ? { ...base, text: `Choose ${what}` } : { ...base, text: `${name(r.prompt.seat)} picks ${what}…` };
+    }
     if (claim) {
       const place = r.winners.indexOf(viewer);
       if (place >= 0) return { ...base, turn: 'Watching', text: `You finished ${ordinal(place + 1)}!` };
@@ -88,10 +88,15 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     }
     if (mine && r.phase === 'draw') return { ...base, text: 'Draw a card', glow: [] };
     if (mine && r.phase === 'discard') return { ...base, text: 'Discard a card', glow: [] };
-    // Last Card: the suit an 8 named, and a stacked draw waiting on the player to move.
-    const suit = r.chosenSuit ? `Suit is ${suitSymbol(r.chosenSuit)}` : '';
-    if (r.drawStack) return { ...base, text: [suit, mine ? `Play a 2, or draw ${r.drawStack}` : `+${r.drawStack} waiting`].filter(Boolean).join(' · ') };
-    if (mine) return { ...base, text: suit ? `${suit} · Play a card` : 'Play a card' };
+    // Last Card: the suit an 8 (or colour a Wild) named, and a stacked draw waiting on the player to move.
+    const colour = isColourDeck(snap.def);
+    const suit = !r.chosenSuit ? '' : colour ? `Colour is ${COLOURS[r.chosenSuit].name} ${COLOURS[r.chosenSuit].glyph}` : `Suit is ${suitSymbol(r.chosenSuit)}`;
+    // Liar's: the call-it popup / waiting pill says it.
+    if (r.phase === 'window') return { ...base, turn: r.claim?.seat === viewer ? 'Your play' : 'Your call', text: '' };
+    if (r.drawStack && r.stackChallenge) return { ...base, text: [suit, mine ? `Wild +${r.drawStack} on you: Challenge, or draw ${r.drawStack}` : `+${r.drawStack} waiting`].filter(Boolean).join(' · ') };
+    if (r.drawStack) return { ...base, text: [suit, mine ? `${colour ? 'Stack it' : 'Play a 2'}, or draw ${r.drawStack}` : `+${r.drawStack} waiting`].filter(Boolean).join(' · ') };
+    const liar = typeof snap.def.turn === 'object' && snap.def.turn.pattern === 'play-or-draw' && snap.def.turn.liar;
+    if (mine) return { ...base, text: [suit, liar ? 'Play a card face down, or draw' : 'Play a card'].filter(Boolean).join(' · ') };
     return { ...base, text: suit };
   }
 

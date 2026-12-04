@@ -32,15 +32,20 @@ export interface RulesState {
   trump: Suit | null;
   /** Suit named by `chooseSuit`; replaces the top card's suit for `matchesTop` until the next play. */
   chosenSuit: Suit | null;
-  /** Pending stacked draw (`drawStack`): only `rank` may be played on it, else the player draws `count`. */
-  drawStack?: { count: number; rank: string } | null;
+  /**
+   * Pending stacked draw (`drawStack`): only `rank` may be played on it (null: nothing), else the player draws `count`.
+   * `bluff` (Wild Draw Four): the player to move may challenge; `lied` = its player held a card of the colour in play.
+   */
+  drawStack?: { count: number; rank: string | null; bluff?: { seat: SeatId; lied: boolean } } | null;
+  /** The last challenge's outcome, public until the next play (RulesView.called). */
+  called?: NonNullable<RulesView['called']> | null;
   /** A seat must answer before play goes on. */
-  prompt: { kind: 'chooseSuit' | 'chooseTrump' | 'callPartners'; seat: SeatId } | null;
+  prompt: { kind: 'chooseSuit' | 'chooseTrump' | 'callPartners' | 'swapHands'; seat: SeatId } | null;
   trick: { seat: SeatId; card: CardId }[];
   /** Seats that hold cards when the trick was led (the trick completes when they have all played). */
   trickSize: number;
-  /** play-and-claim: the last play and its claim. */
-  claim: { seat: SeatId; rank: Rank | null; cards: CardId[] } | null;
+  /** play-and-claim: the last play and its claim. Liar's Last Card: `honest` = the face-down card really matches. */
+  claim: { seat: SeatId; rank: Rank | null; cards: CardId[]; honest?: boolean } | null;
   pendingClaim: Rank | null;
   challenger: SeatId | null;
   /** play-and-claim: window passes, or consecutive turn passes. */
@@ -290,6 +295,8 @@ export function cond(c: Ctx, k: Cond): boolean {
     if (!top) return false;
     const card = checked(c);
     const suit = zone === 'target' && c.rs.chosenSuit ? c.rs.chosenSuit : top.suit;
+    // A colourless top (a Wild turned up at the start, no colour named yet): any card goes.
+    if (!suit && top.rank !== 'JK' && k.matchesTop.includes('suit')) return true;
     return k.matchesTop.some((a) =>
       a === 'rank' ? card.rank === top.rank : a === 'suit' ? !!suit && card.suit === suit : !!top.suit && colourOf(card.suit) === colourOf(suit),
     );
@@ -406,6 +413,30 @@ export function drawCards(run: Run, seat: SeatId, n: number) {
   moveCards(run, { zone: pile }, { zone: handZone(run.def), seat }, n);
 }
 
+/**
+ * Move each hand's cards to the next hand in `seats` (the last to the first). Moved cards land on top, so a hand's own
+ * cards are always its first n: no temp pile, and no ids (the GM can't see hands to pick by id).
+ */
+function rotateHands(run: Run, seats: SeatId[]) {
+  const hz = handZone(run.def);
+  const ref = (seat: SeatId) => ({ zone: hz, seat });
+  const held = seats.map((s) => run.state.zones[zoneKey(ref(s))]?.cards.length ?? 0);
+  seats.forEach((s, i) => {
+    if (held[i]) emit(run, { type: 'move', from: ref(s), to: ref(seats[(i + 1) % seats.length]!), cards: { at: Array.from({ length: held[i]! }, (_, k) => k) }, faceUp: false });
+  });
+}
+
+/** Seven-Zero 7: hands `a` and `b` change places. */
+export const swapHands = (run: Run, a: SeatId, b: SeatId) => rotateHands(run, [a, b]);
+
+/** Seven-Zero 0: every active hand moves one seat on in the direction of play. */
+const passHands = (run: Run) => {
+  const first = activeOrder(run.state, run.rs)[0]!;
+  const seats = [first];
+  for (let s = stepSeat(run.state, run.rs, first, 1); s !== first; s = stepSeat(run.state, run.rs, s, 1)) seats.push(s);
+  rotateHands(run, seats);
+};
+
 export function effect(run: Run, c: Ctx, e: Effect) {
   const { rs } = run;
   if ('skip' in e) rs.skip += e.skip;
@@ -413,7 +444,17 @@ export function effect(run: Run, c: Ctx, e: Effect) {
     if (turnOrder(run.state).length <= 2) rs.skip += 1;
     else rs.dir = rs.dir === 1 ? -1 : 1;
   } else if ('draw' in e) for (const seat of players(c, e.who ?? 'self')) drawCards(run, seat, e.draw);
-  else if ('drawStack' in e) rs.drawStack = { count: (rs.drawStack?.count ?? 0) + e.drawStack, rank: c.played[0]?.rank ?? fail('no card played') };
+  else if ('drawStack' in e) {
+    const card = c.played[0] ?? fail('no card played');
+    if (e.challenge) {
+      // Legal only without a card of the colour in play (the named colour, else the card it went on).
+      const colour = rs.chosenSuit ?? c.targetBefore?.at(-1)?.suit ?? null;
+      const self = c.self ?? fail('no player');
+      const lied = !!colour && cardsAt(run.state, { zone: handZone(run.def), seat: self }).some((x) => x.suit === colour);
+      rs.drawStack = { count: e.drawStack, rank: null, bluff: { seat: self, lied } };
+    } else rs.drawStack = { count: (rs.drawStack?.count ?? 0) + e.drawStack, rank: card.rank };
+  } else if ('swapHands' in e) rs.prompt = { kind: 'swapHands', seat: c.self ?? fail('no player to choose') };
+  else if ('passHands' in e) passHands(run);
   else if ('drawUntilPlayable' in e) run.drawUntil = c.self ?? fail('no player to draw');
   else if ('chooseSuit' in e) rs.prompt = { kind: 'chooseSuit', seat: c.self ?? fail('no player to choose') };
   else if ('move' in e) {
