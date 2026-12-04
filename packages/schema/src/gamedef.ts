@@ -101,7 +101,7 @@ export const CounterDef = z.strictObject({
 export type CounterDef = z.infer<typeof CounterDef>;
 
 /** The deck in play. `copies` = number of standard 52 sets; `jokers` = total jokers (not per copy). All cards start face down in the first `table` zone listed. */
-export const DeckDef = z.strictObject({
+const Standard52 = z.strictObject({
   base: z.literal('standard52'),
   copies: z.number().int().positive().default(1),
   jokers: z.number().int().nonnegative().default(0),
@@ -109,6 +109,20 @@ export const DeckDef = z.strictObject({
   /** Drop the lowest cards (2♣ 2♦ 2♥ 2♠, then 3s…) so the deck splits evenly among the players (Kaali Teeri with 5–8 players). */
   dealEvenly: z.boolean().optional(),
 });
+
+/**
+ * Text cards for fill-in-the-blank games: answers A0…A(answers-1) at the bottom, then prompts P0…, on top (so a setup
+ * `move` of `prompts.length` cards splits them off). `prompts[i]` = blanks on prompt i (1 or 2). Card text lives in
+ * the named pack (packages/templates), not in the def.
+ */
+const TextDeck = z.strictObject({
+  base: z.literal('text'),
+  pack: z.string().min(1),
+  prompts: z.array(z.number().int().min(1).max(2)).min(1),
+  answers: z.number().int().positive(),
+});
+
+export const DeckDef = z.discriminatedUnion('base', [Standard52, TextDeck]);
 export type DeckDef = z.infer<typeof DeckDef>;
 
 /** A whole game, version 1 (PRD "Game definition format"). Cross-references are checked in superRefine. */

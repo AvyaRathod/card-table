@@ -178,7 +178,11 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
                     ? `${who} dealt the next round`
                     : a.type === 'continueGame'
                       ? `${who} added ${a.extraRounds} round${a.extraRounds > 1 ? 's' : ''}`
-                      : a.type === 'endGame'
+                      : a.type === 'submit'
+                        ? `${who} played`
+                        : a.type === 'pick'
+                          ? ''
+                          : a.type === 'endGame'
                         ? `${who} ended the game`
                         : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${SUIT_SYM[a.suit]}`;
       if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');

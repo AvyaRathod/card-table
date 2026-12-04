@@ -60,6 +60,11 @@ export interface RulesState {
   history?: NonNullable<RulesView['history']>;
   /** Exact-bid games (trick pattern with `bids`): this round's bids and tricks. All public (RulesView.bids). */
   bids?: NonNullable<RulesView['bids']>;
+  /**
+   * judge pattern. `subs` (who submitted which cards) and `votes` (who voted for which group) are private: viewOf
+   * only shows who is done, until `last` names the round's winners.
+   */
+  judge?: Omit<NonNullable<RulesView['judge']>, 'submitted' | 'voted'> & { rando: boolean; subs: Record<string, CardId[]>; votes: Record<SeatId, number> };
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

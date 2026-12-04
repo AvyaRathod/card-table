@@ -190,7 +190,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -228,6 +228,18 @@ export const TurnDef = z.union([
        */
       bids: z.strictObject({ scoring: z.enum(['taash', 'tenPlusBid']).optional(), blindLast: z.boolean().optional() }).optional(),
     }),
+    /**
+     * Fill-in-the-blank party game (text deck): a rotating judge shows a prompt, everyone else secretly submits answer
+     * cards, the judge picks the best (anonymous) one and its owner scores. Fixed zones: answers, prompts, prompt,
+     * submitted, usedAnswers, usedPrompts, hand. `vote`: no judge, everyone submits and votes (not for their own).
+     * `rando`: a pretend player who submits random cards. First to `target` points wins.
+     */
+    z.strictObject({
+      pattern: z.literal('judge'),
+      target: z.number().int().min(1).max(50).optional(),
+      vote: z.boolean().optional(),
+      rando: z.boolean().optional(),
+    }),
     z.strictObject({
       pattern: z.literal('bet-round'),
       pot: id.optional(),
@@ -261,6 +273,10 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
   /** GM, between rounds (`rounds` games): deal the next round now instead of waiting out the pause. */
   z.strictObject({ type: z.literal('nextRound') }),
+  /** judge pattern: secretly submit answer cards from your hand, one per blank, in blank order. */
+  z.strictObject({ type: z.literal('submit'), cards: z.array(CardId).min(1).max(2) }),
+  /** judge pattern: the judge picks (or, voting, a player votes for) revealed submission `group` (index in RulesView.judge.groups). */
+  z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative() }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -280,6 +296,9 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('nextRound') }),
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   z.strictObject({ type: z.literal('endGame') }),
+  /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
+  z.strictObject({ type: z.literal('submit'), count: z.number().int().positive() }),
+  z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative().optional() }),
 ]);
 export type RulesAction = z.infer<typeof RulesAction>;
 
@@ -347,6 +366,25 @@ export const RulesView = z.strictObject({
       blind: z.boolean(),
       bids: z.record(seat, z.number().int().nonnegative()),
       won: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * judge pattern. `submitted`/`voted` = who is done (never what). `groups` = the submissions, anonymous and shuffled,
+   * once all are in (phase `window`). `last` = the previous round's prompt and winning submission(s) with their owners.
+   * Seat ids include "rando" when the pretend player is on.
+   */
+  judge: z
+    .strictObject({
+      vote: z.boolean(),
+      target: z.number().int().positive(),
+      judge: seat.nullable(),
+      prompt: CardId.nullable(),
+      blanks: z.number().int().min(1).max(2),
+      submitted: z.array(seat),
+      voted: z.array(seat),
+      groups: z.array(z.array(CardId)).nullable(),
+      scores: z.record(seat, z.number().int().nonnegative()),
+      last: z.strictObject({ prompt: CardId, winners: z.array(z.strictObject({ seat, cards: z.array(CardId) })) }).nullable(),
     })
     .optional(),
 });

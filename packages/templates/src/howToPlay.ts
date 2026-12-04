@@ -320,8 +320,31 @@ const lastCardDraw: HowToPlay = {
   onYourTurn: [lastCard.onYourTurn[0]!, 'Can’t play? The app draws for you until a card fits. Then play it.', ...lastCard.onYourTurn.slice(2)],
 };
 
+const fillBlank: HowToPlay = {
+  summary: 'A judge reads a prompt with a blank. Everyone else secretly plays the funniest answer card. The judge picks a winner.',
+  goal: 'Be first to the target score (7 by default) by playing the answer the judge likes best.',
+  onScreen: ['The prompt card is in the middle. Your 7 answer cards are at the bottom.', 'Scores and who has played show at the top.'],
+  onYourTurn: [
+    'Tap an answer card, then Submit. A prompt with two blanks takes two cards, in order.',
+    'When everyone has played, the cards are shuffled and shown without names.',
+    'The judge taps the funniest. Its owner gets a point. Hands refill to 7 and the next player judges.',
+  ],
+  winning: ['First to the target score wins. The host can end the game any time from the host menu.'],
+  appChecks: 'The app runs everything: deals, hides who played what, scores and rotates the judge. Slow players get a card played for them when time runs out.',
+  variations: ['Family or Spicy (adults) cards.', 'Rando: a pretend player plays random cards. Losing to Rando is a rite of passage.', 'Everyone votes: no judge, vote for any card but your own.'],
+  zones: {
+    answers: { name: 'Answer deck', purpose: 'Refills hands.' },
+    prompts: { name: 'Prompt deck', purpose: 'The prompts still to come.' },
+    prompt: { name: 'Prompt', purpose: 'This round’s prompt.' },
+    submitted: { name: 'Played cards', purpose: 'Answers played this round, shown without names.' },
+    usedAnswers: { name: 'Used answers', purpose: 'Shuffled back in when the deck runs low.' },
+    usedPrompts: { name: 'Used prompts', purpose: 'Prompts already played.' },
+    hand: { name: 'hand', purpose: 'Your answer cards. Only you can see them.' },
+  },
+};
+
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'fill-blank': fillBlank, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

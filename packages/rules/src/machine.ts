@@ -14,6 +14,7 @@ import {
   type Suit,
   type Trigger,
   type ZoneRef,
+  parseTextCard,
   zoneKey,
 } from '@cardtable/schema';
 import { cardValue, face, isCode, list, strength } from './cards';
@@ -45,7 +46,8 @@ export type Pattern =
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
-  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef };
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef }
+  | { pattern: 'judge'; target: number; vote: boolean; rando: boolean };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
 export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean };
@@ -75,6 +77,8 @@ export function patternOf(def: GameDef): Pattern {
         ...('auction' in t && t.auction ? { auction: t.auction } : {}),
         ...('bids' in t && t.bids ? { bids: t.bids } : {}),
       };
+    case 'judge':
+      return { pattern: t.pattern, target: ('target' in t && t.target) || 7, vote: 'vote' in t && !!t.vote, rando: 'rando' in t && !!t.rando };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
       return { pattern: 'free' };
@@ -85,6 +89,7 @@ export function patternOf(def: GameDef): Pattern {
 function defaultZones(p: Pattern): string[] | null {
   switch (p.pattern) {
     case 'free':
+    case 'judge':
       return null;
     case 'draw-discard':
       return p.discardTo;
@@ -113,7 +118,9 @@ export type Allowed =
   | { type: 'callPartners' }
   | { type: 'nextRound' }
   | { type: 'continueGame' }
-  | { type: 'endGame' };
+  | { type: 'endGame' }
+  | { type: 'submit' }
+  | { type: 'pick' };
 
 const isGm = (state: GameState, seat: SeatId) => state.seats.find((s) => s.id === seat)?.role === 'gm';
 
@@ -125,6 +132,7 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
     return rs.rounds && rs.round >= rs.rounds ? [{ type: 'continueGame' }, { type: 'endGame' }] : [{ type: 'nextRound' }, { type: 'endGame' }];
   }
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
+  if (p.pattern === 'judge') return judgeAllowed(state, rs, seat);
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
   if (rs.phase === 'bid') return state.turn === seat ? (rs.bids ? [{ type: 'bid' }] : [{ type: 'bid' }, { type: 'pass' }]) : [];
@@ -155,6 +163,7 @@ const patternZones = (p: Pattern): string[] =>
   : p.pattern === 'play-or-draw' ? [p.playTo, p.drawFrom]
   : p.pattern === 'play-and-claim' ? [p.playTo, p.clearTo]
   : p.pattern === 'trick' ? [p.trickZone, p.wonZone]
+  : p.pattern === 'judge' ? Object.values(J)
   : [];
 
 const pickCount = (i: Extract<GameIntent, { type: 'move' }>) => ('ids' in i.cards ? i.cards.ids.length : 'top' in i.cards ? i.cards.top : i.cards.at.length);
@@ -175,6 +184,7 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   );
   if (ok) return null;
   if (p.pattern === 'play-and-claim') return 'play with a claim';
+  if (p.pattern === 'judge') return 'pick cards and tap Submit';
   return state.turn !== seat ? 'not your turn' : p.pattern === 'draw-discard' ? (rs.phase === 'draw' ? 'draw first' : 'discard one card') : 'not a move this pattern allows now';
 }
 
@@ -239,7 +249,7 @@ export function checkIntent(def: GameDef, state: GameState, rs: RulesState, seat
   try {
     const why = patternViolation(def, state, rs, seat, intent);
     if (why) add(def.turns.enforce ? 'block' : 'warn', 'turn', why);
-    if (intent.type === 'move') for (const f of legalFailures(def, state, rs, seat, intent.to, pickedCards(state, intent))) add(f.mode, f.id, f.msg);
+    if (intent.type === 'move' && def.rules?.length) for (const f of legalFailures(def, state, rs, seat, intent.to, pickedCards(state, intent))) add(f.mode, f.id, f.msg);
   } catch (e) {
     add('warn', 'error', `rules could not check this move: ${(e as Error).message}`);
   }
@@ -334,6 +344,7 @@ function beginRound(run: Run) {
   Object.assign(run.rs, { trick: [], claim: null, pendingClaim: null, passes: [], turnPasses: 0, chosenSuit: null, drawStack: null, prompt: null, winners: [], skip: 0, autoPasses: 0, phase: 'idle' });
   run.rs.trump = trumpForRound(run.def, run.rs.round);
   const p = patternOf(run.def);
+  if (p.pattern === 'judge') return startJudge(run, p);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
   if (p.pattern === 'trick' && p.bids) return startBids(run, p.bids);
   const chooser = trumpChooser(run);
@@ -512,6 +523,10 @@ export function afterEvent(def: GameDef, state: GameState, rs0: RulesState, even
   const { rs } = run;
   if (state.phase === 'ended') rs.phase = 'over';
   if (rs.phase === 'over') return out(run);
+  if (rs.judge) {
+    judgeEvent(run, event);
+    return out(run);
+  }
   if (event.kind === 'turn') {
     if (rs.phase === 'dealing') {
       // The sentinel skip after a re-deal: the new hands are real now.
@@ -775,6 +790,8 @@ export const NEXT_ROUND_SECONDS = 15;
  * When it runs out, the room calls skipTurn.
  */
 export function deadline(rs: RulesState | null, turnSeconds: number | null): { key: string; seconds: number | null } {
+  if (rs?.judge && (rs.phase === 'play' || rs.phase === 'window'))
+    return { key: `judge:${rs.round}:${rs.phase}`, seconds: turnSeconds ?? (rs.phase === 'play' ? SUBMIT_SECONDS : JUDGE_SECONDS) };
   if (rs?.phase === 'window') return { key: 'window', seconds: CHALLENGE_SECONDS };
   if (rs?.auction && rs.prompt) return { key: 'pick', seconds: PICK_SECONDS };
   // After the last round the GM decides: no clock.
@@ -800,10 +817,15 @@ export const viewOf = (rs: RulesState): RulesView => ({
   ...(rs.auction ? { auction: rs.auction } : {}),
   ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
   ...(rs.bids ? { bids: rs.bids } : {}),
+  ...(rs.judge ? { judge: judgeView(rs.judge) } : {}),
 });
 
 /** A rules intent as everyone may see it. */
-export const actionOf = (ri: RulesIntent): RulesAction => (ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length } : ri);
+export const actionOf = (ri: RulesIntent): RulesAction =>
+  ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length }
+  : ri.type === 'submit' ? { type: 'submit', count: ri.cards.length }
+  : ri.type === 'pick' ? { type: 'pick' } // a vote stays secret; the result shows in `last`
+  : ri;
 
 /** The suit `seat` holds most of (ties: ♠ ♥ ♦ ♣). */
 function longestSuit(run: Run, seat: SeatId): Suit {
@@ -843,6 +865,10 @@ function setPartners(run: Run, seat: SeatId, codes: string[]) {
 export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): RulesOut {
   const run = newRun(def, state, rs0);
   const { rs } = run;
+  if (rs.judge) {
+    if (rs.phase === 'play' || rs.phase === 'window') judgeTimeout(run);
+    return out(run);
+  }
   if (rs.phase === 'summary') {
     if (rs.rounds && rs.round < rs.rounds) nextRound(run);
     return out(run);
@@ -951,6 +977,26 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
     case 'endGame':
       finishGame(run);
       break;
+    case 'submit': {
+      const j = rs.judge!;
+      const hand = state.zones[zoneKey({ zone: 'hand', seat })]?.cards ?? [];
+      if (ri.cards.length !== j.blanks) return { ok: false, reason: `pick ${j.blanks} card${j.blanks > 1 ? 's' : ''}` };
+      if (new Set(ri.cards).size !== ri.cards.length || !ri.cards.every((id) => hand.some((c) => c.id === id))) return { ok: false, reason: 'pick cards from your hand' };
+      submitCards(run, seat, ri.cards);
+      break;
+    }
+    case 'pick': {
+      const j = rs.judge!;
+      if (!j.groups?.[ri.group]) return { ok: false, reason: 'no such card' };
+      if (!j.vote) {
+        award(run, [ownerOf(j, ri.group)]);
+        break;
+      }
+      if (ownerOf(j, ri.group) === seat) return { ok: false, reason: 'vote for someone else’s card' };
+      j.votes[seat] = ri.group;
+      if (turnOrder(state).every((s) => j.votes[s] !== undefined)) tally(run);
+      break;
+    }
     case 'claim': {
       if (p.pattern !== 'play-and-claim' || allowed.type !== 'claim') return { ok: false, reason: 'no claims in this game' };
       if (ri.cards.length < 1 || ri.cards.length > allowed.max) return { ok: false, reason: `play 1 to ${allowed.max} cards` };
@@ -1000,4 +1046,164 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
       break;
   }
   return { ok: true, ...out(run) };
+}
+
+// ---- judge (fill-in-the-blank party game): prompt → secret submissions → anonymous reveal → judge's pick → next judge ----
+
+/** The judge pattern's fixed table zones. */
+const J = { answers: 'answers', prompts: 'prompts', prompt: 'prompt', sub: 'submitted', usedA: 'usedAnswers', usedP: 'usedPrompts' };
+/** Answer cards in every hand at the start of a round. */
+export const HAND_SIZE = 7;
+/** The pretend player's id in scores and results. */
+export const RANDO = 'rando';
+/** Default time to submit, and for the judge (or the voters) to pick, when the room has no turn timer. */
+export const SUBMIT_SECONDS = 90;
+export const JUDGE_SECONDS = 60;
+
+type Judge = NonNullable<RulesState['judge']>;
+
+const judgeView = ({ rando: _rando, subs, votes, ...j }: Judge): NonNullable<RulesView['judge']> => ({ ...j, submitted: Object.keys(subs), voted: Object.keys(votes) });
+
+/** Blanks on a prompt card (the def's text deck says); 1 for anything else. */
+const blanksOf = (def: GameDef, id: CardId) => (def.deck.base === 'text' ? (def.deck.prompts[parseTextCard(id)?.n ?? -1] ?? 1) : 1);
+const slots = (state: GameState, ref: ZoneRef) => state.zones[zoneKey(ref)]?.cards ?? [];
+
+/** Who must submit this round: everyone but the judge (everyone when voting), plus Rando. */
+const submitters = (state: GameState, j: Judge) => [...turnOrder(state).filter((s) => j.vote || s !== j.judge), ...(j.rando ? [RANDO] : [])];
+const ownerOf = (j: Judge, group: number) => Object.keys(j.subs).find((s) => j.subs[s]![0] === j.groups![group]![0])!;
+
+function judgeAllowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
+  const j = rs.judge!;
+  if (!turnOrder(state).includes(seat)) return [];
+  if (rs.phase === 'play') return (j.vote || seat !== j.judge) && !j.subs[seat] ? [{ type: 'submit' }] : [];
+  if (rs.phase === 'window') return (j.vote ? j.votes[seat] === undefined : seat === j.judge) ? [{ type: 'pick' }] : [];
+  return [];
+}
+
+function startJudge(run: Run, p: Extract<Pattern, { pattern: 'judge' }>) {
+  const order = turnOrder(run.state);
+  const players = [...order, ...(p.rando ? [RANDO] : [])];
+  run.rs.judge = {
+    vote: p.vote, target: p.target, rando: p.rando, judge: order[0] ?? null, prompt: null, blanks: 1,
+    subs: {}, votes: {}, groups: null, scores: Object.fromEntries(players.map((s) => [s, 0])), last: null,
+  };
+  const card = slots(run.state, { zone: J.prompt }).at(-1);
+  if (card) openRound(run, card.id);
+  if (order[0]) turnTo(run, order[0]);
+}
+
+/** A prompt is up: submissions open; Rando plays the top answer card(s) blind. */
+function openRound(run: Run, prompt: CardId) {
+  const j = run.rs.judge!;
+  Object.assign(j, { prompt, blanks: blanksOf(run.def, prompt), subs: {}, votes: {}, groups: null });
+  run.rs.phase = 'play';
+  const deck = slots(run.state, { zone: J.answers });
+  if (j.rando && deck.length >= j.blanks) {
+    j.subs[RANDO] = deck.slice(-j.blanks).reverse().map((c) => c.id);
+    moveCards(run, { zone: J.answers }, { zone: J.sub }, j.blanks, false);
+  }
+}
+
+/** Cards leave the hand face down, moved by the system (nobody may move into `submitted` themselves). */
+function submitCards(run: Run, seat: string, ids: CardId[]) {
+  run.rs.judge!.subs[seat] = ids;
+  const hand = slots(run.state, { zone: 'hand', seat });
+  // By position: the system may not name cards it can't see (engine pick rule).
+  emit(run, { type: 'move', from: { zone: 'hand', seat }, to: { zone: J.sub }, cards: { at: ids.map((id) => hand.findIndex((c) => c.id === id)) }, faceUp: false });
+  allIn(run);
+}
+
+/** Everyone has submitted: shuffle the pile so positions no longer tell who played what; judgeEvent then reveals it. */
+function allIn(run: Run) {
+  const j = run.rs.judge!;
+  if (run.rs.phase !== 'play' || !submitters(run.state, j).every((s) => j.subs[s])) return;
+  run.rs.phase = 'idle'; // until the shuffle comes back
+  emit(run, { type: 'shuffle', zone: { zone: J.sub } });
+}
+
+function judgeEvent(run: Run, e: Event) {
+  const { rs } = run;
+  const j = rs.judge!;
+  if (e.kind === 'turn' && rs.turnTarget && e.seat === rs.turnTarget) rs.turnTarget = null;
+  if (e.kind === 'seatRemoved') allIn(run); // the last missing player left
+  if (e.kind === 'moved' && e.actor === null && e.to.zone === J.prompt && e.cards.length) openRound(run, e.cards.at(-1)!.id);
+  if (e.kind === 'shuffled' && e.zone.zone === J.sub && rs.phase === 'idle' && j.prompt) {
+    // Groups in shuffled order: anonymous for everyone; only the server keeps the owners (subs).
+    const at = new Map(e.cards.map((c, i) => [c.id, i]));
+    j.groups = Object.values(j.subs).sort((a, b) => at.get(a[0]!)! - at.get(b[0]!)!);
+    emit(run, { type: 'reveal', zone: { zone: J.sub } });
+    rs.phase = 'window';
+  }
+}
+
+/** Voting: the most-voted submission(s) score. Nobody voted: nobody scores. */
+function tally(run: Run) {
+  const j = run.rs.judge!;
+  const n = j.groups!.map((_, g) => Object.values(j.votes).filter((v) => v === g).length);
+  const best = Math.max(...n);
+  award(run, best ? n.flatMap((k, g) => (k === best ? [ownerOf(j, g)] : [])) : []);
+}
+
+/** Owners of the winning submissions score a point; reaching the target ends the game, else the next judge's round. */
+function award(run: Run, owners: string[]) {
+  const { rs } = run;
+  const j = rs.judge!;
+  for (const s of owners) j.scores[s] = (j.scores[s] ?? 0) + 1;
+  j.last = { prompt: j.prompt!, winners: owners.map((seat) => ({ seat, cards: j.subs[seat]! })) };
+  run.log.push(owners.length ? `round ${rs.round}: ${owners.join(', ')} scored` : `round ${rs.round}: no votes`);
+  if (owners.some((s) => j.scores[s]! >= j.target)) {
+    const top = Math.max(...Object.values(j.scores));
+    rs.gameWinners = rs.winners = Object.keys(j.scores).filter((s) => j.scores[s] === top);
+    rs.phase = 'over';
+    run.log.push(`winner: ${rs.winners.join(', ')}`);
+    emit(run, { type: 'end' });
+    return;
+  }
+  nextJudgeRound(run);
+}
+
+/** Clear the table, refill hands to HAND_SIZE (reshuffling used answers when the deck runs low), next prompt, next judge. */
+function nextJudgeRound(run: Run) {
+  const { rs } = run;
+  const j = rs.judge!;
+  const order = turnOrder(run.state);
+  moveCards(run, { zone: J.sub }, { zone: J.usedA }, 'all', false);
+  moveCards(run, { zone: J.prompt }, { zone: J.usedP }, 'all', false);
+  const need = order.map((seat) => [seat, Math.max(0, HAND_SIZE - slots(run.state, { zone: 'hand', seat }).length)] as const);
+  if (slots(run.state, { zone: J.answers }).length < need.reduce((t, [, n]) => t + n, 0) + (j.rando ? 2 : 0)) {
+    moveCards(run, { zone: J.usedA }, { zone: J.answers }, 'all', false);
+    emit(run, { type: 'shuffle', zone: { zone: J.answers } });
+  }
+  for (const [seat, n] of need) if (n) moveCards(run, { zone: J.answers }, { zone: 'hand', seat }, n, false);
+  if (!slots(run.state, { zone: J.prompts }).length) {
+    moveCards(run, { zone: J.usedP }, { zone: J.prompts }, 'all', false);
+    emit(run, { type: 'shuffle', zone: { zone: J.prompts } });
+  }
+  Object.assign(j, { prompt: null, groups: null, subs: {}, votes: {}, judge: stepSeat(run.state, rs, j.judge ?? order[0]!, 1) });
+  rs.round += 1;
+  rs.phase = 'idle';
+  moveCards(run, { zone: J.prompts }, { zone: J.prompt }, 1, true); // judgeEvent opens the round when it lands
+  turnTo(run, j.judge!);
+}
+
+/** Time ran out. Submitting: late players play their top card(s). Judging: the first (randomly placed) submission wins; voting: the votes so far count. */
+function judgeTimeout(run: Run) {
+  const { rs, state } = run;
+  const j = rs.judge!;
+  if (rs.phase === 'window') {
+    if (j.vote) return tally(run);
+    run.log.push('time ran out: the first card wins');
+    return award(run, [ownerOf(j, 0)]);
+  }
+  const late = submitters(state, j).filter((s) => !j.subs[s] && s !== RANDO);
+  run.log.push(`time ran out: cards played for ${late.join(', ')}`);
+  for (const seat of late) {
+    const ids = slots(run.state, { zone: 'hand', seat }).slice(-j.blanks).reverse().map((c) => c.id);
+    if (ids.length === j.blanks) submitCards(run, seat, ids);
+  }
+  if (rs.phase !== 'play') return;
+  // Someone had too few cards: go on with what is in.
+  if (!Object.keys(j.subs).length) return nextJudgeRound(run);
+  rs.phase = 'idle';
+  emit(run, { type: 'shuffle', zone: { zone: J.sub } });
 }

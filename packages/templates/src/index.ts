@@ -1,4 +1,8 @@
 import { DEAL_ALL, type GameDef, type SetupStep, type ZoneDef } from '@cardtable/schema';
+import { PACKS, blanks } from './packs';
+
+/** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
+const HAND_SIZE = 7;
 
 const drawPile: ZoneDef = { id: 'draw', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'gm', shuffle: 'gm' } };
 const hand: ZoneDef = { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: { take: 'owner', put: 'owner', reorder: 'owner' } };
@@ -249,7 +253,58 @@ export const lastCard = lastCardDef('last-card', 'Last Card');
 export const lastCardStack = lastCardDef('last-card-stack', 'Last Card: Stack 2s', 'stack');
 export const lastCardDrawUntil = lastCardDef('last-card-draw', 'Last Card: Draw till you play', 'drawUntil');
 
+/** Fill the Blank setup choices. */
+export interface FillBlankOptions {
+  /** Card pack: `family` (clean) or `spicy` (adults). */
+  pack?: 'family' | 'spicy';
+  /** Points to win. */
+  target?: number;
+  /** No judge: everyone plays a card and votes for the best one (not their own). */
+  vote?: boolean;
+  /** Rando: a pretend player who plays random cards each round. */
+  rando?: boolean;
+}
+
+/**
+ * Fill the Blank: an original fill-in-the-blank party game on text cards (packs.ts). A rotating judge shows a prompt,
+ * everyone else secretly plays answer cards, the judge picks the funniest without knowing whose it is.
+ */
+export function fillBlankDef({ pack = 'family', target = 7, vote = false, rando = false }: FillBlankOptions = {}): GameDef {
+  const p = PACKS[pack]!;
+  const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
+  return {
+    schema: 1,
+    id: 'fill-blank',
+    name: 'Fill the Blank',
+    players: { min: 3, max: 10 },
+    deck: { base: 'text', pack, prompts: p.prompts.map(blanks), answers: p.answers.length },
+    zones: [
+      pile('answers'),
+      pile('prompts'),
+      { id: 'prompt', owner: 'table', layout: 'stack', visibility: 'all', perms: {} },
+      pile('submitted'),
+      pile('usedAnswers'),
+      pile('usedPrompts'),
+      { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: {} },
+    ],
+    setup: [
+      { move: { from: 'answers', to: 'prompts', count: p.prompts.length } },
+      { shuffle: 'answers' },
+      { shuffle: 'prompts' },
+      { deal: { from: 'answers', to: 'hand', count: HAND_SIZE } },
+      { move: { from: 'prompts', to: 'prompt', count: 1, faceUp: true } },
+    ],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'judge', target, vote, rando },
+    counters: [],
+  };
+}
+
+export const fillBlank = fillBlankDef();
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCard, lastCardStack, lastCardDrawUntil, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCard, lastCardStack, lastCardDrawUntil, fillBlank, solitaire];
+
+export { PACKS, type Pack } from './packs';
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';
