@@ -28,8 +28,8 @@ describe('templates', () => {
       }
   });
 
-  it('Fill the Blank: both packs build, 7 answers each, one face-up prompt; pack sizes and blanks', () => {
-    for (const pack of ['family', 'spicy'] as const) {
+  it('Fill the Blank: every pack builds, 7 answers each, one face-up prompt; pack sizes and blanks', () => {
+    for (const pack of ['family', 'spicy', 'nsfw'] as const) {
       const def = fillBlankDef({ pack, target: 5, vote: true, rando: true });
       expect(GameDef.parse(def)).toEqual(def);
       const s = start(def, 10);

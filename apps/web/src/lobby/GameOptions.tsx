@@ -79,9 +79,10 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
           <legend>Fill the Blank setup</legend>
           <label>
             Cards{' '}
-            <select value={fb.pack ?? 'family'} onChange={(e) => setFb({ pack: e.target.value as 'family' | 'spicy' })}>
+            <select value={fb.pack ?? 'family'} onChange={(e) => setFb({ pack: e.target.value as 'family' | 'spicy' | 'nsfw' })}>
               <option value="family">Family</option>
               <option value="spicy">Spicy (adults)</option>
+              <option value="nsfw">Filthy (18+): explicit and crude, adults only</option>
             </select>
           </label>
           <label>

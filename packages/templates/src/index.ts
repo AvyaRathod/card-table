@@ -255,8 +255,8 @@ export const lastCardDrawUntil = lastCardDef('last-card-draw', 'Last Card: Draw 
 
 /** Fill the Blank setup choices. */
 export interface FillBlankOptions {
-  /** Card pack: `family` (clean) or `spicy` (adults). */
-  pack?: 'family' | 'spicy';
+  /** Card pack: `family` (clean), `spicy` (adults) or `nsfw` (explicit, 18+). */
+  pack?: 'family' | 'spicy' | 'nsfw';
   /** Points to win. */
   target?: number;
   /** No judge: everyone plays a card and votes for the best one (not their own). */
