@@ -7,9 +7,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
-  "dependencies": { "@cardtable/engine": "workspace:*", "@cardtable/rules": "workspace:*", "@cardtable/schema": "workspace:*" },
+  "dependencies": { "@cardtable/engine": "workspace:*", "@cardtable/rules": "workspace:*", "@cardtable/schema": "workspace:*", "@cardtable/templates": "workspace:*" },
   "devDependencies": {
-    "@cardtable/templates": "workspace:*",
     "@cloudflare/vitest-plugin": "1.10.2",
     "@cloudflare/workers-types": "5.20261201.1",
     "wrangler": "4.170.0"

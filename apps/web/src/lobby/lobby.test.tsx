@@ -111,6 +111,30 @@ describe('create (GM)', () => {
     expect(body.def).toMatchObject({ id: 'kaali-teeri', rounds: 3, players: { min: 6, max: 8 }, deck: { copies: 2 }, turn: { auction: { opening: 250 } } });
   });
 
+  it('Fill the Blank on shared cards: blocks Create until there are enough, then asks the server to snapshot them', async () => {
+    let shared = 27;
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith('/cards') ? Response.json({ cards: Array.from({ length: shared }, (_, i) => ({ id: `c${i}`, text: `t${i}` })) }) : Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { unmount } = render(<Create game="fill-blank" onCreated={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
+    fireEvent.change(await screen.findByLabelText(/Answer cards/), { target: { value: 'shared' } });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/at least 28/);
+    expect((screen.getByRole('button', { name: 'Create room' }) as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    shared = 28;
+    render(<Create game="fill-blank" onCreated={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
+    fireEvent.change(screen.getByLabelText(/Answer cards/), { target: { value: 'shared' } });
+    await screen.findByText(/Shared cards only \(28\)/);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/rooms'))).toBe(true));
+    const [, init] = fetch.mock.calls.find(([u]) => u.endsWith('/rooms')) as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ answers: 'shared', def: { id: 'fill-blank' } });
+  });
+
   it('shows the server error', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ error: 'could not allocate a room code' }, { status: 503 }));
     render(<Create onCreated={() => {}} />);

@@ -208,4 +208,17 @@ describe('Fill the Blank (judge pattern)', () => {
       expect(j(r).prompt).toBeTruthy();
     }
   });
+
+  it('custom answers only, smallest deck (28): rounds keep refilling 7-card hands from the custom cards', () => {
+    const custom = Array.from({ length: 28 }, (_, i) => `Custom ${i}`);
+    const r = room({ ...def({ rando: true, target: 50 }, [1, 2, 1], 28), deck: { base: 'text', pack: 'test', prompts: [1, 2, 1], answers: 28, customAnswers: custom } }, 3, 4);
+    for (let round = 1; round <= 12; round++) {
+      submitAll(r);
+      expect(r.rule(j(r).judge!, { type: 'pick', group: 0 }).ok).toBe(true);
+      expect(['s1', 's2', 's3'].map((s) => r.hand(s).length)).toEqual([7, 7, 7]);
+      // Every answer id points into the 28 custom cards.
+      for (const s of ['s1', 's2', 's3']) for (const id of r.hand(s)) expect(Number(/^A(\d+)#0$/.exec(id)![1])).toBeLessThan(28);
+    }
+    expect(r.rs.round).toBe(13);
+  });
 });

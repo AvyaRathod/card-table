@@ -1,10 +1,10 @@
 import { engine, seededRng } from '@cardtable/engine';
 import type { Intent, Seat } from '@cardtable/schema';
-import { fillBlankDef } from '@cardtable/templates';
+import { PACKS, fillBlankDef, withCustomAnswers } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
-import { FillBlank } from './FillBlank';
+import { FillBlank, cardText } from './FillBlank';
 import { emptyRoom, roomReducer } from './useRoom';
 
 afterEach(cleanup);
@@ -57,5 +57,17 @@ describe('Fill the Blank screen', () => {
 
     ui('s1');
     expect(screen.getByRole('status').textContent).toMatch(/won:/);
+  });
+});
+
+describe('cardText with shared cards', () => {
+  it('resolves the last answer ids to the custom cards, the rest to the pack', () => {
+    const n = PACKS.family!.answers.length;
+    const mine = Array.from({ length: 28 }, (_, i) => `<b>Mine ${i}</b>`);
+    const both = withCustomAnswers(fillBlankDef(), 'both', mine);
+    expect(cardText(both, 'A0#0')).toBe(PACKS.family!.answers[0]);
+    expect(cardText(both, `A${n}#0`)).toBe('<b>Mine 0</b>'); // plain text; React escapes it
+    expect(cardText(withCustomAnswers(fillBlankDef(), 'shared', mine), 'A27#0')).toBe('<b>Mine 27</b>');
+    expect(cardText(both, 'P0#0')).toBe(PACKS.family!.prompts[0]);
   });
 });

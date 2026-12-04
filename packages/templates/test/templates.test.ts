@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { PACKS, bluff, bluffPlain, fillBlankDef, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
+import { MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -42,6 +42,33 @@ describe('templates', () => {
       expect(new Set(p.answers).size).toBe(p.answers.length);
       expect(p.prompts.filter((t) => (t.match(/___/g) ?? []).length === 2).length).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it('Fill the Blank custom answers: cleaned, snapshotted as the last answer ids, Zod-checked', () => {
+    expect(cleanAnswers([' A cat ', 'a CAT', '', '   ', 'x'.repeat(200)])).toEqual(['A cat', 'x'.repeat(150)]);
+    expect(cleanAnswers(Array.from({ length: 1200 }, (_, i) => `c${i}`))).toHaveLength(1000);
+    const base = fillBlankDef();
+    const n = PACKS.family!.answers.length;
+    const mine = Array.from({ length: MIN_ANSWERS }, (_, i) => `Mine ${i}`);
+    expect(withCustomAnswers(base, 'pack', mine)).toBe(base);
+    const shared = GameDef.parse(withCustomAnswers(base, 'shared', mine));
+    expect(shared.deck).toMatchObject({ answers: MIN_ANSWERS, customAnswers: mine });
+    expect(shared.players).toEqual({ min: 3, max: 3 });
+    const s = start(shared, 3);
+    for (let i = 1; i <= 3; i++) expect(count(s, `hand@s${i}`)).toBe(7);
+    const both = GameDef.parse(withCustomAnswers(base, 'both', mine));
+    expect(both.deck).toMatchObject({ answers: n + MIN_ANSWERS });
+    expect(both.players.max).toBe(10);
+    // Too few: players.max < min, so the def is refused.
+    expect(GameDef.safeParse(withCustomAnswers(base, 'shared', mine.slice(1))).success).toBe(false);
+    // The trust boundary: limits and case-insensitive dedupe, and no more custom cards than answers.
+    const deck = (customAnswers: string[], answers = n + customAnswers.length) => GameDef.safeParse({ ...base, deck: { ...base.deck, answers, customAnswers } }).success;
+    expect(deck(['ok', 'fine'])).toBe(true);
+    expect(deck(['Same', 'same'])).toBe(false);
+    expect(deck(['x'.repeat(151)])).toBe(false);
+    expect(deck(['  '])).toBe(false);
+    expect(deck(Array.from({ length: 1001 }, (_, i) => `c${i}`))).toBe(false);
+    expect(deck(['a', 'b'], 1)).toBe(false);
   });
 
   it('Rummy: 106 cards, 13 per hand, 1 face-up discard', () => {

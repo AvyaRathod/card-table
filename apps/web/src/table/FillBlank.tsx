@@ -9,11 +9,14 @@ import { RulesSheet } from './Rules';
 /** Games on text cards (the judge pattern) get this screen instead of the card table. */
 export const isFillBlank = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'judge';
 
-/** A text card's words, from the def's pack. */
+/** A text card's words, from the def's pack; the last `customAnswers.length` answers are the host's own cards. */
 export function cardText(def: GameDef, id: CardId): string {
   const t = parseTextCard(id);
-  const pack = def.deck.base === 'text' ? PACKS[def.deck.pack] : undefined;
-  return (t && pack && (t.kind === 'P' ? pack.prompts : pack.answers)[t.n]) || '…';
+  if (!t || def.deck.base !== 'text') return '…';
+  const pack = PACKS[def.deck.pack];
+  const mine = def.deck.customAnswers ?? [];
+  const k = t.n - (def.deck.answers - mine.length);
+  return (t.kind === 'P' ? pack?.prompts[t.n] : k >= 0 ? mine[k] : pack?.answers[t.n]) || '…';
 }
 
 const nameOf = (snap: Snapshot, viewer: SeatId, s: string) => (s === RANDO ? 'Rando' : seatName(snap, viewer, s));

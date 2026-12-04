@@ -1,6 +1,6 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, fillBlankDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
+import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
 import { type GameOpts, getPrefs, setPref } from '../profile';
 
 export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
@@ -53,8 +53,15 @@ export function defFor(id: string, o: GameOpts): GameDef {
   return t.rounds ? { ...t, rounds: o.rounds } : t;
 }
 
-/** The options a game has (rounds, decks, Judgement setup); renders nothing for games without any. Used by Create and pass-and-play. */
-export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts; onChange: (o: GameOpts) => void }) {
+/** Fill the Blank on shared cards only, and too few of them (or not loaded) to deal 3 players a hand plus a spare: Create is blocked. */
+export const tooFewCards = (id: string, o: GameOpts, shared: number | null) => id === 'fill-blank' && o.fb?.answers === 'shared' && (shared ?? 0) < MIN_ANSWERS;
+
+/**
+ * The options a game has (rounds, decks, Judgement setup); renders nothing for games without any. Used by Create and
+ * pass-and-play. `shared` = how many shared Fill the Blank cards the server has (null: loading or offline); only
+ * Create passes it, so only online rooms offer them.
+ */
+export function GameOptions({ id, opts, onChange, shared }: { id: string; opts: GameOpts; onChange: (o: GameOpts) => void; shared?: number | null }) {
   const template = templates.find((t) => t.id === id);
   const { rounds, decks, jd } = opts;
   const set = (p: Partial<GameOpts>) => onChange({ ...opts, ...p });
@@ -125,6 +132,17 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
               <option value="nsfw">Filthy (18+): explicit and crude, adults only</option>
             </select>
           </label>
+          {shared !== undefined && (
+            <label>
+              Answer cards{' '}
+              <select value={fb.answers ?? 'pack'} onChange={(e) => setFb({ answers: e.target.value as AnswerMode })}>
+                <option value="pack">Built-in pack</option>
+                <option value="shared">Shared cards only{shared !== null ? ` (${shared})` : ''}</option>
+                <option value="both">Built-in + shared cards</option>
+              </select>
+            </label>
+          )}
+          {tooFewCards(id, opts, shared ?? null) && <p role="alert">{shared === null ? 'Shared cards not loaded.' : `Need at least ${MIN_ANSWERS} shared cards (${shared} now).`}</p>}
           <label>
             Points to win{' '}
             <select value={fb.target ?? 7} onChange={(e) => setFb({ target: Number(e.target.value) })}>

@@ -1,5 +1,5 @@
 'use client';
-import type { FillBlankOptions, LastCardVariant } from '@cardtable/templates';
+import type { AnswerMode, FillBlankOptions, LastCardVariant } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 
 /**
@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  */
 export type Profile = { id: string; name: string };
 /** Game options a player can set before a game; see lobby/GameOptions. */
-export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank. */ fb?: FillBlankOptions; /** Last Card variation. */ lc?: LastCardVariant };
+export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank; `answers` = which answer cards (server snapshots the shared ones). */ fb?: FillBlankOptions & { answers?: AnswerMode }; /** Last Card variation. */ lc?: LastCardVariant };
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;
@@ -60,6 +60,11 @@ export function getProfile(): Profile {
 }
 
 export const setName = (name: string) => write(PROFILE, { ...getProfile(), name: name.trim().slice(0, 40) });
+
+/** The admin key for editing the shared Fill the Blank cards (/admin), on this device only. Empty string = forgotten. */
+const ADMIN_KEY = 'cardtable.adminKey';
+export const getAdminKey = () => read<string>(ADMIN_KEY) ?? '';
+export const setAdminKey = (k: string) => write(ADMIN_KEY, k);
 
 export const getPrefs = (): Prefs => read<Prefs>(PREFS) ?? {};
 export const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => write(PREFS, { ...getPrefs(), [k]: v });

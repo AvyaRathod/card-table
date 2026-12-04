@@ -1,4 +1,4 @@
-import { type Cond, DEAL_ALL, type GameDef, type Rule, type SetupStep, type ZoneDef } from '@cardtable/schema';
+import { type Cond, DEAL_ALL, type GameDef, MAX_CUSTOM_CARDS, MAX_CUSTOM_LEN, type Rule, type SetupStep, type ZoneDef } from '@cardtable/schema';
 import { PACKS, blanks } from './packs';
 
 /** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
@@ -324,6 +324,42 @@ export interface FillBlankOptions {
   vote?: boolean;
   /** Rando: a pretend player who plays random cards each round. */
   rando?: boolean;
+}
+
+/** Fill the Blank answer cards: the pack's, only the shared custom cards (server /cards), or both. Prompts always come from the pack. */
+export type AnswerMode = 'pack' | 'shared' | 'both';
+
+/** Custom answer cards as the def carries them: trimmed, capped at MAX_CUSTOM_LEN, no empties, no duplicates ignoring case, at most MAX_CUSTOM_CARDS. */
+export function cleanAnswers(cards: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const c of cards) {
+    const t = c.trim().slice(0, MAX_CUSTOM_LEN).trim();
+    if (!t || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out.slice(0, MAX_CUSTOM_CARDS);
+}
+
+/** Fewest answer cards a game can run on: a hand for each of the minimum 3 players plus one spare hand. */
+export const MIN_ANSWERS = HAND_SIZE * 4;
+
+/**
+ * A text-deck def with custom answer cards snapshotted in (the server does this at room creation): they become the
+ * last answers, after the pack's (`both`) or alone (`shared`). Fewer answers cap the table size (a hand each plus a
+ * spare hand), so too few cards make players.max < players.min, which GameDef rejects.
+ */
+export function withCustomAnswers(def: GameDef, mode: AnswerMode, custom: string[]): GameDef {
+  if (def.deck.base !== 'text' || mode === 'pack') return def;
+  const mine = cleanAnswers(custom);
+  const { customAnswers: old = [], ...deck } = def.deck;
+  const answers = (mode === 'shared' ? 0 : deck.answers - old.length) + mine.length;
+  return {
+    ...def,
+    players: { ...def.players, max: Math.min(def.players.max, Math.floor(answers / HAND_SIZE) - 1) },
+    deck: { ...deck, answers, ...(mine.length ? { customAnswers: mine } : {}) },
+  };
 }
 
 /**

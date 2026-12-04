@@ -136,6 +136,11 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </svg>
           Saved on this device only. No account needed.
         </p>
+        {!first && (
+          <a href="/admin" className="back-link">
+            Edit shared cards (admin)
+          </a>
+        )}
         <div className="sheet-buttons">
           <button type="button" className="secondary" onClick={close}>
             {first ? 'Skip for now' : 'Cancel'}

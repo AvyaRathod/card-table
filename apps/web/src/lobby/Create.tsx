@@ -3,8 +3,8 @@ import { rulesFor, templates } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { getPrefs, getProfile, setName as saveName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
-import { DEFAULT_OPTS, GameOptions, defFor, gameId, withVariant } from './GameOptions';
-import { createRoom } from './api';
+import { DEFAULT_OPTS, GameOptions, defFor, gameId, tooFewCards, withVariant } from './GameOptions';
+import { cardsApi, createRoom } from './api';
 import { saveSeat } from './db';
 
 /**
@@ -21,6 +21,11 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
   const [rules, setRules] = useState<string | null>(null);
   const [opts, setOpts] = useState(DEFAULT_OPTS);
   const template = templates.find((t) => t.id === id)!;
+  const [shared, setShared] = useState<number | null>(null); // how many shared Fill the Blank cards; null = loading/offline
+  const answers = id === 'fill-blank' && opts.fb?.answers !== 'pack' ? opts.fb?.answers : undefined;
+  useEffect(() => {
+    if (id === 'fill-blank') cardsApi().then((c) => setShared(c.length), () => setShared(null));
+  }, [id]);
   useEffect(() => setName(getProfile().name), []);
   // Each game remembers the options it was last created with.
   useEffect(() => {
@@ -38,7 +43,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
       saveName(name);
       setPref('lastGame', id);
       setPref('create', { ...getPrefs().create, [id]: { opts, timer, plays } });
-      const { code, gmToken } = await createRoom(defFor(id, opts), name.trim(), plays, timer ? { turnSeconds: Number(timer) } : {});
+      const { code, gmToken } = await createRoom(defFor(id, opts), name.trim(), plays, { ...(timer ? { turnSeconds: Number(timer) } : {}), ...(answers ? { answers } : {}) });
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
       onCreated(code);
     } catch (err) {
@@ -76,7 +81,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
         ))}
       </fieldset>
       )}
-      <GameOptions id={id} opts={opts} onChange={setOpts} />
+      <GameOptions id={id} opts={opts} onChange={setOpts} shared={id === 'fill-blank' ? shared : undefined} />
       <label>
         Your name
         <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
@@ -91,7 +96,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
       </label>
       {error && <p role="alert">{error}</p>}
       {rules && <RulesSheet def={templates.find((t) => t.id === rules)!} onClose={() => setRules(null)} />}
-      <button type="submit" className="primary" disabled={busy || !name.trim()}>
+      <button type="submit" className="primary" disabled={busy || !name.trim() || tooFewCards(id, opts, shared)}>
         {busy ? 'Creating…' : 'Create room'}
       </button>
     </form>

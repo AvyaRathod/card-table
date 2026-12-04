@@ -5,11 +5,13 @@
   "compatibility_date": "2026-11-01",
   "durable_objects": { "bindings": [
     { "name": "ROOM", "class_name": "Room" },
-    { "name": "NEARBY", "class_name": "Nearby" }
+    { "name": "NEARBY", "class_name": "Nearby" },
+    { "name": "CARDS", "class_name": "Cards" }
   ] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Nearby"] }
+    { "tag": "v2", "new_sqlite_classes": ["Nearby"] },
+    { "tag": "v3", "new_sqlite_classes": ["Cards"] }
   ],
   "vars": { "ALLOWED_ORIGIN": "*" }
 }

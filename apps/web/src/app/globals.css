@@ -1018,3 +1018,10 @@ body:has(.play), body:has(.home) {
 .option.variant.picked { border-color: var(--accent); }
 .option.variant input { margin-top: 3px; flex: none; }
 .option.variant small { display: block; font-size: 13px; line-height: 1.3; color: var(--muted); margin-top: 1px; }
+/* Fill the Blank: the host's own answer cards editor. */
+.my-cards-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.my-cards-row input { flex: 1; min-width: 0; min-height: 44px; }
+.my-cards-row .btn { min-height: 44px; min-width: 44px; }
+.my-cards-list { list-style: none; padding: 0; margin: 8px 0; }
+.my-cards-paste { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 8px; }
+.my-cards-paste textarea { width: 100%; box-sizing: border-box; }

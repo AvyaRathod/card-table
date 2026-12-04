@@ -110,16 +110,29 @@ const Standard52 = z.strictObject({
   dealEvenly: z.boolean().optional(),
 });
 
+/** Limits on the host's own answer cards (TextDeck.customAnswers). */
+export const MAX_CUSTOM_LEN = 150;
+export const MAX_CUSTOM_CARDS = 1000;
+/** One custom answer card's text (plain text, rendered escaped). */
+export const CardText = z.string().trim().min(1).max(MAX_CUSTOM_LEN);
+/** No two cards the same, ignoring case. */
+export const uniqueCards = (a: string[]) => new Set(a.map((t) => t.toLowerCase())).size === a.length;
+/** Server /cards bodies: POST one card or many, PATCH one card's text. */
+export const AddCards = z.union([z.strictObject({ text: CardText }), z.strictObject({ texts: z.array(CardText).min(1).max(MAX_CUSTOM_CARDS) })]);
+export const EditCard = z.strictObject({ text: CardText });
+
 /**
  * Text cards for fill-in-the-blank games: answers A0…A(answers-1) at the bottom, then prompts P0…, on top (so a setup
  * `move` of `prompts.length` cards splits them off). `prompts[i]` = blanks on prompt i (1 or 2). Card text lives in
- * the named pack (packages/templates), not in the def.
+ * the named pack (packages/templates), not in the def, except `customAnswers`: the shared custom answer cards (server
+ * /cards, snapshotted at room creation), which are the last `customAnswers.length` answers (the ids before them are the pack's).
  */
 const TextDeck = z.strictObject({
   base: z.literal('text'),
   pack: z.string().min(1),
   prompts: z.array(z.number().int().min(1).max(2)).min(1),
   answers: z.number().int().positive(),
+  customAnswers: z.array(CardText).max(MAX_CUSTOM_CARDS).refine(uniqueCards, 'duplicate custom answer').optional(),
 });
 
 /**
@@ -162,6 +175,7 @@ export const GameDef = z
   .superRefine((def, ctx) => {
     const issue = (message: string, path: (string | number)[]) => ctx.addIssue({ code: 'custom', message, path });
     if (def.players.max < def.players.min) issue('players.max < players.min', ['players']);
+    if (def.deck.base === 'text' && (def.deck.customAnswers?.length ?? 0) > def.deck.answers) issue('more custom answers than answers', ['deck', 'customAnswers']);
 
     const zones = new Map<string, ZoneDef>();
     def.zones.forEach((z, i) => {

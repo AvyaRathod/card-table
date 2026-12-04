@@ -1,13 +1,19 @@
-import { GameDef } from '@cardtable/schema';
+import { AddCards, EditCard, GameDef, MAX_CUSTOM_CARDS } from '@cardtable/schema';
+import { withCustomAnswers } from '@cardtable/templates';
+import type { Cards, CardsResult } from './cards';
 import { type Nearby, networkHash } from './nearby';
 import type { Room } from './room';
 
+export { Cards } from './cards';
 export { Nearby } from './nearby';
 export { Room } from './room';
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   NEARBY: DurableObjectNamespace<Nearby>;
+  CARDS: DurableObjectNamespace<Cards>;
+  /** Key for writes to the shared Fill the Blank cards (`wrangler secret put ADMIN_KEY`); unset = writes refused. */
+  ADMIN_KEY?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
@@ -18,12 +24,22 @@ export interface Env {
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b & 31]).join('');
 
+/** Admin key check: compares SHA-256 digests in constant time. Fails closed when ADMIN_KEY is unset. */
+async function isAdmin(req: Request, env: Env): Promise<boolean> {
+  const given = req.headers.get('x-admin-key');
+  if (!env.ADMIN_KEY || !given) return false;
+  const digest = async (s: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return crypto.subtle.timingSafeEqual(await digest(given), await digest(env.ADMIN_KEY));
+}
+
+const cardsStub = (env: Env) => env.CARDS.get(env.CARDS.idFromName('global'));
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, x-admin-key',
     };
     const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
     const url = new URL(req.url);
@@ -32,8 +48,15 @@ export default {
     // POST /rooms {def, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
     if (req.method === 'POST' && url.pathname === '/rooms') {
       const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-      const def = GameDef.safeParse(body?.def);
+      let def = GameDef.safeParse(body?.def);
       if (!def.success) return json({ error: 'invalid game definition', issues: def.error.issues }, 400);
+      // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
+      const mode = body?.answers;
+      if ((mode === 'shared' || mode === 'both') && def.data.deck.base === 'text') {
+        const texts = (await cardsStub(env).list()).map((c) => c.text);
+        def = GameDef.safeParse(withCustomAnswers(def.data, mode, texts));
+        if (!def.success) return json({ error: 'not enough shared answer cards' }, 400);
+      }
       const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
       const plays = body?.plays !== false;
       const secs = (v: unknown, min: number, dflt: number | null) =>
@@ -47,6 +70,28 @@ export default {
         if (gmToken) return json({ code, gmToken }, 201);
       }
       return json({ error: 'could not allocate a room code' }, 503);
+    }
+
+    // Shared Fill the Blank answer cards: GET /cards (public) → {cards}; writes need x-admin-key and answer {cards} (the whole list).
+    const card = /^\/cards(?:\/([\w-]{1,64}))?$/.exec(url.pathname);
+    if (card) {
+      const id = card[1];
+      if (req.method === 'GET' && !id) return json({ cards: await cardsStub(env).list() });
+      if (!['POST', 'PATCH', 'DELETE'].includes(req.method) || (req.method === 'POST') === !!id) return json({ error: 'not found' }, 404);
+      if (!(await isAdmin(req, env))) return json({ error: env.ADMIN_KEY ? 'wrong admin key' : 'card editing is turned off' }, env.ADMIN_KEY ? 401 : 403);
+      const body = req.method === 'DELETE' ? null : await req.json().catch(() => null);
+      let r: CardsResult;
+      if (req.method === 'DELETE') r = await cardsStub(env).remove(id!);
+      else if (req.method === 'PATCH') {
+        const p = EditCard.safeParse(body);
+        if (!p.success) return json({ error: 'a card is 1-150 characters' }, 400);
+        r = await cardsStub(env).edit(id!, p.data.text);
+      } else {
+        const p = AddCards.safeParse(body);
+        if (!p.success) return json({ error: `cards are 1-150 characters, at most ${MAX_CUSTOM_CARDS}` }, 400);
+        r = await cardsStub(env).add('text' in p.data ? [p.data.text] : p.data.texts);
+      }
+      return r.ok ? json(r) : json({ error: r.error }, r.status);
     }
 
     // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
