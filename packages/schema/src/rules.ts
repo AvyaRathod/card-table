@@ -119,6 +119,10 @@ export const Effect = z.union([
   z.strictObject({ reverse: z.literal(true) }),
   z.strictObject({ draw: z.number().int().positive(), who: PlayerRef.optional() }),
   z.strictObject({ chooseSuit: z.literal(true) }),
+  /** Add n to a draw penalty for the next player: they stack the same rank on it (passing the total on) or draw it all and lose the turn. */
+  z.strictObject({ drawStack: z.number().int().positive() }),
+  /** noLegalPlay: draw until a card can be played, then play it (the turn stays). */
+  z.strictObject({ drawUntilPlayable: z.literal(true) }),
   z.strictObject({
     move: z.strictObject({
       from: RuleZoneRef,
@@ -302,6 +306,8 @@ export const RulesView = z.strictObject({
   trump: Suit.nullable(),
   /** Suit named by chooseSuit; the next play matches it instead of the top card's suit. */
   chosenSuit: Suit.nullable(),
+  /** Stacked draw penalty (`drawStack`): the player to move stacks the same rank or draws this many. */
+  drawStack: z.number().int().positive().optional(),
   /** `seat` must send this RulesIntent before play goes on. */
   prompt: z.strictObject({ kind: z.enum(['chooseSuit', 'chooseTrump', 'callPartners']), seat }).nullable(),
   /** play-and-claim: the last claim (who, which rank, how many face-down cards). */

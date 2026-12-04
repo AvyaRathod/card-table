@@ -722,6 +722,9 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </button>
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} log={log} onPick={kt.trump} />}
+      {rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseSuit' && (
+        <TrumpPicker snap={snap} viewer={viewer} log={log} title="Pick the next suit" onPick={(suit) => sendRules({ type: 'chooseSuit', suit })} />
+      )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} log={log} onCall={kt.partners} />}
       {(auction || bids) && <HandToast snap={snap} viewer={viewer} log={log} />}
       {rv?.history && (

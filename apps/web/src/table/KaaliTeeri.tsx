@@ -103,12 +103,13 @@ const PickClock = ({ log }: { log: RedactedEvent[] }) => (
   </p>
 );
 
-export function TrumpPicker({ snap, viewer, a, log, onPick }: { snap: Snapshot; viewer: SeatId; a: Auction; log: RedactedEvent[]; onPick: (s: Suit) => void }) {
+/** Also the Last Card suit picker after an 8 (no auction: no clock). */
+export function TrumpPicker({ snap, viewer, a, log, onPick, title = 'Pick trump' }: { snap: Snapshot; viewer: SeatId; a?: Auction; log: RedactedEvent[]; onPick: (s: Suit) => void; title?: string }) {
   const cards = myCards(snap, viewer).filter(isVisible).map((c) => parseCardId(c.id));
   return (
-    <div className="kt-pop" role="dialog" aria-label="Pick trump">
-      <p className="kt-pop-head">Pick trump</p>
-      <PickClock log={log} />
+    <div className="kt-pop" role="dialog" aria-label={title}>
+      <p className="kt-pop-head">{title}</p>
+      {a && <PickClock log={log} />}
       <div className="kt-suits">
         {SUITS.map((s) => {
           const n = cards.filter((c) => c.suit === s).length;

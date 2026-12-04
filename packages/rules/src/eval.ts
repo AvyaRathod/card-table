@@ -32,6 +32,8 @@ export interface RulesState {
   trump: Suit | null;
   /** Suit named by `chooseSuit`; replaces the top card's suit for `matchesTop` until the next play. */
   chosenSuit: Suit | null;
+  /** Pending stacked draw (`drawStack`): only `rank` may be played on it, else the player draws `count`. */
+  drawStack?: { count: number; rank: string } | null;
   /** A seat must answer before play goes on. */
   prompt: { kind: 'chooseSuit' | 'chooseTrump' | 'callPartners'; seat: SeatId } | null;
   trick: { seat: SeatId; card: CardId }[];
@@ -311,6 +313,8 @@ export interface Run {
   roundOver: boolean;
   /** Set by `endTrick`: who leads next. */
   trickEnded: SeatId | null;
+  /** Set by `drawUntilPlayable`: the machine draws for this seat until it can play. */
+  drawUntil?: SeatId;
 }
 
 /** Engine-order successor (what the engine's `skip`/`endTurn` gives). */
@@ -381,15 +385,31 @@ export function drawZone(def: GameDef): string {
   return def.zones.find((z) => z.id === 'draw')?.id ?? def.zones.find((z) => z.owner === 'table')!.id;
 }
 
+/**
+ * Draw `n` to `seat`'s hand. play-or-draw: a short draw pile first takes back the play pile under its top card and shuffles.
+ * Other patterns just draw fewer cards.
+ */
+export function drawCards(run: Run, seat: SeatId, n: number) {
+  const pile = drawZone(run.def);
+  const t = typeof run.def.turn === 'object' ? run.def.turn : { pattern: run.def.turn };
+  const played = t.pattern === 'play-or-draw' ? (('playTo' in t && t.playTo) || 'discard') : null;
+  const k = played ? (run.state.zones[played]?.cards.length ?? 0) - 1 : 0;
+  if (played && k > 0 && (run.state.zones[pile]?.cards.length ?? 0) < n) {
+    emit(run, { type: 'move', from: { zone: played }, to: { zone: pile }, cards: { at: Array.from({ length: k }, (_, i) => i) }, faceUp: false });
+    emit(run, { type: 'shuffle', zone: { zone: pile } });
+  }
+  moveCards(run, { zone: pile }, { zone: handZone(run.def), seat }, n);
+}
+
 export function effect(run: Run, c: Ctx, e: Effect) {
   const { rs } = run;
   if ('skip' in e) rs.skip += e.skip;
   else if ('reverse' in e) {
     if (turnOrder(run.state).length <= 2) rs.skip += 1;
     else rs.dir = rs.dir === 1 ? -1 : 1;
-  } else if ('draw' in e)
-    // shortcut: an empty draw pile just draws fewer cards (no discard reshuffle), add a reshuffle effect if a group hits it.
-    for (const seat of players(c, e.who ?? 'self')) moveCards(run, { zone: drawZone(run.def) }, { zone: handZone(run.def), seat }, e.draw);
+  } else if ('draw' in e) for (const seat of players(c, e.who ?? 'self')) drawCards(run, seat, e.draw);
+  else if ('drawStack' in e) rs.drawStack = { count: (rs.drawStack?.count ?? 0) + e.drawStack, rank: c.played[0]?.rank ?? fail('no card played') };
+  else if ('drawUntilPlayable' in e) run.drawUntil = c.self ?? fail('no player to draw');
   else if ('chooseSuit' in e) rs.prompt = { kind: 'chooseSuit', seat: c.self ?? fail('no player to choose') };
   else if ('move' in e) {
     const from = resolveZones(c, e.move.from)[0] ?? fail('no source zone');

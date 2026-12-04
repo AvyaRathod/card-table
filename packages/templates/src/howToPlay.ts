@@ -284,8 +284,44 @@ const solitaire: HowToPlay = {
   },
 };
 
+const lastCard: HowToPlay = {
+  summary: 'Match the top card by suit or number. First to play every card wins.',
+  goal: 'Be the first to get rid of all your cards.',
+  onScreen: ['Draw pile and play pile in the middle. Your 7 cards at the bottom.'],
+  onYourTurn: [
+    'Play one card that matches the top card’s suit or number.',
+    'Can’t play? The app draws a card for you and your turn ends.',
+    '8 = wild: play it on anything, then pick the next suit.',
+    '2 = next player draws 2 and misses a turn. J = skip the next player. Q = reverse direction.',
+  ],
+  winning: ['The first player with no cards left wins.', 'Say “Last card!” when you have one card left.'],
+  appChecks: 'The app checks every play, draws for you when you are stuck, and runs the special cards.',
+  variations: ['Stack 2s: answer a 2 with a 2.', 'Draw till you play: keep drawing until a card fits.'],
+  zones: {
+    draw: { name: 'Draw pile', purpose: 'Tap to draw a card instead of playing. Drawing ends your turn.' },
+    discard: { name: 'Play pile', purpose: 'Play a card here that matches the top card.', putVerb: 'Play' },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+  },
+};
+
+const lastCardStack: HowToPlay = {
+  ...lastCard,
+  summary: 'Last Card where a 2 can answer a 2: the draw grows (+2, +4, …) until someone can’t stack.',
+  onYourTurn: [
+    ...lastCard.onYourTurn.slice(0, 3),
+    '2 = next player draws 2, unless they play a 2 too: then the next one draws 4, and so on. Whoever draws also misses the turn.',
+    'J = skip the next player. Q = reverse direction.',
+  ],
+};
+
+const lastCardDraw: HowToPlay = {
+  ...lastCard,
+  summary: 'Last Card where you keep drawing until you can play.',
+  onYourTurn: [lastCard.onYourTurn[0]!, 'Can’t play? The app draws for you until a card fits. Then play it.', ...lastCard.onYourTurn.slice(2)],
+};
+
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

@@ -214,7 +214,42 @@ export function judgementDef({ rounds = 'taash', maxCards = 7, scoring = 'taash'
 
 export const judgement = judgementDef();
 
+/**
+ * Last Card: shed your hand on a standard deck (docs/rule-library/games/09-uno-style.md). 8 = wild, choose the suit;
+ * 2 = next player draws 2 and misses a turn; J = skip; Q = reverse. Two decks so 2–8 can play. First empty hand wins.
+ * `stack`: a 2 may answer a 2 and the draw grows until someone can't. `drawUntil`: stuck players draw until they can play.
+ */
+function lastCardDef(id: string, name: string, variant?: 'stack' | 'drawUntil'): GameDef {
+  return {
+    schema: 1,
+    id,
+    name,
+    players: { min: 2, max: 8 },
+    deck: { base: 'standard52', copies: 2, jokers: 0 },
+    // The play pile has no take: in play-or-draw you only ever play onto it.
+    zones: [drawPile, { id: 'discard', owner: 'table', layout: 'stack', visibility: 'top', perms: { put: 'any' } }, hand],
+    setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 7 } }, { move: { from: 'draw', to: 'discard', count: 1, faceUp: true } }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: 'play-or-draw',
+    counters: [],
+    rules: [
+      { id: 'match', mode: 'block', legal: { any: [{ matchesTop: ['suit', 'rank'] }, { rank: '8' }] } },
+      { when: 'played', if: { rank: '8' }, then: { chooseSuit: true } },
+      { when: 'played', if: { rank: '2' }, then: variant === 'stack' ? { drawStack: 2 } : [{ draw: 2, who: 'next' }, { skip: 1 }] },
+      { when: 'played', if: { rank: 'J' }, then: { skip: 1 } },
+      { when: 'played', if: { rank: 'Q' }, then: { reverse: true } },
+      { when: 'noLegalPlay', then: variant === 'drawUntil' ? { drawUntilPlayable: true } : { draw: 1 } },
+      { when: 'zoneEmpty', zone: 'hand', then: { win: 'owner' } },
+      { note: 'Say "Last card!" when you are down to one card.' },
+    ],
+  };
+}
+
+export const lastCard = lastCardDef('last-card', 'Last Card');
+export const lastCardStack = lastCardDef('last-card-stack', 'Last Card: Stack 2s', 'stack');
+export const lastCardDrawUntil = lastCardDef('last-card-draw', 'Last Card: Draw till you play', 'drawUntil');
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCard, lastCardStack, lastCardDrawUntil, solitaire];
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';

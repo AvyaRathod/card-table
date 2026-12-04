@@ -1,6 +1,6 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
-import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName } from './model';
+import { cardText, claimPattern, claimText, handRef, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
 export interface Hint {
@@ -88,8 +88,11 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     }
     if (mine && r.phase === 'draw') return { ...base, text: 'Draw a card', glow: [] };
     if (mine && r.phase === 'discard') return { ...base, text: 'Discard a card', glow: [] };
-    if (mine) return { ...base, text: 'Play a card' };
-    return { ...base, text: '' };
+    // Last Card: the suit an 8 named, and a stacked draw waiting on the player to move.
+    const suit = r.chosenSuit ? `Suit is ${suitSymbol(r.chosenSuit)}` : '';
+    if (r.drawStack) return { ...base, text: [suit, mine ? `Play a 2, or draw ${r.drawStack}` : `+${r.drawStack} waiting`].filter(Boolean).join(' · ') };
+    if (mine) return { ...base, text: suit ? `${suit} · Play a card` : 'Play a card' };
+    return { ...base, text: suit };
   }
 
   if (id === 'klondike' || !snap.turn) return { ...base, text: '', glow: id === 'klondike' ? ['stock'] : [] };

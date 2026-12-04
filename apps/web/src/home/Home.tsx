@@ -17,6 +17,9 @@ const PITCH: Record<string, string> = {
   'kaali-teeri': 'Bid, pick trump, find your secret partners.',
   judgement: 'Call your tricks exactly. Not one more.',
   klondike: 'Classic patience: just you and the deck.',
+  'last-card': 'Match suit or number. Empty your hand first.',
+  'last-card-stack': 'Twos on twos: pass the pile-up along.',
+  'last-card-draw': 'Stuck? Keep drawing till something fits.',
 };
 /** Cards fanned on each game's card ("" = face down). Drawn with the table's own card faces. */
 const ART: Record<string, string[]> = {
@@ -26,6 +29,9 @@ const ART: Record<string, string[]> = {
   'kaali-teeri': ['AH', '3S', 'KD'],
   judgement: ['QC', 'AS', 'KS', '10D'],
   klondike: ['KS', 'QH', 'JC', '10H'],
+  'last-card': ['5D', '5C', '8S'],
+  'last-card-stack': ['2H', '2S', '2D'],
+  'last-card-draw': ['', '', '', '9C'],
 };
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 

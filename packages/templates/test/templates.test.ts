@@ -15,7 +15,7 @@ const count = (s: ReturnType<typeof start>, key: string) => s.zones[key]!.cards.
 describe('templates', () => {
   it('all parse with the schema and have unique ids', () => {
     for (const t of templates) expect(GameDef.parse(t)).toEqual(t);
-    expect(new Set(templates.map((t) => t.id)).size).toBe(6);
+    expect(new Set(templates.map((t) => t.id)).size).toBe(templates.length);
   });
 
   it('all run init + setup at min and max players, keeping every card', () => {

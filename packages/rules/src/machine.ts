@@ -26,6 +26,8 @@ import {
   cardsAt,
   cond,
   counterValue,
+  drawCards,
+  drawZone,
   effect,
   emit,
   handZone,
@@ -199,7 +201,10 @@ const ledCard = (rs: RulesState) => (rs.trick[0] ? face(rs.trick[0].card) : null
 /** Every non-note legal rule that applies to a move into `to`: the failing ones. Errors count as failures in warn mode. */
 function legalFailures(def: GameDef, state: GameState, rs: RulesState, seat: SeatId, to: ZoneRef, played: Card[]) {
   const p = patternOf(def);
-  const out: { rule: Rule; id: string; msg: string; mode: 'block' | 'warn' }[] = [];
+  const out: { id: string; msg: string; mode: 'block' | 'warn' }[] = [];
+  const stack = rs.drawStack;
+  if (stack && to.zone === defaultZones(p)?.[0] && played.some((c) => c.rank !== stack.rank))
+    out.push({ id: 'stack', msg: `play a ${stack.rank} or draw ${stack.count}`, mode: 'block' });
   const base: Ctx = { def, state, rs, self: seat, target: to, played, targetBefore: cardsAt(state, to), led: ledCard(rs), leaving: new Set(played.map((c) => c.id)) };
   (def.rules ?? []).forEach((r, i) => {
     if (!('legal' in r) || r.mode === 'note' || !ruleZoneMatches(r, p, to.zone)) return;
@@ -210,9 +215,9 @@ function legalFailures(def: GameDef, state: GameState, rs: RulesState, seat: Sea
         const hand = cardsAt(state, { zone: handZone(def), seat });
         if (!hand.some((c) => cond({ ...base, played: [c], leaving: new Set([c.id]) }, r.legal))) return;
       }
-      out.push({ rule: r, id: ruleId(r, i), msg: `${ruleId(r, i)}: not a legal play`, mode: r.mode === 'block' ? 'block' : 'warn' });
+      out.push({ id: ruleId(r, i), msg: `${ruleId(r, i)}: not a legal play`, mode: r.mode === 'block' ? 'block' : 'warn' });
     } catch (e) {
-      out.push({ rule: r, id: ruleId(r, i), msg: `${ruleId(r, i)} could not be checked: ${(e as Error).message}`, mode: 'warn' });
+      out.push({ id: ruleId(r, i), msg: `${ruleId(r, i)} could not be checked: ${(e as Error).message}`, mode: 'warn' });
     }
   });
   return out;
@@ -326,7 +331,7 @@ function trumpChooser(run: Run): SeatId | null {
 }
 
 function beginRound(run: Run) {
-  Object.assign(run.rs, { trick: [], claim: null, pendingClaim: null, passes: [], turnPasses: 0, chosenSuit: null, prompt: null, winners: [], skip: 0, autoPasses: 0, phase: 'idle' });
+  Object.assign(run.rs, { trick: [], claim: null, pendingClaim: null, passes: [], turnPasses: 0, chosenSuit: null, drawStack: null, prompt: null, winners: [], skip: 0, autoPasses: 0, phase: 'idle' });
   run.rs.trump = trumpForRound(run.def, run.rs.round);
   const p = patternOf(run.def);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
@@ -361,12 +366,33 @@ function startTurn(run: Run) {
   if (!activeOrder(state, rs).includes(seat)) return advance(run, seat); // just finished (a true claim, wrongly called)
   if ((p.pattern === 'play-or-draw' || p.pattern === 'trick') && !hasLegalPlay(def, run.state, rs, seat)) {
     if (++rs.autoPasses > turnOrder(state).length) return void run.log.push('nobody can play: waiting for the GM');
+    if (rs.drawStack) return takeStack(run, seat), advance(run, seat);
     const n = run.intents.length;
     fire(run, 'noLegalPlay', { self: seat, played: [] });
     if (settleRound(run)) return;
+    if (run.drawUntil && drawUntilPlayable(run, seat)) return; // the turn stays: play what you drew
     // play-or-draw: drawing ends the turn.
     if (p.pattern === 'play-or-draw' && run.intents.length > n) advance(run, seat);
   }
+}
+
+/** `seat` draws the stacked penalty (losing the turn is the caller's advance). */
+function takeStack(run: Run, seat: SeatId) {
+  drawCards(run, seat, run.rs.drawStack!.count);
+  run.log.push(`${seat} draws ${run.rs.drawStack!.count}`);
+  run.rs.drawStack = null;
+}
+
+/** Draw one at a time until `seat` can play; true if they can. */
+function drawUntilPlayable(run: Run, seat: SeatId): boolean {
+  run.drawUntil = undefined;
+  const pile = { zone: drawZone(run.def) };
+  while (!hasLegalPlay(run.def, run.state, run.rs, seat)) {
+    // shortcut: an empty pile is refilled by a shuffle we can't see ahead, so draw one blind card and pass the turn.
+    if (!cardsAt(run.state, pile).length) return drawCards(run, seat, 1), false;
+    moveCards(run, pile, { zone: handZone(run.def), seat }, 1);
+  }
+  return true;
 }
 
 /** Pass the turn on from `seat` (direction, skips, pending prompt). */
@@ -538,6 +564,12 @@ function onPlayerMove(run: Run, ev: Extract<Event, { kind: 'moved' }>) {
     else if (rs.phase === 'discard' && fromHand && p.discardTo.includes(ev.to.zone)) advance(run, actor);
   }
   const onTurn = isTurn && rs.phase === 'play' && !rs.prompt;
+  // Drawing instead of stacking takes the whole penalty (this draw is the first card of it).
+  if (p.pattern === 'play-or-draw' && onTurn && toHand && ev.from.zone === p.drawFrom && rs.drawStack) {
+    rs.drawStack.count -= 1;
+    if (rs.drawStack.count) takeStack(run, actor);
+    rs.drawStack = null;
+  }
   if (p.pattern === 'play-or-draw' && onTurn && ((fromHand && ev.to.zone === p.playTo) || (toHand && ev.from.zone === p.drawFrom))) advance(run, actor);
 }
 
@@ -760,6 +792,7 @@ export const viewOf = (rs: RulesState): RulesView => ({
   dir: rs.dir,
   trump: rs.trump,
   chosenSuit: rs.chosenSuit,
+  ...(rs.drawStack ? { drawStack: rs.drawStack.count } : {}),
   prompt: rs.prompt,
   claim: rs.claim && { seat: rs.claim.seat, rank: rs.claim.rank, count: rs.claim.cards.length },
   passes: rs.passes,
@@ -842,7 +875,10 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
   if (trumpPending) {
     rs.phase = 'idle';
     firstLead(run);
-  } else advance(run, from);
+  } else {
+    if (rs.drawStack && rs.phase === 'play') takeStack(run, state.turn);
+    advance(run, from);
+  }
   return out(run);
 }
 
