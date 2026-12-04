@@ -204,7 +204,6 @@ export function Home() {
       </header>
       <section className="join-card" aria-label="Join a game">
         <h2>Join a game</h2>
-        <p className="muted">Got a code from a friend? Type it here.</p>
         <Join compact onJoin={(c) => router.push(`/room#${c}`)} />
       </section>
       <h2 className="grid-title">Start a game</h2>

@@ -104,6 +104,9 @@ input[type='radio'], input[type='checkbox'] { min-height: 0; width: 22px; height
 .qr { width: 200px; height: 200px; background: #fff; border-radius: 8px; }
 .lobby ul { padding-left: 20px; }
 .lobby li { margin: 8px 0; }
+.lobby li .remove { margin-left: 8px; min-width: 44px; }
+/* Start sits at the thumb: pinned to the bottom of the screen while the lobby scrolls. */
+.start-bar { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--felt); }
 .howto { background: var(--panel); border-radius: 14px; padding: 4px 14px 14px; margin: 16px 0; }
 .howto h2 { margin-top: 12px; }
 .howto-list { display: flex; flex-wrap: wrap; gap: 8px; }

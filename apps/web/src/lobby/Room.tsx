@@ -16,7 +16,7 @@ const FATAL_TEXT: Record<string, string> = {
   'room-not-found': 'There is no room with that code.',
   'room-closed': 'This room has closed.',
   'bad-token': 'Your seat in this room is no longer valid.',
-  denied: 'The GM did not let you in.',
+  denied: "The host didn't let you in.",
   'rate-limited': 'Too many join attempts. Wait a minute and try again.',
 };
 
@@ -51,7 +51,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
   if (rec === null || room.fatal)
     return (
       <main className="home">
-        <p>{room.fatal === 'denied' && room.seat ? 'The GM removed you from this game.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
+        <p>{room.fatal === 'denied' && room.seat ? 'The host removed you.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
         {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a href={`/join#${code}`}>Join room {code}</a>}
         <p>
           <a href="/">Home</a>
@@ -61,7 +61,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
   if (!room.seat)
     return (
       <main className="loading" role="status">
-        {rec.token ? 'Connecting…' : `Asked to join ${code}. Waiting for the GM to let you in…`}
+        {rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}
         {room.error && <p role="alert">{room.error}</p>}
       </main>
     );
@@ -92,12 +92,6 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
       <p className="room-code" aria-label="Room code">
         {code}
       </p>
-      {gm && <Share code={code} />}
-      {gm && (
-        <section id="nearby-slot">
-          <NearbyPlayers code={code} gameName={gameName ?? 'cards'} from={seats.find((s) => s.id === room.seat)?.name} />
-        </section>
-      )}
       {gm && room.lobby && room.lobby.pending.length > 0 && (
         <section aria-label="Waiting to join">
           <h2>Waiting to join</h2>
@@ -116,6 +110,12 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           </ul>
         </section>
       )}
+      {gm && <Share code={code} />}
+      {gm && (
+        <section id="nearby-slot">
+          <NearbyPlayers code={code} gameName={gameName ?? 'cards'} from={seats.find((s) => s.id === room.seat)?.name} />
+        </section>
+      )}
       <section aria-label="At the table">
         <h2>At the table</h2>
         <ul>
@@ -126,19 +126,25 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
               {s.role === 'gm' && <span className="badge">Host</span>}
               {!s.plays && ' · dealing'}
               {!s.connected && ' · offline'}
+              {gm && s.id !== room.seat && (
+                <button type="button" className="btn small remove" aria-label={`Remove ${s.name}`} onClick={() => room.send({ type: 'remove', seat: s.id })}>
+                  ✕
+                </button>
+              )}
             </li>
           ))}
         </ul>
       </section>
       <HowTo known={known} />
       {gm && seats.length > 1 && <Successor room={room} />}
-      {/* shortcut: no pre-start remove — RoomIntent has no removeSeat; the GM removes players in-game (GameIntent remove). */}
       {gm ? (
-        <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
-          Start game
-        </button>
+        <div className="start-bar">
+          <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
+            Start game
+          </button>
+        </div>
       ) : (
-        <p>Waiting for the host to start. Your cards will appear here.</p>
+        <p>Waiting for the host to start…</p>
       )}
       {room.error && (
         <p className="toast" role="alert">
@@ -167,7 +173,6 @@ function HowTo({ known }: { known?: (typeof templates)[number] }) {
         </>
       ) : (
         <>
-          <p>Read the rules for your game while you wait. You can also open them any time during play with the Rules button.</p>
           <div className="howto-list">
             {templates.map((t) => (
               <button key={t.id} type="button" className="btn" onClick={() => setOpen(t.id)}>
@@ -185,6 +190,16 @@ function HowTo({ known }: { known?: (typeof templates)[number] }) {
 function Share({ code }: { code: string }) {
   const link = joinLink(code);
   const [qr, setQr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked (insecure origin, denied): Share, the code and the QR still work.
+    }
+  };
   useEffect(() => {
     QRCode.toString(link, { type: 'svg', margin: 1 }).then(setQr, () => setQr(null));
   }, [link]);
@@ -192,9 +207,8 @@ function Share({ code }: { code: string }) {
     <section className="share" aria-label="Invite">
       {qr && <img className="qr" alt={`QR code for ${link}`} src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`} />}
       <p>
-        <a href={link}>{link}</a>{' '}
-        <button type="button" className="btn small" onClick={() => void navigator.clipboard?.writeText(link)}>
-          Copy
+        <button type="button" className="btn small" onClick={() => void copy()} aria-live="polite">
+          {copied ? 'Copied ✓' : 'Copy link'}
         </button>
         {typeof navigator !== 'undefined' && 'share' in navigator && (
           <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>

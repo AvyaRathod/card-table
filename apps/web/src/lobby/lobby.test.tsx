@@ -151,7 +151,10 @@ describe('room', () => {
     transport.emit(lobby([{ joinId: 'j1', name: 'Meera' }, { joinId: 'j2', name: 'Spam' }]));
 
     expect(screen.getByLabelText('Room code').textContent).toBe('XYZ234');
-    expect(screen.getByRole('link', { name: /\/join#XYZ234$/ })).toBeTruthy();
+    expect(screen.queryByText(/\/join#XYZ234/)).toBeNull(); // no raw URL, just Copy/Share/QR
+    // Pending joiners come before the invite, so the host sees them without scrolling.
+    const waiting = screen.getByRole('region', { name: 'Waiting to join' });
+    expect(waiting.compareDocumentPosition(screen.getByRole('region', { name: 'Invite' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByAltText(/QR code/)).toBeTruthy();
     // The host's lobby carries the nearby-players section in its slot.
     expect(document.getElementById('nearby-slot')?.textContent).toMatch(/Show me to people on this network/);
@@ -159,8 +162,16 @@ describe('room', () => {
     fireEvent.change(screen.getByLabelText(/host role goes to/), { target: { value: 's2' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Let in' })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: 'Deny' })[1]!);
+    expect(screen.queryByRole('button', { name: 'Remove Ravi' })).toBeNull(); // not the host's own seat
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Asha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
-    expect(transport.intents()).toEqual([{ type: 'setSuccessor', seat: 's2' }, { type: 'approveJoin', joinId: 'j1' }, { type: 'denyJoin', joinId: 'j2' }, { type: 'start' }]);
+    expect(transport.intents()).toEqual([
+      { type: 'setSuccessor', seat: 's2' },
+      { type: 'approveJoin', joinId: 'j1' },
+      { type: 'denyJoin', joinId: 'j2' },
+      { type: 'remove', seat: 's2' },
+      { type: 'start' },
+    ]);
 
     const rummy = fixtures[0]!;
     const snapshot = { ...rummy.snapshot, seats: rummy.snapshot.seats.map((s) => ({ ...s, role: s.id === 's1' ? ('gm' as const) : ('player' as const) })) };
@@ -184,11 +195,12 @@ describe('room', () => {
     render(<Room code="XYZ234" connect={connect} />);
     await waitFor(() => expect(transport).toBeTruthy());
     expect(transport.opts).toMatchObject({ seatToken: undefined, name: 'Asha' });
-    expect(screen.getByRole('status').textContent).toMatch(/Waiting for the GM to let you in/);
+    expect(screen.getByRole('status').textContent).toMatch(/Waiting for the host to let you in/);
     transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'seat-tok', snapshot: null });
     transport.emit(lobby());
     expect(screen.getByText(/Waiting for the host to start/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
     await waitFor(async () => expect((await getSeat('XYZ234'))?.token).toBe('seat-tok'));
     // No game named yet: the joiner picks from the list.
     expect(screen.getByRole('button', { name: 'Bluff' })).toBeTruthy();
@@ -221,13 +233,44 @@ describe('room', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('GM lobby: Copy link shows "Copied ✓" for a moment, then reverts', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport).toBeTruthy());
+    transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
+    transport.emit(lobby());
+    vi.useFakeTimers();
+    try {
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy link' })));
+      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/join#XYZ234$/));
+      expect(screen.getByRole('button', { name: 'Copied ✓' })).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removed by the host in the lobby: a friendly line, not an error', async () => {
+    await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport).toBeTruthy());
+    transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'tok', snapshot: null });
+    transport.emit(lobby());
+    transport.emit({ type: 'error', code: 'denied', message: 'removed by the GM' });
+    expect(screen.getByText('The host removed you.')).toBeTruthy();
+    expect(screen.queryByText(/removed by the GM/)).toBeNull();
+  });
+
   it('removed mid-game: says so and forgets the seat', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);
     await waitFor(() => expect(transport).toBeTruthy());
     transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot: fixtures[0]!.snapshot });
     transport.emit({ type: 'error', code: 'denied', message: 'denied' });
-    expect(screen.getByText('The GM removed you from this game.')).toBeTruthy();
+    expect(screen.getByText('The host removed you.')).toBeTruthy();
     await waitFor(async () => expect(await getSeat('XYZ234')).toBeUndefined());
   });
 
@@ -236,7 +279,7 @@ describe('room', () => {
     render(<Room code="XYZ234" connect={connect} />);
     await waitFor(() => expect(transport).toBeTruthy());
     transport.emit({ type: 'error', code: 'denied', message: 'denied' });
-    expect(screen.getByText('The GM did not let you in.')).toBeTruthy();
+    expect(screen.getByText("The host didn't let you in.")).toBeTruthy();
     await waitFor(async () => expect(await getSeat('XYZ234')).toBeUndefined());
   });
 
