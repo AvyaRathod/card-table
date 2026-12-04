@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { CardFace } from './Card';
 import { pickDeadline } from './hints';
 import { Countdown } from './Rounds';
-import { codeText, handRef, isVisible, seatName, suitSymbol, trickPattern } from './model';
+import { COLOURS, codeText, handRef, isColourDeck, isVisible, seatName, suitSymbol, trickPattern } from './model';
 
 export type Auction = NonNullable<RulesView['auction']>;
 const SUITS: Suit[] = ['S', 'H', 'D', 'C'];
@@ -113,9 +113,18 @@ export function TrumpPicker({ snap, viewer, a, log, onPick, title = 'Pick trump'
       <div className="kt-suits">
         {SUITS.map((s) => {
           const n = cards.filter((c) => c.suit === s).length;
+          // The colour deck's colours ride on the suits: same answer, shown as colour + glyph.
+          const col = isColourDeck(snap.def) ? COLOURS[s] : null;
           return (
-            <button key={s} type="button" className={`btn kt-suit-btn${s === 'H' || s === 'D' ? ' red' : ''}`} aria-label={`${SUIT_NAME[s]} (you hold ${n})`} onClick={() => onPick(s)}>
-              <span className="kt-big">{suitSymbol(s)}</span>
+            <button
+              key={s}
+              type="button"
+              className={`btn kt-suit-btn${col ? ` cc-pick ${col.cls}` : s === 'H' || s === 'D' ? ' red' : ''}`}
+              aria-label={`${col ? col.name : SUIT_NAME[s]} (you hold ${n})`}
+              onClick={() => onPick(s)}
+            >
+              <span className="kt-big">{col ? col.glyph : suitSymbol(s)}</span>
+              {col && <span className="kt-n">{col.name}</span>}
               <span className="kt-n">{n}</span>
             </button>
           );

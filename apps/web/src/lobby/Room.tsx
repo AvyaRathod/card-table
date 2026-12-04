@@ -10,6 +10,7 @@ import { LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { joinLink } from './api';
+import { lastCardById } from './GameOptions';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
 const FATAL_TEXT: Record<string, string> = {
@@ -79,7 +80,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   const seats = room.lobby?.seats ?? [];
   // The room names its game; older rooms don't, so fall back to what this phone picked at create time.
   const named = room.lobby?.game;
-  const known = templates.find((t) => t.id === (named?.id ?? game));
+  const known = templates.find((t) => t.id === (named?.id ?? game)) ?? lastCardById(named?.id ?? game);
   const gameName = named?.name ?? known?.name;
   return (
     <main className="home lobby">
@@ -158,7 +159,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
 /** Lobby: read how to play while waiting. A known template's rules show directly; a custom game gets the full list. */
 function HowTo({ known }: { known?: (typeof templates)[number] }) {
   const [open, setOpen] = useState<string | null>(null);
-  const def = templates.find((t) => t.id === open);
+  const def = open && open === known?.id ? known : templates.find((t) => t.id === open);
   return (
     <section className="howto" aria-label="How to play">
       <h2>How to play</h2>

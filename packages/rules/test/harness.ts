@@ -5,10 +5,10 @@ import { type RuleIntent, type RulesIntent, type RulesState, afterEvent, applyRu
 export const seats = (n: number): Seat[] =>
   Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
-/** "8C" → "8C#0". */
+/** "8C" → "8C#0"; colour-deck codes ("t7", "W4") just get the copy. */
 export const id = (code: string, copy = 0) => {
-  const m = /^(10|[AJQK2-9])([SHDC])$/.exec(code)!;
-  return formatCardId(m[1] as Rank, m[2] as Suit, copy);
+  const m = /^(10|[AJQK2-9])([SHDC])$/.exec(code);
+  return m ? formatCardId(m[1] as Rank, m[2] as Suit, copy) : `${code}#${copy}`;
 };
 
 /**

@@ -2,7 +2,7 @@
 import { type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { CardFace } from './Card';
+import { CardFace, DeckBack } from './Card';
 import { hint, lastChallenge, secondsLeft, windowDeadline } from './hints';
 import {
   type Action,
@@ -17,7 +17,9 @@ import {
   handRef,
   hueOf,
   initials,
+  isColourDeck,
   isVisible,
+  liarPattern,
   ordinal,
   pileActions,
   rankName,
@@ -109,6 +111,17 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const blindNow = !!bids?.blind && rv?.phase === 'bid';
   const claim = claimPattern(def);
   const challenge = claim ? lastChallenge(log) : null;
+  /** Last Card: Liar's face-down plays, and the outcome of the last call (Liar's or a Wild +4 challenge). */
+  const liar = liarPattern(def);
+  const called = !claim && rv?.called ? rv.called : null;
+  const calledSeq = called ? (log.findLast((e) => e.kind === 'rules' && e.action?.type === 'challenge')?.seq ?? 0) : 0;
+  const [calledDone, setCalledDone] = useState(0);
+  const showCalled = called && calledSeq > calledDone ? called : null;
+  useEffect(() => {
+    if (!showCalled) return;
+    const t = setTimeout(() => setCalledDone(calledSeq), REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [calledSeq, !!showCalled]); // eslint-disable-line react-hooks/exhaustive-deps
   // Rules-run trick games (Kaali Teeri) play like Bluff: drag (or tap) your card onto one pile, no button bar.
   const trick = rv ? trickPattern(def) : null;
   const dragPlay = !!claim || !!trick;
@@ -216,6 +229,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     clear();
   };
   const runOn = (s: Selection, a: Action) => {
+    if (a.claim && liar) {
+      const cards = cardsOf(s.ref);
+      sendRules?.({ type: 'claim', cards: s.positions.map((p) => cards[p]!).filter(isVisible).map((c) => c.id) });
+      return clear();
+    }
     if (a.claim) return fixedRank ? sendClaim(s, fixedRank) : (setFocus({ sel: s }), setClaimFor(s));
     if (a.intent) send(a.intent);
     clear();
@@ -410,7 +428,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       </button>
     );
     if (acts) {
-      if (!claim && !auction && !bids && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
+      if (!rv && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
       for (const z of def.zones) {
         const label = zoneHelp(def, z.id)?.wholeHand;
         if (label && cards.length && z.owner === 'table' && can(snap, viewer, { zone: z.id }, 'put', undefined, false))
@@ -420,13 +438,16 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     }
     if (cards.length > 1 && cards.every(isVisible) && can(snap, viewer, hand, 'reorder')) {
       const ids = cards.map((c) => c.id);
-      out.push(btn('Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') }), <><span className="tool-k">Sort</span> <span className="red-ink">♥</span>♠</>));
-      out.push(btn('Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') }), <><span className="tool-k">Sort</span> A‑K</>));
+      const cc = isColourDeck(def);
+      out.push(btn(cc ? 'Sort by colour' : 'Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') }), <><span className="tool-k">Sort</span> {cc ? '▲●' : <><span className="red-ink">♥</span>♠</>}</>));
+      out.push(btn(cc ? 'Sort by number' : 'Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') }), <><span className="tool-k">Sort</span> {cc ? '0‑9' : 'A‑K'}</>));
     }
     return out;
   };
 
   const pass = rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
+  /** A Wild +4 on you (Last Card Classic): Challenge it or take the cards. */
+  const four = rv?.stackChallenge && snap.turn === viewer && !rv.prompt && sendRules ? rv.drawStack : null;
   const guideText = sel && dragPlay && targetsOf(sel).size ? `Drag onto the ${zoneLabel(snap, viewer, pileRef!)}` : h.text;
 
   // Every control you act with sits under your thumb: above your hand when upright, a right-edge column when sideways (CSS).
@@ -434,7 +455,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const bidNow = rv?.phase === 'bid' && snap.turn === viewer && !!sendRules;
   const showBar = !!focus && !dragPlay;
   const dock =
-    (auction && bidNow) || (bids && bidNow) || showBar || betting || acts.length || pass || h.endTurn ? (
+    (auction && bidNow) || (bids && bidNow) || showBar || betting || acts.length || pass || four || h.endTurn ? (
       <div className="thumb">
         {auction && bidNow && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
         {bids && bidNow && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
@@ -464,6 +485,16 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           </div>
         )}
         {acts}
+        {four && (
+          <div className="bets">
+            <button type="button" className="btn danger" onClick={() => sendRules?.({ type: 'challenge' })}>
+              Challenge
+            </button>
+            <button type="button" className="btn" onClick={() => sendRules?.({ type: 'pass' })}>
+              Draw {four}
+            </button>
+          </div>
+        )}
         {pass && (
           <button type="button" className="btn pass-btn" onClick={() => sendRules?.({ type: 'pass' })}>
             Pass
@@ -478,7 +509,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     ) : null;
 
   return (
-    <div className={`table game-${def.id}${hand ? ' seated' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
+    <DeckBack.Provider value={isColourDeck(def) ? 'colour' : 'standard'}>
+    <div className={`table game-${def.id}${hand ? ' seated' : ''}${isColourDeck(def) ? ' deck-colour' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
       {turnToast && (
         // A tap dismisses it at once; it's removed from the DOM after TOAST_MS, so it never blocks taps once faded.
         <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn" onClick={() => setTurnToast(null)}>
@@ -518,6 +550,42 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           onChallenge={() => sendRules?.({ type: 'challenge' })}
           onPass={() => sendRules?.({ type: 'pass' })}
         />
+      )}
+      {liar && rv?.phase === 'window' && rv.claim && (
+        <ChallengeWindow
+          claimer={name(rv.claim.seat)}
+          what="a card face down. “It matches.”"
+          call="Liar!"
+          mine={rv.claim.seat === viewer}
+          canAnswer={me >= 0 && rv.claim.seat !== viewer && !rv.passes.includes(viewer) && !!sendRules}
+          deadline={windowDeadline(log)}
+          onChallenge={() => sendRules?.({ type: 'challenge' })}
+          onPass={() => sendRules?.({ type: 'pass' })}
+        />
+      )}
+      {showCalled && (
+        <div className="reveal-backdrop" onClick={() => setCalledDone(calledSeq)}>
+          <div className={`reveal ${showCalled.lied ? 'lied' : 'truth'}`} role="alertdialog" aria-label="Challenge result">
+            <p className="reveal-verdict">
+              {showCalled.lied ? (liar ? 'Liar!' : 'Bluff caught!') : liar ? 'It matched!' : 'Fair play!'}{' '}
+              {(() => {
+                const who = showCalled.lied ? showCalled.claimer : showCalled.caller;
+                return `${name(who)} ${who === viewer ? 'draw' : 'draws'} ${showCalled.drew}`;
+              })()}
+            </p>
+            {showCalled.card && (
+              <div className="reveal-cards" aria-label="The card played">
+                <span className="card static">
+                  <CardFace card={{ id: showCalled.card, faceUp: true }} />
+                </span>
+              </div>
+            )}
+            <p className="reveal-head">
+              {name(showCalled.caller)} called {name(showCalled.claimer)}
+              {showCalled.lied && liar ? ' · the card goes back' : ''}
+            </p>
+          </div>
+        </div>
       )}
       {revealing && (
         <div className="reveal-backdrop" onClick={() => setRevealDone(revealing.seq)}>
@@ -723,7 +791,22 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseTrump' && <TrumpPicker snap={snap} viewer={viewer} a={auction} log={log} onPick={kt.trump} />}
       {rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'chooseSuit' && (
-        <TrumpPicker snap={snap} viewer={viewer} log={log} title="Pick the next suit" onPick={(suit) => sendRules({ type: 'chooseSuit', suit })} />
+        <TrumpPicker snap={snap} viewer={viewer} log={log} title={isColourDeck(def) ? 'Pick the next colour' : 'Pick the next suit'} onPick={(suit) => sendRules({ type: 'chooseSuit', suit })} />
+      )}
+      {rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'swapHands' && (
+        <div className="kt-pop" role="dialog" aria-label="Swap hands with">
+          <p className="kt-pop-head">Swap hands with…</p>
+          <div className="swap-seats">
+            {players
+              .filter((s) => s.id !== viewer)
+              .map((s) => (
+                <button key={s.id} type="button" className="btn swap-seat" onClick={() => sendRules({ type: 'swapHands', seat: s.id })}>
+                  <strong>{s.name}</strong>
+                  <span>{hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : 0} cards</span>
+                </button>
+              ))}
+          </div>
+        </div>
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} log={log} onCall={kt.partners} />}
       {(auction || bids) && <HandToast snap={snap} viewer={viewer} log={log} />}
@@ -766,6 +849,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
       )}
     </div>
+    </DeckBack.Provider>
   );
 }
 
@@ -884,7 +968,7 @@ function useNow(ms = 250) {
  * Bluff: someone just claimed. Everyone else gets a popup (Call bluff / Pass) with the time left; the claimer and
  * those who answered see a small waiting pill. The room lets the claim stand when time runs out.
  */
-function ChallengeWindow(p: { claimer: string; what: string; mine: boolean; canAnswer: boolean; deadline: number | null; onChallenge: () => void; onPass: () => void }) {
+function ChallengeWindow(p: { claimer: string; what: string; call?: string; mine: boolean; canAnswer: boolean; deadline: number | null; onChallenge: () => void; onPass: () => void }) {
   const now = useNow();
   const [opened] = useState(() => Date.now());
   const left = secondsLeft(p.deadline ?? opened + CHALLENGE_SECONDS * 1000, now);
@@ -916,7 +1000,7 @@ function ChallengeWindow(p: { claimer: string; what: string; mine: boolean; canA
         </div>
         <div className="challenge-buttons">
           <button type="button" className="btn danger" onClick={p.onChallenge}>
-            Call bluff
+            {p.call ?? 'Call bluff'}
           </button>
           <button type="button" className="btn" onClick={p.onPass}>
             Pass

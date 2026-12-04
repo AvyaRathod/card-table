@@ -1,10 +1,10 @@
 import { type Card, type CardFilter, type CardId, type GameDef, type GameState, type Rank, type RuleRank, type Suit, parseCardId } from '@cardtable/schema';
 
-export const RANKS: readonly (Rank | 'JK')[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const RANKS: readonly Card['rank'][] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 export const face = (id: CardId): Card => parseCardId(id);
 export const list = <T>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
-export const ruleRank = (r: RuleRank): Rank | 'JK' => (r === 'JOKER' ? 'JK' : r);
+export const ruleRank = (r: RuleRank): Card['rank'] => (r === 'JOKER' ? 'JK' : r);
 export const colourOf = (s: Suit | null) => (s === 'H' || s === 'D' ? 'red' : s ? 'black' : null);
 
 export function matchesFilter(c: Card, f: CardFilter): boolean {
@@ -15,14 +15,14 @@ export function matchesFilter(c: Card, f: CardFilter): boolean {
 }
 
 /** Card strength by `cardOrder` (higher beats lower; consecutive values are one step apart). -1 = unranked (jokers). */
-export function strength(def: GameDef, rank: Rank | 'JK'): number {
+export function strength(def: GameDef, rank: Card['rank']): number {
   const ranks = def.cardOrder?.ranks;
   if (ranks) {
     const i = ranks.map(ruleRank).indexOf(rank);
     return i < 0 ? -1 : ranks.length - i;
   }
-  if (rank === 'JK') return -1;
   const i = RANKS.indexOf(rank);
+  if (i < 0) return -1; // jokers, colour-deck symbols
   return def.cardOrder?.ace === 'low' ? i : i === 0 ? 13 : i;
 }
 

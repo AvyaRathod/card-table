@@ -1,7 +1,8 @@
 'use client';
 import { engine } from '@cardtable/engine';
 import type { GameDef, Seat } from '@cardtable/schema';
-import { type JudgementOptions, judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
+import { type JudgementOptions, LAST_CARD, type LastCardVariant, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
+import { gameId } from '../../lobby/GameOptions';
 import { useEffect, useState } from 'react';
 import { PlaySetup } from '../../lobby/PlaySetup';
 import { getPrefs } from '../../profile';
@@ -29,13 +30,15 @@ export default function Play() {
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    const id = q.get('t') ?? getPrefs().lastGame ?? solitaire.id;
+    const id = gameId(q.get('t') ?? getPrefs().lastGame ?? solitaire.id);
     if (!q.has('p')) return setSetupFor(id);
     // Judgement setup from the URL: &rounds=taash|down|downUp&max=7&scoring=taash|tenPlusBid.
     const def =
       id === 'judgement'
         ? judgementDef({ rounds: (q.get('rounds') as JudgementOptions['rounds']) || undefined, maxCards: Number(q.get('max')) || undefined, scoring: (q.get('scoring') as JudgementOptions['scoring']) || undefined })
-        : id === 'kaali-teeri'
+        : id === LAST_CARD
+          ? lastCardDef((q.get('v') as LastCardVariant) || undefined) // &v=liar etc.
+          : id === 'kaali-teeri'
           ? kaaliTeeriDef({ decks: q.get('d') === '2' ? 2 : 1, rounds: Number(q.get('r')) || undefined }) // &d=2 two decks, &r=3 rounds
           : (templates.find((t) => t.id === id) ?? solitaire);
     const n = Math.min(def.players.max, Math.max(def.players.min, Number(q.get('p')) || def.players.min));

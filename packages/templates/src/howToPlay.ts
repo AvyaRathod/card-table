@@ -296,7 +296,7 @@ const lastCard: HowToPlay = {
   ],
   winning: ['The first player with no cards left wins.', 'Say “Last card!” when you have one card left.'],
   appChecks: 'The app checks every play, draws for you when you are stuck, and runs the special cards.',
-  variations: ['Stack 2s: answer a 2 with a 2.', 'Draw till you play: keep drawing until a card fits.'],
+  variations: ['Pick a variation before you start. The colour-card variations play the same way with their own deck.'],
   zones: {
     draw: { name: 'Draw pile', purpose: 'Tap to draw a card instead of playing. Drawing ends your turn.' },
     discard: { name: 'Play pile', purpose: 'Play a card here that matches the top card.', putVerb: 'Play' },
@@ -318,6 +318,58 @@ const lastCardDraw: HowToPlay = {
   ...lastCard,
   summary: 'Last Card where you keep drawing until you can play.',
   onYourTurn: [lastCard.onYourTurn[0]!, 'Can’t play? The app draws for you until a card fits. Then play it.', ...lastCard.onYourTurn.slice(2)],
+};
+
+/** Last Card on the colour deck (Teal ▲, Rose ✦, Saffron ●, Plum ■). One entry per variation, by def id. */
+const colour: HowToPlay = {
+  summary: 'Match the top card’s colour or symbol. First to play every card wins.',
+  goal: 'Be the first to get rid of all your cards.',
+  onScreen: ['Draw pile and play pile in the middle. Your 7 cards at the bottom.'],
+  onYourTurn: [
+    'Play a card of the same colour, or the same number or symbol.',
+    'Can’t play? The app draws one for you and your turn ends.',
+    'Skip ⦸ skips the next player. Reverse ⇄ turns play around. +2: the next player draws 2 and misses a turn.',
+    'Wild: play on anything and pick the colour. Wild +4: the same, and the next player draws 4 and misses a turn.',
+  ],
+  winning: ['The first player with no cards left wins.', 'Saying “Last card!” is up to you: the app doesn’t check it.'],
+  appChecks: 'The app checks every play, draws for you when you are stuck, and runs the action cards.',
+  variations: ['Pick a variation before you start: Classic, Stacking, Draw till you play, Seven-Zero or Liar’s.'],
+  zones: {
+    draw: { name: 'Draw pile', purpose: 'Tap to draw a card instead of playing. Drawing ends your turn.' },
+    discard: { name: 'Play pile', purpose: 'Play a card here that matches the top card.', putVerb: 'Play' },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+  },
+};
+const colourTurn = (extra: string) => [...colour.onYourTurn, extra];
+const colourClassic: HowToPlay = {
+  ...colour,
+  onYourTurn: colourTurn('Wild +4 is only allowed if you have no card of the colour in play. The next player may Challenge: caught, you draw 4; wrong, they draw 6.'),
+};
+const colourStack: HowToPlay = {
+  ...colour,
+  summary: 'Last Card where a +2 answers a +2 (and +4 a +4): the draw grows until someone can’t.',
+  onYourTurn: colourTurn('Hit by +2? Play a +2 to pass it on, bigger. Can’t? Draw the lot and miss your turn. Same for +4.'),
+};
+const colourDraw: HowToPlay = {
+  ...colour,
+  summary: 'Last Card where you keep drawing until you can play.',
+  onYourTurn: [colour.onYourTurn[0]!, 'Can’t play? The app draws for you until a card fits. Then play it.', ...colour.onYourTurn.slice(2)],
+};
+const colourSevenZero: HowToPlay = {
+  ...colour,
+  summary: 'Last Card where a 7 swaps hands with anyone and a 0 moves every hand one seat on.',
+  onYourTurn: colourTurn('7: pick a player and swap hands. 0: every hand moves to the next player.'),
+};
+const colourLiar: HowToPlay = {
+  ...colour,
+  summary: 'Last Card played face down: any card can go, if nobody calls “Liar!”.',
+  onYourTurn: [
+    'Play any card face down: you say it matches. Or tap the Draw pile.',
+    'Everyone else has a few seconds to call “Liar!”. Nobody calls: the card turns up and counts, even if it was a lie.',
+    'Called and it didn’t match: it comes back and you draw 2. It did match: the caller draws 2.',
+    ...colour.onYourTurn.slice(2),
+  ],
+  appChecks: 'The app checks every call, deals the penalties and runs the action cards.',
 };
 
 const fillBlank: HowToPlay = {
@@ -344,7 +396,7 @@ const fillBlank: HowToPlay = {
 };
 
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'fill-blank': fillBlank, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

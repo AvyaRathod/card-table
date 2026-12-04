@@ -1,5 +1,5 @@
 'use client';
-import type { FillBlankOptions } from '@cardtable/templates';
+import type { FillBlankOptions, LastCardVariant } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 
 /**
@@ -8,12 +8,14 @@ import { useEffect, useState } from 'react';
  */
 export type Profile = { id: string; name: string };
 /** Game options a player can set before a game; see lobby/GameOptions. */
-export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank. */ fb?: FillBlankOptions };
+export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank. */ fb?: FillBlankOptions; /** Last Card variation. */ lc?: LastCardVariant };
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;
   /** Last game picked on the landing page. */
   lastGame?: string;
+  /** Last Last Card variation picked (home sheet, create, pass-and-play). */
+  lastCardVariant?: string;
   /** The first-visit "What should we call you?" sheet was shown (answered or skipped). */
   askedName?: boolean;
   /** Last pass-and-play setup. */

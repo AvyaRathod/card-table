@@ -1,10 +1,11 @@
 'use client';
 import type { GameDef, ViewCard } from '@cardtable/schema';
-import { rulesFor, templates } from '@cardtable/templates';
+import { LAST_CARD, type LastCardVariant, lastCardDef, rulesFor, templates } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
-import { getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
+import { VariantPicker, gameId } from '../lobby/GameOptions';
+import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
@@ -18,9 +19,7 @@ const PITCH: Record<string, string> = {
   judgement: 'Call your tricks exactly. Not one more.',
   'fill-blank': 'Fill in the blank. Funniest card wins.',
   klondike: 'Classic patience: just you and the deck.',
-  'last-card': 'Match suit or number. Empty your hand first.',
-  'last-card-stack': 'Twos on twos: pass the pile-up along.',
-  'last-card-draw': 'Stuck? Keep drawing till something fits.',
+  [LAST_CARD]: 'Match colour or number. Empty your hand first.',
 };
 /** Cards fanned on each game's card ("" = face down). Drawn with the table's own card faces. */
 const ART: Record<string, string[]> = {
@@ -30,9 +29,7 @@ const ART: Record<string, string[]> = {
   'kaali-teeri': ['AH', '3S', 'KD'],
   judgement: ['QC', 'AS', 'KS', '10D'],
   klondike: ['KS', 'QH', 'JC', '10H'],
-  'last-card': ['5D', '5C', '8S'],
-  'last-card-stack': ['2H', '2S', '2D'],
-  'last-card-draw': ['', '', '', '9C'],
+  [LAST_CARD]: ['t5', 'r5', 'W4'],
 };
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
@@ -153,22 +150,25 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
 }
 
 /** A game picked on the home page: what it is, the rules, and the two ways to play it. */
-export function GameSheet({ def, onClose }: { def: GameDef; onClose: () => void }) {
+export function GameSheet({ def: family, onClose }: { def: GameDef; onClose: () => void }) {
   const [rules, setRules] = useState(false);
+  // Last Card: one card on the home page, the variation is picked here (and remembered).
+  const [lc, setLc] = useState(() => (getPrefs().lastCardVariant as LastCardVariant | undefined) ?? 'classic');
+  const def = family.id === LAST_CARD ? lastCardDef(lc) : family;
   const multi = def.players.max > 1;
   // Hidden hands for everyone at once: no passing one phone around.
   const local = def.id !== 'fill-blank';
-  const pick = () => setPref('lastGame', def.id);
+  const pick = () => setPref('lastGame', family.id);
   return (
-    <Sheet label={def.name} onClose={onClose} className="game-sheet">
+    <Sheet label={family.name} onClose={onClose} className="game-sheet">
       <header className="sheet-head">
-        <h2>{def.name}</h2>
+        <h2>{family.name}</h2>
         <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </header>
       <div className="game-sheet-top">
-        <GameArt id={def.id} />
+        <GameArt id={family.id} />
         <div>
           <p className="players-pill">{playersText(def)}</p>
           <p className="teaser">{rulesFor(def)?.summary}</p>
@@ -177,15 +177,16 @@ export function GameSheet({ def, onClose }: { def: GameDef; onClose: () => void 
           </button>
         </div>
       </div>
+      {family.id === LAST_CARD && <VariantPicker value={lc} onChange={setLc} />}
       <div className="play-choices">
         {local && (
-          <a href={`/play?t=${def.id}`} className="choice" onClick={pick}>
+          <a href={`/play?t=${family.id}`} className="choice" onClick={pick}>
             <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
             <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
           </a>
         )}
         {multi && (
-          <a href={`/create?t=${def.id}`} className="choice primary-choice" onClick={pick}>
+          <a href={`/create?t=${family.id}`} className="choice primary-choice" onClick={pick}>
             <strong>Play online with friends</strong>
             <span>Everyone on their own phone. Invite with a link, QR or code.</span>
           </a>
@@ -205,6 +206,8 @@ export function Home() {
   const [editing, setEditing] = useState(false);
   // Asked once on a first visit; skipping counts as answered.
   const askName = !!profile && !!prefs && !profile.name && !prefs.askedName;
+  // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
+  const last = prefs?.lastGame && gameId(prefs.lastGame);
   return (
     <main className="home landing">
       <header className="landing-head">
@@ -228,12 +231,12 @@ export function Home() {
       <ul className="game-grid">
         {templates.map((def) => (
           <li key={def.id}>
-            <button type="button" className={`game-card${prefs?.lastGame === def.id ? ' last' : ''}`} onClick={() => (setGame(def), setPref('lastGame', def.id))}>
+            <button type="button" className={`game-card${last === def.id ? ' last' : ''}`} onClick={() => (setGame(def), setPref('lastGame', def.id))}>
               <GameArt id={def.id} />
               <strong>{def.name}</strong>
               <small>
                 {playersText(def)}
-                {prefs?.lastGame === def.id && ' · last played'}
+                {last === def.id && ' · last played'}
               </small>
               <span>{PITCH[def.id] ?? rulesFor(def)?.summary}</span>
             </button>

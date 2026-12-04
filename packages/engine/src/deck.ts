@@ -7,10 +7,15 @@ declare const crypto: { getRandomValues(a: Uint32Array): Uint32Array };
 
 /**
  * Every card of a deck in a fixed order: per copy, suits S H D C, ranks A..K minus removeRanks; then the jokers.
- * Text decks: the answers, then the prompts (top).
+ * Text decks: the answers, then the prompts (top). Colour decks: two of each coloured card, then the wilds.
  * With `dealEvenly`, the lowest cards (2♣ 2♦ 2♥ 2♠, then the 3s, …) are left out until the deck divides among `players`.
  */
 export function buildDeck(deck: DeckDef, players = 0): CardId[] {
+  if (deck.base === 'colour')
+    return [
+      ...[0, 1].flatMap((c) => ['t', 'r', 'o', 'p'].flatMap((k) => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'S', 'R', 'D'].map((s) => `${k}${s}#${c}`))),
+      ...[0, 1, 2, 3].flatMap((n) => [`W#${n}`, `W4#${n}`]),
+    ];
   if (deck.base === 'text') return [...Array.from({ length: deck.answers }, (_, i) => `A${i}#0`), ...deck.prompts.map((_, i) => `P${i}#0`)];
   const ranks = Rank.options.filter((r) => !deck.removeRanks?.includes(r));
   const ids: CardId[] = [];
