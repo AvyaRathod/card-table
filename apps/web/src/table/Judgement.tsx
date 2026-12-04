@@ -21,11 +21,10 @@ export function bidLine(snap: Snapshot, b: Bids, s: SeatId): string {
 export function BidsStrip({ snap, b }: { snap: Snapshot; b: Bids }) {
   const rv = snap.rules!;
   const sum = bidSum(b);
-  const all = Object.keys(b.bids).length === snap.seats.filter((s) => s.plays).length;
   return (
     <div className="kt-strip jd-strip" role="status" aria-label="Round">
       <span className="kt-item">
-        Round <strong>{rv.round}</strong> of {rv.rounds}
+        Round <strong>{rv.round}</strong>/{rv.rounds}
       </span>
       <span className="kt-item">
         <strong>{b.cards}</strong> card{b.cards === 1 ? '' : 's'}
@@ -34,9 +33,9 @@ export function BidsStrip({ snap, b }: { snap: Snapshot; b: Bids }) {
         Trump <Trump suit={rv.trump} />
       </span>
       <span className="kt-item kt-muted">
-        {all ? `Bids total ${sum} for ${plural(b.cards, 'trick')}: ${sum > b.cards ? 'someone will miss' : 'someone will win extra'}` : `Bids so far: ${sum}`}
+        Bids {sum}/{b.cards}
       </span>
-      {b.blind && rv.phase === 'bid' && <span className="kt-item jd-blind">Blind round: bid before you look</span>}
+      {b.blind && rv.phase === 'bid' && <span className="kt-item jd-blind">Blind round</span>}
     </div>
   );
 }
@@ -44,10 +43,9 @@ export function BidsStrip({ snap, b }: { snap: Snapshot; b: Bids }) {
 /** Your bid: one chip per number 0…cards. The dealer's banned number is greyed out, with the reason. */
 export function BidChips({ snap, viewer, b, onBid }: { snap: Snapshot; viewer: SeatId; b: Bids; onBid: (n: number) => void }) {
   const ban = hookBan(b, snap.rules!.dealer, viewer);
-  const others = bidSum(b);
   return (
     <div className="jd-bid" role="group" aria-label="Your bid">
-      <p className="jd-bid-head">How many tricks will you win? Tap your bid:</p>
+      <p className="jd-bid-head">Tricks you’ll win?</p>
       <div className="jd-chips" style={{ ['--n' as string]: b.cards + 1 }}>
         {Array.from({ length: b.cards + 1 }, (_, n) => (
           <button
@@ -63,11 +61,7 @@ export function BidChips({ snap, viewer, b, onBid }: { snap: Snapshot; viewer: S
           </button>
         ))}
       </div>
-      {ban !== null && (
-        <p className="jd-ban">
-          You deal, so you bid last. Not {ban}: the others bid {others}, and {others} + {ban} = {b.cards} cards. Someone has to miss.
-        </p>
-      )}
+      {ban !== null && <p className="jd-ban">Dealer: not {ban}</p>}
     </div>
   );
 }

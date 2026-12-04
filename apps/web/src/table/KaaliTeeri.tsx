@@ -33,16 +33,14 @@ export function AuctionStrip({ snap, viewer, a, log }: { snap: Snapshot; viewer:
         <span className="kt-item">
           {a.high ? (
             <>
-              High bid: <strong>{name(a.bidder!)} {a.high}</strong>
+              High: <strong>{name(a.bidder!)} {a.high}</strong>
             </>
           ) : (
             <>
-              Opening bid: <strong>{a.opening}</strong>
+              Opening: <strong>{a.opening}</strong>
             </>
           )}
         </span>
-        {a.passed.length > 0 && <span className="kt-item kt-muted">Passed: {a.passed.map(name).join(', ')}</span>}
-        <span className="kt-item kt-muted">{a.max} points in play</span>
       </div>
     );
   const tp = teamPoints(snap, a);
@@ -50,24 +48,22 @@ export function AuctionStrip({ snap, viewer, a, log }: { snap: Snapshot; viewer:
   return (
     <div className="kt-strip" role="status" aria-label="Bid">
       <span className="kt-item">
-        Bid: <strong>{name(a.bidder!)} {a.high}</strong>
+        <strong>{name(a.bidder!)} {a.high}</strong>
       </span>
       <span className="kt-item">
-        Trump: <strong className={`kt-suit${rv.trump === 'H' || rv.trump === 'D' ? ' red' : ''}`}>{rv.trump ? suitSymbol(rv.trump) : '…'}</strong>
+        <strong className={`kt-suit${rv.trump === 'H' || rv.trump === 'D' ? ' red' : ''}`}>{rv.trump ? suitSymbol(rv.trump) : '…'}</strong>
       </span>
       <span className="kt-item">
-        Partner{a.partnerCount > 1 ? 's' : ''}:{' '}
-        <strong>{a.partnerCards.length ? a.partnerCards.map(codeText).join(', ') : '…'}</strong>
-        {a.partnerCards.length > 0 && <span className="kt-muted"> · {a.partners.length ? `revealed: ${a.partners.map(name).join(', ')}` : 'still secret'}</span>}
+        Partner{a.partnerCount > 1 ? 's' : ''} <strong>{a.partnerCards.length ? a.partnerCards.map(codeText).join(', ') : '…'}</strong>
       </span>
       {rv.prompt && (
         <span className="kt-item kt-clock">
-          <Countdown deadline={pickDeadline(log)} seconds={PICK_SECONDS} label={(n) => `${n}s to pick`} />
+          <Countdown deadline={pickDeadline(log)} seconds={PICK_SECONDS} label={(n) => `${n}s`} />
         </span>
       )}
       {rv.phase !== 'chooseTrump' && (
         <span className="kt-item kt-score" aria-label="Points">
-          Bid team <strong>{tp}</strong> (needs {a.high! + 1}) · Others <strong>{all - tp}</strong>
+          Bid team <strong>{tp}</strong>/{a.high! + 1} · Others <strong>{all - tp}</strong>
         </span>
       )}
     </div>
@@ -103,7 +99,7 @@ export function BidPanel({ a, onBid, onPass }: { a: Auction; onBid: (n: number) 
 /** The bid winner's clock: PICK_SECONDS for trump and partners together, then the app picks for them. */
 const PickClock = ({ log }: { log: RedactedEvent[] }) => (
   <p className="kt-pop-clock">
-    <Countdown deadline={pickDeadline(log)} seconds={PICK_SECONDS} label={(n) => `${n}s left, then the app picks for you`} />
+    <Countdown deadline={pickDeadline(log)} seconds={PICK_SECONDS} label={(n) => `${n}s`} />
   </p>
 );
 
@@ -111,8 +107,7 @@ export function TrumpPicker({ snap, viewer, a, log, onPick }: { snap: Snapshot; 
   const cards = myCards(snap, viewer).filter(isVisible).map((c) => parseCardId(c.id));
   return (
     <div className="kt-pop" role="dialog" aria-label="Pick trump">
-      <p className="kt-pop-head">You won the bid at {a.high}! Step 1 of 2: pick trump</p>
-      <p className="kt-pop-sub">Trump beats every other suit. Pick the suit you hold most of.</p>
+      <p className="kt-pop-head">Pick trump</p>
       <PickClock log={log} />
       <div className="kt-suits">
         {SUITS.map((s) => {
@@ -120,7 +115,7 @@ export function TrumpPicker({ snap, viewer, a, log, onPick }: { snap: Snapshot; 
           return (
             <button key={s} type="button" className={`btn kt-suit-btn${s === 'H' || s === 'D' ? ' red' : ''}`} aria-label={`${SUIT_NAME[s]} (you hold ${n})`} onClick={() => onPick(s)}>
               <span className="kt-big">{suitSymbol(s)}</span>
-              <span className="kt-n">{n} cards</span>
+              <span className="kt-n">{n}</span>
             </button>
           );
         })}
@@ -131,18 +126,13 @@ export function TrumpPicker({ snap, viewer, a, log, onPick }: { snap: Snapshot; 
 
 /** Bid winner, step 2: call partner cards you don't hold (high cards only: that is what anyone calls). */
 export function PartnerPicker({ snap, viewer, a, log, onCall }: { snap: Snapshot; viewer: SeatId; a: Auction; log: RedactedEvent[]; onCall: (codes: string[]) => void }) {
-  const two = snap.def.deck.copies > 1;
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (code: string) => setPicked(picked.includes(code) ? picked.filter((c) => c !== code) : picked.length < a.partnerCount ? [...picked, code] : [...picked.slice(1), code]);
   const n = a.partnerCount;
   return (
     <div className="kt-pop" role="dialog" aria-label="Call partner cards">
       <p className="kt-pop-head">
-        Step 2 of 2: call {n} partner card{n > 1 ? 's' : ''}
-      </p>
-      <p className="kt-pop-sub">
-        Pick card{n > 1 ? 's' : ''} you don’t hold. Whoever holds {n > 1 ? 'one' : 'it'} is secretly on your team.
-        {two && ' Two decks: whoever plays the first copy is your partner.'}
+        Call {n} partner{n > 1 ? 's' : ''}
       </p>
       <PickClock log={log} />
       <div className="kt-grid">
@@ -169,7 +159,7 @@ export function PartnerPicker({ snap, viewer, a, log, onCall }: { snap: Snapshot
         ))}
       </div>
       <button type="button" className="btn primary-btn kt-confirm" disabled={picked.length !== n} onClick={() => onCall(picked)}>
-        {picked.length === n ? `Call ${picked.map(codeText).join(', ')} and lead` : `Pick ${n - picked.length} more`}
+        {picked.length === n ? `Call ${picked.map(codeText).join(', ')}` : `Pick ${n - picked.length} more`}
       </button>
     </div>
   );
@@ -258,12 +248,12 @@ export function SecretNote({ snap, viewer, a }: { snap: Snapshot; viewer: SeatId
   if (snap.def.deck.copies > 1)
     return (
       <p className="kt-secret">
-        Secret: you hold {mine.map(codeText).join(', ')}. Two decks: play it before anyone plays the other copy and you join {who}’s team.
+        Secret: {mine.map(codeText).join(', ')} · play it first to join {who}
       </p>
     );
   return (
     <p className="kt-secret">
-      Secret: you hold {mine.map(codeText).join(', ')}, so you are on {who}’s team. Nobody knows until you play it.
+      Secret: you’re on {who}’s team ({mine.map(codeText).join(', ')})
     </p>
   );
 }

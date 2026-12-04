@@ -12,7 +12,6 @@ import {
   cardText,
   claimPattern,
   claimText,
-  describe,
   fanArc,
   fanRows,
   handRef,
@@ -61,9 +60,9 @@ export interface TableProps {
 const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const COACH_KEY = 'cardtable.coach.v1';
 const COACH = [
-  { at: 'mine', title: 'Your cards', text: 'Your cards are at the bottom. Only you can see them. Tap cards to pick them, then drag them onto a pile to play them.' },
-  { at: 'table', title: 'The table', text: 'Piles everyone shares are in the middle. A pile lights up when you can drop your cards on it.' },
-  { at: 'guide', title: 'What to do now', text: 'This line at the top always tells you what to do next. Forgot the rules? Tap ? any time.' },
+  { at: 'mine', title: 'Your cards', text: 'Only you see them. Tap to pick, drag onto a pile to play.' },
+  { at: 'table', title: 'The table', text: 'Shared piles. A pile lights up when you can drop on it.' },
+  { at: 'guide', title: 'Rules', text: 'Tap ? any time.' },
 ] as const;
 /** Pointer travel (px) before a press on a hand card becomes a drag instead of a tap. */
 const DRAG_START = 8;
@@ -110,7 +109,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const blindNow = !!bids?.blind && rv?.phase === 'bid';
   const claim = claimPattern(def);
   const challenge = claim ? lastChallenge(log) : null;
-  const firstView = !log.some((e) => e.actor === viewer);
   // Rules-run trick games (Kaali Teeri) play like Bluff: drag (or tap) your card onto one pile, no button bar.
   const trick = rv ? trickPattern(def) : null;
   const dragPlay = !!claim || !!trick;
@@ -226,15 +224,15 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   /** Why the selected cards can't go on `ref` right now, in plain words. */
   const whyNot = (s: Selection, ref: ZoneRef) => {
     if (trick && pileRef && sameZone(ref, pileRef)) {
-      if (snap.turn !== viewer) return `Wait for your turn.${snap.turn ? ` It's ${name(snap.turn)}'s turn.` : ''}`;
-      if (s.positions.length > 1) return 'Play one card at a time.';
+      if (snap.turn !== viewer) return 'Not your turn';
+      if (s.positions.length > 1) return 'One card at a time';
     }
     if (claim && pileRef && sameZone(ref, pileRef)) {
-      if (rv?.phase === 'window') return 'Wait: the others are deciding whether to call bluff.';
-      if (snap.turn !== viewer) return `Wait for your turn.${snap.turn ? ` It's ${name(snap.turn)}'s turn.` : ''}`;
-      if (s.positions.length > (claim.maxCards ?? 4)) return `Play 1 to ${claim.maxCards ?? 4} cards at a time.`;
+      if (rv?.phase === 'window') return 'Wait for bluff calls';
+      if (snap.turn !== viewer) return 'Not your turn';
+      if (s.positions.length > (claim.maxCards ?? 4)) return `Play 1–${claim.maxCards ?? 4} cards`;
     }
-    return `You can't put those cards on ${zoneLabel(snap, viewer, ref)}.`;
+    return `Can't go on ${zoneLabel(snap, viewer, ref)}`;
   };
   /** Selected cards dropped (or tapped) onto a pile: the matching action, or a reason. */
   const dropOn = (s: Selection, ref: ZoneRef) => {
@@ -264,7 +262,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     if (z.layout !== 'stack') return;
     // The rules move Bluff's pile; tapping it alone only explains how to play onto it.
     if (pileRef && sameZone(ref, pileRef))
-      return setNotice(snap.turn === viewer && rv?.phase === 'play' ? 'Tap cards in your hand, then drag them here.' : (zoneHelp(def, ref.zone)?.purpose ?? null));
+      return setNotice(snap.turn === viewer && rv?.phase === 'play' ? 'Pick cards, then drag here' : null);
     const top = cardsOf(ref).length - 1;
     if (solo && top >= 0 && can(snap, viewer, ref, 'take', [top])) return setFocus({ sel: { ref, positions: [top] } });
     setFocus({ pile: ref });
@@ -276,7 +274,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     if ((sel && !sameZone(sel.ref, ref)) || z.layout === 'stack') return tapZone(ref, z);
     const mineZone = hand && sameZone(hand, ref);
     if (!mineZone && !can(snap, viewer, ref, 'take', [pos]) && !can(snap, viewer, ref, 'look')) {
-      setNotice(ref.seat ? `Those are ${name(ref.seat)}'s cards.` : `You can't move cards from ${zoneLabel(snap, viewer, ref)}.`);
+      setNotice(ref.seat ? `${name(ref.seat)}'s cards` : `Can't move ${zoneLabel(snap, viewer, ref)}`);
       return;
     }
     setClaimFor(null);
@@ -368,8 +366,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         toss={toss}
         z={z}
         label={opts.mini ? (zoneHelp(def, z.id)?.name ?? z.id) : zoneLabel(snap, viewer, ref)}
-        purpose={!opts.mini && firstView && !seat ? zoneHelp(def, z.id)?.purpose : undefined}
-        badge={isClaimPile && rv?.claim?.rank ? `This round: ${rankName(rv.claim.rank, 2)}` : undefined}
+        badge={isClaimPile && rv?.claim?.rank ? rankName(rv.claim.rank, 2) : undefined}
         cards={blindNow && hand && sameZone(ref, hand) ? cardsOf(ref).map(() => ({ hidden: true as const })) : cardsOf(ref)}
         zoneKey={key}
         selected={sel && sameZone(sel.ref, ref) ? sel.positions : []}
@@ -402,40 +399,83 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     send({ type: 'counter', counter: { counter: 'chips', seat: viewer }, delta: pot });
   };
 
-  // Your hand's own tools: sort, show, fold.
-  const handTools = (): ReactNode[] => {
+  // Your hand's own tools: sort (beside your seat), show and fold (actions, in the thumb dock).
+  const handTools = (acts: boolean): ReactNode[] => {
     if (!hand) return [];
     const cards = cardsOf(hand);
     const out: ReactNode[] = [];
     const btn = (label: string, onClick: () => void, shown: ReactNode = label) => (
-      <button key={label} type="button" className="btn small tool" aria-label={label} title={label} onClick={onClick}>
+      <button key={label} type="button" className={`btn small${acts ? '' : ' tool'}`} aria-label={label} title={label} onClick={onClick}>
         {shown}
       </button>
     );
+    if (acts) {
+      if (!claim && !auction && !bids && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
+      for (const z of def.zones) {
+        const label = zoneHelp(def, z.id)?.wholeHand;
+        if (label && cards.length && z.owner === 'table' && can(snap, viewer, { zone: z.id }, 'put', undefined, false))
+          out.push(btn(label, () => confirm(`${label}? You sit out the rest of this round.`) && send({ type: 'move', from: hand, to: { zone: z.id }, cards: toPick(cards, [...cards.keys()]), faceUp: false })));
+      }
+      return out;
+    }
     if (cards.length > 1 && cards.every(isVisible) && can(snap, viewer, hand, 'reorder')) {
       const ids = cards.map((c) => c.id);
       out.push(btn('Sort by suit', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'suit') }), <><span className="tool-k">Sort</span> <span className="red-ink">♥</span>♠</>));
       out.push(btn('Sort by rank', () => send({ type: 'sort', zone: hand, order: sortedOrder(ids, 'rank') }), <><span className="tool-k">Sort</span> A‑K</>));
     }
-    if (!claim && !auction && !bids && cards.some((c) => !isVisible(c) || !c.faceUp) && can(snap, viewer, hand, 'take')) out.push(btn('Show my cards', () => send({ type: 'reveal', zone: hand })));
-    for (const z of def.zones) {
-      const label = zoneHelp(def, z.id)?.wholeHand;
-      if (label && cards.length && z.owner === 'table' && can(snap, viewer, { zone: z.id }, 'put', undefined, false))
-        out.push(btn(label, () => confirm(`${label}? You sit out the rest of this round.`) && send({ type: 'move', from: hand, to: { zone: z.id }, cards: toPick(cards, [...cards.keys()]), faceUp: false })));
-    }
     return out;
   };
 
-  let finishedBefore: SeatId[] = [];
-  const lines = log
-    .map((e) => {
-      const l = { seq: e.seq, text: describe(e, snap, viewer, finishedBefore), warn: e.kind === 'ruleFlag' && e.verdict === 'warn' };
-      if (e.kind === 'rules') finishedBefore = e.view.winners;
-      return l;
-    })
-    .slice(-60)
-    .filter((l) => l.text);
   const pass = rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
+  const guideText = sel && dragPlay && targetsOf(sel).size ? `Drag onto the ${zoneLabel(snap, viewer, pileRef!)}` : h.text;
+
+  // Every control you act with sits under your thumb: above your hand when upright, a right-edge column when sideways (CSS).
+  const acts = handTools(true);
+  const bidNow = rv?.phase === 'bid' && snap.turn === viewer && !!sendRules;
+  const showBar = !!focus && !dragPlay;
+  const dock =
+    (auction && bidNow) || (bids && bidNow) || showBar || betting || acts.length || pass || h.endTurn ? (
+      <div className="thumb">
+        {auction && bidNow && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
+        {bids && bidNow && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
+        {/* Bluff plays by drag (or tapping the pile); other games keep their named buttons. */}
+        {showBar && (
+          <ActionBar
+            title={focus.sel ? selTitle(focus.sel, cardsOf(focus.sel.ref)) : `${zoneLabel(snap, viewer, focus.pile)} · ${cardsOf(focus.pile).length}`}
+            empty={focus.pile ? 'Nothing to do' : claim && rv?.phase === 'play' && snap.turn !== viewer ? 'Not your turn' : claim && rv?.phase === 'window' ? 'Answer the claim first' : 'No moves'}
+            actions={actions}
+            onAction={run}
+            onCancel={clear}
+            notice={notice}
+          />
+        )}
+        {betting && (
+          <div className="bets">
+            {[1, 2, 5, 10].map((n) => (
+              <button key={n} type="button" className="btn small" disabled={value('chips', viewer) < n} onClick={() => bet(n)}>
+                Bet {n}
+              </button>
+            ))}
+            {value('pot') > 0 && (
+              <button type="button" className="btn small" onClick={() => confirm(`Take the pot (${value('pot')} chips)? Only the winner should.`) && takePot()}>
+                Take the pot
+              </button>
+            )}
+          </div>
+        )}
+        {acts}
+        {pass && (
+          <button type="button" className="btn pass-btn" onClick={() => sendRules?.({ type: 'pass' })}>
+            Pass
+          </button>
+        )}
+        {h.endTurn && (
+          <button type="button" className={`btn end-turn${h.done ? ' primary-btn' : ''}`} onClick={() => send({ type: 'endTurn' })}>
+            End turn
+          </button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div className={`table game-${def.id}${hand ? ' seated' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
@@ -447,35 +487,12 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       <header className="hud">
         <div className="guide">
-          <details className="log">
-            <summary aria-label="Moves">
-              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 6h16M4 12h16M4 18h10" />
-              </svg>
-              <span className="log-last">{lines.at(-1)?.text ?? 'No moves yet'}</span>
-            </summary>
-            <ol>
-              {lines.map((l) => (
-                <li key={l.seq} className={l.warn ? 'warn' : undefined}>
-                  {l.text}
-                </li>
-              ))}
-            </ol>
-          </details>
-          <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
-            {sel && dragPlay && targetsOf(sel).size ? `${sel.positions.length} selected: drag onto the ${zoneLabel(snap, viewer, pileRef!)} (or tap it) to play.` : h.text}
-          </p>
+          {guideText && (
+            <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
+              {guideText}
+            </p>
+          )}
           <div className="guide-buttons">
-            {h.endTurn && (
-              <button type="button" className={`btn${h.done ? ' primary-btn' : ''}`} onClick={() => send({ type: 'endTurn' })}>
-                End turn
-              </button>
-            )}
-            {pass && (
-              <button type="button" className="btn small pass-btn" onClick={() => sendRules?.({ type: 'pass' })}>
-                Pass
-              </button>
-            )}
             {rv?.rounds && rv.rounds > 1 && (
               <button type="button" className="btn small" onClick={() => setScoresOpen(true)}>
                 Scores
@@ -494,7 +511,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {claim && rv?.phase === 'window' && rv.claim && (
         <ChallengeWindow
           claimer={name(rv.claim.seat)}
-          what={`${rv.claim.count} card${rv.claim.count > 1 ? 's' : ''}${rv.claim.rank ? ` as ${rankName(rv.claim.rank, rv.claim.count)}` : ''}`}
+          what={claimText(rv.claim.count, rv.claim.rank)}
           mine={rv.claim.seat === viewer}
           canAnswer={me >= 0 && rv.claim.seat !== viewer && !rv.passes.includes(viewer) && !finished(viewer) && !!sendRules}
           deadline={windowDeadline(log)}
@@ -515,12 +532,12 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               if (won && claim)
                 return (
                   <p className="reveal-next">
-                    {name(lead)} finished {placeOf(lead)}!{snap.turn && !over ? ` ${name(snap.turn)} ${snap.turn === viewer ? 'play' : 'plays'} first, any rank` : ''}
+                    {name(lead)} finished {placeOf(lead)}!{snap.turn && !over ? ` ${name(snap.turn)} ${snap.turn === viewer ? 'lead' : 'leads'}` : ''}
                   </p>
                 );
               return (
                 <p className="reveal-next">
-                  {name(lead)} {won ? (lead === viewer ? 'win!' : 'wins!') : lead === viewer ? 'play first, any rank' : 'plays first, any rank'}
+                  {name(lead)} {won ? (lead === viewer ? 'win!' : 'wins!') : lead === viewer ? 'lead' : 'leads'}
                 </p>
               );
             })()}
@@ -534,8 +551,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
               </div>
             )}
             <p className="reveal-head">
-              {name(revealing.caller)} called bluff on {revealing.claimer === viewer ? 'you' : name(revealing.claimer)} (“{revealing.claim}”)
-              {revealing.takerCount ? ` · ${revealing.takerCount} card${revealing.takerCount === 1 ? '' : 's'} picked up` : ''}
+              Called by {name(revealing.caller)} · “{revealing.claim}”
             </p>
           </div>
         </div>
@@ -612,8 +628,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
       <section className="area table-area" aria-label="Table">
         <h2 className="area-title">Table</h2>
-        {auction && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
-        {bids && rv?.phase === 'bid' && snap.turn === viewer && sendRules && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
         <div className="middle">
           {hand && snap.phase === 'playing' && (() => {
             const d = dirOf(snap.turn);
@@ -626,7 +640,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
             <div key={c.id} className="counter-tile" aria-label={`${c.id} ${value(c.id)}`}>
               <span className="zone-label">{c.id}</span>
               <span className="counter-value">{value(c.id)}</span>
-              {firstView && c.id === 'pot' && <span className="purpose">Chips bet this round. The winner takes it.</span>}
             </div>
           ))}
         </div>
@@ -636,6 +649,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {me >= 0 && (eachZones.length > 0 || seatCounters.length > 0) && (
         <section className={`area mine${snap.turn === viewer ? ' turn' : ''}`} aria-label="Your cards">
           <h2 className="area-title">Your cards</h2>
+          {dock}
           <div className="me-bar">
             <div className="me-seat">
               <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(players[me]!.name) }}>
@@ -654,7 +668,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
             <div className="my-counters">
               {seatCounters.map((c) => (
                 <span key={c.id} className="my-counter">
-                  Your {c.id}: <strong>{value(c.id, viewer)}</strong>
+                  {c.id} <strong>{value(c.id, viewer)}</strong>
                   {!(betting && c.id === 'chips') && !auction && (
                     <>
                       {' '}
@@ -671,24 +685,10 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                   )}
                 </span>
               ))}
-              {betting && (
-                <div className="bets">
-                  {[1, 2, 5, 10].map((n) => (
-                    <button key={n} type="button" className="btn small" disabled={value('chips', viewer) < n} onClick={() => bet(n)}>
-                      Bet {n}
-                    </button>
-                  ))}
-                  {value('pot') > 0 && (
-                    <button type="button" className="btn small" onClick={() => confirm(`Take the pot (${value('pot')} chips)? Only the winner should.`) && takePot()}>
-                      Take the pot
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           )}
             {(() => {
-              const tools = handTools();
+              const tools = handTools(false);
               return tools.length > 0 && <div className="hand-tools">{tools}</div>;
             })()}
           </div>
@@ -736,30 +736,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
-      {/* Bluff plays by drag (or tapping the pile); other games keep their named buttons. */}
-      {focus && !dragPlay && (
-        <ActionBar
-          title={
-            focus.sel
-              ? selTitle(focus.sel, cardsOf(focus.sel.ref), zoneLabel(snap, viewer, focus.sel.ref))
-              : `${zoneLabel(snap, viewer, focus.pile)} · ${cardsOf(focus.pile).length} card${cardsOf(focus.pile).length === 1 ? '' : 's'}`
-          }
-          explain={focus.pile ? zoneHelp(def, focus.pile.zone)?.purpose : undefined}
-          empty={
-            focus.pile
-              ? 'Nothing for you to do with this pile right now.'
-              : claim && rv?.phase === 'play' && snap.turn !== viewer
-                ? `Wait for your turn to play these. ${snap.turn ? `It's ${name(snap.turn)}'s turn.` : ''}`
-                : claim && rv?.phase === 'window'
-                  ? 'First decide on the claim above.'
-                  : `No moves for ${focus.sel.positions.length > 1 ? 'these cards' : 'this card'}.`
-          }
-          actions={actions}
-          onAction={run}
-          onCancel={clear}
-          notice={notice}
-        />
-      )}
+      {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
       {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
@@ -789,16 +766,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   );
 }
 
-function selTitle(sel: Selection, cards: ViewCard[], from: string) {
+function selTitle(sel: Selection, cards: ViewCard[]) {
   const picked = sel.positions.map((p) => cards[p]!).filter(Boolean);
   const shown = picked.filter(isVisible).map((c) => cardText(c.id));
-  const what = shown.length === picked.length && shown.length <= 4 ? shown.join(' ') : `${picked.length} card${picked.length === 1 ? '' : 's'}`;
-  return `${what} selected · from ${from}`;
+  return shown.length === picked.length && shown.length <= 4 ? shown.join(' ') : `${picked.length} card${picked.length === 1 ? '' : 's'}`;
 }
 
 function ActionBar(props: {
   title: string;
-  explain?: string;
   empty: string;
   actions: Action[];
   onAction: (a: Action) => void;
@@ -820,7 +795,6 @@ function ActionBar(props: {
           Cancel
         </button>
       </div>
-      {props.explain && <p className="ab-explain">{props.explain}</p>}
       {props.notice && (
         <p className="ab-notice" role="alert">
           {props.notice}
@@ -848,9 +822,7 @@ function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Ra
   return (
     <div className="rank-pop" role="dialog" aria-label="Claim a rank">
       <div className="rank-pop-head">
-        <span>
-          Say what {count > 1 ? `these ${count} cards are` : 'this card is'} (you may lie):
-        </span>
+        <span>Claim {count > 1 ? `${count} cards` : '1 card'} as:</span>
         <button type="button" className="btn small" onClick={onCancel} aria-label="Cancel">
           ✕
         </button>
@@ -922,7 +894,7 @@ function ChallengeWindow(p: { claimer: string; what: string; mine: boolean; canA
     return (
       <div className="wait-pill" role="status" aria-label="Bluff call">
         <span>
-          {p.mine ? `You played ${p.what}.` : `${p.claimer} played ${p.what}.`} Waiting for others… {left}s
+          {p.mine ? 'You' : p.claimer}: {p.what} · {left}s
         </span>
         {bar}
       </div>
@@ -931,7 +903,7 @@ function ChallengeWindow(p: { claimer: string; what: string; mine: boolean; canA
     <div className="challenge-backdrop">
       <div className="challenge" role="dialog" aria-label="Call bluff?">
         <p className="challenge-says">
-          {p.claimer} played {p.what} — call bluff?
+          {p.claimer}: {p.what}
         </p>
         <div className="challenge-timer">
           {bar}
@@ -956,7 +928,6 @@ interface ZoneProps {
   z: ZoneDef;
   zoneKey: string;
   label: string;
-  purpose?: string;
   badge?: string;
   cards: ViewCard[];
   selected: number[];
@@ -1018,7 +989,7 @@ function Tossed({ cards, toss, zoneKey: zk }: { cards: ViewCard[]; toss: TossPro
   );
 }
 
-function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, mini, onZone, onCard, toss }: ZoneProps) {
+function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, mini, onZone, onCard, toss }: ZoneProps) {
   const stack = z.layout === 'stack';
   // Stacks show only the top card; everything else shows every card, bottom → top.
   const shown = stack ? cards.slice(-1).map((c) => ({ c, p: cards.length - 1 })) : cards.map((c, p) => ({ c, p }));
@@ -1069,7 +1040,6 @@ function Zone({ z, zoneKey: key, label, purpose, badge, cards, selected, draggin
         </span>
         {badge && <span className="claim-badge">{badge}</span>}
       </header>
-      {purpose && <p className="purpose">{purpose}</p>}
       {toss ? (
         <>
           {cards.length === 0 && <span className="card empty" aria-label="empty" />}
