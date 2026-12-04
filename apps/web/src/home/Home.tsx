@@ -16,6 +16,7 @@ const PITCH: Record<string, string> = {
   bluff: 'Lie with a straight face. Catch the liars.',
   'kaali-teeri': 'Bid, pick trump, find your secret partners.',
   judgement: 'Call your tricks exactly. Not one more.',
+  'fill-blank': 'Fill in the blank. Funniest card wins.',
   klondike: 'Classic patience: just you and the deck.',
 };
 /** Cards fanned on each game's card ("" = face down). Drawn with the table's own card faces. */
@@ -30,6 +31,13 @@ const ART: Record<string, string[]> = {
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
 export function GameArt({ id }: { id: string }) {
+  if (id === 'fill-blank')
+    return (
+      <div className="game-art fb-art" aria-hidden="true">
+        <span className="fb-art-prompt">Lunch was ruined by ____.</span>
+        <span className="fb-art-answer">A very confused llama.</span>
+      </div>
+    );
   const cards = ART[id] ?? ['', 'AS', ''];
   return (
     <div className="game-art" aria-hidden="true">
@@ -142,6 +150,8 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
 export function GameSheet({ def, onClose }: { def: GameDef; onClose: () => void }) {
   const [rules, setRules] = useState(false);
   const multi = def.players.max > 1;
+  // Hidden hands for everyone at once: no passing one phone around.
+  const local = def.id !== 'fill-blank';
   const pick = () => setPref('lastGame', def.id);
   return (
     <Sheet label={def.name} onClose={onClose} className="game-sheet">
@@ -162,10 +172,12 @@ export function GameSheet({ def, onClose }: { def: GameDef; onClose: () => void 
         </div>
       </div>
       <div className="play-choices">
-        <a href={`/play?t=${def.id}`} className="choice" onClick={pick}>
-          <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
-          <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
-        </a>
+        {local && (
+          <a href={`/play?t=${def.id}`} className="choice" onClick={pick}>
+            <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
+            <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
+          </a>
+        )}
         {multi && (
           <a href={`/create?t=${def.id}`} className="choice primary-choice" onClick={pick}>
             <strong>Play online with friends</strong>

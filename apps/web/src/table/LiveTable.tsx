@@ -1,6 +1,7 @@
 'use client';
 import type { GameIntent, Snapshot } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
+import { FillBlank, FillBlankStandings, isFillBlank } from './FillBlank';
 import { FinalStandings } from './Rounds';
 import { AuctionResult } from './KaaliTeeri';
 import { claimPattern, plainReason, toPick } from './model';
@@ -68,11 +69,15 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
+      {isFillBlank(snap.def) ? (
+        <FillBlank snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      ) : (
       <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}
         online={connected}
         turnSound={online ? 'mine' : 'any'}
         hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined}
       />
+      )}
       {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
       {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
@@ -80,6 +85,7 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
             {snap.phase === 'ended' && snap.rules?.auction && !snap.rules.history?.length && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
             {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
+            {snap.phase === 'ended' && snap.rules?.judge && <FillBlankStandings snap={snap} viewer={seat} />}
             {snap.phase === 'paused' &&
               (gm ? (
                 <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>

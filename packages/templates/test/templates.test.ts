@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { bluff, bluffPlain, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
+import { PACKS, bluff, bluffPlain, fillBlankDef, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -15,7 +15,7 @@ const count = (s: ReturnType<typeof start>, key: string) => s.zones[key]!.cards.
 describe('templates', () => {
   it('all parse with the schema and have unique ids', () => {
     for (const t of templates) expect(GameDef.parse(t)).toEqual(t);
-    expect(new Set(templates.map((t) => t.id)).size).toBe(6);
+    expect(new Set(templates.map((t) => t.id)).size).toBe(templates.length);
   });
 
   it('all run init + setup at min and max players, keeping every card', () => {
@@ -26,6 +26,22 @@ describe('templates', () => {
         expect(new Set(ids).size).toBe(ids.length);
         expect(s.turn).toBe('s1');
       }
+  });
+
+  it('Fill the Blank: both packs build, 7 answers each, one face-up prompt; pack sizes and blanks', () => {
+    for (const pack of ['family', 'spicy'] as const) {
+      const def = fillBlankDef({ pack, target: 5, vote: true, rando: true });
+      expect(GameDef.parse(def)).toEqual(def);
+      const s = start(def, 10);
+      for (let i = 1; i <= 10; i++) expect(count(s, `hand@s${i}`)).toBe(7);
+      expect(s.zones.prompt!.cards).toEqual([expect.objectContaining({ faceUp: true })]);
+      expect(s.zones.prompt!.cards[0]!.id).toMatch(/^P\d+#0$/);
+      const p = PACKS[pack]!;
+      expect(p.prompts.length).toBeGreaterThanOrEqual(50);
+      expect(p.answers.length).toBeGreaterThanOrEqual(150);
+      expect(new Set(p.answers).size).toBe(p.answers.length);
+      expect(p.prompts.filter((t) => (t.match(/___/g) ?? []).length === 2).length).toBeGreaterThanOrEqual(5);
+    }
   });
 
   it('Rummy: 106 cards, 13 per hand, 1 face-up discard', () => {

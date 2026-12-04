@@ -60,7 +60,7 @@ const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
 const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin', 'setSuccessor']);
 const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENTS.has(i.type);
-const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass', 'bid', 'callPartners', 'nextRound', 'continueGame', 'endGame']);
+const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass', 'bid', 'callPartners', 'nextRound', 'continueGame', 'endGame', 'submit', 'pick']);
 const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENTS.has(i.type);
 /** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
 const hasRules = (def: GameDef) => def.turn !== undefined || !!def.rules?.length;

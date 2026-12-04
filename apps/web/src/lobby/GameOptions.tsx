@@ -1,6 +1,6 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
+import { fillBlankDef, judgementDef, kaaliTeeriDef, solitaire, templates } from '@cardtable/templates';
 import type { GameOpts } from '../profile';
 
 export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
@@ -8,6 +8,7 @@ export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taas
 /** The def to play: the template with the chosen options. Unknown ids fall back to Solitaire. */
 export function defFor(id: string, o: GameOpts): GameDef {
   if (id === 'judgement') return judgementDef(o.jd);
+  if (id === 'fill-blank') return fillBlankDef(o.fb);
   if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
   const t = templates.find((x) => x.id === id) ?? solitaire;
   return t.rounds ? { ...t, rounds: o.rounds } : t;
@@ -19,6 +20,8 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
   const { rounds, decks, jd } = opts;
   const set = (p: Partial<GameOpts>) => onChange({ ...opts, ...p });
   const setJd = (p: Partial<GameOpts['jd']>) => set({ jd: { ...jd, ...p } });
+  const fb = opts.fb ?? {};
+  const setFb = (p: Partial<NonNullable<GameOpts['fb']>>) => set({ fb: { ...fb, ...p } });
   return (
     <>
       {id === 'kaali-teeri' && (
@@ -70,6 +73,34 @@ export function GameOptions({ id, opts, onChange }: { id: string; opts: GameOpts
             +
           </button>
         </div>
+      )}
+      {id === 'fill-blank' && (
+        <fieldset className="jd-setup">
+          <legend>Fill the Blank setup</legend>
+          <label>
+            Cards{' '}
+            <select value={fb.pack ?? 'family'} onChange={(e) => setFb({ pack: e.target.value as 'family' | 'spicy' })}>
+              <option value="family">Family</option>
+              <option value="spicy">Spicy (adults)</option>
+            </select>
+          </label>
+          <label>
+            Points to win{' '}
+            <select value={fb.target ?? 7} onChange={(e) => setFb({ target: Number(e.target.value) })}>
+              {[5, 7, 10].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <label className="option">
+            <input type="checkbox" checked={!!fb.vote} onChange={(e) => setFb({ vote: e.target.checked })} />
+            Everyone votes (no judge)
+          </label>
+          <label className="option">
+            <input type="checkbox" checked={!!fb.rando} onChange={(e) => setFb({ rando: e.target.checked })} />
+            Add Rando (plays random cards)
+          </label>
+        </fieldset>
       )}
       {id === 'judgement' && (
         <fieldset className="jd-setup">

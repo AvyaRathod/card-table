@@ -245,7 +245,7 @@ export function SecretNote({ snap, viewer, a }: { snap: Snapshot; viewer: SeatId
   const mine = a.partnerCards.filter((c) => holds(snap, viewer, c) && !a.spent?.includes(c));
   if (!mine.length || !a.bidder || a.bidder === viewer || a.partners.includes(viewer)) return null;
   const who = seatName(snap, viewer, a.bidder);
-  if (snap.def.deck.copies > 1)
+  if (snap.def.deck.base === 'standard52' && snap.def.deck.copies > 1)
     return (
       <p className="kt-secret">
         Secret: {mine.map(codeText).join(', ')} · play it first to join {who}
