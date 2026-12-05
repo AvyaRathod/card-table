@@ -418,8 +418,62 @@ const truthOrDare: HowToPlay = {
   },
 };
 
+const neverHaveIEver: HowToPlay = {
+  summary: 'Take turns reading a “Never have I ever…”. Everyone answers I have or I have not, then all answers show.',
+  goal: 'No winner: find out who has done what. Traditionally, everyone who has takes a sip.',
+  onScreen: ['Whose turn it is, and the statement once it is asked.', 'Who has answered so far, then everyone’s answer.'],
+  onYourTurn: [
+    'You get 5 secret options. Tap one, then Ask.',
+    'Everyone (you too) taps I have or I have not. Nobody sees answers until all are in.',
+    'All answers show. If you have: take a sip.',
+    'The next player round the circle asks.',
+  ],
+  winning: ['No points. Each player’s “I have” count shows next to their name. The host ends the game from the host menu.'],
+  appChecks: 'The app deals the options, keeps answers hidden until everyone has answered, and moves the turn round the circle.',
+  variations: ['Party: fine for most groups.', 'Spicy: sex and dating. Adults only.'],
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    questions: { name: 'Statements', purpose: 'Statements still to come.' },
+    used: { name: 'Used', purpose: 'Shuffled back in when the deck runs low.' },
+    prompt: { name: 'This round', purpose: 'The statement everyone answers.' },
+    hand: { name: 'Options', purpose: 'Your 5 options on your turn. Only you see them.' },
+  },
+};
+
+const mafia: HowToPlay = {
+  summary: 'Secret roles. Each night the mafia kill, the police investigate, the doctors save. Each day everyone votes someone out.',
+  goal: 'Town (civilians, police, doctors): vote out every mafia member. Mafia: kill until only one other player is left.',
+  onScreen: ['Your role, only on your phone. Keep it hidden.', 'Who is still in. Players who are out show their role.'],
+  onYourTurn: [
+    'Night: mafia pick who to kill, police pick someone to suspect, doctors pick someone to save. Each team must agree on one player: if their top picks tie, that team picks again. Civilians wait.',
+    'Morning: everyone sees who the mafia attacked, and whether a doctor saved them. Everyone sees if police guessed right, but not whom they suspected. Police see their own answer.',
+    'Day: talk it over, then everyone still in votes to eliminate one player. Most votes is out. A tie: everyone votes again until one player has the most.',
+    'Night falls again.',
+  ],
+  winning: ['Town wins when every mafia member is out.', 'Mafia win when only one player who is not mafia is left.'],
+  appChecks: 'The app deals roles at random, keeps every role and night pick secret, counts the votes and announces each night and day.',
+  variations: ['Choose how many mafia, police and doctors before starting; everyone else is a civilian. Too many for the group? The app lowers them.'],
+  zones: { deck: { name: 'Roles', purpose: 'Shuffled to deal roles.' } },
+};
+
+const housie: HowToPlay = {
+  summary: 'Tambola: the host calls out numbers, everyone marks their own ticket, first to complete a pattern shouts and wins it.',
+  goal: 'Win prizes: First, Second and Third line, Four corners, and Full house 1, 2 and 3.',
+  onScreen: ['Players: only your own ticket. The called numbers are NOT shown: listen to the host!', 'Host: the number to call out, the board of numbers called, and the ticket checker.'],
+  onYourTurn: [
+    'Host: tap Next number and call it out loud.',
+    'Players: if it is on your ticket, tap it to mark it. Miss one and that is on you.',
+    'Done a pattern? Shout it! The host picks your name and the prize and taps Check.',
+    'The app checks your ticket against the numbers really called: a winner, or a bogey for everyone to laugh at.',
+  ],
+  winning: ['Each prize goes to the first valid claim. The game ends when Full house 3 is won (or the host ends it).'],
+  appChecks: 'The app deals random tickets, draws the numbers (no repeats), and checks claims against the numbers called, not against marks.',
+  variations: ['The host can play too (they get a ticket), or just run the game.'],
+  zones: { bag: { name: 'Bag', purpose: 'Numbers not yet drawn.' }, called: { name: 'Called', purpose: 'Numbers drawn.' }, spare: { name: 'Spare', purpose: 'Unused.' } },
+};
+
 /** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, 'truth-or-dare': truthOrDare, klondike: solitaire };
+export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, 'truth-or-dare': truthOrDare, 'never-have-i-ever': neverHaveIEver, mafia, housie, klondike: solitaire };
 
 /** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
 export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {

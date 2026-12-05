@@ -50,7 +50,13 @@ export default function Play() {
 
   const { snapshot, seat } = room;
   // Truth or Dare on one phone: the screen follows whoever acts next (answerer, then asker).
-  const follow = snapshot && typeof snapshot.def.turn === 'object' && snapshot.def.turn.pattern === 'spin' ? snapshot.turn : null;
+  // Never Have I Ever: the asker, then each player still to answer.
+  const pattern = snapshot && typeof snapshot.def.turn === 'object' ? snapshot.def.turn.pattern : null;
+  const nhie = snapshot?.rules?.nhie;
+  const follow =
+    pattern === 'spin' ? snapshot!.turn
+    : pattern === 'nhie' && nhie ? (nhie.step === 'pick' ? nhie.asker : (snapshot!.seats.find((s) => s.plays && !nhie.answered.includes(s.id))?.id ?? null))
+    : null;
   useEffect(() => {
     if (follow && follow !== seat) transport?.actAs(follow);
   }, [follow]);

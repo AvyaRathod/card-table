@@ -580,7 +580,7 @@ body:has(.play), body:has(.home) {
 .stage { display: flex; flex-direction: column; gap: 10px; }
 
 .play:has(> .table.seated) {
-  height: 100dvh; min-height: 0; overflow: hidden; max-width: none;
+  height: 100dvh; min-height: 0; overflow: clip; max-width: none; /* clip: hidden still lets scrollIntoView shift the table */
   padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
 }
 .play:has(> .table.seated) > .seats { flex: none; padding: 4px 0 0; gap: 4px; }
@@ -1066,10 +1066,115 @@ body:has(.play), body:has(.home) {
 .tod-art .bottle { width: auto; height: 86%; transform: rotate(-58deg); }
 @media (orientation: landscape) {
   .tod-stage { flex-direction: row; align-items: center; }
-  .tod-circle, .tod.picking .tod-circle { width: min(48vw, calc(100dvh - 130px)); }
-  .tod-panel { flex: 1; align-self: stretch; justify-content: safe center; overflow-y: auto; max-height: calc(100dvh - 110px); }
+  /* 60%: on wide screens the dock's reserved right padding leaves the stage narrow; keep room for the panel. */
+  .tod-circle, .tod.picking .tod-circle { width: min(48vw, calc(100dvh - 130px), 60%); }
+  .tod-panel { flex: 1 1 240px; align-self: stretch; justify-content: safe center; overflow-y: auto; max-height: calc(100dvh - 110px); }
   .tod-options { grid-template-columns: 1fr 1fr; }
   .tod-options .fb-answer { font-size: 14px; }
   .tod-status { font-size: 18px; }
   .tod .thumb .btn { flex: none; min-height: 48px; }
+}
+/* ===== Never Have I Ever: the statement, then everyone's answers in two columns. ===== */
+.nhie { --have: #ffb15c; --havenot: #7ec8ff; }
+.nhie-last { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.nhie-last p { margin: 0; }
+.nhie-last small { color: var(--muted); }
+.nhie-last-q { font-weight: 700; font-size: 17px; }
+.nhie-last-q small { display: block; font-weight: 400; font-size: 13px; }
+.nhie-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nhie-side { padding: 8px 10px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.nhie-side.have { background: var(--have); color: #2a1500; }
+.nhie-side.havenot { background: var(--havenot); color: #00213a; }
+.nhie .thumb .nhie-have { background: var(--have); color: #2a1500; border-color: var(--have); }
+.nhie .thumb .nhie-havenot { background: var(--havenot); color: #00213a; border-color: var(--havenot); }
+.nhie .thumb .btn { flex: 1 1 140px; }
+/* ===== Mafia: secret role card, morning news, one tap per pick. ===== */
+.mafia-phase { margin: 0; text-align: center; font-size: 22px; font-weight: 800; }
+.mafia-phase small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.mafia-role { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px dashed var(--line); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.mafia-role small { color: var(--muted); }
+.mafia-role.shown { border-style: solid; }
+.mafia-role.shown.mafia { background: #5a0f1a; border-color: #ff5a6e; color: #fff; }
+.mafia-role.shown.police { background: #0f2a5a; border-color: #6ea8ff; color: #fff; }
+.mafia-role.shown.doctor { background: #0f4a2e; border-color: #5ee39a; color: #fff; }
+.mafia-role.shown small { color: inherit; opacity: 0.75; }
+.mafia-choices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mafia-choice { width: 100%; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; }
+.mafia-choice.picked { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.mafia-choice small { font-size: 12px; font-weight: 400; }
+.fb-scores li.mafia-out { opacity: 0.55; text-decoration: line-through; }
+.fb-scores li.mafia-out .badge { text-decoration: none; }
+.mafia-win { font-size: 18px; font-weight: 800; }
+/* ===== Home: "How drunk is the group?" (first question on each visit). 0 calm green → 10 hot pink. ===== */
+.landing-head .brand { margin-right: auto; }
+.drunk-chip { flex: none; font-weight: 800; }
+.drunk-sheet .sheet-head + p { margin: 0 0 12px; }
+.drunk-scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.drunk-n { min-height: 52px; font-size: 20px; font-weight: 800; padding: 0; background: hsl(calc(150 - var(--level) * 18) 55% 28%); border-color: transparent; color: #fff; }
+.drunk-n.picked { outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.06); }
+.drunk-word { min-height: 1.4em; margin: 10px 0; text-align: center; font-size: 18px; font-weight: 700; }
+@media (min-width: 520px) { .drunk-scale { grid-template-columns: repeat(11, 1fr); } }
+/* ===== Housie: tickets (3×9), the host's number, board and checker. ===== */
+.hs-ticket { display: grid; gap: 3px; padding: 6px; border-radius: 12px; background: var(--card); max-width: 560px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.hs-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+.hs-cell { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: #fff; color: var(--black); font: inherit; font-weight: 800; font-size: clamp(14px, 4.4vw, 22px); }
+.hs-cell.blank { background: rgba(0, 0, 0, 0.08); }
+button.hs-cell:not(:disabled) { cursor: pointer; }
+.hs-cell.marked { background: radial-gradient(circle, #e8445a 0 46%, #fff 48%); color: #fff; }
+.hs-cell.hit { background: #3fbf7f; color: #fff; }
+.hs-cell.miss { background: #e8445a; color: #fff; }
+.hs-check { align-items: center; text-align: center; }
+.hs-check.ok { outline: 2px solid #3fbf7f; }
+.hs-check.bogey { outline: 2px solid #e8445a; }
+.hs-check .hs-ticket { max-width: 360px; }
+.hs-check .hs-cell { font-size: clamp(11px, 3vw, 15px); }
+.hs-host { display: flex; flex-direction: column; gap: 10px; }
+.hs-now { display: flex; flex-direction: column; align-items: center; }
+.hs-now small { color: var(--muted); }
+.hs-number { font-size: 72px; font-weight: 900; line-height: 1; color: var(--accent); }
+.hs-board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; font-size: 12px; text-align: center; }
+.hs-board span { padding: 3px 0; border-radius: 4px; background: rgba(0, 0, 0, 0.2); color: var(--muted); }
+.hs-board span.on { background: var(--panel-2); color: var(--ink); font-weight: 800; }
+.hs-board span.last { background: var(--accent); color: var(--accent-ink); }
+.hs-checker { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--panel); }
+.hs-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.hs-pick .btn { min-height: 40px; }
+.hs-pick .btn.picked { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.hs-cell.need { box-shadow: inset 0 0 0 3px var(--accent); }
+
+/* ===== Laptop / desktop. The sideways rules above are for phones turned sideways (short screens); a big screen has room:
+   card table capped and centred with bigger cards, its dock beside the table rather than at the far window edge;
+   text games keep their buttons in a row under the content. ===== */
+@media (min-width: 1000px) and (min-height: 640px) {
+  .play:has(> .table.seated) { --play-max: 1280px; max-width: var(--play-max); }
+  .table.seated, .seated .table-area { --cw: 68px; }
+  .mine .layout-fan { --cw: 84px; }
+  .seated .opponent .zone.mini { --cw: 26px; }
+  .seated .mine .zone:not(.layout-fan) { --cw: 44px; }
+  .thumb, .rank-pop, .kt-pop { right: max(8px, calc((100vw - 1280px) / 2 + 8px)); }
+  .challenge-backdrop { padding-right: max(8px, calc((100vw - 1280px) / 2 + 8px)); }
+  .table:not(.seated):has(> .thumb) { padding-right: 12px; }
+  .table:not(.seated) > .thumb {
+    position: sticky; right: auto; bottom: 0; width: auto; max-height: none; overflow: visible;
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+  .table:not(.seated) > .thumb > .btn { flex: 0 1 240px; min-height: 52px; }
+  .fb-prompt { min-height: 120px; font-size: 26px; }
+  /* Header on top, the content centred in the space left, the buttons at the bottom. */
+  .table:not(.seated) > .fb-top + * { margin-top: auto; }
+  .table:not(.seated) > .thumb { margin-top: auto; }
+  .table:not(.seated):not(:has(> .thumb))::after { content: ''; margin-top: auto; } /* no dock: centre, don't sink */
+  .fb-status { font-size: 18px; }
+  .tod-status { font-size: 24px; }
+  .fb-card { font-size: 20px; }
+  .tod-options .fb-answer { font-size: 17px; padding: 14px 16px; }
+  /* Housie host: the number to call beside the board, so the host view fits without scrolling. */
+  .hs-host { display: grid; grid-template-columns: 220px 1fr; align-items: center; }
+  .hs-number { font-size: 110px; }
+  .hs-board { font-size: 14px; }
+  .hs-checker { grid-column: 1 / -1; }
+  .hs-ticket { max-width: 520px; }
+  /* Solitaire: a long column is ~10 card widths tall, so 84px still fits a laptop screen. */
+  .game-klondike .middle { --cw: min(calc((100vw - 64px) / 7), 84px); gap: 8px; }
 }

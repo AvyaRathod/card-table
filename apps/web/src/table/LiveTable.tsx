@@ -7,6 +7,9 @@ import { AuctionResult } from './KaaliTeeri';
 import { claimPattern, plainReason, toPick } from './model';
 import { Table } from './Table';
 import { TruthOrDare, isTruthOrDare } from './TruthOrDare';
+import { NeverHaveIEver, isNhie } from './NeverHaveIEver';
+import { Mafia, MafiaWinner, isMafia } from './Mafia';
+import { Housie, HousieWinners, isHousie } from './Housie';
 import type { useRoom } from './useRoom';
 
 type Room = ReturnType<typeof useRoom>;
@@ -70,7 +73,13 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
-      {isTruthOrDare(snap.def) ? (
+      {isNhie(snap.def) ? (
+        <NeverHaveIEver snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      ) : isHousie(snap.def) ? (
+        <Housie snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      ) : isMafia(snap.def) ? (
+        <Mafia snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      ) : isTruthOrDare(snap.def) ? (
         <TruthOrDare snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
       ) : isFillBlank(snap.def) ? (
         <FillBlank snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
@@ -89,6 +98,8 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
             {snap.phase === 'ended' && snap.rules?.auction && !snap.rules.history?.length && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
             {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
             {snap.phase === 'ended' && snap.rules?.judge && <FillBlankStandings snap={snap} viewer={seat} />}
+            {snap.phase === 'ended' && snap.rules?.mafia && <MafiaWinner snap={snap} viewer={seat} />}
+            {snap.phase === 'ended' && snap.rules?.housie && <HousieWinners snap={snap} viewer={seat} />}
             {snap.phase === 'paused' &&
               (gm ? (
                 <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>

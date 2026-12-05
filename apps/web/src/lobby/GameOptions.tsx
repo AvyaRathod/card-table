@@ -1,6 +1,6 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, truthOrDareDef, judgementDef, kaaliTeeriDef, lastCardDef, solitaire, templates } from '@cardtable/templates';
+import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, mafiaDef, neverHaveIEverDef, truthOrDareDef, judgementDef, kaaliTeeriDef, lastCardDef, type MafiaOptions, solitaire, templates } from '@cardtable/templates';
 import { type GameOpts, getPrefs, setPref } from '../profile';
 
 export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
@@ -49,6 +49,8 @@ export function defFor(id: string, o: GameOpts): GameDef {
   if (id === 'judgement') return judgementDef(o.jd);
   if (id === 'fill-blank') return fillBlankDef(o.fb);
   if (id === 'truth-or-dare') return truthOrDareDef(o.tod);
+  if (id === 'never-have-i-ever') return neverHaveIEverDef(o.nhie);
+  if (id === 'mafia') return mafiaDef(o.mafia);
   if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
   const t = templates.find((x) => x.id === id) ?? solitaire;
   return t.rounds ? { ...t, rounds: o.rounds } : t;
@@ -162,6 +164,26 @@ export function GameOptions({ id, opts, onChange, shared }: { id: string; opts: 
           </label>
         </fieldset>
       )}
+      {id === 'never-have-i-ever' && (
+        <fieldset className="variants" role="radiogroup" aria-label="Statements">
+          <legend>Statements</legend>
+          {(
+            [
+              ['mild', 'Party', 'Embarrassing, silly, fine for most groups.'],
+              ['spicy', 'Spicy (18+)', 'Sex, dating and hookups. Adults only.'],
+            ] as const
+          ).map(([m, label, about]) => (
+            <label key={m} className={`option variant${(opts.nhie ?? 'mild') === m ? ' picked' : ''}`}>
+              <input type="radio" name="nhie-mode" checked={(opts.nhie ?? 'mild') === m} onChange={() => set({ nhie: m })} />
+              <span>
+                <strong>{label}</strong>
+                <small>{about}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {id === 'mafia' && <MafiaRoles value={opts.mafia ?? { mafia: 1, police: 1, doctor: 1 }} onChange={(mafia) => set({ mafia })} />}
       {id === 'truth-or-dare' && (
         <fieldset className="variants" role="radiogroup" aria-label="Mode">
           <legend>Mode (adults only)</legend>
@@ -215,5 +237,37 @@ export function GameOptions({ id, opts, onChange, shared }: { id: string; opts: 
         </fieldset>
       )}
     </>
+  );
+}
+
+/** Mafia: how many of each special role; everyone else is a civilian. */
+function MafiaRoles({ value, onChange }: { value: MafiaOptions; onChange: (v: MafiaOptions) => void }) {
+  const rows = [
+    ['mafia', 'Mafia', 'Kill one player each night.', 1, 6],
+    ['police', 'Police', 'Suspect one player each night.', 0, 4],
+    ['doctor', 'Doctors', 'Save one player each night.', 0, 4],
+  ] as const;
+  return (
+    <fieldset className="jd-setup mafia-setup">
+      <legend>Roles</legend>
+      {rows.map(([k, label, about, min, max]) => (
+        <div key={k} className="rounds-step" role="group" aria-label={label}>
+          <span className="rounds-label">
+            {label}
+            <small>{about}</small>
+          </span>
+          <button type="button" className="btn small" aria-label={`Fewer ${label.toLowerCase()}`} disabled={value[k] <= min} onClick={() => onChange({ ...value, [k]: value[k] - 1 })}>
+            −
+          </button>
+          <output className="rounds-n" aria-live="polite">
+            {value[k]}
+          </output>
+          <button type="button" className="btn small" aria-label={`More ${label.toLowerCase()}`} disabled={value[k] >= max} onClick={() => onChange({ ...value, [k]: value[k] + 1 })}>
+            +
+          </button>
+        </div>
+      ))}
+      <p className="hint">Everyone else is a civilian. Rule of thumb: 1 mafia for every 4 players. Too many roles for the group? The game lowers them.</p>
+    </fieldset>
   );
 }

@@ -1,6 +1,7 @@
 import { type Cond, DEAL_ALL, type GameDef, MAX_CUSTOM_CARDS, MAX_CUSTOM_LEN, type Rule, type SetupStep, type ZoneDef } from '@cardtable/schema';
 import { PACKS, blanks } from './packs';
 import { TOD_PACKS } from './truthOrDare';
+import { NHIE_PACKS } from './neverHaveIEver';
 
 /** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
 const HAND_SIZE = 7;
@@ -434,10 +435,90 @@ export function truthOrDareDef(mode: TodMode = 'couples'): GameDef {
 
 export const truthOrDare = truthOrDareDef();
 
+/** Never Have I Ever setup: `mild` (party, anyone) or `spicy` (18+). */
+export type NhieMode = 'mild' | 'spicy';
+
+/**
+ * Never Have I Ever, on a text deck (prompts = statements; neverHaveIEver.ts). Turns go round the circle; packages/rules
+ * `nhie` pattern deals the asker 5 options and collects everyone's answers.
+ */
+export function neverHaveIEverDef(mode: NhieMode = 'mild'): GameDef {
+  const pack = `nhie-${mode}`;
+  const p = NHIE_PACKS[pack]!;
+  const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
+  return {
+    schema: 1,
+    id: 'never-have-i-ever',
+    name: 'Never Have I Ever',
+    players: { min: 2, max: 20 },
+    deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length },
+    zones: [
+      pile('box'),
+      pile('questions'),
+      pile('used'),
+      { id: 'prompt', owner: 'table', layout: 'stack', visibility: 'all', perms: {} },
+      { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: {} },
+    ],
+    setup: [{ move: { from: 'box', to: 'questions', count: p.prompts.length } }, { shuffle: 'questions' }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'nhie' },
+    counters: [],
+  };
+}
+
+export const neverHaveIEver = neverHaveIEverDef();
+
+/** Mafia setup: how many of each special role (the rest are civilians). The rules lower them if there are too few players. */
+export type MafiaOptions = { mafia: number; police: number; doctor: number };
+export const MAFIA_MAX_PLAYERS = 20;
+
+/**
+ * Mafia: no cards to play. The deck's one job is randomness: its crypto shuffle seats the roles (packages/rules
+ * `mafia` pattern), which then live in the rules state, each phone seeing only its own.
+ */
+export function mafiaDef({ mafia = 1, police = 1, doctor = 1 }: Partial<MafiaOptions> = {}): GameDef {
+  return {
+    schema: 1,
+    id: 'mafia',
+    name: 'Mafia',
+    players: { min: 4, max: MAFIA_MAX_PLAYERS },
+    deck: { base: 'text', pack: 'mafia', prompts: [1], answers: MAFIA_MAX_PLAYERS },
+    zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+    setup: [],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'mafia', mafia, police, doctor },
+    counters: [],
+  };
+}
+
+export const mafia = mafiaDef();
+
+/**
+ * Housie (tambola): 90 numbers on a text deck (answer n = number n + 1; the one prompt card is set aside). The
+ * packages/rules `housie` pattern deals tickets, draws numbers for the host and checks claims. The host need not play.
+ */
+export const housie: GameDef = {
+  schema: 1,
+  id: 'housie',
+  name: 'Housie',
+  players: { min: 1, max: 40 },
+  deck: { base: 'text', pack: 'housie', prompts: [1], answers: 90 },
+  zones: [
+    { id: 'bag', owner: 'table', layout: 'stack', visibility: 'none', perms: {} },
+    { id: 'called', owner: 'table', layout: 'stack', visibility: 'none', perms: {} },
+    { id: 'spare', owner: 'table', layout: 'stack', visibility: 'none', perms: {} },
+  ],
+  setup: [{ move: { from: 'bag', to: 'spare', count: 1 } }, { shuffle: 'bag' }],
+  turns: { order: 'clockwise', enforce: false },
+  turn: { pattern: 'housie' },
+  counters: [],
+};
+
 /** Built-in templates, in picker order. */
-export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCardColour, fillBlank, truthOrDare, solitaire];
+export const templates: GameDef[] = [teenPatti, rummy, bluff, kaaliTeeri, judgement, lastCardColour, fillBlank, truthOrDare, neverHaveIEver, mafia, housie, solitaire];
 
 export { PACKS, type Pack } from './packs';
 export { TOD_PACKS } from './truthOrDare';
+export { NHIE_PACKS } from './neverHaveIEver';
 
 export { type HowToPlay, type ZoneHelp, howToPlay, rulesFor } from './howToPlay';

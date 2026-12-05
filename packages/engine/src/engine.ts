@@ -109,12 +109,23 @@ function reduce(state: Snapshot, event: RedactedEvent): Snapshot {
   return { ...step(state, event), seq: event.seq };
 }
 
+/** Rules view as `viewer` may see it: of the per-seat secrets, only their own. */
+const ownSecret = <V extends GameState['rules']>(v: V, viewer: SeatId): V => {
+  if (!v) return v;
+  const out = { ...v };
+  for (const k of ['secret', 'tickets'] as const) {
+    const all = v[k] as Record<SeatId, unknown> | undefined;
+    if (all) (out as Record<string, unknown>)[k] = all[viewer] ? { [viewer]: all[viewer] } : {};
+  }
+  return out;
+};
+
 function redactState(state: GameState, viewer: SeatId): Snapshot {
   const zones: Snapshot['zones'] = {};
   for (const [key, z] of Object.entries(state.zones))
     zones[key] = { cards: z.cards.map((c) => view(state.def, refOf(key), c, viewer)) };
   const { commit: _secret, ...pub } = state; // the deck commitment is revealed only by `ended`
-  return { ...pub, zones };
+  return { ...pub, zones, rules: ownSecret(state.rules, viewer) };
 }
 
 function redactEvent(event: Event, viewer: SeatId, before: GameState): RedactedEvent {
@@ -127,6 +138,8 @@ function redactEvent(event: Event, viewer: SeatId, before: GameState): RedactedE
       return { ...event, cards: event.cards.map(hide(event.zone)) };
     case 'peeked':
       return viewer === event.actor ? event : { ...event, cards: event.cards.map(hide(event.zone)) };
+    case 'rules':
+      return { ...event, view: ownSecret(event.view, viewer) };
     default:
       return event;
   }

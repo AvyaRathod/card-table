@@ -5,6 +5,7 @@ import {
   type GameDef,
   type GameIntent,
   type GameState,
+  type MafiaRole,
   type Rank,
   type Rule,
   type RulesAction,
@@ -49,7 +50,10 @@ export type Pattern =
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
   | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef }
   | { pattern: 'judge'; target: number; vote: boolean; rando: boolean }
-  | { pattern: 'spin' };
+  | { pattern: 'spin' }
+  | { pattern: 'nhie' }
+  | { pattern: 'housie' }
+  | { pattern: 'mafia'; mafia: number; police: number; doctor: number };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
 export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean };
@@ -83,6 +87,12 @@ export function patternOf(def: GameDef): Pattern {
       return { pattern: t.pattern, target: ('target' in t && t.target) || 7, vote: 'vote' in t && !!t.vote, rando: 'rando' in t && !!t.rando };
     case 'spin':
       return { pattern: 'spin' };
+    case 'nhie':
+      return { pattern: 'nhie' };
+    case 'housie':
+      return { pattern: 'housie' };
+    case 'mafia':
+      return 'mafia' in t ? { pattern: 'mafia', mafia: t.mafia, police: t.police, doctor: t.doctor } : { pattern: 'mafia', mafia: 1, police: 1, doctor: 1 };
     default:
       // shortcut: bet-round runs as free play until the Phase 4 pattern exists.
       return { pattern: 'free' };
@@ -95,6 +105,9 @@ function defaultZones(p: Pattern): string[] | null {
     case 'free':
     case 'judge':
     case 'spin':
+    case 'nhie':
+    case 'housie':
+    case 'mafia':
       return null;
     case 'draw-discard':
       return p.discardTo;
@@ -127,7 +140,7 @@ export type Allowed =
   | { type: 'endGame' }
   | { type: 'submit' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' };
 
 const isGm = (state: GameState, seat: SeatId) => state.seats.find((s) => s.id === seat)?.role === 'gm';
 
@@ -141,6 +154,9 @@ export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, s
   if (rs.prompt) return rs.prompt.seat === seat ? [{ type: rs.prompt.kind }] : [];
   if (p.pattern === 'judge') return judgeAllowed(state, rs, seat);
   if (p.pattern === 'spin') return spinAllowed(state, rs, seat);
+  if (p.pattern === 'nhie') return nhieAllowed(state, rs, seat);
+  if (p.pattern === 'mafia') return mafiaAllowed(rs, seat);
+  if (p.pattern === 'housie') return housieAllowed(state, rs, seat);
   if (p.pattern === 'free') return [{ type: 'any' }];
   if (rs.phase === 'dealing' || rs.turnTarget) return [];
   if (rs.phase === 'bid') return state.turn === seat ? (rs.bids ? [{ type: 'bid' }] : [{ type: 'bid' }, { type: 'pass' }]) : [];
@@ -183,6 +199,9 @@ const patternZones = (p: Pattern): string[] =>
   : p.pattern === 'trick' ? [p.trickZone, p.wonZone]
   : p.pattern === 'judge' ? Object.values(J)
   : p.pattern === 'spin' ? Object.values(S)
+  : p.pattern === 'nhie' ? Object.values(N)
+  : p.pattern === 'mafia' ? [M.deck]
+  : p.pattern === 'housie' ? Object.values(H)
   : [];
 
 const pickCount = (i: Extract<GameIntent, { type: 'move' }>) => ('ids' in i.cards ? i.cards.ids.length : 'top' in i.cards ? i.cards.top : i.cards.at.length);
@@ -207,7 +226,7 @@ function patternViolation(def: GameDef, state: GameState, rs: RulesState, seat: 
   if (p.pattern === 'play-or-draw' && rs.phase === 'window') return 'wait for Liar! calls';
   if (p.pattern === 'play-or-draw' && rs.drawStack?.bluff && state.turn === seat) return `challenge the +${rs.drawStack.count} or take it`;
   if (p.pattern === 'judge') return 'pick cards and tap Submit';
-  if (p.pattern === 'spin') return 'use the buttons';
+  if (p.pattern === 'spin' || p.pattern === 'nhie' || p.pattern === 'mafia' || p.pattern === 'housie') return 'use the buttons';
   return state.turn !== seat ? 'not your turn' : p.pattern === 'draw-discard' ? (rs.phase === 'draw' ? 'draw first' : 'discard one card') : 'not a move this pattern allows now';
 }
 
@@ -369,6 +388,9 @@ function beginRound(run: Run) {
   const p = patternOf(run.def);
   if (p.pattern === 'judge') return startJudge(run, p);
   if (p.pattern === 'spin') return startSpin(run);
+  if (p.pattern === 'nhie') return startNhie(run);
+  if (p.pattern === 'mafia') return startMafia(run, p);
+  if (p.pattern === 'housie') return startHousie(run);
   if (p.pattern === 'trick' && p.auction) return startAuction(run, p.auction);
   if (p.pattern === 'trick' && p.bids) return startBids(run, p.bids);
   const chooser = trumpChooser(run);
@@ -555,6 +577,18 @@ export function afterEvent(def: GameDef, state: GameState, rs0: RulesState, even
   }
   if (rs.spin) {
     spinEvent(run, event);
+    return out(run);
+  }
+  if (rs.nhie) {
+    nhieEvent(run, event);
+    return out(run);
+  }
+  if (rs.mafia) {
+    mafiaEvent(run, event);
+    return out(run);
+  }
+  if (rs.housie) {
+    if (event.kind === 'gmChanged') rs.housie.host = event.seat; // the new host calls and checks
     return out(run);
   }
   if (event.kind === 'turn') {
@@ -825,7 +859,7 @@ export const NEXT_ROUND_SECONDS = 15;
  * When it runs out, the room calls skipTurn.
  */
 export function deadline(rs: RulesState | null, turnSeconds: number | null): { key: string; seconds: number | null } {
-  if (rs?.spin) return { key: 'spin', seconds: null }; // a party game at its own pace: no turn timer
+  if (rs?.spin || rs?.nhie || rs?.mafia || rs?.housie) return { key: 'party', seconds: null }; // a party game at its own pace: no turn timer
   if (rs?.judge && (rs.phase === 'play' || rs.phase === 'window'))
     return { key: `judge:${rs.round}:${rs.phase}`, seconds: turnSeconds ?? (rs.phase === 'play' ? SUBMIT_SECONDS : JUDGE_SECONDS) };
   if (rs?.phase === 'window') return { key: 'window', seconds: CHALLENGE_SECONDS };
@@ -857,13 +891,19 @@ export const viewOf = (rs: RulesState): RulesView => ({
   ...(rs.bids ? { bids: rs.bids } : {}),
   ...(rs.judge ? { judge: judgeView(rs.judge) } : {}),
   ...(rs.spin ? { spin: rs.spin } : {}),
+  ...(rs.nhie ? { nhie: nhieView(rs.nhie) } : {}),
+  ...(rs.mafia ? mafiaView(rs.mafia) : {}),
+  ...(rs.housie ? housieView(rs.housie) : {}),
 });
 
 /** A rules intent as everyone may see it. */
-export const actionOf = (ri: RulesIntent): RulesAction =>
-  ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length }
+/** undefined = no public action at all: a night pick must not even show who made it (it would give their role away). */
+export const actionOf = (ri: RulesIntent): RulesAction | undefined =>
+  ri.type === 'target' || ri.type === 'mark' ? undefined
+  : ri.type === 'claim' ? { type: 'claim', rank: ri.rank, count: ri.cards.length }
   : ri.type === 'submit' ? { type: 'submit', count: ri.cards.length }
   : ri.type === 'pick' ? { type: 'pick' } // a vote stays secret; the result shows in `last`
+  : ri.type === 'answer' ? { type: 'answer' } // secret until everyone has answered
   : ri;
 
 /** The suit `seat` holds most of (ties: ♠ ♥ ♦ ♣). */
@@ -908,7 +948,7 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
     if (rs.phase === 'play' || rs.phase === 'window') judgeTimeout(run);
     return out(run);
   }
-  if (rs.spin) return out(run);
+  if (rs.spin || rs.nhie || rs.mafia || rs.housie) return out(run);
   if (rs.phase === 'summary') {
     if (rs.rounds && rs.round < rs.rounds) nextRound(run);
     return out(run);
@@ -965,6 +1005,10 @@ export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState
   const p = patternOf(def);
   const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
   if (!allowed) return { ok: false, reason: rs.phase === 'summary' && !isGm(state, seat) ? 'only the host can do that' : `you can't ${ri.type} now` };
+  if (rs.nhie || rs.mafia || rs.housie) {
+    const why = rs.nhie ? nhieIntent(run, seat, ri) : rs.mafia ? mafiaIntent(run, seat, ri) : housieIntent(run, seat, ri);
+    return why ? { ok: false, reason: why } : { ok: true, ...out(run) };
+  }
   if (rs.spin) {
     const why = spinIntent(run, seat, ri);
     return why ? { ok: false, reason: why } : { ok: true, ...out(run) };
@@ -1489,4 +1533,373 @@ function spinEvent(run: Run, e: Event) {
     const first = turnOrder(run.state)[0];
     if (first) turnTo(run, first);
   }
+}
+
+// ---- nhie (Never Have I Ever): the asker's 5 secret options → ask one → everyone answers → reveal → next player asks ----
+
+/** The nhie pattern's fixed table zones. `box` keeps the deck's unused answer card. */
+const N = { box: 'box', questions: 'questions', used: 'used', prompt: 'prompt' };
+
+type Nhie = NonNullable<RulesState['nhie']>;
+
+const nhieView = ({ answers, ...t }: Nhie): NonNullable<RulesView['nhie']> => ({ ...t, answered: Object.keys(answers) });
+
+function nhieAllowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
+  const t = rs.nhie!;
+  if (!turnOrder(state).includes(seat)) return [];
+  if (t.step === 'pick') return seat === t.asker ? [{ type: 'ask' }] : [];
+  return t.answers[seat] === undefined ? [{ type: 'answer' }] : [];
+}
+
+/** `seat` asks next: deal them 5 options face down (only their phone sees them). */
+function nhieTurn(run: Run, seat: SeatId) {
+  Object.assign(run.rs.nhie!, { step: 'pick', asker: seat, prompt: null, answers: {} });
+  refill(run, N.questions, N.used, OPTIONS);
+  moveCards(run, { zone: N.questions }, { zone: 'hand', seat }, OPTIONS, false);
+  turnTo(run, seat);
+}
+
+function startNhie(run: Run) {
+  const first = turnOrder(run.state)[0];
+  run.rs.phase = 'play';
+  run.rs.nhie = { step: 'pick', asker: first ?? null, prompt: null, answers: {}, last: null, haves: {} };
+  if (first) nhieTurn(run, first);
+}
+
+/** Everyone still in has answered: show all answers, then the next player in the circle asks. */
+function nhieAllIn(run: Run) {
+  const t = run.rs.nhie!;
+  const order = turnOrder(run.state);
+  if (t.step !== 'answer' || !order.every((s) => t.answers[s] !== undefined)) return;
+  t.last = { asker: t.asker!, prompt: t.prompt!, answers: t.answers };
+  for (const [s, yes] of Object.entries(t.answers)) if (yes) t.haves[s] = (t.haves[s] ?? 0) + 1;
+  moveCards(run, { zone: N.prompt }, { zone: N.used }, 'all', false);
+  run.rs.round += 1;
+  const next = order[(order.indexOf(t.asker!) + 1) % order.length];
+  if (next) nhieTurn(run, next);
+}
+
+function nhieIntent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
+  const t = run.rs.nhie!;
+  switch (ri.type) {
+    case 'ask': {
+      const at = slots(run.state, { zone: 'hand', seat }).findIndex((c) => c.id === ri.card);
+      if (at < 0) return 'pick one of your options';
+      // By position: the system may not name cards it can't see (engine pick rule).
+      emit(run, { type: 'move', from: { zone: 'hand', seat }, to: { zone: N.prompt }, cards: { at: [at] }, faceUp: true });
+      moveCards(run, { zone: 'hand', seat }, { zone: N.used }, 'all', false);
+      Object.assign(t, { step: 'answer', prompt: ri.card, answers: {} });
+      return null;
+    }
+    case 'answer':
+      t.answers[seat] = ri.yes;
+      nhieAllIn(run);
+      return null;
+    default:
+      return `you can't ${ri.type} in this game`;
+  }
+}
+
+function nhieEvent(run: Run, e: Event) {
+  const { rs } = run;
+  const t = rs.nhie!;
+  if (e.kind === 'turn' && rs.turnTarget && e.seat === rs.turnTarget) rs.turnTarget = null;
+  if (e.kind !== 'seatRemoved') return;
+  delete t.answers[e.seat];
+  // The asker left mid-pick (their options went with them): the first player asks instead.
+  if (t.step === 'pick' && e.seat === t.asker) {
+    const first = turnOrder(run.state)[0];
+    if (first) nhieTurn(run, first);
+  } else nhieAllIn(run);
+}
+
+// ---- mafia: secret roles → night (mafia kill, police suspect, doctors save) → day (everyone votes one out) → … until a side wins ----
+
+/** The mafia pattern's one zone: its shuffle is the random role deal. */
+const M = { deck: 'deck' };
+
+type Mafia = NonNullable<RulesState['mafia']>;
+
+const ROLE_ORDER: MafiaRole[] = ['mafia', 'police', 'doctor', 'civilian'];
+
+function mafiaAllowed(rs: RulesState, seat: SeatId): Allowed[] {
+  const m = rs.mafia!;
+  if (m.step === 'over' || !m.alive.includes(seat)) return [];
+  if (m.step === 'night' && (m.roles[seat] ?? 'civilian') === 'civilian') return [];
+  return [{ type: 'target' }];
+}
+
+/** Role counts for `n` players: at least 1 mafia, fewer mafia than everyone else, the rest civilians. */
+export function mafiaCounts(n: number, want: { mafia: number; police: number; doctor: number }): Mafia['counts'] {
+  const mafia = Math.max(1, Math.min(want.mafia, Math.floor((n - 1) / 2)));
+  const police = Math.max(0, Math.min(want.police, n - mafia));
+  const doctor = Math.max(0, Math.min(want.doctor, n - mafia - police));
+  return { mafia, police, doctor, civilian: n - mafia - police - doctor };
+}
+
+function startMafia(run: Run, p: Extract<Pattern, { pattern: 'mafia' }>) {
+  const order = turnOrder(run.state);
+  const counts = mafiaCounts(order.length, p);
+  if (counts.mafia !== p.mafia || counts.police !== p.police || counts.doctor !== p.doctor)
+    run.log.push(`roles adjusted for ${order.length} players: ${counts.mafia} mafia, ${counts.police} police, ${counts.doctor} doctor`);
+  run.rs.phase = 'play';
+  run.rs.mafia = {
+    step: 'night', night: 1, counts, roles: {}, alive: order, picks: {}, votes: {}, revote: [], checks: {},
+    lastNight: null, lastVote: null, dead: [], winner: null,
+  };
+  emit(run, { type: 'shuffle', zone: { zone: M.deck } }); // mafiaEvent deals the roles from it
+}
+
+/** Seats with the most votes. */
+function topVoted(votes: Record<SeatId, SeatId>): SeatId[] {
+  const n: Record<SeatId, number> = {};
+  for (const t of Object.values(votes)) n[t] = (n[t] ?? 0) + 1;
+  const max = Math.max(0, ...Object.values(n));
+  return Object.keys(n).filter((s) => n[s] === max);
+}
+
+function mafiaOut(m: Mafia, seat: SeatId, how: Mafia['dead'][number]['how']) {
+  m.alive = m.alive.filter((s) => s !== seat);
+  m.dead.push({ seat, role: m.roles[seat] ?? 'civilian', how });
+  for (const k of [m.picks, m.votes]) for (const [s, t] of Object.entries(k)) if (s === seat || t === seat) delete k[s];
+}
+
+/** No mafia left: the town wins. One or no one left besides the mafia: the mafia win. */
+function mafiaWon(run: Run): boolean {
+  const m = run.rs.mafia!;
+  const mafia = m.alive.filter((s) => m.roles[s] === 'mafia').length;
+  const winner = mafia === 0 ? 'town' : m.alive.length - mafia <= 1 ? 'mafia' : null;
+  if (!winner) return false;
+  Object.assign(m, { step: 'over', winner, picks: {}, votes: {} });
+  run.rs.phase = 'over';
+  run.rs.winners = run.rs.gameWinners = Object.keys(m.roles).filter((s) => (m.roles[s] === 'mafia') === (winner === 'mafia'));
+  run.log.push(winner === 'town' ? 'every mafia member is out: the town wins' : 'the mafia have taken over: the mafia win');
+  emit(run, { type: 'end' });
+  return true;
+}
+
+/**
+ * Every night role has picked. Each team (mafia, police, doctors) must land on one player: most picks, and a tied top
+ * sends that team to pick again. Then the mafia's choice dies unless it is the doctors' choice; the police learn theirs.
+ */
+function mafiaNight(run: Run) {
+  const m = run.rs.mafia!;
+  if (m.step !== 'night' || !Object.keys(m.roles).length) return;
+  const acting = m.alive.filter((s) => m.roles[s] !== 'civilian');
+  if (!acting.every((s) => m.picks[s])) return;
+  const by = (role: MafiaRole) => acting.filter((s) => m.roles[s] === role);
+  const choice: Partial<Record<MafiaRole, SeatId>> = {};
+  m.revote = [];
+  for (const role of ['mafia', 'police', 'doctor'] as const) {
+    const team = by(role);
+    if (!team.length) continue;
+    const top = topVoted(Object.fromEntries(team.map((s) => [s, m.picks[s]!])));
+    if (top.length === 1) choice[role] = top[0];
+    else {
+      m.revote.push(role);
+      for (const s of team) delete m.picks[s];
+    }
+  }
+  if (m.revote.length) return;
+  const attacked = choice.mafia ?? null;
+  const saved = !!attacked && choice.doctor === attacked;
+  const suspect = choice.police;
+  if (suspect) for (const s of by('police')) (m.checks[s] ??= []).push({ seat: suspect, mafia: m.roles[suspect] === 'mafia' });
+  m.lastNight = { attacked, saved, policeRight: suspect ? m.roles[suspect] === 'mafia' : null };
+  Object.assign(m, { picks: {}, lastVote: null });
+  if (attacked && !saved) mafiaOut(m, attacked, 'killed');
+  if (mafiaWon(run)) return;
+  m.step = 'day';
+}
+
+/** Everyone still in has voted: the most votes goes out, then night falls. A tied top: everyone votes again. */
+function mafiaDay(run: Run) {
+  const m = run.rs.mafia!;
+  if (m.step !== 'day' || !m.alive.every((s) => m.votes[s])) return;
+  const top = topVoted(m.votes);
+  const out = top.length === 1 ? top[0]! : null;
+  m.lastVote = { out, votes: m.votes };
+  m.votes = {};
+  if (!out) return;
+  mafiaOut(m, out, 'voted');
+  if (mafiaWon(run)) return;
+  Object.assign(m, { step: 'night', night: m.night + 1, lastNight: null });
+  run.rs.round = m.night;
+}
+
+function mafiaIntent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
+  const m = run.rs.mafia!;
+  if (ri.type !== 'target') return `you can't ${ri.type} in this game`;
+  if (!m.alive.includes(ri.seat)) return 'pick a player who is still in';
+  if (m.step === 'day') {
+    if (ri.seat === seat) return "you can't vote for yourself";
+    m.votes[seat] = ri.seat;
+    mafiaDay(run);
+    return null;
+  }
+  const role = m.roles[seat];
+  if (role === 'mafia' && m.roles[ri.seat] === 'mafia') return 'pick someone who is not mafia';
+  if (role === 'police' && ri.seat === seat) return 'suspect someone else';
+  m.picks[seat] = ri.seat;
+  mafiaNight(run);
+  return null;
+}
+
+function mafiaEvent(run: Run, e: Event) {
+  const m = run.rs.mafia!;
+  if (e.kind === 'shuffled' && e.zone.zone === M.deck && !Object.keys(m.roles).length) {
+    // The crypto shuffle's order of answer cards A0…A(n-1) is a uniformly random seating of the roles.
+    const order = turnOrder(run.state);
+    const perm = e.cards.map((c) => parseTextCard(c.id)).filter((t) => t?.kind === 'A' && t.n < order.length).map((t) => t!.n);
+    const roles = ROLE_ORDER.flatMap((r) => Array<MafiaRole>(m.counts[r]).fill(r));
+    perm.forEach((seatAt, i) => (m.roles[order[seatAt]!] = roles[i] ?? 'civilian'));
+  }
+  if (e.kind === 'seatRemoved' && m.step !== 'over' && m.alive.includes(e.seat)) {
+    mafiaOut(m, e.seat, 'left');
+    if (mafiaWon(run)) return;
+    mafiaNight(run);
+    mafiaDay(run);
+  }
+}
+
+/** Public part, plus each seat's own secret (the engine sends every phone only its own). */
+function mafiaView({ roles, picks, votes, revote, checks, ...m }: Mafia): Pick<RulesView, 'mafia' | 'secret'> {
+  const secret: NonNullable<RulesView['secret']> = {};
+  for (const [s, role] of Object.entries(roles)) {
+    const team = role === 'civilian' ? [] : Object.keys(roles).filter((x) => x !== s && roles[x] === role);
+    const mine = m.step === 'night' ? Object.fromEntries([s, ...team].filter((x) => picks[x]).map((x) => [x, picks[x]!])) : votes[s] ? { [s]: votes[s] } : {};
+    secret[s] = { role, team, picks: mine, checks: checks[s] ?? [], revote: revote.includes(role) };
+  }
+  return {
+    mafia: { ...m, voted: m.step === 'day' ? Object.keys(votes) : [], roles: m.step === 'over' ? roles : null },
+    secret,
+  };
+}
+
+// ---- housie (tambola): the app is the host's helper. Random tickets, numbers drawn for the host to call out, claims checked. ----
+
+/** The housie pattern's zones: the 90 numbers still in the bag, and those drawn. Neither shows any faces. */
+const H = { bag: 'bag', called: 'called' };
+type Housie = NonNullable<RulesState['housie']>;
+type PrizeName = Housie['prizes'][number]['prize'];
+const PRIZES: PrizeName[] = ['line1', 'line2', 'line3', 'corners', 'full1', 'full2', 'full3'];
+
+/** Small seeded generator (mulberry32): tickets from the crypto-shuffled bag, so every client replays the same. */
+function mulberry(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const fnv = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const shuffled = <T>(xs: T[], rand: () => number) => {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+};
+
+/**
+ * A standard ticket: 3×9, 15 numbers, 5 a row, every column 1–3 numbers (column c: 1–9, 10–19, …, 80–90), ascending
+ * down each column. Columns are placed most-filled first onto the emptiest rows, so the rows always end at 5 each.
+ */
+export function housieTicket(rand: () => number): number[][] {
+  const counts = Array<number>(9).fill(1);
+  for (let extra = 6; extra > 0; ) {
+    const c = Math.floor(rand() * 9);
+    if (counts[c]! < 3) counts[c]!++, extra--;
+  }
+  const grid = [0, 1, 2].map(() => Array<number>(9).fill(0));
+  const load = [0, 0, 0];
+  const cols = shuffled([...counts.keys()], rand).sort((a, b) => counts[b]! - counts[a]!);
+  for (const c of cols) {
+    const rows = shuffled([0, 1, 2], rand).sort((a, b) => load[a]! - load[b]!).slice(0, counts[c]).sort();
+    const lo = c === 0 ? 1 : c * 10;
+    const hi = c === 8 ? 90 : c * 10 + 9;
+    const nums = shuffled(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), rand).slice(0, rows.length).sort((a, b) => a - b);
+    rows.forEach((r, i) => ((grid[r]![c] = nums[i]!), load[r]!++));
+  }
+  return grid;
+}
+
+/** The numbers a prize needs: a row's 5, the first and last of the top and bottom rows, or all 15. */
+export function prizeNumbers(ticket: number[][], prize: PrizeName): number[] {
+  const row = (r: number) => ticket[r]!.filter((n) => n > 0);
+  if (prize === 'line1' || prize === 'line2' || prize === 'line3') return row(Number(prize.at(-1)) - 1);
+  if (prize === 'corners') return [row(0)[0]!, row(0).at(-1)!, row(2)[0]!, row(2).at(-1)!];
+  return ticket.flat().filter((n) => n > 0);
+}
+
+function housieAllowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
+  const h = rs.housie!;
+  if (h.over) return [];
+  const a: Allowed[] = [];
+  if (isGm(state, seat)) a.push({ type: 'call' }, { type: 'check' });
+  if (h.tickets[seat]) a.push({ type: 'mark' });
+  return a;
+}
+
+function startHousie(run: Run) {
+  const { state } = run;
+  const rand = mulberry(fnv(slots(state, { zone: H.bag }).map((c) => c.id).join()));
+  const tickets = Object.fromEntries(turnOrder(state).map((s) => [s, housieTicket(rand)]));
+  run.rs.phase = 'play';
+  run.rs.housie = {
+    host: state.seats.find((s) => s.role === 'gm')?.id ?? null, tickets, marks: {}, called: [],
+    prizes: PRIZES.map((prize) => ({ prize, winner: null })), check: null, over: false,
+  };
+  emit(run, { type: 'shuffle', zone: { zone: H.bag } }); // a fresh order for the draws, unrelated to the tickets
+}
+
+function housieIntent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
+  const h = run.rs.housie!;
+  switch (ri.type) {
+    case 'call': {
+      const top = slots(run.state, { zone: H.bag }).at(-1);
+      if (!top) return 'all 90 numbers are out';
+      h.called.push(parseTextCard(top.id)!.n + 1);
+      moveCards(run, { zone: H.bag }, { zone: H.called }, 1, false);
+      return null;
+    }
+    case 'mark': {
+      if (!h.tickets[seat]!.flat().includes(ri.n)) return 'that number is not on your ticket';
+      const m = (h.marks[seat] ??= []);
+      h.marks[seat] = m.includes(ri.n) ? m.filter((x) => x !== ri.n) : [...m, ri.n];
+      return null;
+    }
+    case 'check': {
+      const ticket = h.tickets[ri.seat];
+      if (!ticket) return 'that player has no ticket';
+      const open = h.prizes.find((p) => (ri.prize === 'full' ? p.prize.startsWith('full') : p.prize === ri.prize) && !p.winner);
+      if (!open) return ri.prize === 'full' ? 'all three full houses are won' : 'that prize is already won';
+      const need = prizeNumbers(ticket, open.prize);
+      const ok = need.every((n) => h.called.includes(n));
+      h.check = { seat: ri.seat, prize: open.prize, ok, ticket, need };
+      if (!ok) return null;
+      open.winner = ri.seat;
+      run.log.push(`${ri.seat} won ${open.prize}`);
+      if (h.prizes.every((p) => p.winner)) {
+        h.over = true;
+        run.rs.phase = 'over';
+        run.rs.winners = run.rs.gameWinners = [...new Set(h.prizes.map((p) => p.winner!))];
+        emit(run, { type: 'end' });
+      }
+      return null;
+    }
+    default:
+      return `you can't ${ri.type} in this game`;
+  }
+}
+
+function housieView({ tickets, marks, called, ...h }: Housie): Pick<RulesView, 'housie' | 'tickets'> {
+  const mine: NonNullable<RulesView['tickets']> = {};
+  for (const [s, ticket] of Object.entries(tickets)) mine[s] = { ticket, marks: marks[s] ?? [] };
+  if (h.host) mine[h.host] = { ...(mine[h.host] ?? { ticket: null, marks: [] }), called };
+  return { housie: { ...h, count: called.length }, tickets: mine };
 }

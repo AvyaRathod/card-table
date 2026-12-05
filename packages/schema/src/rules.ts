@@ -201,7 +201,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -261,6 +261,20 @@ export const TurnDef = z.union([
      * one for everyone to see, then taps done. Fixed zones: dares, truths, usedDares, usedTruths, prompt, hand.
      */
     z.strictObject({ pattern: z.literal('spin') }),
+    /**
+     * Never Have I Ever (text deck: prompts = statements). Turns go round; the player whose turn it is secretly gets 5
+     * options (their hand) and asks one; everyone answers I have / I have not; answers show once all are in.
+     * Fixed zones: box, questions, used, prompt, hand.
+     */
+    z.strictObject({ pattern: z.literal('nhie') }),
+    /**
+     * Housie (tambola), on a text deck of 90 numbers (answer n = number n + 1) in fixed zones `bag` and `called`. The
+     * app does the host's chores: random tickets, drawing numbers (shown only to the host, who calls them out) and
+     * checking claims; players mark their own tickets by hand.
+     */
+    z.strictObject({ pattern: z.literal('housie') }),
+    /** Mafia: the app deals secret roles (these counts, the rest civilians) and runs night (kill, suspect, save) and day (vote out) until a side wins. */
+    z.strictObject({ pattern: z.literal('mafia'), mafia: z.number().int().min(1).max(6), police: z.number().int().min(0).max(4), doctor: z.number().int().min(0).max(4) }),
     z.strictObject({
       pattern: z.literal('bet-round'),
       pot: id.optional(),
@@ -273,6 +287,9 @@ export const TurnDef = z.union([
 export type TurnDef = z.infer<typeof TurnDef>;
 
 const seat = z.string().min(1);
+/** Housie prizes. `full` = the next open full house (1st, 2nd, 3rd). */
+export const HousiePrize = z.enum(['line1', 'line2', 'line3', 'corners', 'full']);
+export type HousiePrize = z.infer<typeof HousiePrize>;
 
 /**
  * Turn-pattern answers the engine has no intent for, sent as a ClientMsg `intent` like any other.
@@ -310,6 +327,16 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ask'), card: CardId }),
   /** spin pattern: the asker says the truth/dare was done; next spin. (`pass`: the answerer, or asker, logs a pass.) */
   z.strictObject({ type: z.literal('done') }),
+  /** nhie pattern: I have (true) or I have not (false). Secret until everyone has answered. */
+  z.strictObject({ type: z.literal('answer'), yes: z.boolean() }),
+  /** mafia pattern: at night, your role's pick (kill / suspect / save); by day, your vote to eliminate. Secret. */
+  z.strictObject({ type: z.literal('target'), seat }),
+  /** housie pattern: the host draws the next number. */
+  z.strictObject({ type: z.literal('call') }),
+  /** housie pattern: mark (or unmark) number `n` on your own ticket. Secret. */
+  z.strictObject({ type: z.literal('mark'), n: z.number().int().min(1).max(90) }),
+  /** housie pattern: the host checks `seat`'s ticket for `prize` (a full house goes to the next one still open). */
+  z.strictObject({ type: z.literal('check'), seat, prize: HousiePrize }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -335,6 +362,10 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('redraw') }),
   z.strictObject({ type: z.literal('ask'), card: CardId }),
   z.strictObject({ type: z.literal('done') }),
+  z.strictObject({ type: z.literal('call') }),
+  z.strictObject({ type: z.literal('check'), seat, prize: HousiePrize }),
+  /** An answer shows only that it happened. (A mafia `target` has no public action at all.) */
+  z.strictObject({ type: z.literal('answer') }),
   /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
   z.strictObject({ type: z.literal('submit'), count: z.number().int().positive() }),
   z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative().optional() }),
@@ -352,6 +383,12 @@ export const RoundResult = z.strictObject({
   ),
 });
 export type RoundResult = z.infer<typeof RoundResult>;
+
+/** A housie ticket: 3 rows of 9 columns, 0 = blank; 5 numbers a row, column c holds 10c…10c+9 (1–9 and 80–90 at the ends). */
+const HousieTicket = z.array(z.array(z.number().int().min(0).max(90)).length(9)).length(3);
+
+export const MafiaRole = z.enum(['mafia', 'police', 'doctor', 'civilian']);
+export type MafiaRole = z.infer<typeof MafiaRole>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
@@ -448,5 +485,61 @@ export const RulesView = z.strictObject({
       passes: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
+  /**
+   * nhie pattern. `step`: pick (the asker, options in their hand) → answer. `answered` = who is done (never what);
+   * `last` = the previous statement with everyone's answers; `haves` = each seat's "I have" count.
+   */
+  nhie: z
+    .strictObject({
+      step: z.enum(['pick', 'answer']),
+      asker: seat.nullable(),
+      prompt: CardId.nullable(),
+      answered: z.array(seat),
+      last: z.strictObject({ asker: seat, prompt: CardId, answers: z.record(seat, z.boolean()) }).nullable(),
+      haves: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * mafia pattern, public part. `night` counts nights. Night picks stay secret (no "who is done": it would show the
+   * roles); by day `voted` = who has voted. `lastNight` = who the mafia attacked and whether a doctor saved them, and
+   * whether the police's suspect was mafia (never whom; null: no police). `lastVote` = the day's votes and who went out
+   * (null: a tie, and the day votes again).
+   * `dead` shows each player out with their role. `roles` and `winner` only once the game is over.
+   */
+  mafia: z
+    .strictObject({
+      step: z.enum(['night', 'day', 'over']),
+      night: z.number().int().positive(),
+      alive: z.array(seat),
+      counts: z.strictObject({ mafia: z.number().int(), police: z.number().int(), doctor: z.number().int(), civilian: z.number().int() }),
+      voted: z.array(seat),
+      lastNight: z.strictObject({ attacked: seat.nullable(), saved: z.boolean(), policeRight: z.boolean().nullable() }).nullable(),
+      lastVote: z.strictObject({ out: seat.nullable(), votes: z.record(seat, seat) }).nullable(),
+      dead: z.array(z.strictObject({ seat, role: MafiaRole, how: z.enum(['killed', 'voted', 'left']) })),
+      winner: z.enum(['mafia', 'town']).nullable(),
+      roles: z.record(seat, MafiaRole).nullable(),
+    })
+    .optional(),
+  /**
+   * housie pattern, public part. `count` = how many numbers have been called (never which: the host calls them out).
+   * `prizes` in order with their winners (null = still open). `check` = the host's last check: the ticket and the
+   * numbers the prize needs (which of them were called is for the host only: players never learn the called numbers).
+   */
+  housie: z
+    .strictObject({
+      host: seat.nullable(),
+      count: z.number().int().min(0).max(90),
+      prizes: z.array(z.strictObject({ prize: z.enum(['line1', 'line2', 'line3', 'corners', 'full1', 'full2', 'full3']), winner: seat.nullable() })),
+      check: z.strictObject({ seat, prize: z.enum(['line1', 'line2', 'line3', 'corners', 'full1', 'full2', 'full3']), ok: z.boolean(), ticket: HousieTicket, need: z.array(z.number().int()) }).nullable(),
+      over: z.boolean(),
+    })
+    .optional(),
+  /** housie: each seat's own ticket and marks, and for the host the numbers called (newest last). Redacted like `secret`. */
+  tickets: z.record(seat, z.strictObject({ ticket: HousieTicket.nullable(), marks: z.array(z.number().int()), called: z.array(z.number().int()).optional() })).optional(),
+  /**
+   * Per-seat secrets (mafia: your role, your teammates and their picks, police results). The engine's redaction keeps
+   * only the viewer's own entry, so no other phone ever receives it.
+   */
+  secret: z.record(seat, z.strictObject({ role: MafiaRole, team: z.array(seat), picks: z.record(seat, seat), checks: z.array(z.strictObject({ seat, mafia: z.boolean() })), revote: z.boolean() })).optional(),
 });
 export type RulesView = z.infer<typeof RulesView>;

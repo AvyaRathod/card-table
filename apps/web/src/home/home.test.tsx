@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Create } from '../lobby/Create';
 import { Join } from '../lobby/Join';
 import { PlaySetup } from '../lobby/PlaySetup';
-import { getPrefs, getProfile, setName, setPref } from '../profile';
+import { getPrefs, getProfile, setDrunkAsked, setName, setPref } from '../profile';
 import { OrientationPrompt } from '../table/Orientation';
 import { Home } from './Home';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => (localStorage.clear(), sessionStorage.clear(), setDrunkAsked())); // the drunk question has its own test
 afterEach(() => (cleanup(), vi.unstubAllGlobals()));
 
 describe('remembered name', () => {
@@ -88,6 +88,30 @@ describe('rotate prompt', () => {
 });
 
 describe('home flow', () => {
+  it('asks how drunk the group is first, once per visit; Skip works; joiners are never asked', async () => {
+    sessionStorage.clear();
+    const { unmount } = render(<Home />);
+    const sheet = await screen.findByRole('dialog', { name: 'How drunk is the group?' });
+    expect(within(sheet).getAllByRole('radio')).toHaveLength(11);
+    fireEvent.click(within(sheet).getByRole('radio', { name: '7' }));
+    expect(sheet.textContent).toContain('7: Properly drunk');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(getPrefs().drunk).toBe(7);
+    // The name question comes next, then the chip shows the answer and reopens the question.
+    await screen.findByRole('dialog', { name: 'What should we call you?' });
+    expect(screen.getByRole('button', { name: /How drunk is the group/ }).textContent).toBe('🍻 7/10');
+    unmount();
+    render(<Home />); // same visit: not asked again
+    await screen.findByRole('button', { name: 'Your profile' });
+    expect(screen.queryByRole('dialog', { name: 'How drunk is the group?' })).toBeNull();
+    cleanup();
+    sessionStorage.clear(); // a new visit asks again; Skip keeps the old answer
+    render(<Home />);
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'How drunk is the group?' })).getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('dialog', { name: 'How drunk is the group?' })).toBeNull();
+    expect(getPrefs().drunk).toBe(7);
+  });
+
   it('first visit asks for the name once; skipping is remembered', async () => {
     const { unmount } = render(<Home />);
     const sheet = await screen.findByRole('dialog', { name: 'What should we call you?' });

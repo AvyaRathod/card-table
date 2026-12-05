@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
 import { VariantPicker, gameId } from '../lobby/GameOptions';
-import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
+import { drunkAsked, getPrefs, getProfile, setDrunkAsked, setName, setPref, usePrefs, useProfile } from '../profile';
 import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
@@ -20,6 +20,9 @@ const PITCH: Record<string, string> = {
   judgement: 'Call your tricks exactly. Not one more.',
   'fill-blank': 'Fill in the blank. Funniest card wins.',
   'truth-or-dare': 'Spin the bottle. Truth or dare? Adults only.',
+  'never-have-i-ever': 'I have or I have not? Everyone answers, then all is revealed.',
+  mafia: 'Secret roles. Kill by night, vote by day. Find the mafia.',
+  housie: 'Tambola: the host calls, you mark your ticket. Shout when you win!',
   klondike: 'Classic patience: just you and the deck.',
   [LAST_CARD]: 'Match colour or number. Empty your hand first.',
 };
@@ -41,6 +44,27 @@ export function GameArt({ id }: { id: string }) {
       <div className="game-art fb-art" aria-hidden="true">
         <span className="fb-art-prompt">Lunch was ruined by ____.</span>
         <span className="fb-art-answer">A very confused llama.</span>
+      </div>
+    );
+  if (id === 'never-have-i-ever')
+    return (
+      <div className="game-art fb-art" aria-hidden="true">
+        <span className="fb-art-prompt">Never have I ever…</span>
+        <span className="fb-art-answer">I have!</span>
+      </div>
+    );
+  if (id === 'housie')
+    return (
+      <div className="game-art fb-art" aria-hidden="true">
+        <span className="fb-art-prompt">Number 47!</span>
+        <span className="fb-art-answer">Full house!</span>
+      </div>
+    );
+  if (id === 'mafia')
+    return (
+      <div className="game-art fb-art" aria-hidden="true">
+        <span className="fb-art-prompt">Night falls.</span>
+        <span className="fb-art-answer">Who is the mafia?</span>
       </div>
     );
   if (id === 'truth-or-dare')
@@ -170,7 +194,7 @@ export function GameSheet({ def: family, onClose }: { def: GameDef; onClose: () 
   const def = family.id === LAST_CARD ? lastCardDef(lc) : family;
   const multi = def.players.max > 1;
   // Hidden hands for everyone at once: no passing one phone around.
-  const local = def.id !== 'fill-blank';
+  const local = def.id !== 'fill-blank' && def.id !== 'mafia' && def.id !== 'housie';
   const pick = () => setPref('lastGame', family.id);
   return (
     <Sheet label={family.name} onClose={onClose} className="game-sheet">
@@ -210,6 +234,44 @@ export function GameSheet({ def: family, onClose }: { def: GameDef; onClose: () 
   );
 }
 
+const DRUNK_WORDS = ['Stone-cold sober', 'Sober', 'One drink in', 'Warming up', 'Tipsy', 'Merry', 'Buzzing', 'Properly drunk', 'Very drunk', 'Hammered', 'Absolutely wasted'];
+
+/** The home page's first question, to whoever opened the app: how drunk is the group, 0–10, or skip. */
+export function DrunkSheet({ onClose }: { onClose: () => void }) {
+  const [pick, setPick] = useState<number | null>(() => getPrefs().drunk ?? null);
+  const done = (v: number | null | undefined) => {
+    if (v !== undefined) setPref('drunk', v);
+    setDrunkAsked();
+    onClose();
+  };
+  return (
+    <Sheet label="How drunk is the group?" onClose={() => done(undefined)} className="drunk-sheet">
+      <header className="sheet-head">
+        <h2>How drunk is the group?</h2>
+      </header>
+      <p className="muted">0 = everyone sober, 10 = absolutely wasted. Tap a number.</p>
+      <div className="drunk-scale" role="radiogroup" aria-label="How drunk, 0 to 10">
+        {DRUNK_WORDS.map((_, n) => (
+          <button key={n} type="button" role="radio" aria-checked={pick === n} className={`btn drunk-n${pick === n ? ' picked' : ''}`} style={{ ['--level' as string]: n }} onClick={() => setPick(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="drunk-word" aria-live="polite">
+        {pick === null ? '\u00a0' : `${pick}: ${DRUNK_WORDS[pick]}`}
+      </p>
+      <div className="sheet-buttons">
+        <button type="button" className="btn" onClick={() => done(undefined)}>
+          Skip
+        </button>
+        <button type="button" className="btn primary-btn" disabled={pick === null} onClick={() => done(pick)}>
+          Done
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 /** Landing page: your profile, join by code, and a card per game. */
 export function Home() {
   const router = useRouter();
@@ -217,8 +279,11 @@ export function Home() {
   const prefs = usePrefs();
   const [game, setGame] = useState<GameDef | null>(null);
   const [editing, setEditing] = useState(false);
-  // Asked once on a first visit; skipping counts as answered.
-  const askName = !!profile && !!prefs && !profile.name && !prefs.askedName;
+  // First question on each visit to the home page (not for joiners: see setDrunkAsked). Read after mount: sessionStorage.
+  const [drunk, setDrunk] = useState(false);
+  useEffect(() => setDrunk(!drunkAsked()), []);
+  // Asked once on a first visit, after the drunk question; skipping counts as answered.
+  const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && gameId(prefs.lastGame);
   return (
@@ -231,6 +296,9 @@ export function Home() {
           </svg>
           Card Table
         </span>
+        <button type="button" className="profile-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
+          🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : '?'}
+        </button>
         <button type="button" className="profile-chip" onClick={() => setEditing(true)} aria-label="Your profile">
           <Avatar name={profile?.name ?? ''} small />
           <span>{profile?.name || 'Add your name'}</span>
@@ -257,6 +325,7 @@ export function Home() {
         ))}
       </ul>
       {game && <GameSheet def={game} onClose={() => setGame(null)} />}
+      {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
       {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
     </main>
   );

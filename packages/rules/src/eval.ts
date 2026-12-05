@@ -7,6 +7,7 @@ import {
   type GameDef,
   type GameIntent,
   type GameState,
+  type MafiaRole,
   type PlayerRef,
   type Rank,
   type RuleZoneRef,
@@ -72,6 +73,22 @@ export interface RulesState {
   judge?: Omit<NonNullable<RulesView['judge']>, 'submitted' | 'voted'> & { rando: boolean; subs: Record<string, CardId[]>; votes: Record<SeatId, number> };
   /** spin pattern (Truth or Dare). All public (RulesView.spin): the asker's options are private as their hand. */
   spin?: NonNullable<RulesView['spin']>;
+  /** nhie pattern (Never Have I Ever). `answers` stay private until everyone has answered (RulesView.nhie.last). */
+  nhie?: Omit<NonNullable<RulesView['nhie']>, 'answered'> & { answers: Record<SeatId, boolean> };
+  /** housie pattern. Tickets, marks and the called numbers are private (RulesView.tickets: each seat its own, the host the numbers). */
+  housie?: Omit<NonNullable<RulesView['housie']>, 'count'> & { tickets: Record<SeatId, number[][]>; marks: Record<SeatId, number[]>; called: number[] };
+  /** mafia pattern. Roles, night picks and police results are private: viewOf shows each seat only its own (RulesView.secret). */
+  mafia?: Omit<NonNullable<RulesView['mafia']>, 'voted' | 'alive' | 'roles'> & {
+    roles: Record<SeatId, MafiaRole>;
+    /** Seats still in (dead players watch). */
+    alive: SeatId[];
+    /** Tonight's picks by mafia, police and doctors; then today's votes. */
+    picks: Record<SeatId, SeatId>;
+    votes: Record<SeatId, SeatId>;
+    /** Night teams whose top pick tied tonight: they pick again. */
+    revote: MafiaRole[];
+    checks: Record<SeatId, { seat: SeatId; mafia: boolean }[]>;
+  };
 }
 
 /** An intent the rules want applied. actor null = system: apply as the GM and stamp the events with actor null. */

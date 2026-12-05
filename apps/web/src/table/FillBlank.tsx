@@ -1,7 +1,7 @@
 'use client';
 import { type CardId, type GameDef, type RulesIntent, type SeatId, type Snapshot, parseTextCard } from '@cardtable/schema';
 import { RANDO } from '@cardtable/rules';
-import { PACKS, TOD_PACKS } from '@cardtable/templates';
+import { NHIE_PACKS, PACKS, TOD_PACKS } from '@cardtable/templates';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isVisible, seatName } from './model';
 import { RulesSheet } from './Rules';
@@ -13,7 +13,7 @@ export const isFillBlank = (def: GameDef) => typeof def.turn === 'object' && def
 export function cardText(def: GameDef, id: CardId): string {
   const t = parseTextCard(id);
   if (!t || def.deck.base !== 'text') return '…';
-  const pack = PACKS[def.deck.pack] ?? TOD_PACKS[def.deck.pack];
+  const pack = PACKS[def.deck.pack] ?? TOD_PACKS[def.deck.pack] ?? NHIE_PACKS[def.deck.pack];
   const mine = def.deck.customAnswers ?? [];
   const k = t.n - (def.deck.answers - mine.length);
   return (t.kind === 'P' ? pack?.prompts[t.n] : k >= 0 ? mine[k] : pack?.answers[t.n]) || '…';
