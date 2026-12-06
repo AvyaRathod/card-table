@@ -57,6 +57,7 @@ export type Pattern =
   | { pattern: 'twotruths'; seconds: number }
   | { pattern: 'trivia'; rounds: number; seconds: number }
   | { pattern: 'draw'; rounds: number; seconds: number }
+  | { pattern: 'klondike'; draw: 1 | 3 }
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
   | { pattern: 'mafia'; mafia: number; police: number; doctor: number };
@@ -101,6 +102,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'housie', bingo: 'bingo' in t && !!t.bingo };
     case 'mlt':
       return { pattern: 'mlt', rounds: 'rounds' in t ? t.rounds : 10 };
+    case 'klondike':
+      return { pattern: 'klondike', draw: 'draw' in t && t.draw === 3 ? 3 : 1 };
     case 'draw':
       return 'rounds' in t && 'seconds' in t ? { pattern: 'draw', rounds: t.rounds, seconds: t.seconds } : { pattern: 'draw', rounds: 2, seconds: 80 };
     case 'trivia':
@@ -155,7 +158,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
@@ -258,7 +261,9 @@ export function checkIntent(def: GameDef, state: GameState, rs: RulesState, seat
   }
   // The GM may override rules on other cards, but playing from their own hand they follow the rules like everyone.
   const ownHand = intent.type === 'move' && intent.from.zone === handZone(def) && intent.from.seat === seat;
-  if (v.verdict === 'block' && !ownHand && state.seats.find((s) => s.id === seat)?.role === 'gm') v.verdict = 'warn';
+  const p = patternOf(def);
+  const strict = isParty(p) && !!partyFor(p.pattern).strict;
+  if (v.verdict === 'block' && !ownHand && !strict && state.seats.find((s) => s.id === seat)?.role === 'gm') v.verdict = 'warn';
   return v;
 }
 

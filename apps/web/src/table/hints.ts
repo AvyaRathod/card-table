@@ -102,7 +102,7 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     return { ...base, text: suit };
   }
 
-  if (tips === 'solitaire' || !snap.turn) return { ...base, text: '', glow: tips === 'solitaire' ? ['stock'] : [] };
+  if (!snap.turn) return { ...base, text: '', glow: [] };
 
   if (!mine || !plays) return { ...base, text: '' };
 

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+import '../pwa/install'; // catches the browser's install offer early (InstallPrompt shows it)
 
 /**
  * Registers the Serwist service worker (built into out/sw.js by `serwist build`) so the app works offline after first

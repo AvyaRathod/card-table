@@ -1,10 +1,11 @@
-import type { Seat, ServerMsg } from '@cardtable/schema';
+import type { RulesIntent, Seat, ServerMsg } from '@cardtable/schema';
 import { fakeEngine } from '@cardtable/schema/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { engine, seededRng } from '@cardtable/engine';
-import { bluff, rummy, solitaire } from '@cardtable/templates';
+import { bluff, klondikeDef, rummy } from '@cardtable/templates';
+import { winnableRng } from '../solitaire/deal';
 import { emptyRoom, roomReducer } from '../table/useRoom';
-import { InProcessTransport } from './inProcess';
+import { InProcessTransport, type SavedGame } from './inProcess';
 
 const seats: Seat[] = [
   { id: 's1', name: 'Ravi', role: 'gm', plays: true },
@@ -75,36 +76,50 @@ describe('InProcessTransport', () => {
 });
 
 describe('offline Solitaire on the real engine (R9)', () => {
-  it('deals Klondike and plays draw, move and flip through InProcessTransport', () => {
-    const t = new InProcessTransport(engine, solitaire, [{ id: 's1', name: 'You', role: 'gm', plays: true }], seededRng(42), () => 0);
+  const you = [{ id: 's1', name: 'You', role: 'gm' as const, plays: true }];
+  function play(t: InProcessTransport) {
     let view = emptyRoom;
     t.onMessage((m) => (view = roomReducer(engine, view, m)));
     t.send({ type: 'hello', roomCode: 'local', lastSeq: 0 });
-    const zone = (k: string) => view.snapshot!.zones[k]!.cards;
-    const visible = (k: string) => zone(k).filter((c) => !('hidden' in c));
+    let n = 0;
+    return {
+      zone: (k: string) => view.snapshot!.zones[k]!.cards,
+      k: () => view.snapshot!.rules!.klondike!,
+      rule: (intent: RulesIntent) => (t.send({ type: 'intent', reqId: `r${n++}`, intent }), view.error),
+    };
+  }
 
-    // Dealt: tableau i holds i cards with only the top one face up; 24 left in the stock.
-    expect(zone('stock')).toHaveLength(24);
-    for (let i = 1; i <= 7; i++) {
-      expect(zone(`t${i}`)).toHaveLength(i);
-      expect(visible(`t${i}`)).toEqual([zone(`t${i}`).at(-1)]);
-    }
+  it('deals Klondike; the pattern turns the stock and checks moves; undo, restart, save and restore', () => {
+    const t = new InProcessTransport(engine, klondikeDef('medium'), you, seededRng(42), () => 0);
+    const g = play(t);
+    expect(g.zone('stock')).toHaveLength(24);
+    for (let i = 1; i <= 7; i++) expect(g.zone(`t${i}`).filter((c) => !('hidden' in c))).toEqual([g.zone(`t${i}`).at(-1)]);
 
-    // Draw: stock top → waste lands face up and visible.
-    t.send({ type: 'intent', reqId: 'r1', intent: { type: 'move', from: { zone: 'stock' }, to: { zone: 'waste' }, cards: { top: 1 } } });
-    expect(zone('stock')).toHaveLength(23);
-    expect(visible('waste')).toHaveLength(1);
+    expect(g.rule({ type: 'stock' })).toBeNull();
+    expect([g.zone('stock').length, g.zone('waste').length, g.k().moves, t.undoCount]).toEqual([23, 1, 1, 1]);
+    // A raw move is not how this game is played.
+    t.send({ type: 'intent', reqId: 'raw', intent: { type: 'move', from: { zone: 't1' }, to: { zone: 'f1' }, cards: { top: 1 } } });
+    expect(t.undoCount).toBe(1);
+    expect(g.rule({ type: 'place', from: 't7', at: 0, to: 't1' })).toMatch(/face-up card|columns build down/);
 
-    // Move t2's face-up card onto t1 by id, then flip the card it uncovered.
-    const top = zone('t2').at(-1) as { id: string };
-    t.send({ type: 'intent', reqId: 'r2', intent: { type: 'move', from: { zone: 't2' }, to: { zone: 't1' }, cards: { ids: [top.id] } } });
-    expect(zone('t1').map((c) => ('id' in c ? c.id : '?')).at(-1)).toBe(top.id);
-    expect(zone('t2')).toEqual([{ hidden: true }]);
-    t.send({ type: 'intent', reqId: 'r3', intent: { type: 'flip', zone: { zone: 't2' }, cards: { at: [0] } } });
-    expect(visible('t2')).toHaveLength(1);
+    const saved = JSON.parse(JSON.stringify(t.save())) as SavedGame;
+    t.undo(1);
+    expect([g.zone('stock').length, g.k().moves, t.undoCount]).toEqual([24, 0, 0]);
+    g.rule({ type: 'stock' });
+    g.rule({ type: 'stock' });
+    t.restart();
+    expect([g.zone('stock').length, g.zone('waste').length, t.undoCount]).toEqual([24, 0, 0]);
 
-    expect(view.error).toBeNull();
-    expect(view.log.map((e) => e.kind).slice(-3)).toEqual(['moved', 'moved', 'flipped']);
+    const back = play(InProcessTransport.restore(engine, saved));
+    expect([back.zone('stock').length, back.zone('waste').length, back.k().moves]).toEqual([23, 1, 1]);
+  });
+
+  it('Auto-finish steps through hints until a winnable deal is won', () => {
+    const t = new InProcessTransport(engine, klondikeDef('easy'), you, winnableRng(klondikeDef('easy'), you), () => 0);
+    const g = play(t);
+    for (let n = 0; n < 2000 && !g.k().won && g.k().hint.kind !== 'none'; n++) expect(g.rule({ type: 'autoStep' })).toBeNull();
+    expect(g.k().won).toBe(true);
+    expect(t.save().now.rs?.phase).toBe('over');
   });
 });
 

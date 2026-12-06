@@ -64,30 +64,7 @@ export function getProfile(): Profile {
 
 export const setName = (name: string) => write(PROFILE, { ...getProfile(), name: name.trim().slice(0, 40) });
 
-/** The admin key for editing the shared Fill the Blank cards (/admin), on this device only. Empty string = forgotten. */
-const ADMIN_KEY = 'cardtable.adminKey';
-export const getAdminKey = () => read<string>(ADMIN_KEY) ?? '';
-export const setAdminKey = (k: string) => write(ADMIN_KEY, k);
 
-/**
- * The "How drunk is the group?" question was answered or skipped in this tab (sessionStorage: asked again on the next
- * visit, since the answer changes through the night). Arriving by a join link also counts, so joiners are never asked.
- */
-const DRUNK_ASKED = 'cardtable.drunkAsked';
-export function drunkAsked(): boolean {
-  try {
-    return sessionStorage.getItem(DRUNK_ASKED) === '1';
-  } catch {
-    return true; // storage blocked: don't nag on every page load
-  }
-}
-export function setDrunkAsked() {
-  try {
-    sessionStorage.setItem(DRUNK_ASKED, '1');
-  } catch {
-    // Storage blocked: nothing to remember.
-  }
-}
 
 export const getPrefs = (): Prefs => read<Prefs>(PREFS) ?? {};
 export const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => write(PREFS, { ...getPrefs(), [k]: v });

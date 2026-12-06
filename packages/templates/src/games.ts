@@ -101,29 +101,37 @@ export const bluffPlain: GameDef = {
 
 const tableau = [1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`);
 
-/** Klondike Solitaire (draw 1) for one player: stock, waste, 4 foundations, 7 tableau piles. */
-export const solitaire: GameDef = {
-  schema: 1,
-  id: 'klondike',
-  name: 'Solitaire',
-  players: { min: 1, max: 1 },
-  deck: { base: 'standard52', copies: 1, jokers: 0 },
-  zones: [
-    { id: 'stock', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'any' } },
-    { id: 'waste', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
-    ...[1, 2, 3, 4].map((n): ZoneDef => ({ id: `f${n}`, owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } })),
-    ...tableau.map((id): ZoneDef => ({ id, owner: 'table', layout: 'spread', visibility: 'none', perms: { take: 'any', put: 'any' } })),
-  ],
-  setup: [
-    { shuffle: 'stock' },
-    ...tableau.flatMap((to, i): SetupStep[] => [
-      ...(i ? [{ move: { from: 'stock', to, count: i } }] : []),
-      { move: { from: 'stock', to, count: 1, faceUp: true } },
-    ]),
-  ],
-  turns: { order: 'clockwise', enforce: false },
-  counters: [],
+export type SolitaireLevel = 'easy' | 'medium' | 'hard';
+/** Solitaire levels: Easy and Medium turn 1 card at a time, Hard 3; only Easy deals are always winnable. */
+export const SOLITAIRE_LEVELS: Record<SolitaireLevel, { name: string; about: string; draw: 1 | 3; winnable: boolean }> = {
+  easy: { name: 'Easy', about: 'One card at a time. Every deal can be won.', draw: 1, winnable: true },
+  medium: { name: 'Medium', about: 'One card at a time. Random deals.', draw: 1, winnable: false },
+  hard: { name: 'Hard', about: 'Three cards at a time. Random deals.', draw: 3, winnable: false },
 };
+
+/**
+ * Klondike Solitaire for one player: stock, waste, 4 foundations, 7 columns. The klondike pattern checks every move
+ * and makes it (players send rules intents, never raw moves), so the zones are the GM's only.
+ */
+export function klondikeDef(level: SolitaireLevel = 'easy'): GameDef {
+  const { draw, winnable } = SOLITAIRE_LEVELS[level];
+  const zone = (id: string, layout: ZoneDef['layout'], visibility: ZoneDef['visibility']): ZoneDef => ({ id, owner: 'table', layout, visibility, perms: {} });
+  return {
+    schema: 1,
+    id: 'klondike',
+    name: 'Solitaire',
+    players: { min: 1, max: 1 },
+    deck: { base: 'standard52', copies: 1, jokers: 0 },
+    zones: [zone('stock', 'stack', 'none'), zone('waste', 'stack', 'top'), ...[1, 2, 3, 4].map((n) => zone(`f${n}`, 'stack', 'top')), ...tableau.map((id) => zone(id, 'spread', 'none'))],
+    setup: [
+      { shuffle: 'stock' },
+      ...tableau.flatMap((to, i): SetupStep[] => [...(i ? [{ move: { from: 'stock', to, count: i } }] : []), { move: { from: 'stock', to, count: 1, faceUp: true } }]),
+    ],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'klondike', draw, ...(winnable && { winnable }) },
+    counters: [],
+  };
+}
 
 /** Kaali Teeri setup choices on the create screen. */
 export interface KaaliTeeriOptions {

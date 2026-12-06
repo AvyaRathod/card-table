@@ -339,15 +339,6 @@ body:has(.play), body:has(.home) {
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 
 /* Solitaire: Stock, Waste and Foundations on one row; seven columns cascading down. */
-.game-klondike .middle { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; --cw: min(calc((100vw - 64px) / 7), 64px); }
-.game-klondike .middle .zone { min-width: 0; max-width: none; padding: 3px; border-radius: 8px; }
-.game-klondike .middle .zone:nth-child(3) { grid-column: 4; }
-.game-klondike .zone header { font-size: 10px; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
-.game-klondike .zone-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-klondike .count { font-size: 10px; padding: 0 4px; }
-.game-klondike .purpose { display: none; }
-.game-klondike .layout-spread .cards { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; }
-.game-klondike .layout-spread .card + .card { margin-left: 0; margin-top: calc(var(--cw) * -1.02); }
 
 /* Action bar: sticks to the bottom of the screen, under your hand. */
 .actionbar {
@@ -405,9 +396,6 @@ body:has(.play), body:has(.home) {
 .mine .card.empty::after { content: "Empty"; }
 .mine .layout-spread .cards:has(.empty) { min-height: 0; }
 /* Solitaire tiles are narrow: name only the Stock and Waste; Foundations show an A to start on; columns speak for themselves. */
-.game-klondike .count { display: none; }
-.game-klondike .middle .zone:nth-child(n + 3) header { display: none; }
-.game-klondike .middle .zone:nth-child(n + 3):nth-child(-n + 6) .card.empty::after { content: "A"; display: grid; place-items: center; height: 100%; font-weight: 700; color: var(--muted); }
 /* Many destinations (Solitaire): a compact two-column grid. */
 .ab-buttons.many { display: grid; grid-template-columns: 1fr 1fr; }
 .ab-buttons.many .btn.action { min-height: 44px; font-size: 15px; }
@@ -1176,7 +1164,6 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
   .hs-checker { grid-column: 1 / -1; }
   .hs-ticket { max-width: 520px; }
   /* Solitaire: a long column is ~10 card widths tall, so 84px still fits a laptop screen. */
-  .game-klondike .middle { --cw: min(calc((100vw - 64px) / 7), 84px); gap: 8px; }
 }
 /* Forehead: the word big and centred; the guesser sees a "?". */
 .forehead .fh-word { font-size: 34px; text-align: center; padding: 16px; text-transform: capitalize; min-height: 140px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
@@ -1225,3 +1212,60 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .dg-guess input { flex: 1 1 120px; min-width: 0; font-size: 17px; padding: 10px 12px; }
 .hearts-pass { grid-template-columns: repeat(5, 1fr); margin-bottom: 8px; }
 .hearts-pass .kt-card[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+
+/* ---- Solitaire (own screen; layout from Uday's Solitaire, cards are CardFace) ---- */
+.sol { --sw: min(calc((100vw - 8px) / 7.2), 110px); min-height: 100dvh; color: var(--ink); background: radial-gradient(ellipse at top, var(--felt), var(--felt-3)); -webkit-user-select: none; user-select: none; }
+.sol-start { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); position: relative; }
+.sol-back { position: absolute; top: 12px; left: 16px; }
+.sol-fan { position: relative; width: 200px; height: 170px; margin-bottom: 26px; }
+.sol-fan-card { position: absolute; left: 50%; top: 0; width: 96px; aspect-ratio: 60 / 84; margin-left: -48px; transform-origin: 50% 150%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)); }
+.sol-fan-card:nth-child(1) { transform: rotate(-22deg); }
+.sol-fan-card:nth-child(3) { transform: rotate(22deg); }
+.sol-start h1 { margin: 0; font-size: 40px; line-height: 1.1; }
+.sol-tag { margin: 6px 0 26px; color: var(--muted); font-size: 17px; font-style: italic; }
+.sol-seg { display: flex; background: var(--panel-2); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+.sol-seg button { border: 0; background: none; color: var(--ink); font-size: 15px; padding: 9px 16px; border-radius: 9px; opacity: 0.75; min-height: 40px; }
+.sol-seg button.on { background: var(--card); color: var(--black); opacity: 1; font-weight: 700; }
+.sol-big { width: min(280px, 80vw); border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 19px; font-weight: 700; padding: 16px; margin-top: 10px; }
+.sol-big.alt { background: var(--panel-2); color: var(--ink); font-size: 16px; padding: 13px; }
+.sol-note { margin: 22px 0 0; font-size: 13px; color: var(--muted); }
+.sol-about { margin: 0 0 14px; max-width: 280px; min-height: 36px; font-size: 14px; }
+.sol-game { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.sol-game.busy .sol-board, .sol-game.busy .sol-nav { pointer-events: none; }
+.sol-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.sol-head h2 { margin: 0; font-size: 20px; }
+.sol-head-r { display: flex; align-items: center; gap: 8px; }
+.sol-ib { display: flex; align-items: center; justify-content: center; border: 0; background: var(--panel-2); color: var(--ink); border-radius: 10px; min-width: 44px; min-height: 44px; }
+.sol-moves { font-size: 14px; color: var(--muted); min-width: 70px; text-align: right; }
+.sol-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sol-board { padding: 6px 4px; touch-action: manipulation; }
+.sol-row { display: grid; grid-template-columns: repeat(7, var(--sw)); gap: calc(var(--sw) * 0.03); justify-content: center; margin-bottom: calc(var(--sw) * 0.3); }
+.sol-top { margin-bottom: calc(var(--sw) * 0.5); }
+.sol-pile { position: relative; height: calc(var(--sw) * 1.4); border-radius: calc(var(--sw) * 0.085); background: rgba(255, 255, 255, 0.1); }
+.sol-pile.empty { display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.35); font-size: calc(var(--sw) * 0.4); font-weight: 700; }
+.sol-pile.hintp { box-shadow: 0 0 0 3px var(--good); }
+.sol-card { position: absolute; left: 0; width: var(--sw); aspect-ratio: 60 / 84; border-radius: calc(var(--sw) * 0.085); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+.sol-card.up { touch-action: none; cursor: grab; }
+.sol-card.lifted { z-index: 200; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); }
+.sol-card.hint { outline: 3px solid var(--good); outline-offset: -1px; z-index: 60; animation: sol-pulse 0.7s ease-in-out 4; }
+.sol-card:focus-visible, .sol-pile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@keyframes sol-pulse { 50% { filter: brightness(1.25); } }
+.sol-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; background: var(--glass); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.sol-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: var(--ink); font-size: 12px; padding: 6px 0; border-radius: 10px; min-height: 52px; }
+.sol-nav button:disabled { opacity: 0.3; }
+.sol-nav button:active:not(:disabled) { background: var(--panel-2); }
+.sol-finish { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(128px + env(safe-area-inset-bottom)); z-index: 65; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 17px; font-weight: 700; padding: 13px 22px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.sol-toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; max-width: 86vw; background: rgba(0, 0, 0, 0.85); color: #fff; font-size: 15px; line-height: 1.3; padding: 10px 16px; border-radius: 12px; text-align: center; }
+.sol-win { position: fixed; inset: 0; z-index: 99; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.65); padding: 16px; text-align: center; }
+.sol-win > div { background: var(--glass); border: 1px solid var(--line); padding: 28px 34px; border-radius: 14px; }
+.sol-win h2 { margin: 0 0 6px; font-size: 28px; }
+@media (prefers-reduced-motion: reduce) { .sol-card.hint { animation: none; } }
+
+/* Add to home screen modal */
+.overlay.install { z-index: 40; }
+.install-box { max-width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px; }
+.install-box p { margin: 0; color: var(--muted); line-height: 1.45; }
+.install-box .primary { width: 100%; }
+.install-icon { border-radius: 14px; }
+.install-steps { text-align: left; margin: 0; padding-left: 20px; line-height: 1.6; }
+.install-share { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

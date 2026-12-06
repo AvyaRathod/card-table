@@ -201,7 +201,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -332,6 +332,12 @@ export const TurnDef = z.union([
      * draws `rounds` times; the most points wins.
      */
     z.strictObject({ pattern: z.literal('draw'), rounds: z.number().int().min(1).max(10), seconds: z.number().int().min(30).max(300) }),
+    /**
+     * Solitaire (Klondike), one player: build the four foundations A→K by suit. Fixed zones stock, waste, f1–f4, t1–t7.
+     * Moves are rules intents (`stock`, `place`, `autoStep`); the pattern checks them and moves the cards. `draw` = cards
+     * turned from the stock at a time. `winnable`: the app deals only shuffles its hints can win (Easy).
+     */
+    z.strictObject({ pattern: z.literal('klondike'), draw: z.union([z.literal(1), z.literal(3)]), winnable: z.boolean().optional() }),
     z.strictObject({ pattern: z.literal('trivia'), rounds: z.number().int().min(1).max(50), seconds: z.number().int().min(5).max(120) }),
     z.strictObject({ pattern: z.literal('twotruths'), seconds: z.number().int().min(60).max(900) }),
     z.strictObject({ pattern: z.literal('hotseat'), rounds: z.number().int().min(1).max(10) }),
@@ -418,6 +424,12 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('write'), answers: z.array(z.string().max(WRITE_MAX)).max(8), lie: z.number().int().min(0).max(7).optional() }),
   /** npat pattern, after the round: flag (or unflag) `seat`'s answer to category `item` as not valid. */
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
+  /** klondike pattern: turn cards from the stock onto the waste (an empty stock takes the waste back). */
+  z.strictObject({ type: z.literal('stock') }),
+  /** klondike pattern: move zone `from`'s card at position `at` (a column: it and every card on it) to `to`; no `to` = the best place it fits. */
+  z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
+  /** klondike pattern: make the hinted move (Auto-finish steps through these). */
+  z.strictObject({ type: z.literal('autoStep') }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -445,6 +457,9 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('done') }),
   z.strictObject({ type: z.literal('call') }),
   z.strictObject({ type: z.literal('check'), seat, prize: HousiePrize }),
+  z.strictObject({ type: z.literal('stock') }),
+  z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
+  z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
   /** An answer shows only that it happened. (A mafia `target` has no public action at all.) */
   z.strictObject({ type: z.literal('answer') }),
@@ -501,6 +516,9 @@ export const RULES_ACTIONS: ActionMeta = {
   endGame: { show: as, log: true },
   write: { show: secret, log: false }, // answers stay private until the round ends
   flag: { show: as, log: false },
+  stock: { show: as, log: false },
+  place: { show: as, log: false },
+  autoStep: { show: as, log: false },
 };
 
 /** A rules intent as everyone may see it; undefined = no public action and no actor. */
@@ -814,6 +832,24 @@ export const RulesView = z.strictObject({
       guesses: z.array(z.strictObject({ seat, text: z.string() })),
       last: z.strictObject({ drawer: seat, word: CardId, winner: seat.nullable() }).nullable(),
       scores: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * klondike pattern (one player, all public). `moves` counts moves; `hint` = the best move now (a card at `at` in zone
+   * `from` to zone `to`), or draw from the stock, or none (stuck); `finish` = every card is up and the hints win from
+   * here (offer Auto-finish); `won` = all four foundations are full.
+   */
+  klondike: z
+    .strictObject({
+      draw: z.union([z.literal(1), z.literal(3)]),
+      moves: z.number().int().nonnegative(),
+      hint: z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('move'), from: z.string(), at: z.number().int().nonnegative(), to: z.string() }),
+        z.strictObject({ kind: z.literal('draw') }),
+        z.strictObject({ kind: z.literal('none') }),
+      ]),
+      finish: z.boolean(),
+      won: z.boolean(),
     })
     .optional(),
   /**

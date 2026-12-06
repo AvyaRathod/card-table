@@ -13,7 +13,7 @@ const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(de
  * Pass-and-play setup on one phone: how many players, their names (player 1 = your profile name), the game's options.
  * The whole setup is remembered on this device and comes back next time for the same game.
  */
-export function PlaySetup({ game, onStart }: { game: GameId; onStart: (def: GameDef, names: string[]) => void }) {
+export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: (def: GameDef, names: string[]) => void; onResume?: () => void }) {
   const [input, setInput] = useState<Record<string, unknown>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
@@ -99,8 +99,13 @@ export function PlaySetup({ game, onStart }: { game: GameId; onStart: (def: Game
       <Options value={input} onChange={setInput} />
       {linkError && <p role="alert">{linkError}</p>}
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
-      <button type="submit" className="primary">
-        Start game
+      {onResume && (
+        <button type="button" className="primary" onClick={onResume}>
+          Continue saved game
+        </button>
+      )}
+      <button type="submit" className={onResume ? 'secondary' : 'primary'}>
+        {onResume ? 'Start a new game' : 'Start game'}
       </button>
     </form>
   );

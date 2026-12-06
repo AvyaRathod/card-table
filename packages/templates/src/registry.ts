@@ -33,7 +33,7 @@ import {
   NPAT_SECONDS,
   FOREHEAD_SECONDS,
   rummy,
-  solitaire,
+  klondikeDef,
   teenPatti,
   truthOrDareDef,
 } from './games';
@@ -57,7 +57,7 @@ import { TOD_PACKS } from './truthOrDare';
 
 export type GameCategory = 'cards' | 'party' | 'solo';
 /** Which free-play hints the generic card table shows (apps/web table/hints.ts). */
-export type TableHints = 'solitaire' | 'drawDiscard' | 'betOrFold';
+export type TableHints = 'drawDiscard' | 'betOrFold';
 export type Variant = { readonly id: string; readonly name: string; readonly adds: string };
 /** Where a game is being started: a room (everyone on their own phone) or pass-and-play on one phone. */
 export type PlayMode = 'online' | 'local';
@@ -557,10 +557,9 @@ export const GAMES = [
     category: 'solo',
     online: false, // one player: nothing to share
     local: true,
-    options: none,
-    build: () => solitaire,
-    tableHints: 'solitaire',
-    version: 1,
+    options: z.strictObject({ level: z.enum(['easy', 'medium', 'hard']).default('easy') }),
+    build: ({ level }) => klondikeDef(level),
+    version: 2,
   }),
 ] as const;
 

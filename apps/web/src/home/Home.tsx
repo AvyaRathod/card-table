@@ -7,7 +7,7 @@ import { Join } from '../lobby/Join';
 import { GAME_UI } from '../games/registry';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
-import { drunkAsked, getPrefs, getProfile, setDrunkAsked, setName, setPref, usePrefs, useProfile } from '../profile';
+import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
@@ -125,11 +125,6 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </svg>
           Saved on this device only. No account needed.
         </p>
-        {!first && (
-          <a href="/admin" className="back-link">
-            Edit shared cards (admin)
-          </a>
-        )}
         <div className="sheet-buttons">
           <button type="button" className="secondary" onClick={close}>
             {first ? 'Skip for now' : 'Cancel'}
@@ -198,7 +193,6 @@ export function DrunkSheet({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState<number | null>(() => getPrefs().drunk ?? null);
   const done = (v: number | null | undefined) => {
     if (v !== undefined) setPref('drunk', v);
-    setDrunkAsked();
     onClose();
   };
   return (
@@ -236,10 +230,9 @@ export function Home() {
   const prefs = usePrefs();
   const [game, setGame] = useState<Game<GameId> | null>(null);
   const [editing, setEditing] = useState(false);
-  // First question on each visit to the home page (not for joiners: see setDrunkAsked). Read after mount: sessionStorage.
+  // How drunk the group is: asked only when someone taps the 🍻 chip.
   const [drunk, setDrunk] = useState(false);
-  useEffect(() => setDrunk(!drunkAsked()), []);
-  // Asked once on a first visit, after the drunk question; skipping counts as answered.
+  // Asked once on a first visit; skipping counts as answered.
   const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;

@@ -6,27 +6,50 @@ import { useEffect, useState } from 'react';
 import { PlaySetup } from '../../lobby/PlaySetup';
 import { getPrefs } from '../../profile';
 import { InProcessTransport } from '../../net/inProcess';
+import { clearSaved, loadSaved, writeSaved } from '../../net/saved';
 import { LiveTable } from '../../table/LiveTable';
 import { claimPattern, ordinal } from '../../table/model';
-import { uiOfDef } from '../../games/registry';
+import { GAME_UI, type LocalControls, uiOfDef } from '../../games/registry';
 import { useRoom } from '../../table/useRoom';
 
 /**
  * Single-player / pass-and-play on one device (R9). `/play?t=judgement` opens the setup (players, names, options);
  * links may carry options (`&o=…`); old links with a player count (`/play?t=rummy-13&p=2`, plus Judgement / Kaali Teeri /
- * Last Card params) start straight away. Unknown games are an error, never another game.
+ * Last Card params) start straight away. Unknown games are an error, never another game. Games registered with `saves`
+ * are saved on this device after every move; their setup offers Continue.
  * Static page; params are read in the browser.
  */
 export default function Play() {
   const [transport, setTransport] = useState<InProcessTransport | null>(null);
   const [setupFor, setSetupFor] = useState<GameId | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The game being set up or played. */
+  const [game, setGame] = useState<GameId | null>(null);
+  /** A saved game of it is on this device. */
+  const [hasSave, setHasSave] = useState(false);
   const room = useRoom(transport, engine);
 
-  const start = (def: GameDef, names: string[]) => {
-    const seats: Seat[] = names.map((name, i) => ({ id: `s${i + 1}`, name, role: i ? 'player' : 'gm', plays: true }));
+  const open = (id: GameId, t: InProcessTransport) => {
+    if (GAME_UI[id].saves) t.onChange = () => writeSaved(id, t);
+    setGame(id);
     setSetupFor(null);
-    setTransport(new InProcessTransport(engine, def, seats));
+    setTransport(t);
+  };
+  const start = (id: GameId, def: GameDef, names: string[]) => {
+    const seats: Seat[] = names.map((name, i) => ({ id: `s${i + 1}`, name, role: i ? 'player' : 'gm', plays: true }));
+    clearSaved(id);
+    open(id, new InProcessTransport(engine, def, seats, GAME_UI[id].dealRng?.(def, seats)));
+  };
+  const setup = (id: GameId) => {
+    setGame(id);
+    setHasSave(!!GAME_UI[id].saves && !!loadSaved(id));
+    setTransport(null);
+    setSetupFor(id);
+  };
+  const resume = (id: GameId) => {
+    const saved = loadSaved(id);
+    if (saved) open(id, InProcessTransport.restore(engine, saved));
+    else setHasSave(false);
   };
   useEffect(() => () => transport?.close(), [transport]);
 
@@ -36,13 +59,13 @@ export default function Play() {
     if (!asked) return setProblem('No game picked.');
     const found = findGame(asked);
     if (!found) return setProblem(`Unknown game “${asked}”.`);
-    if (!q.has('p')) return setSetupFor(found.game.id);
+    if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
     const link = linkOptions(found.game, q);
     const r = link.ok ? resolveGame(asked, link.input, 'local') : link;
     if (!r.ok) return setProblem(r.error);
     const n = Math.min(r.def.players.max, Math.max(r.def.players.min, Number(q.get('p')) || r.def.players.min));
-    start(r.def, Array.from({ length: n }, (_, i) => `Player ${i + 1}`));
+    start(found.game.id, r.def, Array.from({ length: n }, (_, i) => `Player ${i + 1}`));
   }, []);
 
   // Subscribed by useRoom's effect (declared first), so the welcome is not missed.
@@ -65,10 +88,24 @@ export default function Play() {
   if (setupFor)
     return (
       <main className="home">
-        <PlaySetup game={setupFor} onStart={start} />
+        <PlaySetup
+          game={setupFor}
+          onStart={(def, names) => (!hasSave || confirm('Start a new game? Your saved game will be lost.')) && start(setupFor, def, names)}
+          {...(hasSave && { onResume: () => resume(setupFor) })}
+        />
       </main>
     );
-  if (!snapshot || !seat || !transport) return <main className="loading">Loading…</main>;
+  if (!snapshot || !seat || !transport || !game) return <main className="loading">Loading…</main>;
+  const local: LocalControls = {
+    undoCount: transport.undoCount,
+    undo: (n) => transport.undo(n),
+    restart: () => transport.restart(),
+    newGame: (options) => {
+      const r = resolveGame(game, options, 'local');
+      if (r.ok) start(game, r.def, snapshot.seats.map((s) => s.name));
+    },
+    home: () => setup(game),
+  };
   return (
     <main className="play">
       {snapshot.seats.length > 1 && (
@@ -86,7 +123,7 @@ export default function Play() {
           })}
         </nav>
       )}
-      <LiveTable room={room} />
+      <LiveTable room={room} local={local} />
     </main>
   );
 }

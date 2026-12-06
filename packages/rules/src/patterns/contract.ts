@@ -6,7 +6,7 @@ import type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern } from '../machin
 export type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern };
 
 /** Patterns that run a self-contained game on the table (party games): each owns one RulesState slice. */
-export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw';
+export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw' | 'klondike';
 export type PartyDef<N extends PartyName> = Extract<Pattern, { pattern: N }>;
 export type Deadline = { key: string; seconds: number | null };
 /** How long everyone else has to call a face-down claim (bluff, Liar's): then it stands (the pattern's timeout, or the machine's). */
@@ -28,6 +28,8 @@ export interface PartyPattern<N extends PartyName> {
   owns(rs: RulesState): boolean;
   /** What a player trying to move cards by hand is told. */
   readonly moveHint: string;
+  /** Capability: moving cards by hand is refused even for the GM (one-player games: no one else to fix a wrong rule). */
+  readonly strict?: true;
   /** A round begins (once, at the start: party games run their own rounds). */
   start(run: Run, p: PartyDef<N>): void;
   /** The rules intents `seat` may send now. */

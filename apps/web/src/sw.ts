@@ -7,6 +7,8 @@ declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry |
 
 new Serwist({
   precacheEntries: self.__SW_MANIFEST,
+  // Every page is static and reads its query (?t=klondike, #CODE) in the browser: /play?t=… is the precached /play, offline too.
+  precacheOptions: { ignoreURLParametersMatching: [/.*/] },
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,

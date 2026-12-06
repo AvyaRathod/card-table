@@ -1,6 +1,6 @@
 'use client';
 /** Each game's setup controls (registered per game in games/registry.tsx). */
-import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, gameById } from '@cardtable/templates';
+import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, SOLITAIRE_LEVELS, type SolitaireLevel, gameById } from '@cardtable/templates';
 import { setLastVariant } from './config';
 
 /** What a game's options UI gets. `shared` = shared Fill the Blank cards on the server (null: loading/offline); only Create passes it. */
@@ -440,4 +440,17 @@ export function HousieOptions({ value, onChange }: OptionsProps<OptionsOf<'housi
 
 export function MostLikelyToOptions({ value, onChange }: OptionsProps<OptionsOf<'most-likely-to'>>) {
   return <Stepper label="Rounds" about="One prompt a round. Most rounds won wins." noun="rounds" value={value.rounds} min={3} max={30} onChange={(rounds) => onChange({ rounds })} />;
+}
+
+export function SolitaireOptions({ value, onChange }: OptionsProps<OptionsOf<'klondike'>>) {
+  const levels = Object.entries(SOLITAIRE_LEVELS) as [SolitaireLevel, (typeof SOLITAIRE_LEVELS)[SolitaireLevel]][];
+  return (
+    <Modes
+      legend="Level"
+      name="solitaire-level"
+      value={value.level}
+      onChange={(l) => onChange({ level: levels.find(([k]) => k === l)?.[0] ?? 'easy' })}
+      modes={levels.map(([k, l]) => [k, l.name, l.about])}
+    />
+  );
 }

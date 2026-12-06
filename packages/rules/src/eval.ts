@@ -82,6 +82,8 @@ export interface RulesState {
   mlt?: Omit<NonNullable<RulesView['mlt']>, 'voted'> & { votes: Record<SeatId, SeatId> };
   /** draw pattern. `word` = the drawer's word, shown (RulesView.words) only to the drawer. */
   draw?: NonNullable<RulesView['draw']> & { word: CardId | null };
+  /** klondike pattern. All public (RulesView.klondike). */
+  klondike?: NonNullable<RulesView['klondike']>;
   /** trivia pattern. `picks` = this question's picks (private until the reveal). */
   trivia?: Omit<NonNullable<RulesView['trivia']>, 'answered'> & { picks: Record<SeatId, number> };
   /** twotruths pattern. `drafts`/`lies` = each player's statements and which is the lie; `votes` = this subject's votes (all private until the reveal). */

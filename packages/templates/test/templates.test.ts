@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { HELP, MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
+import { HELP, MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, judgementDef, judgementRounds, rummy, rulesFor, klondikeDef, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -92,7 +92,7 @@ describe('templates', () => {
   });
 
   it('Solitaire: tableau pile n has n cards with only the top face up; 24 in stock', () => {
-    const s = start(solitaire, 1);
+    const s = start(klondikeDef(), 1);
     for (let n = 1; n <= 7; n++) expect(s.zones[`t${n}`]!.cards.map((c) => c.faceUp)).toEqual([...Array(n - 1).fill(false), true]);
     expect(count(s, 'stock')).toBe(24);
     expect(count(s, 'waste')).toBe(0);

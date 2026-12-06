@@ -1,5 +1,5 @@
 'use client';
-import type { DrawOp, GameDef, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import type { DrawOp, GameDef, Rng, RulesIntent, Seat, SeatId, Snapshot } from '@cardtable/schema';
 import { type Game, type GameId, LAST_CARD, gameById, gameOfDef } from '@cardtable/templates';
 import { type ComponentType, type ReactNode, lazy } from 'react';
 import {
@@ -22,10 +22,12 @@ import {
   NameplaceOptions,
   MostLikelyToOptions,
   NhieOptions,
+  SolitaireOptions,
   type OptionsProps,
   TruthOrDareOptions,
   fillBlankBlocked,
 } from '../lobby/GameOptions';
+import { winnableRng } from '../solitaire/deal';
 
 /**
  * The web side of each registered game (the rest is in packages/templates registry.ts): its home-card art, setup
@@ -54,7 +56,10 @@ export type ScreenProps = {
   turnAt?: number | null;
   drawing?: { turn: number; ops: DrawOp[] } | null;
   sendDraw?: (turn: number, op: DrawOp) => void;
+  /** Local play only (/play): undo, restart, a new deal (with these options), back to the setup screen. */
+  local?: LocalControls;
 };
+export type LocalControls = { undoCount: number; undo: (n: number) => void; restart: () => void; newGame: (options: Record<string, unknown>) => void; home: () => void };
 export type ResultProps = { snap: Snapshot; viewer: SeatId };
 
 interface GameUi<O> {
@@ -71,6 +76,10 @@ interface GameUi<O> {
   handoff?: (snap: Snapshot) => SeatId | null;
   /** The game times its own turns (from its options): Create hides the room's turn timer, which it would ignore. */
   ownClock?: true;
+  /** Local play saves the game on this device after every move; the setup screen offers Continue. */
+  saves?: true;
+  /** Local play: the shuffle to deal with (e.g. one known to be winnable); none = a random one. */
+  dealRng?: (def: GameDef, seats: Seat[]) => Rng | undefined;
 }
 
 /** The same, for callers holding only a game id and raw options (parsed by the game first). */
@@ -216,7 +225,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/Housie').then((m) => m.Housie)),
     Result: load(() => import('../table/Housie').then((m) => m.HousieWinners)),
   }),
-  klondike: ui(gameById('klondike'), { art: { cards: ['KS', 'QH', 'JC', '10H'] } }),
+  klondike: ui(gameById('klondike'), {
+    art: { cards: ['KS', 'QH', 'JC', '10H'] },
+    Options: SolitaireOptions,
+    Screen: load(() => import('../solitaire/Solitaire').then((m) => m.Solitaire)),
+    saves: true,
+    dealRng: (def, seats) => winnableRng(def, seats),
+  }),
 };
 
 /** The web side of the game a definition belongs to; null for a custom definition (it plays on the card table). */

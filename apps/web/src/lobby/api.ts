@@ -28,11 +28,9 @@ export const joinLink = (code: string, origin = location.origin) => `${origin}/j
 
 export type SharedCard = { id: string; text: string };
 
-/** The shared Fill the Blank answer cards. GET is public; writes (POST/PATCH/DELETE) need the admin key. Answers the whole list. */
-export async function cardsApi(method = 'GET', path = '', body?: unknown, adminKey = '', server = SERVER_URL): Promise<SharedCard[]> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (adminKey) headers['x-admin-key'] = adminKey;
-  const res = await fetch(`${server}/cards${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+/** The shared Fill the Blank answer cards (public, read only). */
+export async function cardsApi(server = SERVER_URL): Promise<SharedCard[]> {
+  const res = await fetch(`${server}/cards`);
   const r = (await res.json().catch(() => ({}))) as { cards?: SharedCard[]; error?: string };
   if (!res.ok || !r.cards) throw new Error(r.error ?? `server error ${res.status}`);
   return r.cards;

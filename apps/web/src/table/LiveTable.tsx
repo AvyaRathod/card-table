@@ -3,7 +3,7 @@ import type { GameIntent, Snapshot } from '@cardtable/schema';
 import { Suspense, useEffect, useState } from 'react';
 import { FinalStandings } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
-import { uiOfDef } from '../games/registry';
+import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
 
@@ -34,7 +34,7 @@ export function newRoundIntents(snap: Snapshot): GameIntent[] {
 const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.length;
 
 /** Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu. */
-export function LiveTable({ room, online = false }: { room: Room; online?: boolean }) {
+export function LiveTable({ room, online = false, local }: { room: Room; online?: boolean; local?: LocalControls }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   const message = error ?? info;
@@ -73,7 +73,7 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
       )}
       {Screen ? (
         <Suspense fallback={<div className="loading">Loading…</div>}>
-          <Screen snap={snap} viewer={seat} sendRules={sendRules} hostMenu={hostMenu} turnAt={room.turnAt} drawing={room.drawing} sendDraw={room.sendDraw} />
+          <Screen snap={snap} viewer={seat} sendRules={sendRules} hostMenu={hostMenu} turnAt={room.turnAt} drawing={room.drawing} sendDraw={room.sendDraw} local={local} />
         </Suspense>
       ) : (
       <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}

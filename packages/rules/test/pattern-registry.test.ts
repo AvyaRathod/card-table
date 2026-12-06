@@ -9,7 +9,7 @@ import kaaliTeeri from './fixtures/16-kaali-teeri.json';
 /** A card game's rules state at the start. */
 const cardRules = () => initRules(room(rummy, 2).state);
 
-const PARTY: PartyName[] = ['judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw'];
+const PARTY: PartyName[] = ['judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike'];
 
 describe('party pattern registry', () => {
   it('every party pattern in the schema has one registered module, under its own name', () => {
