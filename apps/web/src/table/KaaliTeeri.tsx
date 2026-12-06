@@ -222,10 +222,11 @@ export function HandToast({ snap, viewer, log }: { snap: Snapshot; viewer: SeatI
   // Judgement calls them tricks, and the winner's count against their bid is what matters.
   const b = snap.rules?.bids;
   const bid = b?.bids[h.winner];
+  const tricks = !!b || !!snap.rules?.hearts;
   return (
     <div className="kt-hand" role="status" aria-label="Hand result" onClick={() => setDone(h.seq)}>
       <p className="kt-hand-head">
-        {name(h.winner)} {h.winner === viewer ? 'win' : 'wins'} the {b ? 'trick' : 'hand'}
+        {name(h.winner)} {h.winner === viewer ? 'win' : 'wins'} the {tricks ? 'trick' : 'hand'}
         {h.points ? ` · +${h.points}` : ''}
       </p>
       <div className="kt-hand-cards">
@@ -312,3 +313,9 @@ export const auctionSend = (sendRules: ((i: RulesIntent) => void) | undefined) =
   trump: (suit: Suit) => sendRules?.({ type: 'chooseTrump', suit }),
   partners: (cards: string[]) => sendRules?.({ type: 'callPartners', cards }),
 });
+
+/** Game over before the first score sheet: the winning bid and how it went. */
+export function AuctionOutcome({ snap, viewer }: { snap: Snapshot; viewer: SeatId }) {
+  const a = snap.rules?.auction;
+  return a && !snap.rules?.history?.length ? <AuctionResult snap={snap} viewer={viewer} a={a} /> : null;
+}

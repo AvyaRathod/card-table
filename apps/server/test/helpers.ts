@@ -1,18 +1,33 @@
 // WebSocket helpers shared by the room tests.
-import type { ClientMsg, Event, Intent, RedactedEvent, ServerMsg } from '@cardtable/schema';
-import { rummy } from '@cardtable/templates';
+import { type ClientMsg, type Event, GameDef, type Intent, type RedactedEvent, type ServerMsg } from '@cardtable/schema';
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { expect } from 'vitest';
+import { newCode } from '../src/index';
 import type { Room } from '../src/room';
 
 export const BASE = 'http://room.test';
 export type Msg<T extends ServerMsg['type']> = Extract<ServerMsg, { type: T }>;
 
-export async function createRoom(opts: Record<string, unknown> = {}) {
-  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: rummy, name: 'Avya', ...opts }) });
+/**
+ * A room. By default through POST /rooms with a registered game (`game`, `options`; default 13-card Rummy). With `def`,
+ * a custom definition is created straight on the Durable Object: the test-only way in, since the worker refuses
+ * anything but registered games.
+ */
+export async function createRoom(opts: RoomOpts = {}) {
+  const { def, ...body } = opts;
+  if (def) {
+    const code = newCode();
+    const turnSeconds = typeof body.turnSeconds === 'number' ? body.turnSeconds : null;
+    const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, GameDef.parse(def), 'Avya', body.plays !== false, turnSeconds, 60);
+    expect(gmToken).toBeTruthy();
+    return { code, gmToken: gmToken! };
+  }
+  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'rummy-13', name: 'Avya', ...body }) });
   expect(res.status).toBe(201);
   return (await res.json()) as { code: string; gmToken: string };
 }
+/** `def`: any definition (fixtures are plain JSON), parsed here. */
+export type RoomOpts = Record<string, unknown>;
 
 export async function connect(code: string, ip = '10.0.0.1') {
   const res = await SELF.fetch(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', 'CF-Connecting-IP': ip } });
@@ -63,7 +78,7 @@ export async function connect(code: string, ip = '10.0.0.1') {
 export type Client = Awaited<ReturnType<typeof connect>>;
 
 /** GM (s1) + `n` approved players (s2..), game not started. */
-export async function lobby(n = 1, opts: Record<string, unknown> = {}) {
+export async function lobby(n = 1, opts: RoomOpts = {}) {
   const { code, gmToken } = await createRoom(opts);
   const gm = await connect(code);
   gm.send({ type: 'hello', roomCode: code, seatToken: gmToken, lastSeq: 0 });
@@ -83,7 +98,7 @@ export async function lobby(n = 1, opts: Record<string, unknown> = {}) {
 }
 
 /** Lobby + started game; drains the setup events (`started` … first `turn`) from every client. */
-export async function started(n = 1, opts: Record<string, unknown> = {}) {
+export async function started(n = 1, opts: RoomOpts = {}) {
   const r = await lobby(n, opts);
   r.gm.send({ type: 'intent', reqId: 'go', intent: { type: 'start' } });
   const firsts = [];

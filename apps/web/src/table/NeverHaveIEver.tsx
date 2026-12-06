@@ -1,12 +1,9 @@
 'use client';
-import type { CardId, GameDef, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { RulesSheet } from './Rules';
-
-/** Never Have I Ever (the nhie pattern) gets this screen instead of the card table. */
-export const isNhie = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'nhie';
+import { ActionDock, ChoiceCard, PartyTop, PlayerChip, PromptCard, Recap, StatusLine } from './party';
 
 /**
  * Never Have I Ever: whose turn it is and everyone's "I have" count on top; the asker picks 1 of 5 secret options; then
@@ -14,7 +11,6 @@ export const isNhie = (def: GameDef) => typeof def.turn === 'object' && def.turn
  */
 export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; viewer: SeatId; sendRules?: (i: RulesIntent) => void; hostMenu?: ReactNode }) {
   const t = snap.rules?.nhie;
-  const [rules, setRules] = useState(false);
   const [sel, setSel] = useState<CardId | null>(null);
   useEffect(() => setSel(null), [t?.step, t?.asker]);
   if (!t) return null;
@@ -35,51 +31,42 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
 
   return (
     <div className="table fb nhie">
-      <header className="fb-top">
+      <PartyTop def={def} hostMenu={hostMenu}>
         <ul className="fb-scores" aria-label="Players (times they have)">
           {players.map((s) => (
-            <li key={s} className={`${s === viewer ? 'me' : ''}${s === t.asker ? ' judge' : ''}`}>
-              <span className="fb-name">{name(s)}</span> <strong title="Times they have">{t.haves[s] ?? 0}</strong>
-              {s === t.asker && <span className="badge">Asks</span>}
-              {t.step === 'answer' && t.answered.includes(s) && (
-                <span className="fb-done" aria-label="answered">
-                  ✓
-                </span>
-              )}
-            </li>
+            <PlayerChip
+              key={s}
+              name={name(s)}
+              me={s === viewer}
+              lead={s === t.asker}
+              score={t.haves[s] ?? 0}
+              scoreTitle="Times they have"
+              badge={s === t.asker && 'Asks'}
+              done={t.step === 'answer' && t.answered.includes(s) && 'answered'}
+            />
           ))}
         </ul>
-        <div className="guide-buttons">
-          <button type="button" className="btn icon-btn rules-btn" onClick={() => setRules(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
-            ?
-          </button>
-          {hostMenu}
-        </div>
-      </header>
+      </PartyTop>
 
       {t.step === 'answer' && t.prompt && (
-        <section className="fb-card fb-prompt" aria-label="Statement">
-          Never have I ever {text(t.prompt)}.
-        </section>
+        <PromptCard label="Statement">Never have I ever {text(t.prompt)}.</PromptCard>
       )}
-      <p className="fb-status" aria-live="polite">
-        {status}
-      </p>
+      <StatusLine>{status}</StatusLine>
 
       {options.length > 0 && (
         <ul className="tod-options" aria-label="Statements to ask">
           {options.map((id) => (
             <li key={id}>
-              <button type="button" className={`fb-card fb-answer${sel === id ? ' picked' : ''}`} aria-pressed={sel === id} onClick={() => setSel(id)}>
+              <ChoiceCard picked={sel === id} onPick={() => setSel(id)}>
                 Never have I ever {text(id)}.
-              </button>
+              </ChoiceCard>
             </li>
           ))}
         </ul>
       )}
 
       {t.last && (
-        <section className="nhie-last" aria-label="Last answers">
+        <Recap label="Last answers">
           <p className="nhie-last-q">
             <small>{name(t.last.asker)} asked:</small> Never have I ever {text(t.last.prompt)}.
           </p>
@@ -94,10 +81,10 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
               );
             })}
           </div>
-        </section>
+        </Recap>
       )}
 
-      <div className="thumb">
+      <ActionDock>
         {options.length > 0 && (
           <button type="button" className="btn primary-btn" disabled={!sel} onClick={() => sel && send({ type: 'ask', card: sel })}>
             Ask everyone
@@ -113,8 +100,7 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
             </button>
           </>
         )}
-      </div>
-      {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
+      </ActionDock>
     </div>
   );
 }

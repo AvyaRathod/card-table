@@ -1,15 +1,10 @@
 'use client';
 import type { GameIntent, Snapshot } from '@cardtable/schema';
-import { useEffect, useState } from 'react';
-import { FillBlank, FillBlankStandings, isFillBlank } from './FillBlank';
+import { Suspense, useEffect, useState } from 'react';
 import { FinalStandings } from './Rounds';
-import { AuctionResult } from './KaaliTeeri';
 import { claimPattern, plainReason, toPick } from './model';
+import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
-import { TruthOrDare, isTruthOrDare } from './TruthOrDare';
-import { NeverHaveIEver, isNhie } from './NeverHaveIEver';
-import { Mafia, MafiaWinner, isMafia } from './Mafia';
-import { Housie, HousieWinners, isHousie } from './Housie';
 import type { useRoom } from './useRoom';
 
 type Room = ReturnType<typeof useRoom>;
@@ -39,7 +34,7 @@ export function newRoundIntents(snap: Snapshot): GameIntent[] {
 const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.length;
 
 /** Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu. */
-export function LiveTable({ room, online = false }: { room: Room; online?: boolean }) {
+export function LiveTable({ room, online = false, local }: { room: Room; online?: boolean; local?: LocalControls }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   const message = error ?? info;
@@ -53,6 +48,9 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
   const gm = snap.seats.find((s) => s.id === seat)?.role === 'gm';
   const gmSeat = snap.seats.find((s) => s.role === 'gm');
   const gmOffline = online && !gm && !!gmSeat && lobby?.seats.find((s) => s.id === gmSeat.id)?.connected === false;
+  // The game's own screen and game-over panel, if it registered them (games/registry.tsx); else the card table.
+  const { Screen, Result } = uiOfDef(snap.def) ?? {};
+  const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
   return (
@@ -73,21 +71,15 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
-      {isNhie(snap.def) ? (
-        <NeverHaveIEver snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
-      ) : isHousie(snap.def) ? (
-        <Housie snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
-      ) : isMafia(snap.def) ? (
-        <Mafia snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
-      ) : isTruthOrDare(snap.def) ? (
-        <TruthOrDare snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
-      ) : isFillBlank(snap.def) ? (
-        <FillBlank snap={snap} viewer={seat} sendRules={sendRules} hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined} />
+      {Screen ? (
+        <Suspense fallback={<div className="loading">Loading…</div>}>
+          <Screen snap={snap} viewer={seat} sendRules={sendRules} hostMenu={hostMenu} turnAt={room.turnAt} drawing={room.drawing} sendDraw={room.sendDraw} local={local} />
+        </Suspense>
       ) : (
       <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}
         online={connected}
         turnSound={online ? 'mine' : 'any'}
-        hostMenu={gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined}
+        hostMenu={hostMenu}
       />
       )}
       {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
@@ -95,11 +87,12 @@ export function LiveTable({ room, online = false }: { room: Room; online?: boole
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
           <div className="overlay-box">
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
-            {snap.phase === 'ended' && snap.rules?.auction && !snap.rules.history?.length && <AuctionResult snap={snap} viewer={seat} a={snap.rules.auction} />}
             {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
-            {snap.phase === 'ended' && snap.rules?.judge && <FillBlankStandings snap={snap} viewer={seat} />}
-            {snap.phase === 'ended' && snap.rules?.mafia && <MafiaWinner snap={snap} viewer={seat} />}
-            {snap.phase === 'ended' && snap.rules?.housie && <HousieWinners snap={snap} viewer={seat} />}
+            {snap.phase === 'ended' && Result && (
+              <Suspense fallback={null}>
+                <Result snap={snap} viewer={seat} />
+              </Suspense>
+            )}
             {snap.phase === 'paused' &&
               (gm ? (
                 <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>

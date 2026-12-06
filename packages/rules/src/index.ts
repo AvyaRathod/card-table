@@ -9,23 +9,8 @@ export {
   type Verdict,
   type AuctionDef,
   type BidsDef,
-  bidPoints,
-  hookBan,
-  CHALLENGE_SECONDS,
-  HAND_SIZE,
-  JUDGE_SECONDS,
-  OPTIONS,
-  REDRAWS,
-  spinResult,
-  mafiaCounts,
-  housieTicket,
-  prizeNumbers,
-  RANDO,
-  SUBMIT_SECONDS,
   NEXT_ROUND_SECONDS,
-  PICK_SECONDS,
   deadline,
-  defaultPartners,
   actionOf,
   afterEvent,
   skipTurn,
@@ -39,6 +24,34 @@ export {
   patternOf,
   startRules,
 } from './machine';
+export { HAND_SIZE, JUDGE_SECONDS, RANDO, SUBMIT_SECONDS } from './patterns/judge';
+export { OPTIONS, REDRAWS, spinResult } from './patterns/spin';
+export { mafiaCounts } from './patterns/mafia';
+export { bingoCard, bingoLines, housieTicket, prizeNumbers } from './patterns/housie';
+export { VOTE_SECONDS, tally } from './patterns/mlt';
+export { nextGuesser } from './patterns/guess';
+export { npatPoints, normalAnswer } from './patterns/npat';
+export { HOTSEAT_SECONDS } from './patterns/hotseat';
+export { TT_VOTE_SECONDS } from './patterns/twotruths';
+export { triviaRight } from './patterns/trivia';
+export { GUESS_MAX } from './patterns/draw';
+export * as Klondike from './klondike';
+export {
+  type CardName,
+  type CardPattern,
+  type PartyName,
+  type PartyPattern,
+  type TrickContract,
+  CHALLENGE_SECONDS,
+  NO_CLOCK,
+  PICK_SECONDS,
+  bidPoints,
+  cardFor,
+  defaultPartners,
+  hookBan,
+  isParty,
+  partyFor,
+} from './patterns';
 export { type RuleIntent, type RulesState, teamOf, trickWinner } from './eval';
 export { minDeadwood, teenPattiScore } from './forms';
 export { Amount, CardOrder, Cond, Effect, Rule, TurnDef } from '@cardtable/schema';

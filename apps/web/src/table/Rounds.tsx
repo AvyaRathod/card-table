@@ -200,7 +200,11 @@ export function Scoreboard({ snap, viewer, onClose }: { snap: Snapshot; viewer: 
     <div className="overlay" onClick={onClose}>
       <div className="overlay-box jd-board" role="dialog" aria-label="Scores" onClick={(e) => e.stopPropagation()}>
         <h2>
-          Scores after {done} of {snap.rules?.rounds} rounds
+          {snap.rules?.hearts
+            ? `Scores after ${done} round${done === 1 ? '' : 's'} · game ends at −${snap.rules.hearts.target}`
+            : snap.rules?.bids?.spades
+              ? `Scores after ${done} round${done === 1 ? '' : 's'} · game to ${snap.rules.bids.spades.target}`
+              : `Scores after ${done} of ${snap.rules?.rounds} rounds`}
         </h2>
         {done ? <ScoreSheet snap={snap} viewer={viewer} /> : <p>No round finished yet. Points come at the end of each round.</p>}
         <button type="button" className="btn primary-btn" onClick={onClose}>

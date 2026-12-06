@@ -45,11 +45,24 @@ describe('worker', () => {
     expect(gmToken.length).toBeGreaterThan(16);
   });
 
-  it('rejects a bad game definition or timer, sends CORS, 404s unknown rooms', async () => {
+  it('starts only registered online games with valid options, never a client-sent definition', async () => {
+    const post = async (body: unknown) => {
+      const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify(body) });
+      return { status: res.status, error: ((await res.json()) as { error?: string }).error };
+    };
+    expect(await post({ def: rummy })).toEqual({ status: 400, error: 'missing game' });
+    expect(await post({ game: 'rummy-13', def: { ...rummy, players: { min: 1, max: 99 } } })).toMatchObject({ status: 201 }); // `def` is ignored
+    expect(await post({ game: 'chess' })).toEqual({ status: 400, error: 'Unknown game "chess".' });
+    expect(await post({ game: 'klondike' })).toEqual({ status: 400, error: "Solitaire can't be played online." });
+    expect(await post({ game: 'judgement', options: { maxCards: 99 } })).toMatchObject({ status: 400, error: expect.stringContaining('Invalid Judgement options') });
+    expect(await post({ game: 'mafia', options: { mafia: 2, police: 0, doctor: 0 } })).toMatchObject({ status: 201 });
+  });
+
+  it('rejects a bad request or timer, sends CORS, 404s unknown rooms', async () => {
     const bad = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: { schema: 1 } }) });
     expect(bad.status).toBe(400);
     expect(bad.headers.get('Access-Control-Allow-Origin')).toBe('*');
-    const badTimer = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: rummy, turnSeconds: 1 }) });
+    const badTimer = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'rummy-13', turnSeconds: 1 }) });
     expect(badTimer.status).toBe(400);
     const ws = await SELF.fetch(`${BASE}/rooms/ZZZZZZ/ws`, { headers: { Upgrade: 'websocket' } });
     expect(ws.status).toBe(404);
@@ -133,7 +146,7 @@ describe('intent pipeline', () => {
     const seq = await head(stub);
 
     p.send(bump('r1'));
-    expect(await p.next('event')).toEqual(mine);
+    expect(await p.next('event')).toEqual({ ...mine, turnAt: undefined }); // a replay never moves the clock
     expect(await head(stub)).toBe(seq);
     p.send(bump('r2'));
     expect((await p.next('event')).event.seq).toBe(seq! + 1);

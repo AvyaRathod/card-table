@@ -1,5 +1,5 @@
 'use client';
-import type { Engine, ErrorCode, GameIntent, RedactedEvent, Role, RoomIntent, RulesIntent, SeatId, ServerMsg, Snapshot, Transport, TransportStatus } from '@cardtable/schema';
+import type { DrawOp, Engine, ErrorCode, GameIntent, RedactedEvent, Role, RoomIntent, RulesIntent, SeatId, ServerMsg, Snapshot, Transport, TransportStatus } from '@cardtable/schema';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { predict } from '../net/predict';
 
@@ -11,6 +11,8 @@ export interface RoomView {
   /** Own intents sent but not yet confirmed or rejected, oldest first. */
   pending: { reqId: string; intent: GameIntent }[];
   log: RedactedEvent[];
+  /** Server ms when the running clock runs out (turn timer or rules deadline); null = nothing ticking. */
+  turnAt: number | null;
   error: string | null;
   /** Non-error notice (e.g. a recorded GM vote). */
   info: string | null;
@@ -18,9 +20,11 @@ export interface RoomView {
   fatal: ErrorCode | null;
   /** Latest `lobby` message: seats with connection status, join requests, GM successor and handover votes. Keeps coming after start. */
   lobby: Omit<Extract<ServerMsg, { type: 'lobby' }>, 'type'> | null;
+  /** Draw & Guess: the drawing steps received for a turn (another turn's replace them). */
+  drawing: { turn: number; ops: DrawOp[] } | null;
 }
 
-export const emptyRoom: RoomView = { seat: null, role: null, snapshot: null, pending: [], log: [], error: null, info: null, fatal: null, lobby: null };
+export const emptyRoom: RoomView = { seat: null, role: null, snapshot: null, pending: [], log: [], turnAt: null, error: null, info: null, fatal: null, lobby: null, drawing: null };
 
 /** Connection-ending error codes: reconnecting won't help. */
 export const FATAL: ReadonlySet<ErrorCode> = new Set(['room-not-found', 'room-closed', 'bad-token', 'denied', 'rate-limited']);
@@ -36,14 +40,15 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
     case 'welcome': {
       // Same seat + null snapshot = resume: keep what we hold, missed events follow. A new seat (pass-and-play) drops the log: it was redacted for the old view.
       const keep = msg.seat === r.seat && !msg.snapshot;
-      return { ...r, seat: msg.seat, role: msg.role, snapshot: keep ? r.snapshot : msg.snapshot, log: msg.seat === r.seat ? r.log : [], error: null, fatal: null };
+      return { ...r, seat: msg.seat, role: msg.role, snapshot: keep ? r.snapshot : msg.snapshot, log: msg.seat === r.seat ? r.log : [], turnAt: msg.turnAt ?? r.turnAt, error: null, fatal: null };
     }
     case 'snapshot':
-      return { ...r, snapshot: msg.snapshot };
+      return { ...r, snapshot: msg.snapshot, turnAt: msg.turnAt ?? r.turnAt };
     case 'event': {
       // A replayed event we already hold (resume/retry): only its reqId ack matters.
-      if (!r.snapshot || msg.event.seq <= r.snapshot.seq) return { ...r, pending: done(msg.reqId) };
-      return { ...r, snapshot: engine.reduce(r.snapshot, msg.event), log: [...r.log, msg.event], pending: done(msg.reqId), error: null };
+      const turnAt = msg.turnAt === undefined ? r.turnAt : msg.turnAt;
+      if (!r.snapshot || msg.event.seq <= r.snapshot.seq) return { ...r, pending: done(msg.reqId), turnAt };
+      return { ...r, snapshot: engine.reduce(r.snapshot, msg.event), log: [...r.log, msg.event], pending: done(msg.reqId), turnAt, error: null };
     }
     case 'reject':
       // A GM-handover vote short of a majority comes back as a reject, but it counted: info, not an error.
@@ -51,6 +56,10 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
       return { ...r, pending: done(msg.reqId), error: msg.reason, info: null };
     case 'error':
       return { ...r, error: msg.message, fatal: FATAL.has(msg.code) ? msg.code : r.fatal };
+    case 'drawing': {
+      const same = r.drawing?.turn === msg.turn && !msg.reset;
+      return { ...r, drawing: { turn: msg.turn, ops: same ? [...r.drawing!.ops, ...msg.ops] : msg.ops } };
+    }
     case 'lobby':
       return { ...r, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game } };
   }
@@ -93,6 +102,8 @@ export function useRoom(transport: Transport | null, engine: Pick<Engine, 'reduc
   const sendRoom = useCallback((intent: RoomIntent) => transport?.send({ type: 'intent', reqId: nextReqId(), intent }), [transport]);
   // Rules answers (claim, challenge, pass…) are not predicted: the room's reply (rules + moved events) is the feedback.
   const sendRules = useCallback((intent: RulesIntent) => transport?.send({ type: 'intent', reqId: nextReqId(), intent }), [transport]);
+  // Draw & Guess: the drawer's strokes go straight to the room, beside the game log.
+  const sendDraw = useCallback((turn: number, op: DrawOp) => transport?.send({ type: 'draw', turn, op }), [transport]);
   const snapshot = useMemo(() => shown(engine, room), [engine, room]);
-  return { ...room, snapshot, status, send, sendRoom, sendRules };
+  return { ...room, snapshot, status, send, sendRoom, sendRules, sendDraw };
 }

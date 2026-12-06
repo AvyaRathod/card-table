@@ -1,10 +1,10 @@
-import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, Snapshot, ViewCard } from '@cardtable/schema';
-import { bluff, kaaliTeeri, lastCardDef, rummy, solitaire } from '@cardtable/templates';
+import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, SetupStep, Snapshot, ViewCard, ZoneDef } from '@cardtable/schema';
+import { bluff, kaaliTeeri, lastCardDef, rummy } from '@cardtable/templates';
 
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
 export const blindTeenPatti: GameDef = {
   schema: 1,
-  id: 'teen-patti-blind',
+  id: 'teen-patti', // played as Teen Patti (the registry's hints and help)
   name: 'Teen Patti (blind)',
   players: { min: 3, max: 6 },
   deck: { base: 'standard52', copies: 1, jokers: 0 },
@@ -31,6 +31,25 @@ const snap = (def: GameDef, s: Seat[], zones: Record<string, ViewCard[]>, turn: 
   seq,
   undone: [],
 });
+
+const columns = [1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`);
+/** A Klondike layout in free play (no rules): exercises the generic table's columns, runs and pile actions. The real Solitaire has its own screen. */
+export const solitaire: GameDef = {
+  schema: 1,
+  id: 'klondike',
+  name: 'Solitaire',
+  players: { min: 1, max: 1 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [
+    { id: 'stock', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'any' } },
+    { id: 'waste', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
+    ...[1, 2, 3, 4].map((n): ZoneDef => ({ id: `f${n}`, owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } })),
+    ...columns.map((id): ZoneDef => ({ id, owner: 'table', layout: 'spread', visibility: 'none', perms: { take: 'any', put: 'any' } })),
+  ],
+  setup: [{ shuffle: 'stock' }, ...columns.flatMap((to, i): SetupStep[] => [...(i ? [{ move: { from: 'stock', to, count: i } }] : []), { move: { from: 'stock', to, count: 1, faceUp: true } }])],
+  turns: { order: 'clockwise', enforce: false },
+  counters: [],
+};
 
 export interface Fixture {
   name: string;

@@ -1,20 +1,31 @@
 'use client';
-import type { GameDef, HousiePrize, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import type { HousiePrize, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
-import { RulesSheet } from './Rules';
-
-/** Housie (the housie pattern) gets this screen instead of the card table. */
-export const isHousie = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'housie';
+import { ActionDock, PartyTop, PlayerChip, Standings } from './party';
 
 export const PRIZE_NAME: Record<string, string> = {
   line1: 'First line', line2: 'Second line', line3: 'Third line', corners: 'Four corners', full1: 'Full house 1', full2: 'Full house 2', full3: 'Full house 3',
+  bingo1: 'First Bingo', bingo2: 'Second Bingo',
 };
+/** Prize labels for a game: Bingo has one full house. */
+const prizeName = (prizes: { prize: string }[], p: string) => (p === 'full1' && prizes.length === 3 ? 'Full house' : PRIZE_NAME[p]!);
 
-/** A 3×9 ticket. `marked` numbers get a stamp; `hit`/`need` colour a ticket being checked. Tapping a number calls onTap. */
+/**
+ * A 3×9 ticket, or a 5×5 Bingo card (B I N G O across the top, a free centre). `marked` numbers get a stamp;
+ * `hit`/`need` colour a ticket being checked. Tapping a number calls onTap.
+ */
 function Ticket({ ticket, marked = [], hit, need, onTap, label }: { ticket: number[][]; marked?: number[]; hit?: number[]; need?: number[]; onTap?: (n: number) => void; label: string }) {
+  const bingo = ticket.length === 5;
   return (
-    <div className="hs-ticket" role="grid" aria-label={label}>
+    <div className={`hs-ticket${bingo ? ' bingo' : ''}`} role="grid" aria-label={label}>
+      {bingo && (
+        <div className="hs-row hs-head" aria-hidden>
+          {[...'BINGO'].map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </div>
+      )}
       {ticket.map((row, r) => (
         <div key={r} className="hs-row" role="row">
           {row.map((n, c) =>
@@ -30,6 +41,10 @@ function Ticket({ ticket, marked = [], hit, need, onTap, label }: { ticket: numb
               >
                 {n}
               </button>
+            ) : bingo ? (
+              <span key={c} className="hs-cell free marked" role="gridcell">
+                FREE
+              </span>
             ) : (
               <span key={c} className="hs-cell blank" role="gridcell" />
             ),
@@ -45,13 +60,7 @@ export function HousieWinners({ snap, viewer }: { snap: Snapshot; viewer: SeatId
   const h = snap.rules?.housie;
   if (!h) return null;
   return (
-    <ul className="fb-standings">
-      {h.prizes.map((p) => (
-        <li key={p.prize}>
-          {PRIZE_NAME[p.prize]} <strong>{p.winner ? seatName(snap, viewer, p.winner) : '—'}</strong>
-        </li>
-      ))}
-    </ul>
+    <Standings rows={h.prizes.map((p) => [p.prize, prizeName(h.prizes, p.prize), p.winner ? seatName(snap, viewer, p.winner) : '—'])} />
   );
 }
 
@@ -62,7 +71,6 @@ export function HousieWinners({ snap, viewer }: { snap: Snapshot; viewer: SeatId
 export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; viewer: SeatId; sendRules?: (i: RulesIntent) => void; hostMenu?: ReactNode }) {
   const h = snap.rules?.housie;
   const mine = snap.rules?.tickets?.[viewer];
-  const [rules, setRules] = useState(false);
   const [who, setWho] = useState<SeatId | null>(null);
   const [prize, setPrize] = useState<HousiePrize | null>(null);
   if (!h) return null;
@@ -72,42 +80,39 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
   const called = mine?.called ?? [];
   const last = called.at(-1);
   const players = snap.seats.filter((s) => s.plays && s.role !== 'spectator').map((s) => s.id);
-  const nextFull = h.prizes.find((p) => p.prize.startsWith('full') && !p.winner);
+  const balls = h.prizes[0]?.prize.startsWith('bingo') ? 75 : 90;
+  // Full houses and Bingos are claimed as a group: the check goes to the next one still open.
+  const grouped = (g: 'full' | 'bingo') => {
+    const next = h.prizes.find((p) => p.prize.startsWith(g) && !p.winner);
+    return next ? [[g, prizeName(h.prizes, next.prize)] as [HousiePrize, string]] : [];
+  };
   const open: [HousiePrize, string][] = [
-    ...h.prizes.filter((p) => !p.prize.startsWith('full') && !p.winner).map((p) => [p.prize as HousiePrize, PRIZE_NAME[p.prize]!] as [HousiePrize, string]),
-    ...(nextFull ? [['full', PRIZE_NAME[nextFull.prize]!] as [HousiePrize, string]] : []),
+    ...grouped('bingo'),
+    ...h.prizes.filter((p) => !p.prize.startsWith('full') && !p.prize.startsWith('bingo') && !p.winner).map((p) => [p.prize as HousiePrize, PRIZE_NAME[p.prize]!] as [HousiePrize, string]),
+    ...grouped('full'),
   ];
   const check = h.check;
 
   return (
     <div className="table fb housie">
-      <header className="fb-top">
+      <PartyTop def={snap.def} hostMenu={hostMenu}>
         <ul className="fb-scores" aria-label="Prizes">
           {h.prizes.map((p) => (
-            <li key={p.prize} className={p.winner ? 'judge' : ''}>
-              <span className="fb-name">{PRIZE_NAME[p.prize]}</span>
-              {p.winner && <strong>{name(p.winner)}</strong>}
-            </li>
+            <PlayerChip key={p.prize} name={prizeName(h.prizes, p.prize)} lead={!!p.winner} score={p.winner ? name(p.winner) : undefined} />
           ))}
         </ul>
-        <div className="guide-buttons">
-          <button type="button" className="btn icon-btn rules-btn" onClick={() => setRules(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
-            ?
-          </button>
-          {hostMenu}
-        </div>
-      </header>
+      </PartyTop>
 
       {check && (
         <section className={`nhie-last hs-check${check.ok ? ' ok' : ' bogey'}`} aria-label="Ticket check">
           <strong>
             {check.ok
-              ? `✅ ${name(check.seat)} ${check.seat === viewer ? 'win' : 'wins'} ${PRIZE_NAME[check.prize]}!`
-              : `❌ Bogey! ${name(check.seat)} ${check.seat === viewer ? 'have' : 'has'} not got ${PRIZE_NAME[check.prize]} yet.`}
+              ? `✅ ${name(check.seat)} ${check.seat === viewer ? 'win' : 'wins'} ${prizeName(h.prizes, check.prize)}!`
+              : `❌ Bogey! ${name(check.seat)} ${check.seat === viewer ? 'have' : 'has'} not got ${prizeName(h.prizes, check.prize)} yet.`}
           </strong>
           {/* Only the host sees which of the needed numbers were called: players must never learn the called numbers. */}
           <Ticket ticket={check.ticket} need={check.need} hit={host ? check.need.filter((n) => called.includes(n)) : undefined} label={`${name(check.seat)}'s ticket`} />
-          <small>{host ? (check.ok ? 'Green = called.' : 'Green = called. Red = needed but not called yet.') : `Outlined: the numbers ${PRIZE_NAME[check.prize]} needs.`}</small>
+          <small>{host ? (check.ok ? 'Green = called.' : 'Green = called. Red = needed but not called yet.') : `Outlined: the numbers ${prizeName(h.prizes, check.prize)} needs.`}</small>
         </section>
       )}
 
@@ -118,10 +123,10 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
             <output className="hs-number" aria-live="assertive">
               {last ?? '–'}
             </output>
-            <small>{called.length} of 90 called</small>
+            <small>{called.length} of {balls} called</small>
           </div>
           <div className="hs-board" aria-label="Numbers called">
-            {Array.from({ length: 90 }, (_, i) => i + 1).map((n) => (
+            {Array.from({ length: balls }, (_, i) => i + 1).map((n) => (
               <span key={n} className={`${called.includes(n) ? 'on' : ''}${n === last ? ' last' : ''}`}>
                 {n}
               </span>
@@ -166,13 +171,12 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
       {!host && !mine?.ticket && <p className="fb-status">You are watching. The host calls the numbers.</p>}
 
       {host && !h.over && (
-        <div className="thumb">
-          <button type="button" className="btn primary-btn" disabled={called.length >= 90} onClick={() => send({ type: 'call' })}>
+        <ActionDock>
+          <button type="button" className="btn primary-btn" disabled={called.length >= balls} onClick={() => send({ type: 'call' })}>
             Next number
           </button>
-        </div>
+        </ActionDock>
       )}
-      {rules && <RulesSheet def={snap.def} onClose={() => setRules(false)} />}
     </div>
   );
 }

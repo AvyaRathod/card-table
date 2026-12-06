@@ -3,7 +3,8 @@ import { type CardSlot, type GameDef, type GameIntent, type GameState, type Reda
 import { bluffPlain as bluff, rummy } from '@cardtable/templates';
 import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { BASE, Client, waitFor, tick } from './client';
+import { newCode } from '../../apps/server/src/index';
+import { Client, waitFor, tick } from './client';
 
 /** SIM_SEED=<n> reproduces a run (SIM_SEED=random picks one); SIM_STEPS sets steps per game. */
 const SEED = env.SIM_SEED === 'random' ? Math.floor(Math.random() * 2 ** 31) : Number(env.SIM_SEED) || 20261202;
@@ -85,10 +86,11 @@ async function runGame(def: GameDef, seed: number, steps: number): Promise<Stats
   const stats: Stats = { latency: [], resync: [], restart: 0, steps, intents: 0, rejects: 0, drops: 0, reloads: 0, dups: 0, bursts: 0 };
 
   // create → hello → approveJoin ×4 → start
-  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def, name: 'GM' }) });
-  expect(res.status).toBe(201);
-  const { code, gmToken } = (await res.json()) as { code: string; gmToken: string };
+  // Straight on the Durable Object: the simulation also drives the old rule-less Bluff table, which POST /rooms (registered games only) refuses.
+  const code = newCode();
   const stub = env.ROOM.get(env.ROOM.idFromName(code));
+  const gmToken = (await stub.create(code, def, 'GM', true, null, 60))!;
+  expect(gmToken).toBeTruthy();
   const host = new Client('GM', '10.9.0.1', code);
   host.start(gmToken);
   await waitFor(() => host.seat === 's1' && !!host.room.lobby, 'GM welcome');

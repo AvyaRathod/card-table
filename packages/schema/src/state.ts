@@ -110,6 +110,8 @@ export type RoomIntent = z.infer<typeof RoomIntent>;
 
 /** Anything a seat asks the room to do. RulesIntents (chooseSuit, claim, ...) go to the rules engine, only in games with `turn`/`rules`. */
 export const Intent = z.union([GameIntent, RoomIntent, RulesIntent]);
+/** Every RoomIntent type, read from the union (the room routes by it). */
+export const ROOM_INTENT_TYPES: ReadonlySet<string> = new Set(RoomIntent.options.map((o) => o.shape.type.value));
 export type Intent = z.infer<typeof Intent>;
 
 /**

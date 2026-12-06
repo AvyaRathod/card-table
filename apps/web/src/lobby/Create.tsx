@@ -1,9 +1,11 @@
 'use client';
-import { rulesFor, templates } from '@cardtable/templates';
+import type { GameDef } from '@cardtable/schema';
+import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { getPrefs, getProfile, setName as saveName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
-import { DEFAULT_OPTS, GameOptions, defFor, gameId, tooFewCards, withVariant } from './GameOptions';
+import { GAME_UI } from '../games/registry';
+import { startingInput } from './config';
 import { cardsApi, createRoom } from './api';
 import { saveSeat } from './db';
 
@@ -12,38 +14,49 @@ import { saveSeat } from './db';
  * POST /rooms → store the GM token → `onCreated(code)`. Name and per-game options are prefilled from this device.
  */
 export function Create({ onCreated, game }: { onCreated: (code: string) => void; game?: string }) {
-  const [id, setId] = useState(templates.find((t) => t.id === gameId(game ?? ''))?.id ?? templates[0]!.id);
+  // Games anyone can start a room for, in home-page order.
+  const online = ALL_GAMES.filter((g) => g.online);
+  const asked = game === undefined ? null : findGame(game);
+  const [id, setId] = useState<GameId>(asked?.game.id ?? online[0]!.id);
   const [name, setName] = useState('');
   const [plays, setPlays] = useState(true);
   const [timer, setTimer] = useState(''); // seconds per turn; empty = no timer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rules, setRules] = useState<string | null>(null);
-  const [opts, setOpts] = useState(DEFAULT_OPTS);
-  const template = templates.find((t) => t.id === id)!;
+  const [rules, setRules] = useState<GameDef | null>(null);
+  const [input, setInput] = useState<Record<string, unknown>>({});
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [shared, setShared] = useState<number | null>(null); // how many shared Fill the Blank cards; null = loading/offline
-  const answers = id === 'fill-blank' && opts.fb?.answers !== 'pack' ? opts.fb?.answers : undefined;
+  const setup = resolveGame(id, input, 'online');
+  const sharedCards = findGame(id)!.game.sharedCards;
+  const ui = GAME_UI[id];
+  const blocked = ui.blocked(input, shared);
   useEffect(() => {
-    if (id === 'fill-blank') cardsApi().then((c) => setShared(c.length), () => setShared(null));
-  }, [id]);
+    if (sharedCards) cardsApi().then((c) => setShared(c.length), () => setShared(null));
+  }, [sharedCards]);
   useEffect(() => setName(getProfile().name), []);
-  // Each game remembers the options it was last created with.
+  // Each game starts from a shared link's options, else the options it was last created with on this device.
   useEffect(() => {
     const last = getPrefs().create?.[id];
-    setOpts(withVariant(last?.opts ?? DEFAULT_OPTS));
+    const start = startingInput(id, 'create', new URLSearchParams(location.search));
+    setInput(start.input);
+    setLinkError(start.error);
     setTimer(last?.timer ?? '');
     setPlays(last?.plays ?? true);
   }, [id]);
 
+  if (game !== undefined && !asked) return <p role="alert">Unknown game “{game}”. <a href="/">Pick a game</a></p>;
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!setup.ok) return;
     setBusy(true);
     setError(null);
     try {
       saveName(name);
       setPref('lastGame', id);
-      setPref('create', { ...getPrefs().create, [id]: { opts, timer, plays } });
-      const { code, gmToken } = await createRoom(defFor(id, opts), name.trim(), plays, { ...(timer ? { turnSeconds: Number(timer) } : {}), ...(answers ? { answers } : {}) });
+      setPref('create', { ...getPrefs().create, [id]: { options: input, timer, plays } });
+      const { code, gmToken } = await createRoom(id, setup.options, name.trim(), plays, timer && !ui.ownClock ? { turnSeconds: Number(timer) } : {});
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
       onCreated(code);
     } catch (err) {
@@ -54,34 +67,36 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
 
   return (
     <form className="form" onSubmit={submit}>
-      <h1>{game ? `New ${template.name} room` : 'New game'}</h1>
+      <h1>{game ? `New ${findGame(id)!.game.name} room` : 'New game'}</h1>
       {game ? (
         <p className="muted">
-          {rulesFor(template)?.summary}{' '}
-          <button type="button" className="linkish inline" onClick={() => setRules(id)}>
+          {setup.ok && rulesFor(setup.def)?.summary}{' '}
+          <button type="button" className="linkish inline" onClick={() => setup.ok && setRules(setup.def)}>
             How to play
           </button>
         </p>
       ) : (
       <fieldset>
         <legend>Game</legend>
-        {templates.map((t) => (
-          <div key={t.id} className={`game-option${id === t.id ? ' picked' : ''}`}>
+        {online.map(({ id: gid, def: t }) => (
+          <div key={gid} className={`game-option${id === gid ? ' picked' : ''}`}>
             <label className="option">
-              <input type="radio" name="template" value={t.id} checked={id === t.id} onChange={() => setId(t.id)} />
+              <input type="radio" name="template" value={gid} checked={id === gid} onChange={() => setId(gid)} />
               <span>
                 <strong>{t.name}</strong> <small>{t.players.min === t.players.max ? `${t.players.min} player` : `${t.players.min}–${t.players.max} players`}</small>
                 <span className="summary">{rulesFor(t)?.summary}</span>
               </span>
             </label>
-            <button type="button" className="btn small" onClick={() => setRules(t.id)}>
+            <button type="button" className="btn small" onClick={() => setRules(t)}>
               How to play
             </button>
           </div>
         ))}
       </fieldset>
       )}
-      <GameOptions id={id} opts={opts} onChange={setOpts} shared={id === 'fill-blank' ? shared : undefined} />
+      <ui.Options value={input} onChange={setInput} {...(sharedCards ? { shared } : {})} />
+      {linkError && <p role="alert">{linkError}</p>}
+      {!setup.ok && <p role="alert">{setup.error}</p>}
       <label>
         Your name
         <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
@@ -90,13 +105,15 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
         <input type="checkbox" checked={!plays} onChange={(e) => setPlays(!e.target.checked)} />
         I'm only dealing (not playing)
       </label>
-      <label>
-        Turn timer, seconds (optional)
-        <input type="number" inputMode="numeric" min={5} max={3600} placeholder="off" value={timer} onChange={(e) => setTimer(e.target.value)} />
-      </label>
+      {!ui.ownClock && (
+        <label>
+          Turn timer, seconds (optional)
+          <input type="number" inputMode="numeric" min={5} max={3600} placeholder="off" value={timer} onChange={(e) => setTimer(e.target.value)} />
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
-      {rules && <RulesSheet def={templates.find((t) => t.id === rules)!} onClose={() => setRules(null)} />}
-      <button type="submit" className="primary" disabled={busy || !name.trim() || tooFewCards(id, opts, shared)}>
+      {rules && <RulesSheet def={rules} onClose={() => setRules(null)} />}
+      <button type="submit" className="primary" disabled={busy || !name.trim() || !setup.ok || !!blocked}>
         {busy ? 'Creating…' : 'Create room'}
       </button>
     </form>

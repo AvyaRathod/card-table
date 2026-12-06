@@ -1,8 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   ClientMsg,
+  ROOM_INTENT_TYPES,
+  RULES_INTENT_TYPES,
   type ErrorCode,
   type Event,
+  type DrawOp,
   type EventBody,
   type GameDef,
   type GameIntent,
@@ -35,6 +38,10 @@ import type { Env } from './index';
 
 const SNAP_EVERY = 50; // full GameState saved at every multiple of this seq
 const MAX_GAP = 200; // resume further behind than this gets a snapshot instead of events
+/** Most drawing steps kept a turn (a drawing past it stops growing; clear or undo still work). */
+const MAX_DRAW_OPS = 1500;
+/** Draw & Guess: the current turn's drawing. */
+type Drawing = { turn: number; ops: DrawOp[] };
 const REQ_KEEP = 50; // reqIds remembered per seat
 const JOIN_LIMIT = 10; // join attempts per IP per room per minute
 
@@ -58,10 +65,8 @@ const pad = (n: number) => String(n).padStart(10, '0');
 const evKey = (seq: number) => `ev:${pad(seq)}`;
 const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP_EVERY)}`;
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
-const ROOM_INTENTS = new Set(['start', 'approveJoin', 'denyJoin', 'setSuccessor']);
-const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENTS.has(i.type);
-const RULES_INTENTS = new Set(['chooseSuit', 'chooseTrump', 'claim', 'challenge', 'pass', 'bid', 'callPartners', 'nextRound', 'continueGame', 'endGame', 'submit', 'pick', 'swapHands', 'spin', 'choose', 'redraw', 'ask', 'done', 'answer', 'target', 'call', 'mark', 'check']);
-const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENTS.has(i.type);
+const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENT_TYPES.has(i.type);
+const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENT_TYPES.has(i.type);
 /** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
 const hasRules = (def: GameDef) => def.turn !== undefined || !!def.rules?.length;
 const send = (ws: WebSocket, msg: ServerMsg) => {
@@ -94,6 +99,8 @@ export class Room extends DurableObject<Env> {
   state: GameState | null = null;
   /** Rules engine state; null in games without rules (and before start). */
   rs: RulesState | null = null;
+  /** Draw & Guess: the drawing for the turn up now (kept beside the log, not in it). */
+  drawing: Drawing | null = null;
   /** Cap on rule-triggered intents per user intent; past it the rules stop and log a note (the GM takes over). */
   maxRuleIntents = 300;
   // In-memory copies of the small keys above (lobby() is sync and reads them).
@@ -110,12 +117,13 @@ export class Room extends DurableObject<Env> {
 
   /** Cold start: latest snapshot + tail of the log. */
   async load() {
-    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'votes', 'turnAt', 'rules']);
+    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'votes', 'turnAt', 'rules', 'drawing']);
     this.meta = m.get('meta') as Meta | undefined;
     this.rs = (m.get('rules') as RulesState | undefined) ?? null;
     this.gmGoneAt = m.get('gmGoneAt') as number | undefined;
     this.votes = (m.get('votes') as Record<SeatId, SeatId> | undefined) ?? {};
     this.turnAt = m.get('turnAt') as number | undefined;
+    this.drawing = (m.get('drawing') as Drawing | undefined) ?? null;
     const head = await this.ctx.storage.get<number>('head');
     this.state = head === undefined ? null : await this.stateAt(head);
   }
@@ -159,6 +167,7 @@ export class Room extends DurableObject<Env> {
     if (msg.type === 'hello') return this.hello(ws, att, msg);
     if (!att.seat) return send(ws, { type: 'error', code: 'bad-message', message: 'not seated' });
     if (msg.type === 'resync') return this.sync(ws, att.seat, msg.fromSeq);
+    if (msg.type === 'draw') return this.draw(ws, att.seat, msg.turn, msg.op);
     return this.intent(att.seat, msg.reqId, msg.intent);
   }
 
@@ -290,17 +299,34 @@ export class Room extends DurableObject<Env> {
     this.lobby();
   }
 
+  /**
+   * Draw & Guess: the drawer's drawing step, relayed to every other phone and kept (this turn only) for phones that
+   * connect later. Anyone else's, another turn's, or one past the cap is dropped silently.
+   */
+  async draw(from: WebSocket, seat: SeatId, turn: number, op: DrawOp) {
+    const d = this.rs?.draw;
+    if (d?.step !== 'draw' || d.drawer !== seat || d.turn !== turn) return;
+    const cur = this.drawing?.turn === turn ? this.drawing : { turn, ops: [] };
+    if (op.kind === 'line' && cur.ops.length >= MAX_DRAW_OPS) return;
+    this.drawing = { turn, ops: [...cur.ops, op] };
+    await this.ctx.storage.put('drawing', this.drawing);
+    for (const { ws, att } of this.sockets(from)) if (att.seat) send(ws, { type: 'drawing', turn, ops: [op] });
+  }
+
   /** Bring a seat up to date: events after `lastSeq` if the gap is small, else a full snapshot. With `token`, wraps it in `welcome`. */
   async sync(ws: WebSocket, seat: SeatId, lastSeq: number, token?: string) {
     const st = this.state;
     const full = st !== null && (lastSeq === 0 || lastSeq > st.seq || st.seq - lastSeq > MAX_GAP);
     const snapshot = full ? engine.redactState(st, seat) : null;
-    if (token) send(ws, { type: 'welcome', seat, role: this.seats().find((s) => s.id === seat)!.role, seatToken: token, snapshot });
-    else if (snapshot) send(ws, { type: 'snapshot', snapshot });
+    const turnAt = this.turnAt ?? null;
+    if (token) send(ws, { type: 'welcome', seat, role: this.seats().find((s) => s.id === seat)!.role, seatToken: token, snapshot, turnAt });
+    else if (snapshot) send(ws, { type: 'snapshot', snapshot, turnAt });
+    const d = this.rs?.draw;
+    if (d?.step === 'draw' && this.drawing?.turn === d.turn) send(ws, { type: 'drawing', turn: d.turn, ops: this.drawing.ops, reset: true });
     if (!st || full || lastSeq === st.seq) return;
     const missed: RedactedEvent[] = [];
     await this.stateAt(lastSeq, (e, before) => e.seq > lastSeq && missed.push(engine.redactEvent(e, seat, before)));
-    for (const event of missed) send(ws, { type: 'event', event });
+    for (const event of missed) send(ws, { type: 'event', event, turnAt });
   }
 
   lobby(except?: WebSocket) {
@@ -435,8 +461,9 @@ export class Room extends DurableObject<Env> {
 
     for (const { ws, att } of this.sockets()) {
       if (!att.seat) continue;
-      if (att.seat === req?.seat) for (const event of mine) send(ws, { type: 'event', event, reqId: req.reqId });
-      else for (const [e, before] of committed) send(ws, { type: 'event', event: engine.redactEvent(e, att.seat, before) });
+      const turnAt = this.turnAt ?? null; // armed above, for the state after these events
+      if (att.seat === req?.seat) for (const event of mine) send(ws, { type: 'event', event, reqId: req.reqId, turnAt });
+      else for (const [e, before] of committed) send(ws, { type: 'event', event: engine.redactEvent(e, att.seat, before), turnAt });
     }
     // A removed seat hears its seatRemoved first, then loses its sockets (its token no longer matches a seat).
     for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');

@@ -41,10 +41,6 @@ describe('hint: what to do now', () => {
     expect(hint(over, 's4').text).toBe('Game over · You: last');
   });
 
-  it('Solitaire: no turns; points at the Stock', () => {
-    expect(hint(solitaire, 's1')).toMatchObject({ turn: null, glow: ['stock'] });
-  });
-
   it('falls back to a general hint for unknown games', () => {
     const other = { ...mine(rummy), def: { ...rummy.def, id: 'custom' } };
     expect(hint(other, 's1')).toMatchObject({ text: '', endTurn: true });

@@ -1,8 +1,8 @@
 'use client';
 import { engine } from '@cardtable/engine';
-import type { Transport } from '@cardtable/schema';
+import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
-import { rulesFor, templates } from '@cardtable/templates';
+import { knownDef, rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
@@ -10,7 +10,6 @@ import { LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { joinLink } from './api';
-import { lastCardById } from './GameOptions';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
 const FATAL_TEXT: Record<string, string> = {
@@ -80,7 +79,8 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   const seats = room.lobby?.seats ?? [];
   // The room names its game; older rooms don't, so fall back to what this phone picked at create time.
   const named = room.lobby?.game;
-  const known = templates.find((t) => t.id === (named?.id ?? game)) ?? lastCardById(named?.id ?? game);
+  const id = named?.id ?? game;
+  const known = id ? (knownDef(id) ?? undefined) : undefined;
   const gameName = named?.name ?? known?.name;
   return (
     <main className="home lobby">
@@ -157,7 +157,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
 }
 
 /** Lobby: read how to play while waiting. A known template's rules show directly; a custom game gets the full list. */
-function HowTo({ known }: { known?: (typeof templates)[number] }) {
+function HowTo({ known }: { known?: GameDef }) {
   const [open, setOpen] = useState<string | null>(null);
   const def = open && open === known?.id ? known : templates.find((t) => t.id === open);
   return (

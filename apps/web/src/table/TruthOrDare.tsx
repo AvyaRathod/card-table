@@ -1,13 +1,10 @@
 'use client';
-import type { CardId, GameDef, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { REDRAWS } from '@cardtable/rules';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { cardText } from './FillBlank';
 import { hueOf, initials, isVisible, seatName } from './model';
-import { RulesSheet } from './Rules';
-
-/** Truth or Dare (the spin pattern) gets this screen instead of the card table. */
-export const isTruthOrDare = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'spin';
+import { ActionDock, ChoiceCard, PartyTop, PromptCard, StatusLine } from './party';
 
 /** How long the bottle spins; results show when it stops. */
 export const SPIN_MS = 2600;
@@ -41,7 +38,6 @@ const landOn = (from: number, angle: number) => from - (from % 360) + 3 * 360 + 
  */
 export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; viewer: SeatId; sendRules?: (i: RulesIntent) => void; hostMenu?: ReactNode }) {
   const t = snap.rules?.spin;
-  const [rules, setRules] = useState(false);
   const [sel, setSel] = useState<CardId | null>(null);
   // Rotation and which spin it shows; results stay hidden until the bottle stops.
   const [rot, setRot] = useState(() => t?.angle ?? 0);
@@ -80,17 +76,11 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
 
   return (
     <div className={`table tod${options.length ? ' picking' : ''}`}>
-      <header className="fb-top tod-top">
+      <PartyTop def={def} hostMenu={hostMenu} className="tod-top">
         <span className="tod-key">
           <b>Neck</b> asks · <b className="base">Base</b> answers
         </span>
-        <div className="guide-buttons">
-          <button type="button" className="btn icon-btn rules-btn" onClick={() => setRules(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
-            ?
-          </button>
-          {hostMenu}
-        </div>
-      </header>
+      </PartyTop>
 
       <div className="tod-stage">
         <div className="tod-circle" aria-label="Players">
@@ -115,24 +105,22 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
 
         <div className="tod-panel">
           {step === 'perform' && t.prompt ? (
-            <section className={`fb-card tod-prompt${t.dare ? ' dare' : ''}`} aria-label={kind}>
+            <PromptCard label={kind} className={`tod-prompt${t.dare ? ' dare' : ''}`}>
               <small>
                 {kind} for {name(t.answerer)}
               </small>
               {cardText(def, t.prompt)}
-            </section>
+            </PromptCard>
           ) : (
-            <p className="fb-status tod-status" aria-live="polite">
-              {status}
-            </p>
+            <StatusLine className="tod-status">{status}</StatusLine>
           )}
           {options.length > 0 && (
             <ul className="tod-options" aria-label={`${kind} options`}>
               {options.map((id) => (
                 <li key={id}>
-                  <button type="button" className={`fb-card fb-answer${sel === id ? ' picked' : ''}`} aria-pressed={sel === id} onClick={() => setSel(id)}>
+                  <ChoiceCard picked={sel === id} onPick={() => setSel(id)}>
                     {cardText(def, id)}
-                  </button>
+                  </ChoiceCard>
                 </li>
               ))}
             </ul>
@@ -140,7 +128,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
         </div>
       </div>
 
-      <div className="thumb">
+      <ActionDock>
         {step === 'spin' && (snap.turn === viewer || gm) && (
           <button type="button" className="btn primary-btn" onClick={() => send({ type: 'spin' })}>
             Spin
@@ -176,8 +164,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
             Done
           </button>
         )}
-      </div>
-      {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
+      </ActionDock>
     </div>
   );
 }

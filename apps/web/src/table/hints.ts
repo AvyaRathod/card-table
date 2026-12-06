@@ -1,4 +1,5 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
+import { gameOfDef } from '@cardtable/templates';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
 import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
 
@@ -34,7 +35,8 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
   const turn = snap.turn ? (mine ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
   const plays = snap.seats.some((s) => s.id === viewer && s.plays);
   const base = { turn, glow: [] as string[], endTurn: false };
-  const id = snap.def.id;
+  // Free-play hints a registered game declares (none for custom definitions).
+  const tips = gameOfDef(snap.def.id)?.tableHints;
   const r = snap.rules;
 
   if (snap.phase === 'ended' || (r?.phase === 'over' && claimPattern(snap.def))) {
@@ -52,7 +54,7 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     if (r.winners.length && !claim) return { ...base, turn: null, text: `${r.winners.map(name).join(' and ')} won!` };
     const b = r.bids;
     // Judgement bidding: your bid chips and the others' "bidding…" tag say it.
-    if (b && r.phase === 'bid') return { ...base, text: '' };
+    if ((b || r.hearts) && r.phase === 'bid') return { ...base, text: '' };
     const a = r.auction;
     if (a || b) {
       const who = (s: SeatId | null) => (s ? name(s) : 'Someone');
@@ -64,7 +66,7 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       const trickZone = (typeof snap.def.turn === 'object' && snap.def.turn.pattern === 'trick' && snap.def.turn.trickZone) || 'trick';
       const led = snap.zones[trickZone]?.cards.find(isVisible);
       const suit = led ? cardText(led.id).slice(-1) : null;
-      return { ...base, text: suit ? `Play a ${suit} (any if none)` : 'Lead any card', glow: [trickZone] };
+      return { ...base, text: suit ? `Play a ${suit} (any if none)` : b?.spades ? 'Lead a card (a spade only once one has been played)' : 'Lead any card', glow: [trickZone] };
     }
     if (r.prompt) {
       const what = r.prompt.kind === 'chooseTrump' ? 'trump' : r.prompt.kind === 'swapHands' ? 'a hand to swap with' : isColourDeck(snap.def) ? 'a colour' : 'a suit';
@@ -100,21 +102,21 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     return { ...base, text: suit };
   }
 
-  if (id === 'klondike' || !snap.turn) return { ...base, text: '', glow: id === 'klondike' ? ['stock'] : [] };
+  if (!snap.turn) return { ...base, text: '', glow: [] };
 
   if (!mine || !plays) return { ...base, text: '' };
 
   const since = sinceMyTurn(log, viewer).filter((e) => e.actor === viewer);
   const hand = handRef(snap, viewer);
   const end = { ...base, endTurn: true };
-  if (id === 'rummy-13' && hand) {
+  if (tips === 'drawDiscard' && hand) {
     const held = (snap.zones[zoneKey(hand)]?.cards.length ?? 0) + (snap.zones[zoneKey({ zone: 'melds', seat: viewer })]?.cards.length ?? 0);
     const start = dealt(snap, hand.zone);
     if (held > start) return { ...end, text: 'Discard a card', glow: [zoneKey(hand)] };
     if (since.some((e) => e.kind === 'moved' && e.to.zone === 'discard')) return { ...end, text: '', done: true };
     return { ...end, text: 'Draw a card', glow: ['draw', 'discard'] };
   }
-  if (id.startsWith('teen-patti')) {
+  if (tips === 'betOrFold') {
     if (since.some((e) => e.kind === 'counter' || (e.kind === 'moved' && !e.to.seat))) return { ...end, text: '', done: true };
     return { ...end, text: 'Bet or fold' };
   }

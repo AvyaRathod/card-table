@@ -14,6 +14,7 @@ import {
   type RulesView,
   type SeatId,
   type Suit,
+  type Trigger,
   type ZoneRef,
   counterKey,
   zoneKey,
@@ -66,6 +67,8 @@ export interface RulesState {
   history?: NonNullable<RulesView['history']>;
   /** Exact-bid games (trick pattern with `bids`): this round's bids and tricks. All public (RulesView.bids). */
   bids?: NonNullable<RulesView['bids']>;
+  /** Hearts: `chosen` = each seat's 3 cards to pass (secret until all are in); `received` = what each was passed. */
+  hearts?: NonNullable<RulesView['hearts']> & { chosen: Record<SeatId, CardId[]>; received: Record<SeatId, CardId[]> };
   /**
    * judge pattern. `subs` (who submitted which cards) and `votes` (who voted for which group) are private: viewOf
    * only shows who is done, until `last` names the round's winners.
@@ -75,6 +78,22 @@ export interface RulesState {
   spin?: NonNullable<RulesView['spin']>;
   /** nhie pattern (Never Have I Ever). `answers` stay private until everyone has answered (RulesView.nhie.last). */
   nhie?: Omit<NonNullable<RulesView['nhie']>, 'answered'> & { answers: Record<SeatId, boolean> };
+  /** Votes stay here (voter → pick) until the reveal; the view shows who voted, and each phone its own ballot. */
+  mlt?: Omit<NonNullable<RulesView['mlt']>, 'voted'> & { votes: Record<SeatId, SeatId> };
+  /** draw pattern. `word` = the drawer's word, shown (RulesView.words) only to the drawer. */
+  draw?: NonNullable<RulesView['draw']> & { word: CardId | null };
+  /** klondike pattern. All public (RulesView.klondike). */
+  klondike?: NonNullable<RulesView['klondike']>;
+  /** trivia pattern. `picks` = this question's picks (private until the reveal). */
+  trivia?: Omit<NonNullable<RulesView['trivia']>, 'answered'> & { picks: Record<SeatId, number> };
+  /** twotruths pattern. `drafts`/`lies` = each player's statements and which is the lie; `votes` = this subject's votes (all private until the reveal). */
+  twotruths?: Omit<NonNullable<RulesView['twotruths']>, 'voted'> & { drafts: Record<SeatId, string[]>; lies: Record<SeatId, number>; votes: Record<SeatId, number> };
+  /** hotseat pattern. `picks` = the hot seat's pick and everyone's prediction (private until the reveal: RulesView.choices, each their own). */
+  hotseat?: Omit<NonNullable<RulesView['hotseat']>, 'answered'> & { picks: Record<SeatId, boolean> };
+  /** npat pattern. `drafts` = each player's answers as last saved (private until the round ends: RulesView.drafts, each their own). */
+  npat?: NonNullable<RulesView['npat']> & { drafts: Record<SeatId, string[]>; letters: string; pick: number };
+  /** guess pattern. `word` = the word up now, shown (RulesView.words) only to `seers`: the players but the guesser when it went up (Charades: the actor and the other team). */
+  guess?: NonNullable<RulesView['guess']> & { word: CardId | null; seers: SeatId[] };
   /** housie pattern. Tickets, marks and the called numbers are private (RulesView.tickets: each seat its own, the host the numbers). */
   housie?: Omit<NonNullable<RulesView['housie']>, 'count'> & { tickets: Record<SeatId, number[][]>; marks: Record<SeatId, number[]>; called: number[] };
   /** mafia pattern. Roles, night picks and police results are private: viewOf shows each seat only its own (RulesView.secret). */
@@ -346,7 +365,42 @@ export interface Run {
   trickEnded: SeatId | null;
   /** Set by `drawUntilPlayable`: the machine draws for this seat until it can play. */
   drawUntil?: SeatId;
+  /** Give the turn to `seat` the machine's way (patterns call this; the machine supplies it). */
+  giveTurn: (seat: SeatId) => void;
+  /** The machine's shared turn flow, for card patterns (supplied by the machine, so patterns never import it). */
+  flow: Flow;
 }
+
+/** Shared card-game flow the machine runs; card pattern modules drive their turns through it. */
+export interface Flow {
+  /** Give the turn to `seat` (or start it now if it already holds it). */
+  turnTo(seat: SeatId): void;
+  /** Pass the turn on from `seat` (direction, skips, pending prompt). */
+  advance(seat: SeatId): void;
+  startTurn(): void;
+  /** Run the def's `when` rules for a trigger (zone-scoped triggers only for rules on that zone). */
+  fire(trigger: Trigger, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, zone?: string): void;
+  /** If an effect ended the round, run the round end; true when play stops here. */
+  settleRound(): boolean;
+  endRound(): void;
+  /** The first lead of a round (after trump is settled). */
+  firstLead(): void;
+  /** `seat` draws the stacked penalty. */
+  takeStack(seat: SeatId): void;
+  /** Add a round's results to the score sheet (multi-round games). */
+  recordRound(results: NonNullable<RulesState['history']>[number]['results'], extra?: { cards?: number }): void;
+  /** The failing legal rules for `seat` playing `played` into `to`. */
+  legalFailures(seat: SeatId, to: ZoneRef, played: Card[]): { id: string; msg: string; mode: 'block' | 'warn' }[];
+}
+
+/** The trick's led card (null before the lead). */
+export const ledCard = (rs: RulesState) => (rs.trick[0] ? face(rs.trick[0].card) : null);
+/** How many players still in, other than `seat` (who must pass on a claim before it stands). */
+export const othersThan = (state: GameState, rs: RulesState, seat: SeatId) => activeOrder(state, rs).filter((s) => s !== seat).length;
+
+export const isGm = (state: GameState, seat: SeatId) => state.seats.find((s) => s.id === seat)?.role === 'gm';
+/** The cards in a zone (none if it doesn't exist). */
+export const slots = (state: GameState, ref: ZoneRef) => state.zones[zoneKey(ref)]?.cards ?? [];
 
 /** Engine-order successor (what the engine's `skip`/`endTurn` gives). */
 export function engineNext(state: GameState): SeatId | null {
@@ -498,4 +552,11 @@ export function effect(run: Run, c: Ctx, e: Effect) {
     rs.gameWinners = players(c, e.endGame);
     run.roundOver = true;
   } else if ('endTrick' in e) run.trickEnded = trickWinner(run.def, rs) ?? fail('no trick in play');
+}
+
+/** Top up `pile` from `used` (shuffled) when it holds fewer than `need` cards. */
+export function refill(run: Run, pile: string, used: string, need: number) {
+  if (slots(run.state, { zone: pile }).length >= need) return;
+  moveCards(run, { zone: used }, { zone: pile }, 'all', false);
+  emit(run, { type: 'shuffle', zone: { zone: pile } });
 }

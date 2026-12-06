@@ -1,79 +1,36 @@
 'use client';
 import type { GameDef, ViewCard } from '@cardtable/schema';
-import { LAST_CARD, type LastCardVariant, lastCardDef, rulesFor, templates } from '@cardtable/templates';
+import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
-import { VariantPicker, gameId } from '../lobby/GameOptions';
-import { drunkAsked, getPrefs, getProfile, setDrunkAsked, setName, setPref, usePrefs, useProfile } from '../profile';
+import { GAME_UI } from '../games/registry';
+import { VariantPicker } from '../lobby/GameOptions';
+import { lastVariant, setupLink } from '../lobby/config';
+import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
 import { Bottle } from '../table/TruthOrDare';
 
-/** One line per built-in game for its card on the home page; other games fall back to the rules summary. */
-const PITCH: Record<string, string> = {
-  'teen-patti': 'Three cards, bold bets, steady nerves.',
-  'rummy-13': 'Draw, discard, and build your sets first.',
-  bluff: 'Lie with a straight face. Catch the liars.',
-  'kaali-teeri': 'Bid, pick trump, find your secret partners.',
-  judgement: 'Call your tricks exactly. Not one more.',
-  'fill-blank': 'Fill in the blank. Funniest card wins.',
-  'truth-or-dare': 'Spin the bottle. Truth or dare? Adults only.',
-  'never-have-i-ever': 'I have or I have not? Everyone answers, then all is revealed.',
-  mafia: 'Secret roles. Kill by night, vote by day. Find the mafia.',
-  housie: 'Tambola: the host calls, you mark your ticket. Shout when you win!',
-  klondike: 'Classic patience: just you and the deck.',
-  [LAST_CARD]: 'Match colour or number. Empty your hand first.',
-};
-/** Cards fanned on each game's card ("" = face down). Drawn with the table's own card faces. */
-const ART: Record<string, string[]> = {
-  'teen-patti': ['AS', 'AH', 'AD'],
-  'rummy-13': ['6H', '7H', '8H', '9H'],
-  bluff: ['', '', 'KS'],
-  'kaali-teeri': ['AH', '3S', 'KD'],
-  judgement: ['QC', 'AS', 'KS', '10D'],
-  klondike: ['KS', 'QH', 'JC', '10H'],
-  [LAST_CARD]: ['t5', 'r5', 'W4'],
-};
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
-export function GameArt({ id }: { id: string }) {
-  if (id === 'fill-blank')
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">Lunch was ruined by ____.</span>
-        <span className="fb-art-answer">A very confused llama.</span>
-      </div>
-    );
-  if (id === 'never-have-i-ever')
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">Never have I ever…</span>
-        <span className="fb-art-answer">I have!</span>
-      </div>
-    );
-  if (id === 'housie')
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">Number 47!</span>
-        <span className="fb-art-answer">Full house!</span>
-      </div>
-    );
-  if (id === 'mafia')
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">Night falls.</span>
-        <span className="fb-art-answer">Who is the mafia?</span>
-      </div>
-    );
-  if (id === 'truth-or-dare')
+export function GameArt({ id }: { id: GameId }) {
+  const art = GAME_UI[id].art;
+  if (art === 'bottle')
     return (
       <div className="game-art tod-art" aria-hidden="true">
         <Bottle />
       </div>
     );
-  const cards = ART[id] ?? ['', 'AS', ''];
+  if ('text' in art)
+    return (
+      <div className="game-art fb-art" aria-hidden="true">
+        <span className="fb-art-prompt">{art.text[0]}</span>
+        <span className="fb-art-answer">{art.text[1]}</span>
+      </div>
+    );
+  const { cards } = art;
   return (
     <div className="game-art" aria-hidden="true">
       {cards.map((c, i) => (
@@ -168,11 +125,6 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </svg>
           Saved on this device only. No account needed.
         </p>
-        {!first && (
-          <a href="/admin" className="back-link">
-            Edit shared cards (admin)
-          </a>
-        )}
         <div className="sheet-buttons">
           <button type="button" className="secondary" onClick={close}>
             {first ? 'Skip for now' : 'Cancel'}
@@ -187,25 +139,25 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
 }
 
 /** A game picked on the home page: what it is, the rules, and the two ways to play it. */
-export function GameSheet({ def: family, onClose }: { def: GameDef; onClose: () => void }) {
+export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () => void }) {
   const [rules, setRules] = useState(false);
-  // Last Card: one card on the home page, the variation is picked here (and remembered).
-  const [lc, setLc] = useState(() => (getPrefs().lastCardVariant as LastCardVariant | undefined) ?? 'classic');
-  const def = family.id === LAST_CARD ? lastCardDef(lc) : family;
+  // A game with variations has one home card; the variation is picked here (and remembered); the links carry it.
+  const [variant, setVariant] = useState(() => lastVariant(game) || (game.variants[0]?.id ?? ''));
+  const options = game.variants.length ? { variant } : {};
+  const r = resolveGame(game.id, options, game.local ? 'local' : 'online');
+  const def = r.ok ? r.def : game.def;
   const multi = def.players.max > 1;
-  // Hidden hands for everyone at once: no passing one phone around.
-  const local = def.id !== 'fill-blank' && def.id !== 'mafia' && def.id !== 'housie';
-  const pick = () => setPref('lastGame', family.id);
+  const pick = () => setPref('lastGame', game.id);
   return (
-    <Sheet label={family.name} onClose={onClose} className="game-sheet">
+    <Sheet label={game.name} onClose={onClose} className="game-sheet">
       <header className="sheet-head">
-        <h2>{family.name}</h2>
+        <h2>{game.name}</h2>
         <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </header>
       <div className="game-sheet-top">
-        <GameArt id={family.id} />
+        <GameArt id={game.id} />
         <div>
           <p className="players-pill">{playersText(def)}</p>
           <p className="teaser">{rulesFor(def)?.summary}</p>
@@ -214,16 +166,16 @@ export function GameSheet({ def: family, onClose }: { def: GameDef; onClose: () 
           </button>
         </div>
       </div>
-      {family.id === LAST_CARD && <VariantPicker value={lc} onChange={setLc} />}
+      {game.variants.length > 0 && <VariantPicker game={game} value={variant} onChange={setVariant} />}
       <div className="play-choices">
-        {local && (
-          <a href={`/play?t=${family.id}`} className="choice" onClick={pick}>
+        {game.local && (
+          <a href={setupLink('/play', game, options)} className="choice" onClick={pick}>
             <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
             <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
           </a>
         )}
-        {multi && (
-          <a href={`/create?t=${family.id}`} className="choice primary-choice" onClick={pick}>
+        {multi && game.online && (
+          <a href={setupLink('/create', game, options)} className="choice primary-choice" onClick={pick}>
             <strong>Play online with friends</strong>
             <span>Everyone on their own phone. Invite with a link, QR or code.</span>
           </a>
@@ -241,7 +193,6 @@ export function DrunkSheet({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState<number | null>(() => getPrefs().drunk ?? null);
   const done = (v: number | null | undefined) => {
     if (v !== undefined) setPref('drunk', v);
-    setDrunkAsked();
     onClose();
   };
   return (
@@ -277,15 +228,14 @@ export function Home() {
   const router = useRouter();
   const profile = useProfile();
   const prefs = usePrefs();
-  const [game, setGame] = useState<GameDef | null>(null);
+  const [game, setGame] = useState<Game<GameId> | null>(null);
   const [editing, setEditing] = useState(false);
-  // First question on each visit to the home page (not for joiners: see setDrunkAsked). Read after mount: sessionStorage.
+  // How drunk the group is: asked only when someone taps the 🍻 chip.
   const [drunk, setDrunk] = useState(false);
-  useEffect(() => setDrunk(!drunkAsked()), []);
-  // Asked once on a first visit, after the drunk question; skipping counts as answered.
+  // Asked once on a first visit; skipping counts as answered.
   const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
-  const last = prefs?.lastGame && gameId(prefs.lastGame);
+  const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   return (
     <main className="home landing">
       <header className="landing-head">
@@ -310,21 +260,21 @@ export function Home() {
       </section>
       <h2 className="grid-title">Start a game</h2>
       <ul className="game-grid">
-        {templates.map((def) => (
-          <li key={def.id}>
-            <button type="button" className={`game-card${last === def.id ? ' last' : ''}`} onClick={() => (setGame(def), setPref('lastGame', def.id))}>
-              <GameArt id={def.id} />
-              <strong>{def.name}</strong>
+        {ALL_GAMES.map((g) => (
+          <li key={g.id}>
+            <button type="button" className={`game-card${last === g.id ? ' last' : ''}`} onClick={() => (setGame(g), setPref('lastGame', g.id))}>
+              <GameArt id={g.id} />
+              <strong>{g.name}</strong>
               <small>
-                {playersText(def)}
-                {last === def.id && ' · last played'}
+                {playersText(g.def)}
+                {last === g.id && ' · last played'}
               </small>
-              <span>{PITCH[def.id] ?? rulesFor(def)?.summary}</span>
+              <span>{g.pitch}</span>
             </button>
           </li>
         ))}
       </ul>
-      {game && <GameSheet def={game} onClose={() => setGame(null)} />}
+      {game && <GameSheet game={game} onClose={() => setGame(null)} />}
       {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
       {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
     </main>

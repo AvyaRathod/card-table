@@ -3,6 +3,13 @@ import { GameIntent as GameIntentSchema, RulesIntent as RulesIntentSchema } from
 import { cryptoRng } from '@cardtable/engine';
 import { type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, deadline, skipTurn, startRules, viewOf } from '@cardtable/rules';
 
+/** The game at one moment: engine state (without its def) and rules state. */
+type Frame = { state: Omit<GameState, 'def'>; rs: RulesState | null };
+/** A local game as saved on the device (see InProcessTransport.save / restore). */
+export type SavedGame = { def: GameDef; seats: Seat[]; now: Frame; undo: Frame[]; initial: Frame };
+/** Undo steps kept (and saved). */
+const UNDO_MAX = 200;
+
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
 const MAX_RULE_INTENTS = 300;
@@ -25,6 +32,11 @@ export class InProcessTransport implements Transport {
   private history: [Event, GameState][] = [];
   /** The rules' own deadline (challenge window, trump/partner pick, round pause), as the room's alarm: on expiry skipTurn. No turn timer here. */
   private timer?: { key: string; t: ReturnType<typeof setTimeout> };
+  /** The game before each of the player's moves, newest last (Undo), and right after the deal (Restart). */
+  private undoStack: Frame[] = [];
+  private initial!: Frame;
+  /** Called after every change the player makes (moves, undo, restart): the page saves the game here. */
+  onChange?: () => void;
 
   constructor(
     private engine: Engine,
@@ -39,18 +51,74 @@ export class InProcessTransport implements Transport {
     const rules = def.turn !== undefined || !!def.rules?.length;
     if (rules) this.rs = {} as RulesState; // placeholder until startRules runs after the setup events
     this.commit(events, null, undefined, rules ? { start: true } : undefined);
+    this.initial = this.frame();
+  }
+
+  /** A saved game, as it was (its undo steps too). */
+  static restore(engine: Engine, saved: SavedGame): InProcessTransport {
+    const t = new InProcessTransport(engine, saved.def, saved.seats);
+    t.load(saved.now);
+    t.undoStack = saved.undo;
+    t.initial = saved.initial;
+    return t;
+  }
+
+  save(): SavedGame {
+    return { def: this.state.def, seats: this.seats, now: this.frame(), undo: this.undoStack, initial: this.initial };
+  }
+
+  /** Moves the player can take back. */
+  get undoCount() {
+    return this.undoStack.length;
+  }
+
+  /** Take back the last `n` moves (each one the player sent, with everything the rules did after it). */
+  undo(n = 1) {
+    const back = this.undoStack.splice(Math.max(0, this.undoStack.length - n));
+    if (!back.length) return;
+    this.load(back[0]!);
+    this.onChange?.();
+  }
+
+  /** Back to the deal. */
+  restart() {
+    this.undoStack = [];
+    this.load(this.initial);
+    this.onChange?.();
+  }
+
+  private frame(): Frame {
+    const { def: _def, ...state } = this.state;
+    return JSON.parse(JSON.stringify({ state, rs: this.rs })) as Frame;
+  }
+
+  private load(f: Frame) {
+    const copy = JSON.parse(JSON.stringify(f)) as Frame;
+    this.state = { ...copy.state, def: this.state.def };
+    this.rs = copy.rs;
+    this.history = [];
+    if (this.rs) this.armTimer();
+    this.welcome();
+  }
+
+  /** Remember the game before a player's change, so Undo can go back to it. */
+  private checkpoint() {
+    this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), this.frame()];
   }
 
   send(msg: ClientMsg): void {
     if (msg.type === 'hello') return this.welcome();
     if (msg.type === 'resync') return this.emit({ type: 'snapshot', snapshot: this.engine.redactState(this.state, this.viewer) });
+    if (msg.type === 'draw') return; // Draw & Guess is online only
     const reject = (reason: string) => this.emit({ type: 'reject', reqId: msg.reqId, reason });
     const ri = RulesIntentSchema.safeParse(msg.intent);
     if (ri.success) {
       if (!this.rs) return reject('this game has no rules');
       const r = applyRulesIntent(this.state.def, this.state, this.rs, this.viewer, ri.data);
       if (!r.ok) return reject(r.reason);
-      return this.commit([], this.viewer, msg.reqId, { out: r, action: actionOf(ri.data) });
+      this.checkpoint();
+      this.commit([], this.viewer, msg.reqId, { out: r, action: actionOf(ri.data) });
+      return this.onChange?.();
     }
     const parsed = GameIntentSchema.safeParse(msg.intent);
     if (!parsed.success) return reject('Not available in local play');
@@ -59,7 +127,9 @@ export class InProcessTransport implements Transport {
     if (v?.verdict === 'block') return reject(v.messages.join('; '));
     const res = this.engine.apply(this.state, this.viewer, intent, this.rng);
     if (!res.ok) return reject(res.reason);
+    this.checkpoint();
     this.commit(res.events, this.viewer, msg.reqId, v?.verdict === 'warn' ? { flag: v } : undefined);
+    this.onChange?.();
   }
 
   /**

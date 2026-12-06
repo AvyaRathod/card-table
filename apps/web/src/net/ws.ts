@@ -179,6 +179,8 @@ export class WsTransport implements Transport {
         // room read them they are lost (never replayed stale). Upgrade: a server ack message carrying the reqId.
         this.outbox = this.outbox.filter((o) => !(o.sent && this.lobbyAcked(o.m)));
         return this.emit(msg);
+      case 'drawing':
+        return this.emit(msg);
       case 'error':
         if (FATAL.has(msg.code)) {
           this.stopped = true;

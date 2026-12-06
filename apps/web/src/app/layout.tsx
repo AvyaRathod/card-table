@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: 'Card Table',
   description: 'A shared virtual card table for any game.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Card Table', statusBarStyle: 'black-translucent' },
 };
 
