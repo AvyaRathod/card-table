@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, howToPlay, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
+import { HELP, MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, judgementDef, judgementRounds, rummy, rulesFor, solitaire, teenPatti, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -123,13 +123,14 @@ describe('templates', () => {
 describe('how to play', () => {
   it('every template has help, with a plain name for every zone', () => {
     for (const t of templates) {
-      const h = howToPlay[t.id]!;
+      const h = rulesFor(t)!;
       expect(h.summary && h.goal && h.onYourTurn.length && h.winning.length && h.appChecks).toBeTruthy();
       for (const z of t.zones) expect(h.zones[z.id]?.name, `${t.id}.${z.id}`).toBeTruthy();
     }
   });
-  it('rulesFor matches variants by prefix and falls back to notes', () => {
-    expect(rulesFor({ id: 'teen-patti-blind' })).toBe(howToPlay['teen-patti']);
+  it('rulesFor finds a registered game\'s help (no prefix guessing) and falls back to notes', () => {
+    expect(rulesFor({ id: 'teen-patti-blind' })).toBeNull();
+    expect(rulesFor({ id: 'teen-patti' })).toBe(HELP.teenPatti);
     expect(rulesFor({ id: 'x', notes: ['Play fair'] })?.onYourTurn).toEqual(['Play fair']);
     expect(rulesFor({ id: 'x' })).toBeNull();
   });

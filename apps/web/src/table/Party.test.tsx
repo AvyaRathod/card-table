@@ -1,12 +1,22 @@
 import { engine, seededRng } from '@cardtable/engine';
 import type { GameDef, Intent, Seat } from '@cardtable/schema';
-import { housie, mafiaDef, neverHaveIEverDef } from '@cardtable/templates';
+import { triviaRight } from '@cardtable/rules';
+import { bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
+import { Forehead, ForeheadStandings } from './Forehead';
+import { HotSeat, HotSeatStandings } from './HotSeat';
 import { Housie } from './Housie';
+import { DrawGuess, linesOf } from './DrawGuess';
+import { Trivia, TriviaStandings } from './Trivia';
+import { TwoTruths, TwoTruthsStandings } from './TwoTruths';
+import { Nameplace, NameplaceStandings } from './Nameplace';
 import { Mafia } from './Mafia';
+import { MostLikelyTo, MostLikelyToStandings } from './MostLikelyTo';
 import { NeverHaveIEver } from './NeverHaveIEver';
+import { WouldYouRather } from './WouldYouRather';
+import { seatName } from './model';
 import { emptyRoom, roomReducer } from './useRoom';
 
 afterEach(cleanup);
@@ -48,6 +58,279 @@ describe('Never Have I Ever screen', () => {
     expect(snap.rules!.nhie!.asker).toBe('s2');
     expect(screen.getByText('I have (take a sip!)').nextElementSibling!.textContent).toBe('Ravi, Meera');
     expect(screen.getByText('I have not').nextElementSibling!.textContent).toBe('You');
+  });
+});
+
+describe('Would You Rather screen', () => {
+  it('asker picks 1 of 5 questions, everyone picks a side in secret, then all picks show under each choice', () => {
+    const { ui } = game(wouldYouRatherDef(), ['Ravi', 'Asha', 'Meera'], WouldYouRather);
+    ui('s1');
+    const options = screen.getByLabelText('Questions to ask').querySelectorAll('button');
+    expect(options).toHaveLength(5);
+    expect(options[0]!.textContent).toMatch(/^Would you rather .+, or .+\?$/);
+    fireEvent.click(options[2]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask everyone' }));
+    let sides: string[] = [];
+    for (const [s, first] of [['s1', true], ['s2', false], ['s3', true]] as const) {
+      ui(s);
+      sides = [...document.querySelectorAll('.thumb button')].map((b) => b.textContent!);
+      expect(sides).toHaveLength(2);
+      if (s === 's2') expect(screen.queryByText('Ravi, Meera')).toBeNull(); // nobody's pick shows before all are in
+      fireEvent.click(screen.getByRole('button', { name: sides[first ? 0 : 1] }));
+    }
+    const snap = ui('s2');
+    expect(snap.rules!.nhie!.asker).toBe('s2');
+    expect(screen.getByText(sides[0]!).nextElementSibling!.textContent).toBe('Ravi, Meera');
+    expect(screen.getByText(sides[1]!).nextElementSibling!.textContent).toBe('You');
+  });
+});
+
+describe('Forehead screen', () => {
+  it('the guesser starts and sees only "?"; the others see the word and Got it; a point shows on the guesser', () => {
+    const { ui } = game(foreheadDef(1, 60), ['Ravi', 'Asha', 'Meera'], Forehead);
+    ui('s2');
+    expect(screen.getByText('Ravi guesses next. Get ready to give clues.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Start/ })).toBeNull();
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const snap = ui('s1');
+    expect(screen.getByLabelText('Your word').textContent).toBe('?');
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pass' })).toBeTruthy();
+    expect(snap.rules!.words).toEqual({});
+    ui('s2');
+    const word = screen.getByLabelText('The word').textContent!;
+    expect(word).not.toMatch(/^[?…]$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    ui('s3');
+    expect(screen.getByLabelText('Got this turn').textContent).toBe(`Got: ${word}`);
+    expect(screen.getByLabelText('The word').textContent).not.toBe(word);
+    cleanup();
+    render(<ForeheadStandings snap={snap} viewer="s1" />);
+    expect(seatName({ ...snap, seats: snap.seats.filter((x) => x.id !== 's3') }, 's1', 's3')).toBe('A player who left');
+  });
+});
+
+describe('Charades screen', () => {
+  it('the actor and the other team see the word and Got it; the actor’s teammate sees "?" and no buttons; teams score', () => {
+    const { ui } = game(charadesDef(1, 60), ['Ravi', 'Asha', 'Meera', 'Dev'], Forehead);
+    ui('s3');
+    expect(screen.getByText('Ravi acts next for your team. Get ready to guess!')).toBeTruthy();
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    ui('s1');
+    const word = screen.getByLabelText('Act this').textContent!;
+    expect(word).not.toMatch(/^[?…]$/);
+    let snap = ui('s3');
+    expect(screen.getByLabelText('Your word').textContent).toBe('?');
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pass' })).toBeNull();
+    expect(snap.rules!.words).toEqual({});
+    ui('s2');
+    expect(screen.getByLabelText('The word').textContent).toBe(word);
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    snap = ui('s4');
+    expect(screen.getByLabelText('Team scores').textContent).toBe('Red 1 · Blue 0');
+    cleanup();
+    render(<ForeheadStandings snap={snap} viewer="s1" />);
+    expect(document.querySelector('.fb-standings')!.textContent).toBe('Red: You, Meera 1Blue: Asha, Dev 0');
+  });
+});
+
+describe('Secret Word screen', () => {
+  it('the describer and the other team see the word and its forbidden words; the other team can Buzz for a point', () => {
+    const { ui } = game(secretWordDef(1, 60), ['Ravi', 'Asha', 'Meera', 'Dev'], Forehead);
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    ui('s1');
+    expect(screen.getByLabelText('Describe this').textContent).not.toContain('|');
+    expect(screen.getByLabelText('Forbidden words').textContent).toMatch(/^Don’t say: \w+/);
+    expect(screen.getByRole('button', { name: 'Pass' })).toBeTruthy();
+    ui('s3');
+    expect(screen.queryByLabelText('Forbidden words')).toBeNull();
+    ui('s2');
+    fireEvent.click(screen.getByRole('button', { name: 'Buzz' }));
+    ui('s4');
+    expect(screen.getByLabelText('Team scores').textContent).toBe('Red 0 · Blue 1');
+  });
+});
+
+describe('Fishbowl screen', () => {
+  it('shows the round and words left; the rules text follows the round', () => {
+    const { ui } = game(fishbowlDef(2, 60), ['Ravi', 'Asha', 'Meera', 'Dev'], Forehead);
+    ui('s1');
+    expect(screen.getByLabelText('Fishbowl round').textContent).toBe('Round 1 of 3: Describe · 8 left in the bowl');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    ui('s1');
+    expect(screen.getByText('Describe it without saying the word! Tap Got it when your team says it.')).toBeTruthy();
+    for (let i = 0; i < 8; i++) {
+      ui('s1');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    }
+    ui('s2');
+    expect(screen.getByLabelText('Fishbowl round').textContent).toBe('Round 2 of 3: One word · 8 left in the bowl');
+    expect(screen.getByText(/Your turn to give a one-word clue for Blue!/)).toBeTruthy();
+  });
+});
+
+describe('Name Place Animal Thing screen', () => {
+  it('type answers per category (secret), Done; then every answer shows with points, others can flag, the host moves on', () => {
+    const { ui } = game(nameplaceDef('classic', 3, 90), ['Ravi', 'Asha'], Nameplace);
+    let snap = ui('s1');
+    const L = screen.getByLabelText('Letter').textContent!.slice(-1);
+    expect(screen.getAllByRole('textbox')).toHaveLength(4);
+    expect(screen.getByText('Animal')).toBeTruthy();
+    const boxes = screen.getAllByRole('textbox');
+    fireEvent.change(boxes[0]!, { target: { value: `${L}eena` } });
+    fireEvent.change(boxes[2]!, { target: { value: `${L}at` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    snap = ui('s2');
+    expect(snap.rules!.drafts).toEqual({}); // Ravi's answers never reached this phone
+    expect(screen.getByText(/^Type an answer for each/)).toBeTruthy();
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: `${L}eena` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    ui('s2');
+    const review = screen.getByLabelText('Answers');
+    expect(review.textContent).toContain(`${L}at`);
+    expect(screen.queryByRole('button', { name: /Next round/ })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Flag' })[1]!); // Ravi's animal
+    snap = ui('s1');
+    expect(snap.rules!.npat!.last!.points).toEqual({ s1: [5, 0, 0, 0], s2: [5, 0, 0, 0] });
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+    snap = ui('s1');
+    expect(snap.rules!.npat).toMatchObject({ step: 'write', scores: { s1: 5, s2: 5 } });
+    expect(screen.getAllByRole('textbox').every((b) => (b as HTMLInputElement).value === '')).toBe(true);
+    cleanup();
+    render(<NameplaceStandings snap={snap} viewer="s1" />);
+  });
+});
+
+describe('Hot Seat screen', () => {
+  it('the hot seat picks, the others guess (secret); the reveal shows the pick and who guessed right', () => {
+    const { ui } = game(hotSeatDef(1), ['Ravi', 'Asha', 'Meera'], HotSeat);
+    ui('s1');
+    expect(screen.getByText(/You’re in the hot seat!/)).toBeTruthy();
+    const sides = [...document.querySelectorAll('.thumb button')].map((b) => b.textContent!);
+    expect(sides).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: sides[0] }));
+    let snap = ui('s2');
+    expect(snap.rules!.choices).toEqual({});
+    expect(screen.getByLabelText('Question').textContent).toMatch(/^Would Ravi rather/);
+    fireEvent.click(screen.getByRole('button', { name: sides[0] }));
+    ui('s3');
+    fireEvent.click(screen.getByRole('button', { name: sides[1] }));
+    snap = ui('s2');
+    expect(snap.rules!.hotseat!.scores).toEqual({ s2: 1 });
+    expect(screen.getByLabelText('The reveal').textContent).toContain(`Ravi would rather: ${sides[0]}`);
+    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull(); // only the hot seat or the host
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    snap = ui('s2');
+    expect(snap.rules!.hotseat!.seat).toBe('s2');
+    expect(screen.getByText(/You’re in the hot seat!/)).toBeTruthy();
+    cleanup();
+    render(<HotSeatStandings snap={snap} viewer="s1" />);
+  });
+});
+
+describe('Two Truths and a Lie screen', () => {
+  it('write three and mark the lie (secret); vote on each player; the reveal shows the lie and the votes', () => {
+    const { ui } = game(twoTruthsDef(), ['Ravi', 'Asha', 'Meera'], TwoTruths);
+    const fill = (seat: string, lie: number) => {
+      ui(seat);
+      expect(screen.getByRole('button', { name: 'Mark your lie' })).toHaveProperty('disabled', true);
+      screen.getAllByRole('textbox').forEach((box, i) => fireEvent.change(box, { target: { value: `${seat} fact ${i + 1}` } }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Lie' })[lie]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    };
+    fill('s1', 1);
+    let snap = ui('s2');
+    expect(snap.rules!.drafts).toEqual({});
+    fill('s2', 0);
+    fill('s3', 2);
+    ui('s2');
+    expect(screen.getByText('Which one is Ravi’s lie? Tap it, then Vote.')).toBeTruthy();
+    fireEvent.click(screen.getByText('s1 fact 2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
+    ui('s3');
+    fireEvent.click(screen.getByText('s1 fact 1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
+    snap = ui('s1');
+    expect(screen.getByLabelText('The reveal').textContent).toContain('Your lie was: s1 fact 2');
+    expect(snap.rules!.twotruths!.scores).toEqual({ s2: 1, s1: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    ui('s2');
+    expect(screen.getByText(/Everyone is hunting for your lie/)).toBeTruthy();
+    cleanup();
+    render(<TwoTruthsStandings snap={snap} viewer="s1" />);
+  });
+});
+
+describe('Team Trivia screen', () => {
+  it('four answers, one tap each (secret); the reveal marks the right one and who picked it; the host moves on', () => {
+    const { ui } = game(triviaDef(5, 20), ['Ravi', 'Asha'], Trivia);
+    let snap = ui('s1');
+    const right = triviaRight(snap.rules!.trivia!.prompt!);
+    let choices = [...document.querySelectorAll('.trivia-choice')].map((b) => b.textContent!);
+    expect(choices).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: choices[right]! }));
+    ui('s2');
+    expect(screen.getByText('Tap your answer. One try, and nobody sees it until everyone is in.')).toBeTruthy();
+    choices = [...document.querySelectorAll('.trivia-choice')].map((b) => b.textContent!);
+    fireEvent.click(screen.getByRole('button', { name: choices[(right + 1) % 4]! }));
+    snap = ui('s1');
+    expect(snap.rules!.trivia!.scores).toEqual({ s1: 1 });
+    expect(screen.getByLabelText('The answer').textContent).toContain(`${choices[right]} ✓You`);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    snap = ui('s1');
+    expect(snap.rules!.trivia!.turn).toBe(2);
+    cleanup();
+    render(<TriviaStandings snap={snap} viewer="s1" />);
+  });
+});
+
+describe('Bingo screen', () => {
+  it('a 5×5 card with a free centre; the host sees 75 numbers and can check a Bingo', () => {
+    const { ui } = game(bingo, ['Ravi', 'Asha'], Housie);
+    ui('s2');
+    const card = screen.getByRole('grid', { name: 'Your ticket' });
+    expect(card.querySelectorAll('[role=gridcell]')).toHaveLength(25);
+    expect(card.textContent).toContain('FREE');
+    ui('s1');
+    expect(screen.getByText('0 of 75 called')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'First Bingo' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Full house' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next number' }));
+    expect(ui('s1').rules!.housie!.count).toBe(1);
+  });
+});
+
+describe('Draw & Guess screen', () => {
+  it('drawing steps fold into lines (clear empties, undo drops the last)', () => {
+    const l = (x: number) => ({ kind: 'line' as const, pts: [x, x], color: 'ink' as const, width: 2 });
+    expect(linesOf([l(1), l(2), { kind: 'undo' }, l(3)])).toEqual([l(1), l(3)]);
+    expect(linesOf([l(1), { kind: 'clear' }, l(2)])).toEqual([l(2)]);
+  });
+
+  it('the drawer sees the word and the tools; others guess; the drawer marks the right guess', () => {
+    const { ui } = game(drawGuessDef(1, 80), ['Ravi', 'Asha', 'Meera'], DrawGuess);
+    ui('s2');
+    expect(screen.getByText('Ravi draws next. Get ready to guess!')).toBeTruthy();
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    ui('s1');
+    expect(screen.getByLabelText('Your word').textContent).toMatch(/^Draw: \w/);
+    expect(screen.getByLabelText('Drawing tools')).toBeTruthy();
+    ui('s2');
+    expect(screen.queryByLabelText('Your word')).toBeNull();
+    expect(screen.getByLabelText('The drawing')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your guess'), { target: { value: 'tiger' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guess' }));
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'tiger is right' }));
+    const snap = ui('s3');
+    expect(snap.rules!.draw).toMatchObject({ drawer: 's2', scores: { s1: 1, s2: 1 }, last: { winner: 's2' } });
+    expect(screen.getByLabelText('Last turn').textContent).toContain('Asha got it!');
   });
 });
 
@@ -119,5 +402,58 @@ describe('Housie screen', () => {
     expect(document.querySelectorAll('.hs-check .hs-cell.need')).toHaveLength(5);
     ui('s1');
     expect(document.querySelectorAll('.hs-check .hs-cell.hit')).toHaveLength(5);
+  });
+});
+
+describe('Most Likely To screen', () => {
+  const voteFor = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `Pick ${name}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Vote for ${name}` }));
+  };
+
+  it('vote (never yourself, secret until all are in), reveal, the host moves on, and the final standings', () => {
+    const { ui } = game(mostLikelyToDef(3), ['Ravi', 'Asha', 'Meera'], MostLikelyTo);
+    ui('s2');
+    expect(screen.getByLabelText('Prompt').textContent).toMatch(/^Who is most likely to .+\?$/);
+    expect(screen.queryByRole('button', { name: 'Pick You' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Vote' }) as HTMLButtonElement).disabled).toBe(true);
+    voteFor('Meera');
+    ui('s2');
+    expect(screen.getByText(/You voted for Meera\. Waiting for 2 more votes/)).toBeTruthy();
+
+    ui('s3');
+    expect(screen.getByLabelText('voted')).toBeTruthy(); // Asha has voted…
+    expect(screen.queryByText(/→/)).toBeNull(); // …but not for whom
+    voteFor('Ravi');
+    ui('s1');
+    voteFor('Meera');
+
+    ui('s2');
+    expect(screen.getByText('Meera wins the round')).toBeTruthy();
+    ui('s3');
+    expect(screen.getByText('You win the round')).toBeTruthy();
+    ui('s2');
+    expect(screen.getByText(/You → Meera/)).toBeTruthy();
+    expect(screen.getByText('Waiting for the host to move on…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Next prompt' })).toBeNull();
+
+    ui('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next prompt' }));
+    ui('s1');
+    expect(screen.getByText('Round 2 of 3')).toBeTruthy();
+
+    for (let round = 2; round <= 3; round++) {
+      for (const [s, pick] of [['s1', 'Asha'], ['s2', 'Ravi'], ['s3', 'Asha']] as const) {
+        ui(s);
+        voteFor(pick);
+      }
+      ui('s1');
+      fireEvent.click(screen.getByRole('button', { name: round === 3 ? 'Finish' : 'Next prompt' }));
+    }
+    const snap = ui('s3');
+    expect(screen.getByText('Game over')).toBeTruthy();
+    cleanup();
+    render(<MostLikelyToStandings snap={snap} viewer="s3" />);
+    expect([...document.querySelectorAll('.fb-standings li')].map((li) => li.textContent)).toEqual(['Asha 2', 'You 1']);
   });
 });

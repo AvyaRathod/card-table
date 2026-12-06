@@ -14,6 +14,7 @@ import {
   zoneKey,
   type GameIntent,
   type Rank,
+  RULES_ACTIONS,
 } from '@cardtable/schema';
 import { type ZoneHelp, rulesFor } from '@cardtable/templates';
 
@@ -105,8 +106,9 @@ export const codeText = (code: string) => cardText(`${code}#0`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Display name for a seat from `viewer`'s point of view. */
+/** A seat's display name: "You", their name, or (seat gone: removed or left) "A player who left", never the raw id. */
 export const seatName = (snap: Snapshot, viewer: SeatId, seat: SeatId | null | undefined) =>
-  seat == null ? 'Dealer' : seat === viewer ? 'You' : (snap.seats.find((s) => s.id === seat)?.name ?? seat);
+  seat == null ? 'Dealer' : seat === viewer ? 'You' : (snap.seats.find((s) => s.id === seat)?.name ?? 'A player who left');
 
 const possessive = (name: string) => (name === 'You' ? 'your' : `${name}'s`);
 
@@ -178,7 +180,7 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
       const a = ev.action;
       const w = ev.view.winners;
       const name = (s: SeatId) => seatName(snap, viewer, s);
-      const did = !a
+      const did = !a || !RULES_ACTIONS[a.type].log // shown on the game screen instead
         ? ''
         : a.type === 'claim'
           ? a.rank
@@ -200,11 +202,11 @@ export function describe(ev: RedactedEvent, snap: Snapshot, viewer: SeatId, fini
                       ? `${who} added ${a.extraRounds} round${a.extraRounds > 1 ? 's' : ''}`
                       : a.type === 'submit'
                         ? `${who} played`
-                        : a.type === 'pick' || a.type === 'spin' || a.type === 'choose' || a.type === 'redraw' || a.type === 'ask' || a.type === 'done' || a.type === 'answer' || a.type === 'call' || a.type === 'check'
-                          ? ''
-                          : a.type === 'endGame'
+                        : a.type === 'endGame'
                         ? `${who} ended the game`
-                        : `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${suitText(snap.def, a.suit)}`;
+                        : a.type === 'chooseSuit' || a.type === 'chooseTrump'
+                        ? `${who} chose ${a.type === 'chooseTrump' ? 'trump ' : ''}${suitText(snap.def, a.suit)}`
+                        : '';
       if (!claimPattern(snap.def)) return did || (w.length ? `${w.map(name).join(' and ')} won!` : '');
       // Play-to-last: say each new finish once, and who is left holding cards at the end.
       const news = w.filter((s) => !finishedBefore.includes(s)).map((s) => `${name(s)} finished ${ordinal(w.indexOf(s) + 1)}!`);

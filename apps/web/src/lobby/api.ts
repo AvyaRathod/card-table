@@ -1,4 +1,3 @@
-import type { GameDef } from '@cardtable/schema';
 import { SERVER_URL } from '../net/ws';
 
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
@@ -9,15 +8,16 @@ export function normalizeCode(raw: string): string | null {
   return CODE.test(code) ? code : null;
 }
 
-/** POST /rooms. `answers` = Fill the Blank with the shared cards (the server snapshots them into the def). `turnSeconds` (5–3600) turns on the turn timer; `gmTimeoutSeconds` (0–3600, server default 60) = how long the GM may be gone before a vote. The GM then connects with hello{seatToken: gmToken}. */
+/** POST /rooms: a registered game and its options; the server builds the definition (and snapshots Fill the Blank's shared cards). `turnSeconds` (5–3600) turns on the turn timer; `gmTimeoutSeconds` (0–3600, server default 60) = how long the GM may be gone before a vote. The GM then connects with hello{seatToken: gmToken}. */
 export async function createRoom(
-  def: GameDef,
+  game: string,
+  options: unknown,
   name: string,
   plays: boolean,
-  opts: { turnSeconds?: number; gmTimeoutSeconds?: number; answers?: 'shared' | 'both' } = {},
+  opts: { turnSeconds?: number; gmTimeoutSeconds?: number } = {},
   server = SERVER_URL,
 ): Promise<{ code: string; gmToken: string }> {
-  const res = await fetch(`${server}/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ def, name, plays, ...opts }) });
+  const res = await fetch(`${server}/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game, options, name, plays, ...opts }) });
   const body = (await res.json().catch(() => ({}))) as { code?: string; gmToken?: string; error?: string };
   if (!res.ok || !body.code || !body.gmToken) throw new Error(body.error ?? `server error ${res.status}`);
   return { code: body.code, gmToken: body.gmToken };

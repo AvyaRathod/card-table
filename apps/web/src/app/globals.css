@@ -1178,3 +1178,50 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
   /* Solitaire: a long column is ~10 card widths tall, so 84px still fits a laptop screen. */
   .game-klondike .middle { --cw: min(calc((100vw - 64px) / 7), 84px); gap: 8px; }
 }
+/* Forehead: the word big and centred; the guesser sees a "?". */
+.forehead .fh-word { font-size: 34px; text-align: center; padding: 16px; text-transform: capitalize; min-height: 140px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+/* Name Place Animal Thing: the letter, a box per category, then the answers per category with points and Flag. */
+.npat .np-letter { text-align: center; font-size: 44px; font-weight: 800; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; }
+.npat .np-letter small { font-size: 13px; font-weight: 500; }
+.np-fields { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.np-fields label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.np-fields input { font-size: 18px; padding: 10px 12px; }
+.np-review { display: flex; flex-direction: column; gap: 10px; }
+.np-cat { padding: 8px 12px; border-radius: 12px; background: var(--panel); }
+.np-cat ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.np-cat li { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.np-who { flex: 0 0 30%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-answer { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.np-pts { font-weight: 800; min-width: 2ch; text-align: right; }
+.np-zero .np-answer { text-decoration: line-through; color: var(--muted); }
+.np-flagged { color: var(--muted); white-space: nowrap; }
+.ch-teams { text-align: center; margin: 0; color: var(--muted); }
+.sw-banned { text-align: center; margin: 0; } .sw-banned small { color: var(--muted); }
+.tt-fields li { display: flex; align-items: flex-end; gap: 8px; }
+.tt-fields label { flex: 1; min-width: 0; }
+.tt-fields .btn.small { min-height: 44px; }
+.tt-reveal { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tt-reveal li { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; background: var(--panel); }
+.tt-reveal li span { color: var(--muted); font-size: 13px; }
+.tt-reveal li.tt-lie { outline: 2px solid var(--accent, #ffd54a); }
+.trivia .thumb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trivia .thumb .primary-btn { grid-column: 1 / -1; }
+.trivia-choice { min-height: 56px; white-space: normal; }
+.trivia-choice.picked { outline: 3px solid var(--accent, #ffd54a); }
+.hs-ticket.bingo { max-width: 360px; }
+.hs-ticket.bingo .hs-row { grid-template-columns: repeat(5, 1fr); }
+.hs-head span { text-align: center; font-weight: 900; font-size: 20px; color: var(--accent, #ffd54a); }
+.hs-cell.free { font-size: 12px; }
+.dg-canvas { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 0 auto; background: #fff; border-radius: 12px; touch-action: none; }
+.dg-canvas.drawing { cursor: crosshair; }
+.dg-word { text-align: center; font-size: 26px; font-weight: 800; text-transform: capitalize; }
+.dg-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.dg-color { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4); padding: 0; }
+.dg-color.picked { outline: 3px solid var(--accent, #ffd54a); outline-offset: 2px; }
+.dg-guesses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+.dg-guesses li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.dg-guess { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.fb .thumb .dg-guess .btn { flex: 0 0 auto; padding: 0 20px; }
+.dg-guess input { flex: 1 1 120px; min-width: 0; font-size: 17px; padding: 10px 12px; }
+.hearts-pass { grid-template-columns: repeat(5, 1fr); margin-bottom: 8px; }
+.hearts-pass .kt-card[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }

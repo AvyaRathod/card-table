@@ -4,7 +4,7 @@ import { bluff, kaaliTeeri, lastCardDef, rummy, solitaire } from '@cardtable/tem
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
 export const blindTeenPatti: GameDef = {
   schema: 1,
-  id: 'teen-patti-blind',
+  id: 'teen-patti', // played as Teen Patti (the registry's hints and help)
   name: 'Teen Patti (blind)',
   players: { min: 3, max: 6 },
   deck: { base: 'standard52', copies: 1, jokers: 0 },

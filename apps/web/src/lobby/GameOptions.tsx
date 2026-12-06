@@ -1,35 +1,63 @@
 'use client';
-import type { GameDef } from '@cardtable/schema';
-import { type AnswerMode, LAST_CARD, LAST_CARD_VARIANTS, type LastCardVariant, MIN_ANSWERS, fillBlankDef, mafiaDef, neverHaveIEverDef, truthOrDareDef, judgementDef, kaaliTeeriDef, lastCardDef, type MafiaOptions, solitaire, templates } from '@cardtable/templates';
-import { type GameOpts, getPrefs, setPref } from '../profile';
+/** Each game's setup controls (registered per game in games/registry.tsx). */
+import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, gameById } from '@cardtable/templates';
+import { setLastVariant } from './config';
 
-export const DEFAULT_OPTS: GameOpts = { rounds: 5, decks: 1, jd: { rounds: 'taash', maxCards: 7, scoring: 'taash' } };
+/** What a game's options UI gets. `shared` = shared Fill the Blank cards on the server (null: loading/offline); only Create passes it. */
+export type OptionsProps<O> = { value: O; onChange: (o: O) => void; shared?: number | null };
 
-/** Old Last Card ids (one home card each before the variation picker) → the Last Card family. */
-export const gameId = (id: string) => (['last-card', 'last-card-stack', 'last-card-draw'].includes(id) ? LAST_CARD : id);
+/** Fill the Blank on shared cards only, and too few of them (or not loaded) to deal 3 players a hand plus a spare. */
+export const fillBlankBlocked = (o: OptionsOf<'fill-blank'>, shared: number | null) =>
+  o.answers !== 'shared' || (shared ?? 0) >= MIN_ANSWERS ? null : shared === null ? 'Shared cards not loaded.' : `Need at least ${MIN_ANSWERS} shared cards (${shared} now).`;
 
-/** A Last Card variation's def by its def id ("last-card-colour-liar"), for rooms that name it. */
-export const lastCardById = (id: string | undefined) => LAST_CARD_VARIANTS.map((v) => lastCardDef(v.id)).find((d) => d.id === id);
+export function LastCardOptions({ value, onChange }: OptionsProps<OptionsOf<typeof LAST_CARD>>) {
+  const game = gameById(LAST_CARD);
+  return <VariantPicker game={game} value={value.variant} onChange={(id) => onChange({ variant: LAST_CARD_VARIANTS.find((v) => v.id === id)?.id ?? value.variant })} />;
+}
 
-/** Options with this device's last Last Card variation (a pref shared by the home sheet, create and pass-and-play). */
-export const withVariant = (o: GameOpts): GameOpts => {
-  const lc = getPrefs().lastCardVariant;
-  return LAST_CARD_VARIANTS.some((v) => v.id === lc) ? { ...o, lc: lc as LastCardVariant } : o;
-};
+export function TruthOrDareOptions({ value, onChange }: OptionsProps<OptionsOf<'truth-or-dare'>>) {
+  return (
+    <Modes
+      legend="Mode (adults only)"
+      name="tod-mode"
+      value={value.mode}
+      onChange={(mode) => onChange({ mode })}
+      modes={[
+        ['couples', 'Couples', 'Flirty, with your own partner only.'],
+        ['singles', 'Singles', 'Spicy: kisses, lap dances, 7 minutes in heaven. Willing players only.'],
+      ]}
+    />
+  );
+}
 
-/** Last Card: pick a variation; each says in one line what it changes. Remembered on this device. */
-export function VariantPicker({ value, onChange }: { value: LastCardVariant; onChange: (v: LastCardVariant) => void }) {
+export function NhieOptions({ value, onChange }: OptionsProps<OptionsOf<'never-have-i-ever'>>) {
+  return (
+    <Modes
+      legend="Statements"
+      name="nhie-mode"
+      value={value.mode}
+      onChange={(mode) => onChange({ mode })}
+      modes={[
+        ['mild', 'Party', 'Embarrassing, silly, fine for most groups.'],
+        ['spicy', 'Spicy (18+)', 'Sex, dating and hookups. Adults only.'],
+      ]}
+    />
+  );
+}
+
+/** A game's variations (from its registration); each says in one line what it changes. The pick is remembered on this device. */
+export function VariantPicker({ game, value, onChange }: { game: Game<GameId>; value: string; onChange: (v: string) => void }) {
   return (
     <fieldset className="variants" role="radiogroup" aria-label="Variation">
       <legend>Variation</legend>
-      {LAST_CARD_VARIANTS.map((v) => (
+      {game.variants.map((v) => (
         <label key={v.id} className={`option variant${value === v.id ? ' picked' : ''}`}>
           <input
             type="radio"
-            name="lc-variant"
+            name={`${game.id}-variant`}
             checked={value === v.id}
             onChange={() => {
-              setPref('lastCardVariant', v.id);
+              setLastVariant(game.id, v.id);
               onChange(v.id);
             }}
           />
@@ -43,205 +71,199 @@ export function VariantPicker({ value, onChange }: { value: LastCardVariant; onC
   );
 }
 
-/** The def to play: the template with the chosen options. Unknown ids fall back to Solitaire. */
-export function defFor(id: string, o: GameOpts): GameDef {
-  if (gameId(id) === LAST_CARD) return lastCardDef(o.lc);
-  if (id === 'judgement') return judgementDef(o.jd);
-  if (id === 'fill-blank') return fillBlankDef(o.fb);
-  if (id === 'truth-or-dare') return truthOrDareDef(o.tod);
-  if (id === 'never-have-i-ever') return neverHaveIEverDef(o.nhie);
-  if (id === 'mafia') return mafiaDef(o.mafia);
-  if (id === 'kaali-teeri') return kaaliTeeriDef({ decks: o.decks, rounds: o.rounds, partners: o.partners || undefined });
-  const t = templates.find((x) => x.id === id) ?? solitaire;
-  return t.rounds ? { ...t, rounds: o.rounds } : t;
+/** A radio list of modes, each with a one-line description. */
+function Modes<M extends string>({ legend, name, value, onChange, modes }: { legend: string; name: string; value: M; onChange: (m: M) => void; modes: readonly (readonly [M, string, string])[] }) {
+  return (
+    <fieldset className="variants" role="radiogroup" aria-label={legend.replace(/ \(.*/, '')}>
+      <legend>{legend}</legend>
+      {modes.map(([m, label, about]) => (
+        <label key={m} className={`option variant${value === m ? ' picked' : ''}`}>
+          <input type="radio" name={name} checked={value === m} onChange={() => onChange(m)} />
+          <span>
+            <strong>{label}</strong>
+            <small>{about}</small>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
-/** Fill the Blank on shared cards only, and too few of them (or not loaded) to deal 3 players a hand plus a spare: Create is blocked. */
-export const tooFewCards = (id: string, o: GameOpts, shared: number | null) => id === 'fill-blank' && o.fb?.answers === 'shared' && (shared ?? 0) < MIN_ANSWERS;
+/** A − n + stepper. */
+function Stepper({ label, about, value, min, max, onChange, noun }: { label: string; about: string; value: number; min: number; max: number; onChange: (n: number) => void; noun: string }) {
+  return (
+    <div className="rounds-step" role="group" aria-label={label}>
+      <span className="rounds-label">
+        {label}
+        <small>{about}</small>
+      </span>
+      <button type="button" className="btn small" aria-label={`Fewer ${noun}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+        −
+      </button>
+      <output className="rounds-n" aria-live="polite">
+        {value}
+      </output>
+      <button type="button" className="btn small" aria-label={`More ${noun}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+        +
+      </button>
+    </div>
+  );
+}
 
-/**
- * The options a game has (rounds, decks, Judgement setup); renders nothing for games without any. Used by Create and
- * pass-and-play. `shared` = how many shared Fill the Blank cards the server has (null: loading or offline); only
- * Create passes it, so only online rooms offer them.
- */
-export function GameOptions({ id, opts, onChange, shared }: { id: string; opts: GameOpts; onChange: (o: GameOpts) => void; shared?: number | null }) {
-  const template = templates.find((t) => t.id === id);
-  const { rounds, decks, jd } = opts;
-  const set = (p: Partial<GameOpts>) => onChange({ ...opts, ...p });
-  const setJd = (p: Partial<GameOpts['jd']>) => set({ jd: { ...jd, ...p } });
-  const fb = opts.fb ?? {};
-  const setFb = (p: Partial<NonNullable<GameOpts['fb']>>) => set({ fb: { ...fb, ...p } });
+export function KaaliTeeriOptions({ value, onChange }: OptionsProps<OptionsOf<'kaali-teeri'>>) {
+  const set = (p: Partial<OptionsOf<'kaali-teeri'>>) => onChange({ ...value, ...p });
   return (
     <>
-      {id === LAST_CARD && <VariantPicker value={opts.lc ?? 'classic'} onChange={(lc) => set({ lc })} />}
-      {id === 'kaali-teeri' && (
-        <fieldset className="kt-setup">
-          <legend>Kaali Teeri setup</legend>
-          <div className="kt-decks" role="radiogroup" aria-label="Decks">
-            <label className="option">
-              <input type="radio" name="decks" checked={decks === 1} onChange={() => set({ decks: 1 })} />
-              <span>
-                <strong>1 deck</strong> <small>4–8 players · 250 points · opening bid 125</small>
-              </span>
-            </label>
-            <label className="option">
-              <input type="radio" name="decks" checked={decks === 2} onChange={() => set({ decks: 2 })} />
-              <span>
-                <strong>2 decks</strong> <small>6–8 players · 500 points · opening bid 250</small>
-              </span>
-            </label>
-          </div>
-          <div className="kt-decks" role="radiogroup" aria-label="Partners the bid winner calls">
-            <span className="rounds-label">
-              Partners the bid winner calls
-              <small>Auto: 1 with 4 players, 2 with 5–7, 3 with 8.</small>
+      <fieldset className="kt-setup">
+        <legend>Kaali Teeri setup</legend>
+        <div className="kt-decks" role="radiogroup" aria-label="Decks">
+          <label className="option">
+            <input type="radio" name="decks" checked={value.decks === 1} onChange={() => set({ decks: 1 })} />
+            <span>
+              <strong>1 deck</strong> <small>4–8 players · 250 points · opening bid 125</small>
             </span>
-            {[0, 1, 2, 3].map((n) => (
-              <label className="option" key={n}>
-                <input type="radio" name="partners" checked={(opts.partners ?? 0) === n} onChange={() => set({ partners: n })} />
-                <span>
-                  <strong>{n ? `${n} partner${n > 1 ? 's' : ''}` : 'Auto'}</strong>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {template?.rounds !== undefined && (
-        <div className="rounds-step" role="group" aria-label="Rounds">
-          <span className="rounds-label">
-            Rounds
-            <small>Scores add up. You can play more at the end.</small>
-          </span>
-          <button type="button" className="btn small" aria-label="Fewer rounds" disabled={rounds <= 1} onClick={() => set({ rounds: rounds - 1 })}>
-            −
-          </button>
-          <output className="rounds-n" aria-live="polite">
-            {rounds}
-          </output>
-          <button type="button" className="btn small" aria-label="More rounds" disabled={rounds >= 50} onClick={() => set({ rounds: rounds + 1 })}>
-            +
-          </button>
+          </label>
+          <label className="option">
+            <input type="radio" name="decks" checked={value.decks === 2} onChange={() => set({ decks: 2 })} />
+            <span>
+              <strong>2 decks</strong> <small>6–8 players · 500 points · opening bid 250</small>
+            </span>
+          </label>
         </div>
-      )}
-      {id === 'fill-blank' && (
-        <fieldset className="jd-setup">
-          <legend>Fill the Blank setup</legend>
-          <label>
-            Cards{' '}
-            <select value={fb.pack ?? 'family'} onChange={(e) => setFb({ pack: e.target.value as 'family' | 'spicy' | 'nsfw' })}>
-              <option value="family">Family</option>
-              <option value="spicy">Spicy (adults)</option>
-              <option value="nsfw">Filthy (18+): explicit and crude, adults only</option>
-            </select>
-          </label>
-          {shared !== undefined && (
-            <label>
-              Answer cards{' '}
-              <select value={fb.answers ?? 'pack'} onChange={(e) => setFb({ answers: e.target.value as AnswerMode })}>
-                <option value="pack">Built-in pack</option>
-                <option value="shared">Shared cards only{shared !== null ? ` (${shared})` : ''}</option>
-                <option value="both">Built-in + shared cards</option>
-              </select>
-            </label>
-          )}
-          {tooFewCards(id, opts, shared ?? null) && <p role="alert">{shared === null ? 'Shared cards not loaded.' : `Need at least ${MIN_ANSWERS} shared cards (${shared} now).`}</p>}
-          <label>
-            Points to win{' '}
-            <select value={fb.target ?? 7} onChange={(e) => setFb({ target: Number(e.target.value) })}>
-              {[5, 7, 10].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-          <label className="option">
-            <input type="checkbox" checked={!!fb.vote} onChange={(e) => setFb({ vote: e.target.checked })} />
-            Everyone votes (no judge)
-          </label>
-          <label className="option">
-            <input type="checkbox" checked={!!fb.rando} onChange={(e) => setFb({ rando: e.target.checked })} />
-            Add Rando (plays random cards)
-          </label>
-        </fieldset>
-      )}
-      {id === 'never-have-i-ever' && (
-        <fieldset className="variants" role="radiogroup" aria-label="Statements">
-          <legend>Statements</legend>
-          {(
-            [
-              ['mild', 'Party', 'Embarrassing, silly, fine for most groups.'],
-              ['spicy', 'Spicy (18+)', 'Sex, dating and hookups. Adults only.'],
-            ] as const
-          ).map(([m, label, about]) => (
-            <label key={m} className={`option variant${(opts.nhie ?? 'mild') === m ? ' picked' : ''}`}>
-              <input type="radio" name="nhie-mode" checked={(opts.nhie ?? 'mild') === m} onChange={() => set({ nhie: m })} />
+        <div className="kt-decks" role="radiogroup" aria-label="Partners the bid winner calls">
+          <span className="rounds-label">
+            Partners the bid winner calls
+            <small>Auto: 1 with 4 players, 2 with 5–7, 3 with 8.</small>
+          </span>
+          {[0, 1, 2, 3].map((n) => (
+            <label className="option" key={n}>
+              <input type="radio" name="partners" checked={value.partners === n} onChange={() => set({ partners: n })} />
               <span>
-                <strong>{label}</strong>
-                <small>{about}</small>
+                <strong>{n ? `${n} partner${n > 1 ? 's' : ''}` : 'Auto'}</strong>
               </span>
             </label>
           ))}
-        </fieldset>
-      )}
-      {id === 'mafia' && <MafiaRoles value={opts.mafia ?? { mafia: 1, police: 1, doctor: 1 }} onChange={(mafia) => set({ mafia })} />}
-      {id === 'truth-or-dare' && (
-        <fieldset className="variants" role="radiogroup" aria-label="Mode">
-          <legend>Mode (adults only)</legend>
-          {(
-            [
-              ['couples', 'Couples', 'Flirty, with your own partner only.'],
-              ['singles', 'Singles', 'Spicy: kisses, lap dances, 7 minutes in heaven. Willing players only.'],
-            ] as const
-          ).map(([m, label, about]) => (
-            <label key={m} className={`option variant${(opts.tod ?? 'couples') === m ? ' picked' : ''}`}>
-              <input type="radio" name="tod-mode" checked={(opts.tod ?? 'couples') === m} onChange={() => set({ tod: m })} />
-              <span>
-                <strong>{label}</strong>
-                <small>{about}</small>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {id === 'judgement' && (
-        <fieldset className="jd-setup">
-          <legend>Judgement setup</legend>
-          <label>
-            Rounds{' '}
-            <select value={jd.rounds} onChange={(e) => setJd({ rounds: e.target.value as typeof jd.rounds })}>
-              <option value="taash">{jd.maxCards} → 1, then a blind round (taash.in)</option>
-              <option value="down">{jd.maxCards} → 1</option>
-              <option value="downUp">
-                {jd.maxCards} → 1 → {jd.maxCards}
-              </option>
-            </select>
-          </label>
-          <label>
-            Most cards{' '}
-            <select value={jd.maxCards} onChange={(e) => setJd({ maxCards: Number(e.target.value) })}>
-              {Array.from({ length: 11 }, (_, i) => i + 3).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                  {n > 7 ? ` (up to ${Math.floor(52 / n)} players)` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Scoring{' '}
-            <select value={jd.scoring} onChange={(e) => setJd({ scoring: e.target.value as typeof jd.scoring })}>
-              <option value="taash">Exact bid: 10, or 10 × bid from 2 up · miss: −5 / −10 / −10 × bid</option>
-              <option value="tenPlusBid">Exact bid: 10 + bid · miss: 0</option>
-            </select>
-          </label>
-        </fieldset>
-      )}
+        </div>
+      </fieldset>
+      <Stepper label="Rounds" about="Scores add up. You can play more at the end." noun="rounds" value={value.rounds} min={1} max={50} onChange={(rounds) => set({ rounds })} />
     </>
   );
 }
 
+export function HeartsOptions({ value, onChange }: OptionsProps<OptionsOf<'hearts'>>) {
+  return (
+    <Modes
+      legend="Game ends at"
+      name="hearts-target"
+      value={String(value.target)}
+      onChange={(t) => onChange({ target: t === '50' ? 50 : 100 })}
+      modes={[
+        ['100', '−100 points', 'The classic. About 6–10 rounds.'],
+        ['50', '−50 points', 'A shorter game.'],
+      ]}
+    />
+  );
+}
+
+export function SpadesOptions({ value, onChange }: OptionsProps<OptionsOf<'spades'>>) {
+  return (
+    <Modes
+      legend="Game to"
+      name="spades-target"
+      value={String(value.target)}
+      onChange={(t) => onChange({ target: t === '300' ? 300 : 500 })}
+      modes={[
+        ['500', '500 points', 'The classic.'],
+        ['300', '300 points', 'A shorter game.'],
+      ]}
+    />
+  );
+}
+
+export function JudgementOptions({ value: jd, onChange }: OptionsProps<OptionsOf<'judgement'>>) {
+  const set = (p: Partial<OptionsOf<'judgement'>>) => onChange({ ...jd, ...p });
+  return (
+    <fieldset className="jd-setup">
+      <legend>Judgement setup</legend>
+      <label>
+        Rounds{' '}
+        <select value={jd.rounds} onChange={(e) => set({ rounds: e.target.value === 'down' ? 'down' : e.target.value === 'downUp' ? 'downUp' : 'taash' })}>
+          <option value="taash">{jd.maxCards} → 1, then a blind round (taash.in)</option>
+          <option value="down">{jd.maxCards} → 1</option>
+          <option value="downUp">
+            {jd.maxCards} → 1 → {jd.maxCards}
+          </option>
+        </select>
+      </label>
+      <label>
+        Most cards{' '}
+        <select value={jd.maxCards} onChange={(e) => set({ maxCards: Number(e.target.value) })}>
+          {Array.from({ length: 11 }, (_, i) => i + 3).map((n) => (
+            <option key={n} value={n}>
+              {n}
+              {n > 7 ? ` (up to ${Math.floor(52 / n)} players)` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Scoring{' '}
+        <select value={jd.scoring} onChange={(e) => set({ scoring: e.target.value === 'tenPlusBid' ? 'tenPlusBid' : 'taash' })}>
+          <option value="taash">Exact bid: 10, or 10 × bid from 2 up · miss: −5 / −10 / −10 × bid</option>
+          <option value="tenPlusBid">Exact bid: 10 + bid · miss: 0</option>
+        </select>
+      </label>
+    </fieldset>
+  );
+}
+
+export function FillBlankOptions({ value: fb, onChange, shared }: OptionsProps<OptionsOf<'fill-blank'>>) {
+  const set = (p: Partial<OptionsOf<'fill-blank'>>) => onChange({ ...fb, ...p });
+  const problem = fillBlankBlocked(fb, shared ?? null);
+  return (
+    <fieldset className="jd-setup">
+      <legend>Fill the Blank setup</legend>
+      <label>
+        Cards{' '}
+        <select value={fb.pack} onChange={(e) => set({ pack: e.target.value === 'nsfw' ? 'nsfw' : e.target.value === 'spicy' ? 'spicy' : 'family' })}>
+          <option value="family">Family</option>
+          <option value="spicy">Spicy (adults)</option>
+          <option value="nsfw">Filthy (18+): explicit and crude, adults only</option>
+        </select>
+      </label>
+      {shared !== undefined && (
+        <label>
+          Answer cards{' '}
+          <select value={fb.answers} onChange={(e) => set({ answers: e.target.value === 'shared' ? 'shared' : e.target.value === 'both' ? 'both' : 'pack' })}>
+            <option value="pack">Built-in pack</option>
+            <option value="shared">Shared cards only{shared !== null ? ` (${shared})` : ''}</option>
+            <option value="both">Built-in + shared cards</option>
+          </select>
+        </label>
+      )}
+      {shared !== undefined && problem && <p role="alert">{problem}</p>}
+      <label>
+        Points to win{' '}
+        <select value={fb.target} onChange={(e) => set({ target: Number(e.target.value) })}>
+          {[5, 7, 10].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <label className="option">
+        <input type="checkbox" checked={fb.vote} onChange={(e) => set({ vote: e.target.checked })} />
+        Everyone votes (no judge)
+      </label>
+      <label className="option">
+        <input type="checkbox" checked={fb.rando} onChange={(e) => set({ rando: e.target.checked })} />
+        Add Rando (plays random cards)
+      </label>
+    </fieldset>
+  );
+}
+
 /** Mafia: how many of each special role; everyone else is a civilian. */
-function MafiaRoles({ value, onChange }: { value: MafiaOptions; onChange: (v: MafiaOptions) => void }) {
+export function MafiaRoles({ value, onChange }: OptionsProps<OptionsOf<'mafia'>>) {
   const rows = [
     ['mafia', 'Mafia', 'Kill one player each night.', 1, 6],
     ['police', 'Police', 'Suspect one player each night.', 0, 4],
@@ -251,23 +273,171 @@ function MafiaRoles({ value, onChange }: { value: MafiaOptions; onChange: (v: Ma
     <fieldset className="jd-setup mafia-setup">
       <legend>Roles</legend>
       {rows.map(([k, label, about, min, max]) => (
-        <div key={k} className="rounds-step" role="group" aria-label={label}>
-          <span className="rounds-label">
-            {label}
-            <small>{about}</small>
-          </span>
-          <button type="button" className="btn small" aria-label={`Fewer ${label.toLowerCase()}`} disabled={value[k] <= min} onClick={() => onChange({ ...value, [k]: value[k] - 1 })}>
-            −
-          </button>
-          <output className="rounds-n" aria-live="polite">
-            {value[k]}
-          </output>
-          <button type="button" className="btn small" aria-label={`More ${label.toLowerCase()}`} disabled={value[k] >= max} onClick={() => onChange({ ...value, [k]: value[k] + 1 })}>
-            +
-          </button>
-        </div>
+        <Stepper key={k} label={label} about={about} noun={label.toLowerCase()} value={value[k]} min={min} max={max} onChange={(n) => onChange({ ...value, [k]: n })} />
       ))}
       <p className="hint">Everyone else is a civilian. Rule of thumb: 1 mafia for every 4 players. Too many roles for the group? The game lowers them.</p>
     </fieldset>
   );
+}
+
+export function ForeheadOptions({ value, onChange }: OptionsProps<OptionsOf<'forehead'>>) {
+  return (
+    <>
+      <Stepper label="Turns each" about="How many times everyone guesses." noun="turns" value={value.rounds} min={1} max={5} onChange={(rounds) => onChange({ ...value, rounds })} />
+      <Modes
+        legend="Turn length"
+        name="forehead-timer"
+        value={value.timer}
+        onChange={(timer) => onChange({ ...value, timer })}
+        modes={[
+          ['short', '30 seconds', 'Quick and frantic.'],
+          ['normal', '60 seconds', 'The classic.'],
+          ['long', '90 seconds', 'Time for harder clues.'],
+        ]}
+      />
+    </>
+  );
+}
+
+/** Charades and Secret Word: same options; `verb` = what the player up does. */
+function teamWordOptions(verb: string, name: string) {
+  return function TeamWordOptions({ value, onChange }: OptionsProps<OptionsOf<'charades'>>) {
+    return <TeamWord verb={verb} name={name} value={value} onChange={onChange} />;
+  };
+}
+export const CharadesOptions = teamWordOptions('acts', 'charades-timer');
+export const SecretWordOptions = teamWordOptions('describes', 'secret-word-timer');
+
+function TeamWord({ value, onChange, verb, name, timerOnly }: OptionsProps<OptionsOf<'charades'>> & { verb: string; name: string; timerOnly?: true }) {
+  return (
+    <>
+      {!timerOnly && <Stepper label="Turns each" about={`How many times everyone ${verb}.`} noun="turns" value={value.rounds} min={1} max={5} onChange={(rounds) => onChange({ ...value, rounds })} />}
+      <Modes
+        legend="Turn length"
+        name={name}
+        value={value.timer}
+        onChange={(timer) => onChange({ ...value, timer })}
+        modes={[
+          ['short', '45 seconds', 'Quick and frantic.'],
+          ['normal', '60 seconds', 'The classic.'],
+          ['long', '90 seconds', 'Time for harder words.'],
+        ]}
+      />
+    </>
+  );
+}
+
+export function FishbowlOptions({ value, onChange }: OptionsProps<OptionsOf<'fishbowl'>>) {
+  return (
+    <>
+      <Stepper label="Words each" about="How many words go in the bowl per player." noun="words" value={value.words} min={2} max={8} onChange={(words) => onChange({ ...value, words })} />
+      <TeamWord verb="plays" name="fishbowl-timer" value={{ rounds: 1, timer: value.timer }} onChange={(v) => onChange({ ...value, timer: v.timer })} timerOnly />
+    </>
+  );
+}
+
+export function DrawGuessOptions({ value, onChange }: OptionsProps<OptionsOf<'draw-guess'>>) {
+  return (
+    <>
+      <Stepper label="Turns each" about="How many times everyone draws." noun="turns" value={value.rounds} min={1} max={3} onChange={(rounds) => onChange({ ...value, rounds })} />
+      <Modes
+        legend="Turn length"
+        name="draw-timer"
+        value={value.timer}
+        onChange={(timer) => onChange({ ...value, timer })}
+        modes={[
+          ['short', '60 seconds', 'Quick sketches.'],
+          ['normal', '80 seconds', 'The classic.'],
+          ['long', '2 minutes', 'Time for detail.'],
+        ]}
+      />
+    </>
+  );
+}
+
+export function NameplaceOptions({ value, onChange }: OptionsProps<OptionsOf<'name-place-animal-thing'>>) {
+  return (
+    <>
+      <Modes
+        legend="Categories"
+        name="npat-mode"
+        value={value.mode}
+        onChange={(mode) => onChange({ ...value, mode })}
+        modes={[
+          ['classic', 'Classic', 'Name, Place, Animal, Thing.'],
+          ['categories', 'Mixed categories', '6 different categories every round.'],
+        ]}
+      />
+      <Stepper label="Rounds" about="One letter a round." noun="rounds" value={value.rounds} min={3} max={15} onChange={(rounds) => onChange({ ...value, rounds })} />
+      <Modes
+        legend="Writing time"
+        name="npat-timer"
+        value={value.timer}
+        onChange={(timer) => onChange({ ...value, timer })}
+        modes={[
+          ['short', '60 seconds', 'Fast and frantic.'],
+          ['normal', '90 seconds', 'The usual.'],
+          ['long', '2 minutes', 'Time to think.'],
+        ]}
+      />
+    </>
+  );
+}
+
+export function HotSeatOptions({ value, onChange }: OptionsProps<OptionsOf<'hot-seat'>>) {
+  return <Stepper label="Turns each" about="How many times everyone takes the hot seat." noun="turns" value={value.rounds} min={1} max={5} onChange={(rounds) => onChange({ rounds })} />;
+}
+
+export function TwoTruthsOptions({ value, onChange }: OptionsProps<OptionsOf<'two-truths'>>) {
+  return (
+    <Modes
+      legend="Writing time"
+      name="two-truths-timer"
+      value={value.timer}
+      onChange={(timer) => onChange({ timer })}
+      modes={[
+        ['short', '2 minutes', 'Quick thinkers.'],
+        ['normal', '3 minutes', 'Time for a good lie.'],
+        ['long', '5 minutes', 'No rush.'],
+      ]}
+    />
+  );
+}
+
+export function TriviaOptions({ value, onChange }: OptionsProps<OptionsOf<'trivia'>>) {
+  return (
+    <>
+      <Stepper label="Questions" about="How many questions in the game." noun="questions" value={value.rounds} min={5} max={30} onChange={(rounds) => onChange({ ...value, rounds })} />
+      <Modes
+        legend="Answer time"
+        name="trivia-timer"
+        value={value.timer}
+        onChange={(timer) => onChange({ ...value, timer })}
+        modes={[
+          ['short', '10 seconds', 'Fastest fingers.'],
+          ['normal', '20 seconds', 'Time to think.'],
+          ['long', '30 seconds', 'Relaxed.'],
+        ]}
+      />
+    </>
+  );
+}
+
+export function HousieOptions({ value, onChange }: OptionsProps<OptionsOf<'housie'>>) {
+  return (
+    <Modes
+      legend="Game"
+      name="housie-variant"
+      value={value.variant}
+      onChange={(variant) => onChange({ variant })}
+      modes={[
+        ['housie', 'Housie (90 balls)', 'Tickets of 15 numbers. Lines, corners and three full houses.'],
+        ['bingo', 'Bingo (75 balls)', '5×5 cards with a free centre. Any row, column or diagonal is a Bingo.'],
+      ]}
+    />
+  );
+}
+
+export function MostLikelyToOptions({ value, onChange }: OptionsProps<OptionsOf<'most-likely-to'>>) {
+  return <Stepper label="Rounds" about="One prompt a round. Most rounds won wins." noun="rounds" value={value.rounds} min={3} max={30} onChange={(rounds) => onChange({ rounds })} />;
 }

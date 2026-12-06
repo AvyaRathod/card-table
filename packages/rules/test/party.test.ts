@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { engine } from '@cardtable/engine';
-import { housieTicket, mafiaCounts, prizeNumbers, viewOf } from '../src';
+import { bingoCard, bingoLines, housieTicket, mafiaCounts, prizeNumbers, viewOf } from '../src';
 import { room } from './harness';
 
 /** Never Have I Ever as packages/templates builds it, with 20 made-up statements. */
@@ -272,5 +272,46 @@ describe('Housie (housie pattern)', () => {
     expect(h().prizes.map((p) => p.winner)).toEqual(['s2', 's3', 's3', 's3', 's1', 's2', 's3']);
     expect(h().over).toBe(true);
     expect(r.state.phase).toBe('ended');
+  });
+});
+
+describe('Bingo (housie pattern, bingo)', () => {
+  const bingoDef = { ...housieDef, deck: { ...housieDef.deck, answers: 75 }, turn: { pattern: 'housie', bingo: true } };
+
+  it('cards: 5×5, column c holds 15c+1…15c+15 ascending, a free centre, 12 lines', () => {
+    for (let seed = 1; seed < 200; seed++) {
+      let x = seed;
+      const c = bingoCard(() => ((x = (x * 1103515245 + 12345) % 2 ** 31), x / 2 ** 31));
+      expect(c[2]![2]).toBe(0);
+      for (let col = 0; col < 5; col++) {
+        const nums = c.map((r) => r[col]!).filter((n) => n);
+        expect([...nums].sort((a, b) => a - b)).toEqual(nums);
+        for (const n of nums) expect(n > 15 * col && n <= 15 * col + 15).toBe(true);
+      }
+      expect(new Set(c.flat().filter((n) => n)).size).toBe(24);
+      const lines = bingoLines(c);
+      expect(lines).toHaveLength(12);
+      expect(lines.filter((l) => l.length === 4)).toHaveLength(4); // the lines through the centre
+    }
+  });
+
+  it('75 numbers; Bingo needs any complete line; 1st and 2nd Bingo, then the full house ends it', () => {
+    const r = room(bingoDef, 2, 3);
+    const h = () => r.rs.housie!;
+    expect(h().prizes.map((p) => p.prize)).toEqual(['bingo1', 'bingo2', 'full1']);
+    expect(h().tickets.s1!).toHaveLength(5);
+    expect(r.rule('s1', { type: 'check', seat: 's2', prize: 'bingo' }).ok).toBe(true);
+    expect(h().check).toMatchObject({ ok: false, prize: 'bingo1' }); // nothing called yet: a bogey
+    const done = () => bingoLines(h().tickets.s2!).some((l) => l.every((n) => h().called.includes(n)));
+    while (!done()) r.rule('s1', { type: 'call' });
+    r.rule('s1', { type: 'check', seat: 's2', prize: 'bingo' });
+    expect(h().check).toMatchObject({ ok: true, prize: 'bingo1' });
+    while (h().called.length < 75) r.rule('s1', { type: 'call' });
+    expect(r.rule('s1', { type: 'call' })).toMatchObject({ ok: false });
+    expect([...h().called].sort((a, b) => a - b)).toEqual(Array.from({ length: 75 }, (_, i) => i + 1));
+    r.rule('s1', { type: 'check', seat: 's1', prize: 'bingo' });
+    r.rule('s1', { type: 'check', seat: 's1', prize: 'full' });
+    expect(h().prizes.map((p) => p.winner)).toEqual(['s2', 's1', 's1']);
+    expect(h().over).toBe(true);
   });
 });

@@ -1,10 +1,11 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { rulesFor } from '@cardtable/templates';
+import { type GameId, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
-import { type GameOpts, getPrefs, getProfile, setName, setPref } from '../profile';
+import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
-import { DEFAULT_OPTS, GameOptions, defFor, gameId, withVariant } from './GameOptions';
+import { GAME_UI } from '../games/registry';
+import { startingInput } from './config';
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -12,32 +13,37 @@ const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(de
  * Pass-and-play setup on one phone: how many players, their names (player 1 = your profile name), the game's options.
  * The whole setup is remembered on this device and comes back next time for the same game.
  */
-export function PlaySetup({ game: asked, onStart }: { game: string; onStart: (def: GameDef, names: string[]) => void }) {
-  const game = gameId(asked);
-  const [opts, setOpts] = useState<GameOpts>(DEFAULT_OPTS);
+export function PlaySetup({ game, onStart }: { game: GameId; onStart: (def: GameDef, names: string[]) => void }) {
+  const [input, setInput] = useState<Record<string, unknown>>({});
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
   const [names, setNames] = useState<string[]>([]);
   const [rules, setRules] = useState(false);
   useEffect(() => {
     const p = getPrefs();
     const last = p.local?.game === game ? p.local : undefined;
-    const o = last?.opts ?? p.create?.[game]?.opts ?? DEFAULT_OPTS;
-    setOpts(withVariant(o));
-    setCount(clamp(last?.players ?? 0, defFor(game, o)));
+    const start = startingInput(game, 'local', new URLSearchParams(location.search), p);
+    setInput(start.input);
+    setLinkError(start.error);
+    const r = resolveGame(game, start.input, 'local');
+    setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
     const me = getProfile().name;
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
-  const def = defFor(game, opts);
+  const setup = resolveGame(game, input, 'local');
+  if (!setup.ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
+  const def = setup.def;
   const n = clamp(count, def);
   const nameOf = (i: number) => names[i]?.trim() || `Player ${i + 1}`;
+  const Options = GAME_UI[game].Options;
 
   const start = (e: FormEvent) => {
     e.preventDefault();
     const all = Array.from({ length: n }, (_, i) => nameOf(i));
     if (names[0]?.trim()) setName(names[0]);
     setPref('lastGame', game);
-    setPref('local', { game, players: n, names: names.slice(0, Math.max(n, names.length)), opts });
+    setPref('local', { game, players: n, names: names.slice(0, Math.max(n, names.length)), options: input });
     onStart(def, all);
   };
 
@@ -90,7 +96,8 @@ export function PlaySetup({ game: asked, onStart }: { game: string; onStart: (de
           </div>
         </fieldset>
       )}
-      <GameOptions id={game} opts={opts} onChange={setOpts} />
+      <Options value={input} onChange={setInput} />
+      {linkError && <p role="alert">{linkError}</p>}
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
       <button type="submit" className="primary">
         Start game

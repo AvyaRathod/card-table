@@ -58,7 +58,7 @@ describe('shared cards', () => {
 });
 
 describe('Fill the Blank room with shared cards', () => {
-  const create = (answers: string) => SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: fillBlankDef(), name: 'Avya', answers }) });
+  const create = (answers: string) => SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'fill-blank', options: { answers }, name: 'Avya' }) });
   const defOf = (code: string) => runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (r: Room) => r.meta!.def);
 
   it('snapshots the shared list into the def at creation', async () => {

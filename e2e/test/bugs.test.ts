@@ -5,7 +5,7 @@ import { BASE, Client, waitFor } from './client';
 
 /** GM + one player through the real WsTransport, game started. */
 async function table() {
-  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: rummy, name: 'GM' }) });
+  const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'rummy-13', name: 'GM' }) });
   const { code, gmToken } = (await res.json()) as { code: string; gmToken: string };
   const stub = env.ROOM.get(env.ROOM.idFromName(code));
   const gm = new Client('GM', '10.8.0.1', code);

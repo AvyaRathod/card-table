@@ -1,5 +1,4 @@
 'use client';
-import type { AnswerMode, FillBlankOptions, LastCardVariant, MafiaOptions, NhieMode, TodMode } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 
 /**
@@ -7,21 +6,23 @@ import { useEffect, useState } from 'react';
  * `id` is a random device id used for nearby presence/invites; it is not a secret and not an account.
  */
 export type Profile = { id: string; name: string };
-/** Game options a player can set before a game; see lobby/GameOptions. */
-export type GameOpts = { rounds: number; decks: 1 | 2; /** Kaali Teeri partner cards; 0 = by player count. */ partners?: number; jd: { rounds: 'taash' | 'down' | 'downUp'; maxCards: number; scoring: 'taash' | 'tenPlusBid' }; /** Fill the Blank; `answers` = which answer cards (server snapshots the shared ones). */ fb?: FillBlankOptions & { answers?: AnswerMode }; /** Last Card variation. */ lc?: LastCardVariant; /** Truth or Dare mode. */ tod?: TodMode; /** Never Have I Ever deck. */ nhie?: NhieMode; /** Mafia role counts. */ mafia?: MafiaOptions };
+/** A game's options as saved: validated by the game registry when read (lobby/config). */
+export type SavedOptions = Record<string, unknown>;
 export type Prefs = {
   /** Player chose "Play upright anyway": don't show the rotate prompt again. */
   upright?: boolean;
   /** Last game picked on the landing page. */
   lastGame?: string;
-  /** Last Last Card variation picked (home sheet, create, pass-and-play). */
+  /** Last variation picked per game (home sheet, create, pass-and-play). */
+  variants?: Record<string, string>;
+  /** Before per-game variations: Last Card's (still read). */
   lastCardVariant?: string;
   /** The first-visit "What should we call you?" sheet was shown (answered or skipped). */
   askedName?: boolean;
   /** Last pass-and-play setup. */
-  local?: { game: string; players: number; names: string[]; opts: GameOpts };
+  local?: { game: string; players: number; names: string[]; options?: SavedOptions; /** before the registry */ opts?: unknown };
   /** Last create-room options, per game id. */
-  create?: Record<string, { opts: GameOpts; timer: string; plays: boolean }>;
+  create?: Record<string, { options?: SavedOptions; /** before the registry */ opts?: unknown; timer: string; plays: boolean }>;
   /** Show me to other Card Table users on the same network. Default on. */
   nearbyVisible?: boolean;
   /** How drunk the group is, 0–10, from the home page's first question; null = skipped. */

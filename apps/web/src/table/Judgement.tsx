@@ -21,6 +21,23 @@ export function bidLine(snap: Snapshot, b: Bids, s: SeatId): string {
 export function BidsStrip({ snap, b }: { snap: Snapshot; b: Bids }) {
   const rv = snap.rules!;
   const sum = bidSum(b);
+  if (b.spades) {
+    const team = (t: SeatId[]) => t.reduce((n, s) => n + (b.bids[s] ?? 0), 0);
+    return (
+      <div className="kt-strip jd-strip" role="status" aria-label="Round">
+        <span className="kt-item">
+          Round <strong>{rv.round}</strong>
+        </span>
+        <span className="kt-item">
+          Trump <Trump suit={rv.trump} />
+        </span>
+        <span className="kt-item">
+          Team bids {team(b.spades.teams[0]!)} · {team(b.spades.teams[1]!)}
+        </span>
+        <span className="kt-item kt-muted">Game to {b.spades.target}</span>
+      </div>
+    );
+  }
   return (
     <div className="kt-strip jd-strip" role="status" aria-label="Round">
       <span className="kt-item">
@@ -39,6 +56,9 @@ export function BidsStrip({ snap, b }: { snap: Snapshot; b: Bids }) {
     </div>
   );
 }
+
+/** A seat's partner in Spades (null in other games). */
+export const partnerOf = (b: Bids, s: SeatId) => b.spades?.teams.find((t) => t.includes(s))?.find((x) => x !== s) ?? null;
 
 /** Your bid: one chip per number 0…cards. The dealer's banned number is greyed out, with the reason. */
 export function BidChips({ snap, viewer, b, onBid }: { snap: Snapshot; viewer: SeatId; b: Bids; onBid: (n: number) => void }) {
@@ -62,6 +82,7 @@ export function BidChips({ snap, viewer, b, onBid }: { snap: Snapshot; viewer: S
         ))}
       </div>
       {ban !== null && <p className="jd-ban">Dealer: not {ban}</p>}
+      {b.spades && <p className="jd-ban">0 = nil: +100 if you win no tricks, −100 if you win any.</p>}
     </div>
   );
 }
@@ -69,6 +90,7 @@ export function BidChips({ snap, viewer, b, onBid }: { snap: Snapshot; viewer: S
 /** Round summary footer: what the next round is. */
 export function NextRound({ snap, b }: { snap: Snapshot; b: Bids }) {
   const rv = snap.rules!;
+  if (b.spades) return <>Next: round {rv.round}. Bid again.</>;
   return (
     <>
       Next: round {rv.round} of {rv.rounds}, {plural(b.cards, 'card')}, trump <Trump suit={rv.trump} />

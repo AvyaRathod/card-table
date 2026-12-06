@@ -1,0 +1,226 @@
+'use client';
+import type { DrawOp, GameDef, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import { type Game, type GameId, LAST_CARD, gameById, gameOfDef } from '@cardtable/templates';
+import { type ComponentType, type ReactNode, lazy } from 'react';
+import {
+  FillBlankOptions,
+  JudgementOptions,
+  HeartsOptions,
+  SpadesOptions,
+  KaaliTeeriOptions,
+  LastCardOptions,
+  MafiaRoles,
+  ForeheadOptions,
+  CharadesOptions,
+  SecretWordOptions,
+  FishbowlOptions,
+  DrawGuessOptions,
+  HotSeatOptions,
+  TwoTruthsOptions,
+  TriviaOptions,
+  HousieOptions,
+  NameplaceOptions,
+  MostLikelyToOptions,
+  NhieOptions,
+  type OptionsProps,
+  TruthOrDareOptions,
+  fillBlankBlocked,
+} from '../lobby/GameOptions';
+
+/**
+ * The web side of each registered game (the rest is in packages/templates registry.ts): its home-card art, setup
+ * controls, its own screen (else the card table), its game-over panel and, for pass-and-play, who gets the phone.
+ * Keyed by every GameId: a game registered without an entry here does not compile. Screens load on first use.
+ */
+
+/** nhie-pattern games pass the phone to the asker, then each player still to answer. */
+const nhieHandoff = (snap: Snapshot): SeatId | null => {
+  const t = snap.rules?.nhie;
+  if (!t) return null;
+  return t.step === 'pick' ? t.asker : (snap.seats.find((s) => s.plays && !t.answered.includes(s.id))?.id ?? null);
+};
+
+/** A game's picture on its home card: cards fanned with the table's own faces ("" = face down), two lines of text, or the bottle. */
+export type Art = { cards: string[] } | { text: [string, string] } | 'bottle';
+/**
+ * `turnAt`: server ms when the running clock runs out (null = nothing ticking), for countdowns. `drawing`/`sendDraw`:
+ * Draw & Guess's drawing channel.
+ */
+export type ScreenProps = {
+  snap: Snapshot;
+  viewer: SeatId;
+  sendRules?: (i: RulesIntent) => void;
+  hostMenu?: ReactNode;
+  turnAt?: number | null;
+  drawing?: { turn: number; ops: DrawOp[] } | null;
+  sendDraw?: (turn: number, op: DrawOp) => void;
+};
+export type ResultProps = { snap: Snapshot; viewer: SeatId };
+
+interface GameUi<O> {
+  art: Art;
+  /** Setup controls; none = the game has no options. */
+  Options?: ComponentType<OptionsProps<O>>;
+  /** Why these options can't start a room yet (shown, and Create is disabled); null = fine. */
+  blocked?: (o: O, shared: number | null) => string | null;
+  /** Its own screen instead of the card table. */
+  Screen?: ComponentType<ScreenProps>;
+  /** Shown in the game-over box (games with rounds also get the score sheet). */
+  Result?: ComponentType<ResultProps>;
+  /** Pass-and-play: who the phone goes to next (null = whoever holds it). */
+  handoff?: (snap: Snapshot) => SeatId | null;
+  /** The game times its own turns (from its options): Create hides the room's turn timer, which it would ignore. */
+  ownClock?: true;
+}
+
+/** The same, for callers holding only a game id and raw options (parsed by the game first). */
+export interface RegisteredUi extends Omit<GameUi<unknown>, 'Options' | 'blocked'> {
+  Options: (p: OptionsProps<Record<string, unknown>>) => ReactNode;
+  blocked: (input: Record<string, unknown>, shared: number | null) => string | null;
+}
+
+function ui<O extends Record<string, unknown>>(game: Game<GameId, O>, { Options, blocked, ...rest }: GameUi<O>): RegisteredUi {
+  return {
+    ...rest,
+    Options({ value, onChange, shared }) {
+      const p = game.parseOptions(value);
+      return p.ok && Options ? <Options value={p.options} onChange={onChange} {...(shared !== undefined ? { shared } : {})} /> : null;
+    },
+    blocked(input, shared) {
+      const p = game.parseOptions(input);
+      return p.ok ? (blocked?.(p.options, shared) ?? null) : p.error;
+    },
+  };
+}
+
+/** A named export of a module, loaded on first render. */
+const load = <P,>(get: () => Promise<ComponentType<P>>) => lazy(() => get().then((c) => ({ default: c })));
+
+export const GAME_UI: Record<GameId, RegisteredUi> = {
+  'teen-patti': ui(gameById('teen-patti'), { art: { cards: ['AS', 'AH', 'AD'] } }),
+  'rummy-13': ui(gameById('rummy-13'), { art: { cards: ['6H', '7H', '8H', '9H'] } }),
+  bluff: ui(gameById('bluff'), { art: { cards: ['', '', 'KS'] } }),
+  'kaali-teeri': ui(gameById('kaali-teeri'), {
+    art: { cards: ['AH', '3S', 'KD'] },
+    Options: KaaliTeeriOptions,
+    // Ended before the first score: the bid and who won it.
+    Result: load(() => import('../table/KaaliTeeri').then((m) => m.AuctionOutcome)),
+  }),
+  judgement: ui(gameById('judgement'), { art: { cards: ['QC', 'AS', 'KS', '10D'] }, Options: JudgementOptions }),
+  hearts: ui(gameById('hearts'), { art: { cards: ['QS', 'AH', '2C'] }, Options: HeartsOptions }),
+  spades: ui(gameById('spades'), { art: { cards: ['AS', 'KS', 'QS'] }, Options: SpadesOptions }),
+  [LAST_CARD]: ui(gameById(LAST_CARD), { art: { cards: ['t5', 'r5', 'W4'] }, Options: LastCardOptions }),
+  'fill-blank': ui(gameById('fill-blank'), {
+    art: { text: ['Lunch was ruined by ____.', 'A very confused llama.'] },
+    Options: FillBlankOptions,
+    blocked: fillBlankBlocked,
+    Screen: load(() => import('../table/FillBlank').then((m) => m.FillBlank)),
+    Result: load(() => import('../table/FillBlank').then((m) => m.FillBlankStandings)),
+  }),
+  'truth-or-dare': ui(gameById('truth-or-dare'), {
+    art: 'bottle',
+    Options: TruthOrDareOptions,
+    Screen: load(() => import('../table/TruthOrDare').then((m) => m.TruthOrDare)),
+    // The screen follows whoever acts next (answerer, then asker).
+    handoff: (snap) => snap.turn,
+  }),
+  'never-have-i-ever': ui(gameById('never-have-i-ever'), {
+    art: { text: ['Never have I ever…', 'I have!'] },
+    Options: NhieOptions,
+    Screen: load(() => import('../table/NeverHaveIEver').then((m) => m.NeverHaveIEver)),
+    handoff: nhieHandoff,
+  }),
+  'would-you-rather': ui(gameById('would-you-rather'), {
+    art: { text: ['Would you rather…', 'This or that?'] },
+    Screen: load(() => import('../table/WouldYouRather').then((m) => m.WouldYouRather)),
+    handoff: nhieHandoff,
+  }),
+  forehead: ui(gameById('forehead'), {
+    art: { text: ['Everyone knows the word…', '…except you.'] },
+    Options: ForeheadOptions,
+    Screen: load(() => import('../table/Forehead').then((m) => m.Forehead)),
+    Result: load(() => import('../table/Forehead').then((m) => m.ForeheadStandings)),
+    ownClock: true,
+  }),
+  charades: ui(gameById('charades'), {
+    art: { text: ['Two words. Sounds like…', 'No talking!'] },
+    Options: CharadesOptions,
+    Screen: load(() => import('../table/Forehead').then((m) => m.Forehead)),
+    Result: load(() => import('../table/Forehead').then((m) => m.ForeheadStandings)),
+    ownClock: true,
+  }),
+  'secret-word': ui(gameById('secret-word'), {
+    art: { text: ['Describe “beach”…', 'without “sand” or “sea”.'] },
+    Options: SecretWordOptions,
+    Screen: load(() => import('../table/Forehead').then((m) => m.Forehead)),
+    Result: load(() => import('../table/Forehead').then((m) => m.ForeheadStandings)),
+    ownClock: true,
+  }),
+  fishbowl: ui(gameById('fishbowl'), {
+    art: { text: ['Describe it. One word.', 'Now act it!'] },
+    Options: FishbowlOptions,
+    Screen: load(() => import('../table/Forehead').then((m) => m.Forehead)),
+    Result: load(() => import('../table/Forehead').then((m) => m.ForeheadStandings)),
+    ownClock: true,
+  }),
+  'draw-guess': ui(gameById('draw-guess'), {
+    art: { text: ['Is it… a cat?', 'A tiger! ✓'] },
+    Options: DrawGuessOptions,
+    Screen: load(() => import('../table/DrawGuess').then((m) => m.DrawGuess)),
+    Result: load(() => import('../table/DrawGuess').then((m) => m.DrawGuessStandings)),
+    ownClock: true,
+  }),
+  'name-place-animal-thing': ui(gameById('name-place-animal-thing'), {
+    art: { text: ['N: Neha. P: Paris…', 'Stop! Pens down.'] },
+    Options: NameplaceOptions,
+    Screen: load(() => import('../table/Nameplace').then((m) => m.Nameplace)),
+    Result: load(() => import('../table/Nameplace').then((m) => m.NameplaceStandings)),
+    ownClock: true,
+  }),
+  'hot-seat': ui(gameById('hot-seat'), {
+    art: { text: ['What would Asha pick?', 'Everyone guesses.'] },
+    Options: HotSeatOptions,
+    Screen: load(() => import('../table/HotSeat').then((m) => m.HotSeat)),
+    Result: load(() => import('../table/HotSeat').then((m) => m.HotSeatStandings)),
+    ownClock: true,
+  }),
+  'two-truths': ui(gameById('two-truths'), {
+    art: { text: ['I’ve met a celebrity.', 'Truth or lie?'] },
+    Options: TwoTruthsOptions,
+    Screen: load(() => import('../table/TwoTruths').then((m) => m.TwoTruths)),
+    Result: load(() => import('../table/TwoTruths').then((m) => m.TwoTruthsStandings)),
+    ownClock: true,
+  }),
+  trivia: ui(gameById('trivia'), {
+    art: { text: ['Capital of Australia?', 'A, B, C or D?'] },
+    Options: TriviaOptions,
+    Screen: load(() => import('../table/Trivia').then((m) => m.Trivia)),
+    Result: load(() => import('../table/Trivia').then((m) => m.TriviaStandings)),
+    ownClock: true,
+  }),
+  'most-likely-to': ui(gameById('most-likely-to'), {
+    art: { text: ['Who is most likely to…', 'Everyone points at you.'] },
+    Options: MostLikelyToOptions,
+    Screen: load(() => import('../table/MostLikelyTo').then((m) => m.MostLikelyTo)),
+    Result: load(() => import('../table/MostLikelyTo').then((m) => m.MostLikelyToStandings)),
+  }),
+  mafia: ui(gameById('mafia'), {
+    art: { text: ['Night falls.', 'Who is the mafia?'] },
+    Options: MafiaRoles,
+    Screen: load(() => import('../table/Mafia').then((m) => m.Mafia)),
+    Result: load(() => import('../table/Mafia').then((m) => m.MafiaWinner)),
+  }),
+  housie: ui(gameById('housie'), {
+    art: { text: ['Number 47!', 'Full house!'] },
+    Options: HousieOptions,
+    Screen: load(() => import('../table/Housie').then((m) => m.Housie)),
+    Result: load(() => import('../table/Housie').then((m) => m.HousieWinners)),
+  }),
+  klondike: ui(gameById('klondike'), { art: { cards: ['KS', 'QH', 'JC', '10H'] } }),
+};
+
+/** The web side of the game a definition belongs to; null for a custom definition (it plays on the card table). */
+export function uiOfDef(def: Pick<GameDef, 'id'>): RegisteredUi | null {
+  const g = gameOfDef(def.id);
+  return g ? GAME_UI[g.id] : null;
+}

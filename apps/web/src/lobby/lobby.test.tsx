@@ -79,7 +79,8 @@ describe('create (GM)', () => {
     vi.stubGlobal('fetch', fetch);
     const onCreated = vi.fn();
     render(<Create onCreated={onCreated} />);
-    fireEvent.click(screen.getByLabelText(/Solitaire/));
+    expect(screen.queryByLabelText(/Solitaire/)).toBeNull(); // one player: not offered online
+    fireEvent.click(screen.getByLabelText(/^Bluff/));
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: ' Ravi ' } });
     fireEvent.click(screen.getByLabelText(/only dealing/));
     fireEvent.change(screen.getByLabelText(/Turn timer/), { target: { value: '30' } });
@@ -88,8 +89,8 @@ describe('create (GM)', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('http://localhost:8787/rooms');
     const body = JSON.parse(init.body as string);
-    expect(body).toMatchObject({ name: 'Ravi', plays: false, turnSeconds: 30, def: { id: 'klondike' } });
-    expect(await getSeat('XYZ234')).toEqual({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok', game: 'klondike' });
+    expect(body).toEqual({ game: 'bluff', options: {}, name: 'Ravi', plays: false, turnSeconds: 30 });
+    expect(await getSeat('XYZ234')).toEqual({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok', game: 'bluff' });
   });
 
   it('Kaali Teeri: a rounds stepper (default 5) and 1 or 2 decks; other games have no stepper', async () => {
@@ -108,7 +109,7 @@ describe('create (GM)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
-    expect(body.def).toMatchObject({ id: 'kaali-teeri', rounds: 3, players: { min: 6, max: 8 }, deck: { copies: 2 }, turn: { auction: { opening: 250 } } });
+    expect(body).toMatchObject({ game: 'kaali-teeri', options: { decks: 2, rounds: 3, partners: 0 } });
   });
 
   it('Fill the Blank on shared cards: blocks Create until there are enough, then asks the server to snapshot them', async () => {
@@ -132,7 +133,7 @@ describe('create (GM)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/rooms'))).toBe(true));
     const [, init] = fetch.mock.calls.find(([u]) => u.endsWith('/rooms')) as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toMatchObject({ answers: 'shared', def: { id: 'fill-blank' } });
+    expect(JSON.parse(init.body as string)).toMatchObject({ game: 'fill-blank', options: { answers: 'shared' } });
   });
 
   it('shows the server error', async () => {

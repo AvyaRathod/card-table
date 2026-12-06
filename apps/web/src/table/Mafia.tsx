@@ -1,11 +1,8 @@
 'use client';
-import type { GameDef, MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
+import type { MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
-import { RulesSheet } from './Rules';
-
-/** Mafia (the mafia pattern) gets this screen instead of the card table. */
-export const isMafia = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'mafia';
+import { PartyTop, PlayerChip, PlayerVote, Recap, Standings, StatusLine } from './party';
 
 const ROLE: Record<MafiaRole, { name: string; plural: string; job: string }> = {
   mafia: { name: 'Mafia', plural: 'Mafia', job: 'Each night, agree with the other mafia on one player to kill. By day, blend in.' },
@@ -21,15 +18,7 @@ export function MafiaWinner({ snap, viewer }: { snap: Snapshot; viewer: SeatId }
   return (
     <>
       <p className="mafia-win">{m.winner === 'town' ? 'The town wins: every mafia member is out.' : 'The mafia win.'}</p>
-      {m.roles && (
-        <ul className="fb-standings">
-          {Object.entries(m.roles).map(([s, r]) => (
-            <li key={s}>
-              {seatName(snap, viewer, s)} <strong>{ROLE[r].name}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
+      {m.roles && <Standings rows={Object.entries(m.roles).map(([s, r]) => [s, seatName(snap, viewer, s), ROLE[r].name])} />}
     </>
   );
 }
@@ -41,7 +30,6 @@ export function MafiaWinner({ snap, viewer }: { snap: Snapshot; viewer: SeatId }
 export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; viewer: SeatId; sendRules?: (i: RulesIntent) => void; hostMenu?: ReactNode }) {
   const m = snap.rules?.mafia;
   const me = snap.rules?.secret?.[viewer];
-  const [rules, setRules] = useState(false);
   const [showRole, setShowRole] = useState(false);
   if (!m) return null;
   const name = (s: SeatId) => seatName(snap, viewer, s);
@@ -80,30 +68,15 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
 
   return (
     <div className="table fb mafia">
-      <header className="fb-top">
+      <PartyTop def={snap.def} hostMenu={hostMenu}>
         <ul className="fb-scores" aria-label="Players">
           {players.map((s) => {
             const out = !m.alive.includes(s);
-            return (
-              <li key={s} className={`${s === viewer ? 'me' : ''}${out ? ' mafia-out' : ''}`}>
-                <span className="fb-name">{name(s)}</span>
-                {out && roleOf(s) && <span className="badge">{ROLE[roleOf(s)!].name}</span>}
-                {m.step === 'day' && m.voted.includes(s) && (
-                  <span className="fb-done" aria-label="voted">
-                    ✓
-                  </span>
-                )}
-              </li>
-            );
+            const r = roleOf(s);
+            return <PlayerChip key={s} name={name(s)} me={s === viewer} out={out} badge={out && r && ROLE[r].name} done={m.step === 'day' && m.voted.includes(s) && 'voted'} />;
           })}
         </ul>
-        <div className="guide-buttons">
-          <button type="button" className="btn icon-btn rules-btn" onClick={() => setRules(true)} aria-haspopup="dialog" aria-label="Rules" title="How to play">
-            ?
-          </button>
-          {hostMenu}
-        </div>
-      </header>
+      </PartyTop>
 
       <p className="mafia-phase">
         {m.step === 'night' ? `🌙 Night ${m.night}` : m.step === 'day' ? `☀️ Day ${m.night}` : 'Game over'}
@@ -140,7 +113,7 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
       )}
 
       {m.lastNight && (
-        <section className="nhie-last" aria-label="Last night">
+        <Recap label="Last night">
           <strong>This morning</strong>
           <p>
             {!m.lastNight.attacked ? 'The mafia attacked nobody.'
@@ -148,10 +121,10 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
             : `The mafia killed ${name(m.lastNight.attacked)}${roleOf(m.lastNight.attacked) ? ` (${ROLE[roleOf(m.lastNight.attacked)!].name.toLowerCase()})` : ''}.${m.counts.doctor ? ' The doctor could not save them.' : ''}`}
           </p>
           {m.lastNight.policeRight !== null && <p>The police suspected {m.lastNight.policeRight ? 'the right person' : 'the wrong person'}.</p>}
-        </section>
+        </Recap>
       )}
       {m.lastVote && (
-        <section className="nhie-last" aria-label="Last vote">
+        <Recap label="Last vote">
           <strong>The vote</strong>
           <p>{m.lastVote.out ? `${name(m.lastVote.out)} was voted out${roleOf(m.lastVote.out) ? `: ${ROLE[roleOf(m.lastVote.out)!].name.toLowerCase()}` : ''}.` : 'A tie: nobody has the most votes. Vote again.'}</p>
           <small>
@@ -159,27 +132,20 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
               .map(([a, b]) => `${name(a)} → ${name(b)}`)
               .join(' · ')}
           </small>
-        </section>
+        </Recap>
       )}
 
-      <p className="fb-status" aria-live="polite">
-        {instruction}
-      </p>
+      <StatusLine>{instruction}</StatusLine>
       {choices.length > 0 && (
-        <ul className="mafia-choices" aria-label={verb}>
-          {choices.map((s) => (
-            <li key={s}>
-              <button type="button" className={`btn mafia-choice${mine === s ? ' picked' : ''}`} aria-pressed={mine === s} onClick={() => send({ type: 'target', seat: s })}>
-                <span>
-                  {verb} {name(s)}
-                </span>
-                {pickedBy(s).length > 0 && <small>{pickedBy(s).map(name).join(', ')} picked</small>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <PlayerVote
+          players={choices}
+          verb={verb}
+          mine={mine ?? null}
+          name={name}
+          onPick={(s) => send({ type: 'target', seat: s })}
+          note={(s) => (pickedBy(s).length ? `${pickedBy(s).map(name).join(', ')} picked` : null)}
+        />
       )}
-      {rules && <RulesSheet def={snap.def} onClose={() => setRules(false)} />}
     </div>
   );
 }

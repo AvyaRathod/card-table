@@ -1,4 +1,3 @@
-import type { GameDef } from '@cardtable/schema';
 
 /** Plain-language help for one pile. `putVerb` = button label for moving selected cards onto it; `onlyTo` limits where its cards are offered to go. */
 export interface ZoneHelp {
@@ -248,6 +247,78 @@ const judgement: HowToPlay = {
   },
 };
 
+const hearts: HowToPlay = {
+  summary: 'Four players, 13 cards each. Take tricks without taking hearts or the Queen of spades.',
+  goal: 'Lose the fewest points. Every heart you take costs 1; the Queen of spades costs 13.',
+  onScreen: [
+    'The strip above the Middle shows the round, where this round’s cards are passed, and the target.',
+    'Each player shows their total (it only goes down). Scores (top) shows every round.',
+  ],
+  onYourTurn: [
+    'Start of a round: pick 3 cards to pass, then tap Pass. Rounds go: pass left, right, across, then no passing, and repeat. Everyone passes at once.',
+    'Whoever holds the 2♣ leads it. Then drag one card onto the Middle on your turn.',
+    'Follow the suit led if you can. If you can’t, play anything: a good time to drop hearts or the Queen of spades.',
+    'The highest card of the suit led takes the trick and leads next. There is no trump.',
+    'You can’t lead a heart until someone has taken one (unless you hold only hearts).',
+  ],
+  winning: [
+    'End of a round: −1 for each heart you took, −13 for the Queen of spades.',
+    'Shoot the moon: take all 13 hearts and the Queen of spades, and everyone else gets −26 instead of you.',
+    'When someone reaches the target (−100 by default), the game ends. The highest total (closest to 0) wins; ties share it.',
+  ],
+  appChecks: 'The app runs everything: the pass, the 2♣ lead, follow suit, the hearts rule, who takes each trick, the scores and the next round.',
+  glossary: [
+    ['Trick', 'One card from each player. The highest card of the suit led takes them all.'],
+    ['Broken', 'Hearts are broken once someone has taken a heart. Then hearts can be led.'],
+    ['Shoot the moon', 'Take every heart and the Queen of spades: everyone else loses 26.'],
+  ],
+  tips: ['Pass high spades if you don’t have many spades: the Queen of spades is dangerous.', 'Get rid of a whole suit early, so you can drop bad cards when it is led.'],
+  variations: ['Game to: 50 points (shorter) or 100.'],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    trick: { name: 'Middle', purpose: 'The trick being played. Drag one card here on your turn.', putVerb: 'Play' },
+    won: { name: 'tricks taken', purpose: 'Cards from the tricks you took, face down.' },
+  },
+};
+
+const spades: HowToPlay = {
+  summary: 'Four players in two teams, partners sitting opposite. Bid your tricks together, then make them. Spades are always trump.',
+  goal: 'Your team reaches the target (500 by default) first by making its bids.',
+  onScreen: [
+    'The strip shows the round, the team bids so far and the target.',
+    'Each player shows their bid and tricks won (“bid 3 · won 1”), and your partner is marked Partner.',
+    'Scores (top) shows every round and both teams’ totals.',
+  ],
+  onYourTurn: [
+    'Bid: tap how many tricks you think you’ll win, 0 to 13. Your bid and your partner’s add up to the team’s bid. 0 is “nil”: you promise to win no tricks at all.',
+    'The player after the dealer leads. Drag one card onto the Middle on your turn.',
+    'Follow the suit led if you can. If you can’t, a spade (trump) beats every other suit, or throw anything.',
+    'Highest spade wins the trick; with no spade, the highest card of the suit led. The winner leads next.',
+    'You can’t lead a spade until someone has played one (unless you hold only spades).',
+  ],
+  winning: [
+    'Team made its bid: 10 × the bid, +1 for each extra trick (a “bag”). Missed it: −10 × the bid.',
+    'Nil: +100 if that player wins no tricks, −100 if they win any.',
+    'Every 10 bags a team collects costs 100 points, so don’t win too many extra.',
+    'After the round a team reaches the target, the higher total wins.',
+  ],
+  appChecks: 'The app runs everything: deals, the bidding order, follow suit, the spades rule, who wins each trick, team scores, bags and the next round.',
+  glossary: [
+    ['Trick', 'One card from each player. The best card wins all of them.'],
+    ['Nil', 'A bid of 0: win no tricks at all for +100.'],
+    ['Bag', 'A trick your team won over its bid. 10 bags = −100.'],
+  ],
+  tips: ['Count aces, kings and long spades before you bid.', 'Bid nil with a hand of low cards; your partner will try to cover you.'],
+  variations: ['Game to: 300 (shorter) or 500.'],
+  zones: {
+    draw: { name: 'Deck', purpose: 'Empty after the deal.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    trick: { name: 'Middle', purpose: 'The trick being played. Drag one card here on your turn.', putVerb: 'Play' },
+    won: { name: 'tricks won', purpose: 'Cards from the tricks you won, face down.' },
+  },
+};
+
 // In Klondike, cards from the Waste, Foundations and columns only ever go to a Foundation or a column.
 const build = [1, 2, 3, 4].map((n) => `f${n}`).concat([1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`));
 const columns = Object.fromEntries(
@@ -440,6 +511,238 @@ const neverHaveIEver: HowToPlay = {
   },
 };
 
+const wouldYouRather: HowToPlay = {
+  summary: 'Take turns asking a “Would you rather…?”. Everyone secretly picks one of the two, then all picks show.',
+  goal: 'No winner: find out who thinks like you, and argue about it.',
+  onScreen: ['Whose turn it is, and the two choices once they are asked.', 'Who has picked so far, then everyone’s pick.'],
+  onYourTurn: [
+    'You get 5 secret options. Tap one, then Ask.',
+    'Everyone (you too) taps one of the two choices. Nobody sees picks until all are in.',
+    'All picks show. Explain yourself!',
+    'The next player round the circle asks.',
+  ],
+  winning: ['No points. The host ends the game from the host menu.'],
+  variations: [],
+  appChecks: 'The app deals the options, keeps picks hidden until everyone has picked, and moves the turn round the circle.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    questions: { name: 'Questions', purpose: 'Questions still to come.' },
+    used: { name: 'Used', purpose: 'Shuffled back in when the deck runs low.' },
+    prompt: { name: 'This round', purpose: 'The question everyone answers.' },
+    hand: { name: 'Options', purpose: 'Your 5 options on your turn. Only you see them.' },
+  },
+};
+
+const forehead: HowToPlay = {
+  summary: 'Take turns guessing a word. Everyone else sees it on their phone and gives clues. The guesser never sees it.',
+  goal: 'Guess the most words.',
+  onScreen: ['Guesser: only the clock. Everyone else: the word.', 'Each player’s words guessed, next to their name.'],
+  onYourTurn: [
+    'When it’s your turn to guess, tap Start. The clock starts.',
+    'Everyone else gives clues without saying the word (or parts of it). Shout your guesses.',
+    'When you get it, the others tap Got it: a point to you and a new word. Stuck? Anyone can tap Pass.',
+    'When time runs out, the next player round the circle guesses.',
+  ],
+  winning: ['After everyone has had their turns, the most words guessed wins. Ties share the win.'],
+  variations: ['Turns each: how many times everyone guesses.', 'Turn length: 30, 60 or 90 seconds.'],
+  appChecks: 'The app picks the words (no repeats until the pack runs out), hides each word from the guesser, runs the clock and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    words: { name: 'Words', purpose: 'Words still to come.' },
+    current: { name: 'This word', purpose: 'The word up now. The guesser never sees it.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every word has been up.' },
+  },
+};
+
+const charades: HowToPlay = {
+  summary: 'Two teams take turns acting out words, no talking. Only the actor and the other team see the word.',
+  goal: 'Your team guesses the most words.',
+  onScreen: ['Actor and the other team: the word. The actor’s teammates: only the clock.', 'Each team’s total, and who is on which team.'],
+  onYourTurn: [
+    'When it’s your turn to act, tap Start. The clock starts.',
+    'Act the word out without speaking, pointing at things or mouthing it. Your teammates shout guesses.',
+    'When they get it, you (or the other team) tap Got it: a point for your team and a new word. Stuck? Tap Pass.',
+    'The other team sees the word too. Talking or mouthing it? They tap Buzz: the word is lost and they score a point.',
+    'When time runs out, the other team acts next.',
+  ],
+  winning: ['After everyone has acted, the team with more words wins. Ties share the win.'],
+  variations: ['Turns each: how many times everyone acts.', 'Turn length: 45, 60 or 90 seconds.'],
+  appChecks: 'The app splits the teams, picks the words, shows each word only to the actor and the other team, runs the clock and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    words: { name: 'Words', purpose: 'Words still to come.' },
+    current: { name: 'This word', purpose: 'The word up now. The actor’s teammates never see it.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every word has been up.' },
+  },
+};
+
+const secretWord: HowToPlay = {
+  summary: 'Two teams take turns describing a word without saying it, or any of the forbidden words on the card.',
+  goal: 'Your team guesses the most words.',
+  onScreen: ['Describer and the other team: the word and its forbidden words. The describer’s teammates: only the clock.', 'Each team’s total, and who is on which team.'],
+  onYourTurn: [
+    'When it’s your turn to describe, tap Start. The clock starts.',
+    'Describe the word out loud without saying it, part of it, or any forbidden word. No gestures. Your teammates shout guesses.',
+    'When they get it, you (or the other team) tap Got it: a point for your team and a new word. Stuck? Tap Pass.',
+    'The other team sees the card too. Say a forbidden word? They tap Buzz: the word is lost and they score a point.',
+    'When time runs out, the other team describes next.',
+  ],
+  winning: ['After everyone has described, the team with more points wins. Ties share the win.'],
+  variations: ['Turns each: how many times everyone describes.', 'Turn length: 45, 60 or 90 seconds.'],
+  appChecks: 'The app splits the teams, picks the words, shows each card only to the describer and the other team, runs the clock and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    words: { name: 'Words', purpose: 'Cards still to come.' },
+    current: { name: 'This word', purpose: 'The card up now. The describer’s teammates never see it.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every card has been up.' },
+  },
+};
+
+const twoTruths: HowToPlay = {
+  summary: 'Everyone secretly writes two true things about themselves and one lie. Then spot each other’s lies.',
+  goal: 'Score the most: spot lies, and fool everyone with yours.',
+  onScreen: ['While writing: three boxes and a Lie button for each.', 'Then one player at a time: their three statements, and who has voted.', 'After each vote: the lie, and who guessed what.'],
+  onYourTurn: [
+    'Write three short statements about yourself: two true, one made up. Tap Lie next to the made-up one. Tap Done.',
+    'One by one, each player’s statements go up. Everyone else taps the one they think is the lie. Nobody sees the votes yet.',
+    'Once everyone has voted (or time runs out), the lie shows. A point for each right vote, and a point to the writer for everyone they fooled.',
+    'The writer tells the story behind it, then taps Next.',
+  ],
+  winning: ['After everyone’s statements, the most points wins. Ties share the win.'],
+  variations: ['Writing time: 2, 3 or 5 minutes.'],
+  appChecks: 'The app keeps everyone’s statements and lies secret, collects the votes, and keeps score.',
+  zones: { box: { name: 'Box', purpose: 'Unused: this game has no cards.' } },
+};
+
+const fishbowl: HowToPlay = {
+  summary: 'Two teams, one bowl of words, three rounds: describe them, then one word only, then act them out.',
+  goal: 'Your team guesses the most words across all three rounds.',
+  onScreen: ['The player up and the other team: the word. Their teammates: only the clock.', 'Which round it is, words left in the bowl, and each team’s total.'],
+  onYourTurn: [
+    'When it’s your turn, tap Start. The clock starts. Get your team to guess as many words from the bowl as you can.',
+    'Round 1: describe the word without saying it. Round 2: just one word. Round 3: act it out, no talking.',
+    'You (or the other team) tap Got it for a point. Pass puts the word back in the bowl. Broke the rules? The other team taps Buzz and scores.',
+    'When the bowl is empty, every word goes back in for the next round. Same words, harder clues. You will remember them!',
+  ],
+  winning: ['After round 3 empties the bowl, the team with more points wins. Ties share the win.'],
+  variations: ['Words each: how many words go in the bowl per player (the app picks them).', 'Turn length: 45, 60 or 90 seconds.'],
+  appChecks: 'The app splits the teams, fills the bowl, shows each word only to the player up and the other team, runs the clock and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    words: { name: 'Pack', purpose: 'Words not in this game.' },
+    bowl: { name: 'Bowl', purpose: 'This game’s words still to guess this round.' },
+    current: { name: 'This word', purpose: 'The word up now. The player’s teammates never see it.' },
+    passed: { name: 'Passed', purpose: 'Back into the bowl once it empties.' },
+    used: { name: 'Guessed', purpose: 'Back into the bowl for the next round.' },
+  },
+};
+
+const trivia: HowToPlay = {
+  summary: 'Quiz night on your phones. A question goes up, everyone taps an answer before the clock runs out.',
+  goal: 'Get the most answers right.',
+  onScreen: ['The question and four answers.', 'Who has answered (never what), and the clock.', 'After each question: the right answer and who got it.'],
+  onYourTurn: [
+    'Read the question and tap the answer you think is right. You can’t change it, and nobody sees it yet.',
+    'Once everyone has answered (or time runs out), the right answer shows. A point for each right answer.',
+    'The host taps Next question.',
+  ],
+  winning: ['After the last question, the most points wins. Ties share the win.'],
+  variations: ['Questions: how many in the game.', 'Answer time: 10, 20 or 30 seconds.'],
+  appChecks: 'The app picks the questions, keeps everyone’s answer secret until all are in, and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    questions: { name: 'Questions', purpose: 'Questions still to come.' },
+    used: { name: 'Used', purpose: 'Questions already asked.' },
+    prompt: { name: 'This question', purpose: 'The question everyone answers.' },
+  },
+};
+
+const drawGuess: HowToPlay = {
+  summary: 'Take turns drawing a secret word on your phone. It appears live on everyone else’s, and they type guesses.',
+  goal: 'Score the most: guess drawings first, and draw so others guess yours.',
+  onScreen: ['Drawer: the word, the canvas, and everyone’s guesses as they come in.', 'Everyone else: the drawing, live, and a box to type guesses.'],
+  onYourTurn: [
+    'When it’s your turn to draw, tap Start. The clock starts. Draw your word: no letters or numbers!',
+    'Everyone else types guesses. They show up for everyone.',
+    'When someone gets it, tap their guess: a point for them and a point for you. Too hard? Tap New word.',
+    'If time runs out, nobody scores and the word shows. The next player draws.',
+  ],
+  winning: ['After everyone has drawn, the most points wins. Ties share the win.'],
+  variations: ['Turns each: how many times everyone draws.', 'Turn length: 60, 80 or 120 seconds.'],
+  appChecks: 'The app picks the words, shows each only to its drawer, sends the drawing to every phone, runs the clock and keeps score.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    words: { name: 'Words', purpose: 'Words still to come.' },
+    current: { name: 'This word', purpose: 'The word being drawn. Only the drawer sees it.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every word has been up.' },
+  },
+};
+
+const nameplace: HowToPlay = {
+  summary: 'A letter goes up. Everyone types a Name, Place, Animal and Thing starting with it before time runs out.',
+  goal: 'Score the most points: original answers score more.',
+  onScreen: ['The letter and the categories, with a box for each answer.', 'After the round: everyone’s answers and points.'],
+  onYourTurn: [
+    'Type one answer per category, starting with the letter. Your answers save as you type, and nobody sees them yet.',
+    'Tap Done when you’re finished. The round ends when everyone is done, or when time runs out.',
+    'All answers show. 10 points for an answer nobody else wrote, 5 if someone wrote the same, 0 for a blank or the wrong letter.',
+    'Think an answer doesn’t count? Tap it to flag it. If most of the others flag it, it scores 0. The host taps Next round.',
+  ],
+  winning: ['After the last round, the most points wins. Ties share the win.'],
+  variations: ['Classic: Name, Place, Animal, Thing.', 'Categories: 6 different categories every round.', 'Choose the number of rounds and the writing time.'],
+  appChecks: 'The app picks the letters (no repeats until they run out), keeps answers hidden until the round ends, checks the letter, spots matching answers and adds up the points.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    letters: { name: 'Letters', purpose: 'Letters still to come.' },
+    usedLetters: { name: 'Used letters', purpose: 'Shuffled back in once every letter has been up.' },
+    letter: { name: 'Letter', purpose: 'This round’s letter.' },
+    cats: { name: 'Categories', purpose: 'Categories still to come.' },
+    usedCats: { name: 'Used categories', purpose: 'Shuffled back in when they run low.' },
+    round: { name: 'This round', purpose: 'The categories to answer this round.' },
+  },
+};
+
+const hotSeat: HowToPlay = {
+  summary: 'Take turns in the hot seat. You pick an answer in secret; everyone else guesses what you picked.',
+  goal: 'Know your friends best: guess the most picks right.',
+  onScreen: ['The question and its two choices.', 'Who is in the hot seat, and who has answered (never what).', 'After the reveal: the pick, and who guessed right.'],
+  onYourTurn: [
+    'In the hot seat: tap your honest answer. Nobody sees it yet.',
+    'Everyone else: tap what you think the hot seat picked.',
+    'Once everyone is in (or time runs out), the pick shows. Each right guess scores a point.',
+    'The hot seat explains their pick, then taps Next. The next player round the circle takes the seat.',
+  ],
+  winning: ['After everyone has had their turns, the most right guesses wins. Ties share the win.'],
+  variations: ['Turns each: how many times everyone takes the hot seat.'],
+  appChecks: 'The app picks the questions, keeps every answer secret until all are in, and counts the right guesses.',
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    questions: { name: 'Questions', purpose: 'Questions still to come.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every question has been asked.' },
+    prompt: { name: 'This question', purpose: 'The question everyone answers.' },
+  },
+};
+
+const mostLikelyTo: HowToPlay = {
+  summary: 'A “Who is most likely to…” goes up. Everyone secretly votes for another player, then all votes show.',
+  goal: 'Get the most votes in the most rounds.',
+  onScreen: ['The prompt, and how many have voted.', 'After the vote: who voted for whom, and who won the round.', 'Everyone’s rounds won, next to their name.'],
+  onYourTurn: [
+    'Read the prompt, then tap the player who fits it best. Not yourself. You get one vote.',
+    'Nobody sees the votes until everyone has voted (or time runs out).',
+    'The most votes wins the round (a tie: they all win it). The host taps Next prompt.',
+  ],
+  winning: ['After the last round, the player who won the most rounds wins. Ties share the win.'],
+  appChecks: 'The app picks the prompts (no repeats until the pack runs out), keeps votes secret, counts them and keeps score.',
+  variations: ['Rounds: choose how many prompts to play.'],
+  zones: {
+    box: { name: 'Box', purpose: 'Unused.' },
+    questions: { name: 'Prompts', purpose: 'Prompts still to come.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every prompt has been played.' },
+    prompt: { name: 'This round', purpose: 'The prompt everyone votes on.' },
+  },
+};
+
 const mafia: HowToPlay = {
   summary: 'Secret roles. Each night the mafia kill, the police investigate, the doctors save. Each day everyone votes someone out.',
   goal: 'Town (civilians, police, doctors): vote out every mafia member. Mafia: kill until only one other player is left.',
@@ -468,17 +771,42 @@ const housie: HowToPlay = {
   ],
   winning: ['Each prize goes to the first valid claim. The game ends when Full house 3 is won (or the host ends it).'],
   appChecks: 'The app deals random tickets, draws the numbers (no repeats), and checks claims against the numbers called, not against marks.',
-  variations: ['The host can play too (they get a ticket), or just run the game.'],
+  variations: ['The host can play too (they get a ticket), or just run the game.', 'Bingo (75-ball): 5×5 cards with a free centre. Prizes: 1st and 2nd Bingo (any full row, column or diagonal), then a full house.'],
   zones: { bag: { name: 'Bag', purpose: 'Numbers not yet drawn.' }, called: { name: 'Called', purpose: 'Numbers drawn.' }, spare: { name: 'Spare', purpose: 'Unused.' } },
 };
 
-/** How to play each built-in template, by GameDef id. */
-export const howToPlay: Record<string, HowToPlay> = { 'teen-patti': teenPatti, 'rummy-13': rummy, bluff, 'kaali-teeri': kaaliTeeri, judgement, 'last-card': lastCard, 'last-card-stack': lastCardStack, 'last-card-draw': lastCardDraw, 'last-card-colour': colourClassic, 'last-card-colour-stack': colourStack, 'last-card-colour-draw': colourDraw, 'last-card-colour-seven-zero': colourSevenZero, 'last-card-colour-liar': colourLiar, 'fill-blank': fillBlank, 'truth-or-dare': truthOrDare, 'never-have-i-ever': neverHaveIEver, mafia, housie, klondike: solitaire };
-
-/** Help for a game: the built-in text, or a minimal fallback from the def's own notes. Variants (e.g. "teen-patti-blind") match by prefix. */
-export function rulesFor(def: Pick<GameDef, 'id' | 'notes'>): HowToPlay | null {
-  const known = howToPlay[def.id] ?? Object.entries(howToPlay).find(([id]) => def.id.startsWith(id))?.[1];
-  if (known) return known;
-  if (!def.notes?.length) return null;
-  return { summary: def.notes[0]!, goal: '', onScreen: [], onYourTurn: def.notes, winning: [], appChecks: 'The app does not check the rules. Play the way your group agrees.', variations: [], zones: {} };
-}
+/** Every game's instructions. Each one is registered by exactly one game (registry.ts); the registry test checks none is orphaned. */
+export const HELP = {
+  teenPatti,
+  rummy,
+  bluff,
+  kaaliTeeri,
+  judgement,
+  hearts,
+  spades,
+  solitaire,
+  lastCard,
+  lastCardStack,
+  lastCardDraw,
+  colourClassic,
+  colourStack,
+  colourDraw,
+  colourSevenZero,
+  colourLiar,
+  fillBlank,
+  truthOrDare,
+  neverHaveIEver,
+  wouldYouRather,
+  forehead,
+  nameplace,
+  charades,
+  secretWord,
+  twoTruths,
+  fishbowl,
+  trivia,
+  drawGuess,
+  hotSeat,
+  mostLikelyTo,
+  mafia,
+  housie,
+} as const;

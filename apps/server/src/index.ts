@@ -1,5 +1,5 @@
 import { AddCards, EditCard, GameDef, MAX_CUSTOM_CARDS } from '@cardtable/schema';
-import { withCustomAnswers } from '@cardtable/templates';
+import { resolveGame, withCustomAnswers } from '@cardtable/templates';
 import type { Cards, CardsResult } from './cards';
 import { type Nearby, networkHash } from './nearby';
 import type { Room } from './room';
@@ -45,17 +45,20 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-    // POST /rooms {def, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
+    // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
+    // The server builds the definition from the game registry: a client can only start a registered game, with valid options.
     if (req.method === 'POST' && url.pathname === '/rooms') {
       const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-      let def = GameDef.safeParse(body?.def);
-      if (!def.success) return json({ error: 'invalid game definition', issues: def.error.issues }, 400);
+      if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
+      const r = resolveGame(body.game, body.options, 'online');
+      if (!r.ok) return json({ error: r.error }, 400);
+      let def: GameDef = r.def;
       // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
-      const mode = body?.answers;
-      if ((mode === 'shared' || mode === 'both') && def.data.deck.base === 'text') {
+      if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
         const texts = (await cardsStub(env).list()).map((c) => c.text);
-        def = GameDef.safeParse(withCustomAnswers(def.data, mode, texts));
-        if (!def.success) return json({ error: 'not enough shared answer cards' }, 400);
+        const withShared = GameDef.safeParse(withCustomAnswers(def, r.sharedAnswers, texts));
+        if (!withShared.success) return json({ error: 'not enough shared answer cards' }, 400);
+        def = withShared.data;
       }
       const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
       const plays = body?.plays !== false;
@@ -66,7 +69,7 @@ export default {
       if (turnSeconds === undefined || gmTimeoutSeconds === undefined) return json({ error: 'turnSeconds must be 5-3600, gmTimeoutSeconds 0-3600' }, 400);
       for (let i = 0; i < 5; i++) {
         const code = newCode();
-        const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def.data, name, plays, turnSeconds, gmTimeoutSeconds!);
+        const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def, name, plays, turnSeconds, gmTimeoutSeconds!);
         if (gmToken) return json({ code, gmToken }, 201);
       }
       return json({ error: 'could not allocate a room code' }, 503);

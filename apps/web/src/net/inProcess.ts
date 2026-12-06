@@ -44,6 +44,7 @@ export class InProcessTransport implements Transport {
   send(msg: ClientMsg): void {
     if (msg.type === 'hello') return this.welcome();
     if (msg.type === 'resync') return this.emit({ type: 'snapshot', snapshot: this.engine.redactState(this.state, this.viewer) });
+    if (msg.type === 'draw') return; // Draw & Guess is online only
     const reject = (reason: string) => this.emit({ type: 'reject', reqId: msg.reqId, reason });
     const ri = RulesIntentSchema.safeParse(msg.intent);
     if (ri.success) {
