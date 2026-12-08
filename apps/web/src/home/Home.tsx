@@ -263,7 +263,8 @@ function CountSheet({ initial, onDone, onClose }: { initial: number; onDone: (n:
 const DIE: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
 /** "Pick for us": a vibe and a length, a roll of the dice, one game. */
-function PickSheet({ games, onPlay, onClose }: { games: readonly Game<GameId>[]; onPlay: (g: Game<GameId>) => void; onClose: () => void }) {
+function PickSheet({ games, players, onPlay, onClose }: { games: readonly Game<GameId>[]; players: number | null; onPlay: (g: Game<GameId>) => void; onClose: () => void }) {
+  const [count, setCount] = useState(players ?? 4);
   const [vibe, setVibe] = useState<Vibe | 'Surprise me'>('Surprise me');
   const [length, setLength] = useState<Length | 'Any'>('Any');
   const [face, setFace] = useState(5);
@@ -275,7 +276,8 @@ function PickSheet({ games, onPlay, onClose }: { games: readonly Game<GameId>[];
   const roll = () => {
     const v = (g: Game<GameId>) => vibe === 'Surprise me' || CATALOG[g.id].vibe === vibe;
     const l = (g: Game<GameId>) => length === 'Any' || CATALOG[g.id].length === length;
-    const pool = [games.filter((g) => v(g) && l(g)), games.filter(v), games].find((p) => p.length) ?? [];
+    const fit = games.filter((g) => fits(g, count));
+    const pool = [fit.filter((g) => v(g) && l(g)), fit.filter(v), fit].find((p) => p.length) ?? [];
     const pick = pool[Math.floor(Math.random() * pool.length)] ?? null;
     setStep('roll');
     setPicked(null);
@@ -301,16 +303,40 @@ function PickSheet({ games, onPlay, onClose }: { games: readonly Game<GameId>[];
     </div>
   );
   return (
-    <Sheet label="Pick a game for us" onClose={onClose} className="bt-sheet">
+    <Sheet label="Pick a game for us" onClose={onClose} className="bt-sheet bt-tall">
+      <div className="bt-sheet-top">
+        {step === 'roll' ? (
+          <button type="button" className="bt-link bt-back" onClick={() => (clearInterval(timer.current), setRolling(false), setStep('ask'))}>
+            ‹ Change answers
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" className="bt-chip" onClick={onClose}>
+          Close
+        </button>
+      </div>
       {step === 'ask' ? (
         <>
           <h2>Let’s pick for you</h2>
+          <p className="bt-mu">How many are playing?</p>
+          <div className="bt-step bt-step-sm">
+            <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="One fewer player">
+              −
+            </button>
+            <output className="bt-big" aria-label="Players" aria-live="polite">
+              {count}
+            </output>
+            <button type="button" onClick={() => setCount((n) => Math.min(40, n + 1))} aria-label="One more player">
+              +
+            </button>
+          </div>
           <p className="bt-mu">What’s the vibe?</p>
           {chips(['Chill', 'Competitive', 'Silly', 'Surprise me'] as const, vibe, setVibe)}
           <p className="bt-mu">How long do you have?</p>
           {chips(['Quick', 'Medium', 'Long', 'Any'] as const, length, setLength)}
-          <button type="button" className="bt-pri bt-wide" onClick={roll}>
-            Roll the dice
+          <button type="button" className="bt-pri bt-wide bt-bottom" onClick={roll}>
+            🎲 Roll the dice
           </button>
         </>
       ) : (
@@ -321,7 +347,7 @@ function PickSheet({ games, onPlay, onClose }: { games: readonly Game<GameId>[];
             ))}
           </div>
           <p className="bt-mu bt-center" aria-live="polite">
-            {rolling ? 'Rolling…' : picked ? 'You’re playing…' : 'No games fit. Try another group size.'}
+            {rolling ? 'Rolling…' : picked ? `For ${count} player${count === 1 ? '' : 's'}, you’re playing…` : 'No games fit. Try another group size.'}
           </p>
           {picked && (
             <>
@@ -524,7 +550,7 @@ export function Home() {
         {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
         {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
         {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPref('players', n), setSheet(null))} />}
-        {sheet === 'pick' && <PickSheet games={forGroup} onPlay={open} onClose={() => setSheet(null)} />}
+        {sheet === 'pick' && <PickSheet games={ALL_GAMES} players={players} onPlay={open} onClose={() => setSheet(null)} />}
         {sheet === 'scan' && <Scanner onCode={onCode} onClose={() => setSheet(null)} />}
       </main>
     </div>

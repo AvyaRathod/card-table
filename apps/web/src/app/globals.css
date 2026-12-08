@@ -1472,3 +1472,18 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .mf-player small { font-size: 11px; font-weight: 700; color: #ff9a9a; }
 .mf-player.picked { border-color: var(--accent); background: rgba(213, 242, 91, 0.14); }
 .mf-player.picked .mf-name::after { content: ' ✓'; color: var(--accent); }
+/* Pick for us: almost the whole screen, Roll pinned at the bottom. */
+.bt .sheet.bt-tall { display: flex; flex-direction: column; min-height: min(92dvh, 760px); max-height: 96dvh; padding-top: 10px; }
+.bt-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.bt-back { margin: 0; text-align: left; padding: 0; }
+.bt-tall h2 { font-size: 30px; margin-bottom: 6px; }
+.bt-tall .bt-mu { font-size: 15px; margin: 18px 0 10px; }
+.bt-step-sm { justify-content: flex-start; margin: 0; gap: 18px; }
+.bt-step-sm .bt-big { font-size: 48px; min-width: 64px; }
+.bt-tall .bt-chip { min-height: 44px; padding: 10px 16px; font-size: 15px; }
+.bt-tall .bt-bottom { margin-top: auto; min-height: 56px; font-size: 17px; border-radius: 16px; }
+.bt-tall .bt-die { width: 120px; height: 120px; margin: 24px auto 16px; }
+.bt-tall .bt-pick { margin-top: 8px; }
+.bt-tall .bt-pick .bt-tile { flex-direction: column; }
+.bt-tall .bt-pick .bt-art { width: 100%; }
+.bt-tall .bt-row { margin-top: auto; padding-top: 14px; }
