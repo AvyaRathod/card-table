@@ -2,13 +2,14 @@
 import { engine } from '@cardtable/engine';
 import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
-import { knownDef, rulesFor, templates } from '@cardtable/templates';
+import { findGame, gameOfDef, knownDef, rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
+import { skinOf } from '../home/catalog';
 import { joinLink } from './api';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
@@ -67,7 +68,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
     );
   if (room.snapshot)
     return (
-      <main className="play">
+      <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
         <LiveTable room={room} online />
       </main>
     );
@@ -83,7 +84,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   const known = id ? (knownDef(id) ?? undefined) : undefined;
   const gameName = named?.name ?? known?.name;
   return (
-    <main className="home lobby">
+    <main className="home lobby" data-skin={skinOf(id ? findGame(id)?.game.id : null)}>
       {room.status !== 'open' && (
         <div className="banner" role="status">
           Reconnecting…

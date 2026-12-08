@@ -29,6 +29,10 @@ export type Prefs = {
   drunk?: number | null;
   /** Dismissed the one-line "people on your network can see your name" note. */
   nearbyNoted?: boolean;
+  /** Home page: light or dark (unset = follow the phone). */
+  theme?: 'light' | 'dark';
+  /** Home page group-size filter; null = all games. */
+  players?: number | null;
   [k: string]: unknown;
 };
 
