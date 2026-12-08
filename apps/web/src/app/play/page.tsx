@@ -11,6 +11,7 @@ import { LiveTable } from '../../table/LiveTable';
 import { claimPattern, ordinal } from '../../table/model';
 import { GAME_UI, type LocalControls, uiOfDef } from '../../games/registry';
 import { useRoom } from '../../table/useRoom';
+import { skinOf } from '../../home/catalog';
 
 /**
  * Single-player / pass-and-play on one device (R9). `/play?t=judgement` opens the setup (players, names, options);
@@ -87,7 +88,7 @@ export default function Play() {
     );
   if (setupFor)
     return (
-      <main className="home">
+      <main className="home" data-skin={skinOf(setupFor)}>
         <PlaySetup
           game={setupFor}
           onStart={(def, names) => (!hasSave || confirm('Start a new game? Your saved game will be lost.')) && start(setupFor, def, names)}
@@ -107,7 +108,7 @@ export default function Play() {
     home: () => setup(game),
   };
   return (
-    <main className="play">
+    <main className="play" data-skin={skinOf(game)}>
       {snapshot.seats.length > 1 && (
         <nav className="seats" aria-label="Pass and play">
           <span className="seats-label">Phone is with:</span>

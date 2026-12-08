@@ -1,8 +1,8 @@
 'use client';
 import type { MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
-import { seatName } from './model';
-import { PartyTop, PlayerChip, PlayerVote, Recap, Standings, StatusLine } from './party';
+import { hueOf, initials, seatName } from './model';
+import { PartyTop, PlayerChip, Recap, Standings, StatusLine } from './party';
 
 const ROLE: Record<MafiaRole, { name: string; plural: string; job: string }> = {
   mafia: { name: 'Mafia', plural: 'Mafia', job: 'Each night, agree with the other mafia on one player to kill. By day, blend in.' },
@@ -78,26 +78,44 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
         </ul>
       </PartyTop>
 
-      <p className="mafia-phase">
-        {m.step === 'night' ? `🌙 Night ${m.night}` : m.step === 'day' ? `☀️ Day ${m.night}` : 'Game over'}
-        <small>
-          {m.counts.mafia} mafia · {m.counts.police} police · {m.counts.doctor} doctor{m.counts.doctor === 1 ? '' : 's'} · {m.counts.civilian} civilian{m.counts.civilian === 1 ? '' : 's'}
-        </small>
-      </p>
+      <header className="mf-phase">
+        {m.step === 'day' ? (
+          <svg viewBox="0 0 48 48" aria-hidden="true" className="mf-sky">
+            <circle cx="24" cy="24" r="10" fill="#FFD66B" />
+            <g stroke="#FFD66B" strokeWidth="3" strokeLinecap="round">
+              <path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M10 38l4-4M34 14l4-4" />
+            </g>
+          </svg>
+        ) : (
+          <svg viewBox="0 0 48 48" aria-hidden="true" className="mf-sky">
+            <circle cx="24" cy="24" r="16" fill="#F4EFD0" />
+            <circle cx="31" cy="18" r="14" fill="#221B36" />
+            <circle cx="40" cy="38" r="1.5" fill="#F4EFD0" />
+            <circle cx="8" cy="10" r="1.2" fill="#F4EFD0" />
+          </svg>
+        )}
+        <div>
+          <h2 className="mafia-phase">{m.step === 'night' ? `Night ${m.night}` : m.step === 'day' ? `Day ${m.night}` : 'Game over'}</h2>
+          <small>
+            {m.counts.mafia} mafia · {m.counts.police} police · {m.counts.doctor} doctor{m.counts.doctor === 1 ? '' : 's'} · {m.counts.civilian} civilian{m.counts.civilian === 1 ? '' : 's'}
+          </small>
+        </div>
+      </header>
 
       {role && (
-        <button type="button" className={`mafia-role${showRole ? ' shown' : ''} ${role}`} aria-expanded={showRole} onClick={() => setShowRole((v) => !v)}>
+        <button type="button" className={`mf-role${showRole ? ` shown ${role}` : ''}`} aria-expanded={showRole} onClick={() => setShowRole((v) => !v)}>
           {showRole ? (
             <>
-              <strong>You are {role === 'civilian' ? 'a civilian' : role === 'mafia' ? 'mafia' : role === 'police' ? 'police' : 'a doctor'}</strong>
+              <span className="mf-you">You are</span>
+              <strong className="mf-role-name">{ROLE[role].name}</strong>
               <span>{ROLE[role].job}</span>
               {me!.team.length > 0 && (
-                <span>
+                <span className="mf-pill">
                   Other {ROLE[role].plural.toLowerCase()}: {me!.team.map(name).join(', ')}
                 </span>
               )}
               {me!.checks.length > 0 && (
-                <span>
+                <span className="mf-pill">
                   Your suspects: {me!.checks.map((c) => `${name(c.seat)} ${c.mafia ? 'IS mafia' : 'is not mafia'}`).join(' · ')}
                 </span>
               )}
@@ -105,8 +123,13 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
             </>
           ) : (
             <>
+              <svg width="64" height="64" viewBox="0 0 96 96" aria-hidden="true">
+                <circle cx="48" cy="48" r="46" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="2" strokeDasharray="4 6" />
+                <path d="M30 52c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                <path d="M40 56v10M48 54v14M56 56v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
               <strong>Your secret role</strong>
-              <small>Tap to show. Keep your screen hidden.</small>
+              <small>Tap to look. Tilt your phone away first.</small>
             </>
           )}
         </button>
@@ -137,14 +160,22 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
 
       <StatusLine>{instruction}</StatusLine>
       {choices.length > 0 && (
-        <PlayerVote
-          players={choices}
-          verb={verb}
-          mine={mine ?? null}
-          name={name}
-          onPick={(s) => send({ type: 'target', seat: s })}
-          note={(s) => (pickedBy(s).length ? `${pickedBy(s).map(name).join(', ')} picked` : null)}
-        />
+        <ul className="mf-players" aria-label={verb}>
+          {choices.map((p) => {
+            const n = pickedBy(p);
+            return (
+              <li key={p}>
+                <button type="button" className={`mf-player${mine === p ? ' picked' : ''}`} aria-pressed={mine === p} aria-label={`${verb} ${name(p)}`} onClick={() => send({ type: 'target', seat: p })}>
+                  <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name(p)) }}>
+                    {initials(name(p))}
+                  </span>
+                  <span className="mf-name">{name(p)}</span>
+                  {n.length > 0 && <small>{n.map(name).join(', ')} picked</small>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

@@ -40,3 +40,11 @@ export const CATALOG: Record<GameId, Entry> = {
 
 /** "Popular right now", in this order. */
 export const POPULAR: readonly GameId[] = ['mafia', 'teen-patti', 'never-have-i-ever', 'charades', 'truth-or-dare', 'two-truths'];
+
+/**
+ * A game's look on its sheet, setup, lobby and game screens. Card games keep the felt; the others get their
+ * category's colours, and Mafia its own night.
+ */
+export type Skin = 'cards' | 'night' | 'party' | 'guess' | 'bluff' | 'quiz';
+const SKIN_OF: Record<Category, Skin> = { Cards: 'cards', 'Party & Conversation': 'party', 'Guess, Act & Create': 'guess', 'Bluff & Lies': 'bluff', 'Quiz & Luck': 'quiz' };
+export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'mafia' ? 'night' : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);

@@ -10,7 +10,7 @@ import { lastVariant, setupLink } from '../lobby/config';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
-import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe } from './catalog';
+import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, skinOf } from './catalog';
 
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
@@ -28,7 +28,7 @@ export function Avatar({ name, small }: { name: string; small?: boolean }) {
 }
 
 /** Bottom sheet: closes on Escape or a tap on the backdrop. */
-function Sheet({ label, onClose, children, className = '' }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
+function Sheet({ label, onClose, children, className = '', skin }: { label: string; onClose: () => void; children: ReactNode; className?: string; skin?: string }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', key);
@@ -36,7 +36,7 @@ function Sheet({ label, onClose, children, className = '' }: { label: string; on
   }, [onClose]);
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className={`sheet ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -126,7 +126,7 @@ export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () =
   const multi = def.players.max > 1;
   const pick = () => setPref('lastGame', game.id);
   return (
-    <Sheet label={game.name} onClose={onClose} className="game-sheet">
+    <Sheet label={game.name} onClose={onClose} className="game-sheet" skin={skinOf(game.id)}>
       <header className="sheet-head">
         <h2>{game.name}</h2>
         <button type="button" className="btn" onClick={onClose}>

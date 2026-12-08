@@ -1404,3 +1404,71 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
   .bt-pop .bt-tile { width: auto; }
   .bt-chips { flex-wrap: wrap; margin-left: 0; margin-right: 0; padding: 0; }
 }
+/* ===== Game skins: card games keep the felt; every other game gets its own colours on its sheet, setup, lobby and
+   game screens (the same variables the felt uses, so every shared piece follows). Mafia: night. ===== */
+body:has(main[data-skin='night']), .sheet[data-skin='night'] {
+  --felt: #15111f; --felt-2: #1d1729; --felt-3: #120e1c; --felt-glow: #2a2146; --felt-edge: #0b0812;
+  --ink: #f4efd0; --muted: #b5aecb; --line: rgba(244, 239, 208, 0.16); --panel: rgba(244, 239, 208, 0.06); --panel-2: rgba(244, 239, 208, 0.1);
+  --accent: #d5f25b; --accent-ink: #17302b; --glass: rgba(21, 17, 31, 0.97); --good: #5fe0a0;
+}
+body:has(main[data-skin='party']), .sheet[data-skin='party'] {
+  --felt: #8e2b53; --felt-2: #6e1f40; --felt-3: #551631; --felt-glow: #b73a66; --felt-edge: #3a0e22;
+  --ink: #fff7fa; --muted: #f6d3e0; --line: rgba(255, 255, 255, 0.26); --panel: rgba(0, 0, 0, 0.16); --panel-2: rgba(0, 0, 0, 0.24);
+  --accent: #ffd166; --accent-ink: #3a1500; --glass: rgba(70, 18, 41, 0.97);
+}
+body:has(main[data-skin='guess']), .sheet[data-skin='guess'] {
+  --felt: #a8501c; --felt-2: #8a3f14; --felt-3: #6c300e; --felt-glow: #c8682a; --felt-edge: #4a1f07;
+  --ink: #fffaf4; --muted: #f7dcc8; --line: rgba(255, 255, 255, 0.28); --panel: rgba(0, 0, 0, 0.16); --panel-2: rgba(0, 0, 0, 0.24);
+  --accent: #ffe27a; --accent-ink: #2b1a00; --glass: rgba(78, 35, 9, 0.97);
+}
+body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] {
+  --felt: #4b2e6b; --felt-2: #3b2356; --felt-3: #2d1a43; --felt-glow: #6a43a0; --felt-edge: #1b0f29;
+  --ink: #f7f2ff; --muted: #d9cdef; --line: rgba(255, 255, 255, 0.24); --panel: rgba(0, 0, 0, 0.16); --panel-2: rgba(0, 0, 0, 0.26);
+  --accent: #d5f25b; --accent-ink: #17302b; --glass: rgba(36, 21, 54, 0.97);
+}
+body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] {
+  --felt: #1f5c9e; --felt-2: #184a80; --felt-3: #123a66; --felt-glow: #2e7bc8; --felt-edge: #0b2645;
+  --ink: #f4f9ff; --muted: #cfe0f5; --line: rgba(255, 255, 255, 0.26); --panel: rgba(0, 0, 0, 0.16); --panel-2: rgba(0, 0, 0, 0.26);
+  --accent: #ffd54f; --accent-ink: #1f1a00; --glass: rgba(14, 44, 78, 0.97);
+}
+/* Not felt: a clean wash, no woven grain. */
+body:has(main[data-skin]:not([data-skin='cards'])) {
+  background: radial-gradient(ellipse 120% 70% at 50% -10%, var(--felt-glow) 0%, var(--felt) 55%, var(--felt-edge) 100%) fixed;
+  background-color: var(--felt-edge);
+}
+main[data-skin]:not([data-skin='cards']) h1, main[data-skin]:not([data-skin='cards']) h2, .sheet[data-skin]:not([data-skin='cards']) h2,
+main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
+.sheet[data-skin]:not([data-skin='cards']) { background: var(--felt-2); }
+.sheet[data-skin]:not([data-skin='cards']) .game-img { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+/* ===== Mafia, night look (mockup): moon/sun header, a big patterned role card, players as avatar tiles. ===== */
+.mf-phase { display: flex; align-items: center; gap: 14px; margin: 10px 0 12px; }
+.mf-sky { width: 48px; height: 48px; flex: none; }
+.mf-phase .mafia-phase { margin: 0; text-align: left; font-size: 30px; line-height: 1.05; }
+.mf-phase small { color: var(--muted); font-size: 13px; }
+.mf-role {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 200px; padding: 20px;
+  border-radius: 24px; border: 2px solid var(--line); color: var(--ink); font: inherit; text-align: center; cursor: pointer;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 10px, rgba(255, 255, 255, 0.07) 10px 20px);
+  transition: background 0.2s, transform 0.2s;
+}
+.mf-role strong { font: 700 22px/1.1 'Bricolage Grotesque', system-ui, sans-serif; }
+.mf-role small { color: var(--muted); font-size: 13px; }
+.mf-role.shown { border-color: transparent; color: #fff; transform: scale(1.01); }
+.mf-role.shown small { color: inherit; opacity: 0.75; }
+.mf-role.shown.mafia { background: #b8323a; } .mf-role.shown.police { background: #2e5fb8; } .mf-role.shown.doctor { background: #1e8a5b; } .mf-role.shown.civilian { background: #4a4166; }
+.mf-you { font-size: 14px; font-weight: 600; opacity: 0.85; }
+.mf-role .mf-role-name { font-size: 46px; line-height: 1; }
+.mf-pill { background: rgba(0, 0, 0, 0.22); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
+.mf-role:focus-visible, .mf-player:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mafia .nhie-last { border-radius: 18px; }
+.mafia .fb-status { margin: 14px 0 10px; }
+.mf-players { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.mf-player {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; column-gap: 10px; align-items: center; width: 100%; min-height: 60px;
+  padding: 8px 12px; border-radius: 16px; border: 2px solid transparent; background: var(--panel-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.mf-player .avatar { grid-row: span 2; }
+.mf-name { font-weight: 600; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-player small { font-size: 11px; font-weight: 700; color: #ff9a9a; }
+.mf-player.picked { border-color: var(--accent); background: rgba(213, 242, 91, 0.14); }
+.mf-player.picked .mf-name::after { content: ' ✓'; color: var(--accent); }
