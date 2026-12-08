@@ -1,45 +1,20 @@
 'use client';
-import type { GameDef, ViewCard } from '@cardtable/schema';
+import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
-import { GAME_UI } from '../games/registry';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
-import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
-import { Bottle } from '../table/TruthOrDare';
 
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
+/** A game's illustration (public/games/<id>.svg), on its home card and in its sheet. */
 export function GameArt({ id }: { id: GameId }) {
-  const art = GAME_UI[id].art;
-  if (art === 'bottle')
-    return (
-      <div className="game-art tod-art" aria-hidden="true">
-        <Bottle />
-      </div>
-    );
-  if ('text' in art)
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">{art.text[0]}</span>
-        <span className="fb-art-answer">{art.text[1]}</span>
-      </div>
-    );
-  const { cards } = art;
-  return (
-    <div className="game-art" aria-hidden="true">
-      {cards.map((c, i) => (
-        <span key={i} className="card static art-card" style={{ ['--a' as string]: i - (cards.length - 1) / 2 }}>
-          <CardFace card={(c ? { id: `${c}#0`, faceUp: true } : { hidden: true }) as ViewCard} />
-        </span>
-      ))}
-    </div>
-  );
+  return <img className="game-art game-img" src={`/games/${id}.svg`} alt="" width={320} height={200} />;
 }
 
 export function Avatar({ name, small }: { name: string; small?: boolean }) {
