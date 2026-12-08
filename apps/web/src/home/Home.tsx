@@ -341,14 +341,16 @@ function PickSheet({ games, players, onPlay, onClose }: { games: readonly Game<G
         </>
       ) : (
         <>
-          <div className={`bt-die${rolling ? ' roll' : ''}`} aria-hidden="true">
-            {Array.from({ length: 9 }, (_, i) => (
-              <i key={i} className={DIE[face]!.includes(i) ? 'p' : ''} />
-            ))}
+          <div className={`bt-stage${picked ? ' done' : ''}`}>
+            <div className={`bt-die${rolling ? ' roll' : ''}`} aria-hidden="true">
+              {Array.from({ length: 9 }, (_, i) => (
+                <i key={i} className={DIE[face]!.includes(i) ? 'p' : ''} />
+              ))}
+            </div>
+            <p className="bt-mu bt-center" aria-live="polite">
+              {rolling ? 'Rolling…' : picked ? `For ${count} player${count === 1 ? '' : 's'}, you’re playing…` : 'No games fit. Try another group size.'}
+            </p>
           </div>
-          <p className="bt-mu bt-center" aria-live="polite">
-            {rolling ? 'Rolling…' : picked ? `For ${count} player${count === 1 ? '' : 's'}, you’re playing…` : 'No games fit. Try another group size.'}
-          </p>
           {picked && (
             <>
               <div className="bt-pick">

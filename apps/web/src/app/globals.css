@@ -1487,3 +1487,53 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .bt-tall .bt-pick .bt-tile { flex-direction: column; }
 .bt-tall .bt-pick .bt-art { width: 100%; }
 .bt-tall .bt-row { margin-top: auto; padding-top: 14px; }
+/* Pick for us: the dice rolls in the middle of the screen, then moves up above the picked game. */
+.bt-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.bt-stage.done { flex: none; }
+.bt-tall .bt-stage:not(.done) .bt-die { width: 150px; height: 150px; padding: 20px; gap: 6px; border-radius: 28px; }
+.bt-tall .bt-stage.done .bt-die { width: 84px; height: 84px; padding: 11px; margin: 8px auto 8px; border-radius: 18px; }
+.bt-tall .bt-stage .bt-mu { margin: 8px 0 4px; }
+
+/* Mafia: the role card fills most of the screen. */
+.mf-role { min-height: max(300px, 46dvh); }
+.mf-role svg { width: 88px; height: 88px; }
+.mf-role:not(.shown) strong { font-size: 28px; }
+.mf-role .mf-role-name { font-size: 60px; }
+.mf-role.shown > span:not(.mf-you):not(.mf-pill) { font-size: 17px; max-width: 30ch; line-height: 1.45; }
+
+/* Setup forms (create a room, pass-and-play): options as rows in a card, selects with a chevron, checkboxes as switches. */
+.home .form fieldset { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 6px 16px 10px; gap: 0; }
+.home .form legend { float: left; width: 100%; padding: 12px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.home .form legend + * { clear: both; }
+.home .form .jd-setup > label, .home .form fieldset > label.option {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 0; min-height: 56px; padding: 6px 0;
+  border-top: 1px solid var(--line); font-size: 16px;
+}
+.home .form fieldset > .rounds-step { min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line); }
+.home .form fieldset > legend + label, .home .form fieldset > legend + .rounds-step { border-top: 0; }
+.home .form .jd-setup > label { flex-wrap: wrap; }
+.home .form .jd-setup > label > select { flex: 1 1 150px; max-width: 100%; }
+.home .form select {
+  appearance: none; -webkit-appearance: none; padding: 8px 36px 8px 12px; border-radius: 12px; background-color: var(--panel-2); font-weight: 600; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+.home .form input:not([type='checkbox']):not([type='radio']) { min-height: 50px; border-radius: 14px; padding: 10px 14px; background: var(--panel); }
+.home .form label:not(.option) { font-weight: 600; }
+.home .form input:focus-visible, .home .form select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+/* Checkbox rows: text first, a switch on the right. */
+.home .form label.option:has(> input[type='checkbox']) { flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 56px; gap: 14px; cursor: pointer; }
+.home .form label.option > input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 999px; flex: none; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); transition: background 0.15s;
+}
+.home .form label.option > input[type='checkbox']::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); opacity: 0.7; transition: transform 0.15s;
+}
+.home .form label.option > input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
+.home .form label.option > input[type='checkbox']:checked::after { transform: translateX(20px); background: var(--accent-ink); opacity: 1; }
+.home .form > label.option:has(> input[type='checkbox']) { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 8px 16px; }
+@media (prefers-reduced-motion: reduce) { .home .form label.option > input[type='checkbox'], .home .form label.option > input[type='checkbox']::after { transition: none; } }
+.home .form fieldset > label.option:has(> input[type='radio']) { justify-content: flex-start; align-items: center; gap: 12px; padding: 10px 12px; border-top: 0; border-radius: 14px; margin: 4px 0; }
+.home .form fieldset > label.option:has(> input[type='radio']:checked) { background: var(--panel-2); }
