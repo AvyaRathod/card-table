@@ -59,7 +59,7 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
       )}
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary" disabled={!name.trim()}>
-        {compact && known ? `Join as ${name}` : 'Ask to join'}
+        {compact && known ? `Join as ${name.trim().split(/\s+/)[0]}` : 'Ask to join'}
       </button>
     </form>
   );
