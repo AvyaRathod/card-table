@@ -88,6 +88,17 @@ describe('rotate prompt', () => {
 });
 
 describe('home flow', () => {
+  it('hides games switched off in /admin and remembers the list for offline', async () => {
+    setPref('askedName', true);
+    setPref('offGames', ['hearts']);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ off: ['teen-patti'] })))));
+    render(<Home />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Teen Patti/ })).toBeNull());
+    expect(screen.getByRole('button', { name: /^Hearts/ })).toBeTruthy();
+    expect(getPrefs().offGames).toEqual(['teen-patti']);
+    vi.unstubAllGlobals();
+  });
+
   it('never asks how drunk the group is by itself; the 🍻 chip opens it and keeps the answer', async () => {
     setPref('askedName', true);
     render(<Home />);

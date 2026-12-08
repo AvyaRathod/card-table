@@ -13,5 +13,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Nearby"] },
     { "tag": "v3", "new_sqlite_classes": ["Cards"] }
   ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "cardtable", "database_id": "a4576b8b-3ade-4320-966e-bb8c657322a4", "migrations_dir": "migrations" }
+  ],
   "vars": { "ALLOWED_ORIGIN": "*" }
 }

@@ -1,4 +1,5 @@
 import { SERVER_URL } from '../net/ws';
+import { setPref } from '../profile';
 
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
@@ -34,4 +35,26 @@ export async function cardsApi(server = SERVER_URL): Promise<SharedCard[]> {
   const r = (await res.json().catch(() => ({}))) as { cards?: SharedCard[]; error?: string };
   if (!res.ok || !r.cards) throw new Error(r.error ?? `server error ${res.status}`);
   return r.cards;
+}
+
+/** GET /games: the games switched off in /admin, kept in prefs (`offGames`) for screens and offline play. Offline: keeps the last list. */
+export async function refreshOffGames(server = SERVER_URL): Promise<void> {
+  const r = (await fetch(`${server}/games`).then((res) => res.json(), () => null).catch(() => null)) as { off?: unknown } | null;
+  if (Array.isArray(r?.off)) setPref('offGames', r.off.filter((g): g is string => typeof g === 'string'));
+}
+
+export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string; updatedBy: string };
+
+/** /admin/api: the browser sends the Cloudflare Access login cookie (same origin); the edge adds the signed token. */
+export async function adminApi<T>(method: 'GET' | 'PUT', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${server}/admin/api${path}`, { method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    // Access answers an expired login with a redirect to its sign-in page, which fetch can't follow.
+    throw new Error('Could not reach the server. If your sign-in expired, reload the page.');
+  }
+  const r = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(r.error ?? `server error ${res.status}`);
+  return r;
 }

@@ -123,3 +123,17 @@ export const lobbyWhere = async (c: Client, ok: (m: Msg<'lobby'>) => boolean) =>
     if (ok(m)) return m;
   }
 };
+
+/** A Cloudflare Access token as the edge would sign it for `email` (vitest.config.ts holds the test key). */
+export async function accessToken(email = 'admin@example.com', claims: { aud?: string; iss?: string; exp?: number } = {}) {
+  const { SignJWT, importJWK } = await import('jose');
+  const jwk = JSON.parse(env.TEST_ACCESS_KEY) as import('jose').JWK;
+  return new SignJWT({ email })
+    .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
+    .setIssuer(claims.iss ?? `https://${env.ACCESS_TEAM_DOMAIN}`)
+    .setAudience(claims.aud ?? env.ACCESS_AUD!)
+    .setIssuedAt()
+    .setExpirationTime(claims.exp ?? '1h')
+    .sign(await importJWK(jwk, 'RS256'));
+}
+export const asAdmin = async (email?: string) => ({ 'Cf-Access-Jwt-Assertion': await accessToken(email) });

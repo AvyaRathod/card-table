@@ -27,6 +27,8 @@ export type Prefs = {
   nearbyVisible?: boolean;
   /** How drunk the group is, 0–10, from the home page's first question; null = skipped. */
   drunk?: number | null;
+  /** Games switched off in /admin, as last loaded (GET /games); kept so offline play respects them too. */
+  offGames?: string[];
   /** Dismissed the one-line "people on your network can see your name" note. */
   nearbyNoted?: boolean;
   [k: string]: unknown;

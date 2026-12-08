@@ -75,7 +75,7 @@ describe('room codes', () => {
 
 describe('create (GM)', () => {
   it('posts the chosen template, stores the GM token and opens the room', async () => {
-    const fetch = vi.fn(async () => Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }));
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }));
     vi.stubGlobal('fetch', fetch);
     const onCreated = vi.fn();
     render(<Create onCreated={onCreated} />);
@@ -86,7 +86,7 @@ describe('create (GM)', () => {
     fireEvent.change(screen.getByLabelText(/Turn timer/), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('XYZ234'));
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetch.mock.calls.find(([u]) => u.endsWith('/rooms'))!;
     expect(url).toBe('http://localhost:8787/rooms');
     const body = JSON.parse(init.body as string);
     expect(body).toEqual({ game: 'bluff', options: {}, name: 'Ravi', plays: false, turnSeconds: 30 });
@@ -94,7 +94,7 @@ describe('create (GM)', () => {
   });
 
   it('Kaali Teeri: a rounds stepper (default 5) and 1 or 2 decks; other games have no stepper', async () => {
-    const fetch = vi.fn(async () => Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }));
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }));
     vi.stubGlobal('fetch', fetch);
     render(<Create onCreated={() => {}} />);
     expect(screen.queryByRole('group', { name: 'Rounds' })).toBeNull(); // Teen Patti, the first pick
@@ -108,7 +108,7 @@ describe('create (GM)', () => {
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    const body = JSON.parse(fetch.mock.calls.find(([u]) => u.endsWith('/rooms'))![1].body as string);
     expect(body).toMatchObject({ game: 'kaali-teeri', options: { decks: 2, rounds: 3, partners: 0 } });
   });
 

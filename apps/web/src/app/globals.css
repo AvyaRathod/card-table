@@ -1261,3 +1261,21 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .install-icon { border-radius: 14px; }
 .install-steps { text-align: left; margin: 0; padding-left: 20px; line-height: 1.6; }
 .install-share { width: 18px; height: 18px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Admin: one row per game with an on/off switch. */
+.admin-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.admin-head h1 { margin: 8px 0 0; }
+.admin-head p { margin: 0; font-size: 14px; }
+.admin-games { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.admin-games li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
+.admin-games li.off { opacity: 0.6; }
+.admin-games .game-art { --cw: 26px; width: 64px; }
+.admin-game { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.admin-game small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.switch { flex: none; position: relative; width: 64px; height: 34px; border-radius: 17px; border: 0; padding: 0 10px; background: rgba(255, 255, 255, 0.18); color: var(--ink); font-size: 13px; font-weight: 800; text-align: right; cursor: pointer; }
+.switch::before { content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+.switch[aria-checked='true'] { background: var(--accent); color: var(--accent-ink); text-align: left; }
+.switch[aria-checked='true']::before { transform: translateX(30px); background: var(--accent-ink); }
+.switch:disabled { cursor: progress; }
+.switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch::before { transition: none; } }

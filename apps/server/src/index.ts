@@ -1,5 +1,6 @@
 import { AddCards, EditCard, GameDef, MAX_CUSTOM_CARDS } from '@cardtable/schema';
-import { resolveGame, withCustomAnswers } from '@cardtable/templates';
+import { findGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
+import { adminEmail, gameIsOff, gameSettings, setGame } from './admin';
 import type { Cards, CardsResult } from './cards';
 import { type Nearby, networkHash } from './nearby';
 import type { Room } from './room';
@@ -12,8 +13,15 @@ export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   NEARBY: DurableObjectNamespace<Nearby>;
   CARDS: DurableObjectNamespace<Cards>;
-  /** Key for writes to the shared Fill the Blank cards (`wrangler secret put ADMIN_KEY`); unset = writes refused. */
-  ADMIN_KEY?: string;
+  /** Game on/off switches (D1, migrations/). */
+  DB: D1Database;
+  /** Cloudflare Access team domain (`<team>.cloudflareaccess.com`) and the /admin application's audience tag; unset = admin refused. */
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
+  /** Comma-separated emails allowed to use /admin, checked on top of the Access policy. */
+  ADMIN_EMAILS?: string;
+  /** Tests only: the Access signing keys as JSON, instead of fetching them from the team domain. */
+  ACCESS_JWKS?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
@@ -24,22 +32,14 @@ export interface Env {
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b & 31]).join('');
 
-/** Admin key check: compares SHA-256 digests in constant time. Fails closed when ADMIN_KEY is unset. */
-async function isAdmin(req: Request, env: Env): Promise<boolean> {
-  const given = req.headers.get('x-admin-key');
-  if (!env.ADMIN_KEY || !given) return false;
-  const digest = async (s: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return crypto.subtle.timingSafeEqual(await digest(given), await digest(env.ADMIN_KEY));
-}
-
 const cardsStub = (env: Env) => env.CARDS.get(env.CARDS.idFromName('global'));
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, x-admin-key',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
     };
     const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
     const url = new URL(req.url);
@@ -52,6 +52,7 @@ export default {
       if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
       const r = resolveGame(body.game, body.options, 'online');
       if (!r.ok) return json({ error: r.error }, 400);
+      if (await gameIsOff(env.DB, findGame(body.game)!.game.id)) return json({ error: 'this game is switched off' }, 403);
       let def: GameDef = r.def;
       // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
       if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
@@ -75,13 +76,32 @@ export default {
       return json({ error: 'could not allocate a room code' }, 503);
     }
 
-    // Shared Fill the Blank answer cards: GET /cards (public) → {cards}; writes need x-admin-key and answer {cards} (the whole list).
-    const card = /^\/cards(?:\/([\w-]{1,64}))?$/.exec(url.pathname);
-    if (card) {
+    // GET /games (public) → {off}: the games switched off in /admin. Short cache: a switch shows within a minute.
+    if (req.method === 'GET' && url.pathname === '/games') {
+      const off = (await gameSettings(env.DB)).filter((g) => !g.enabled).map((g) => g.gameId);
+      return Response.json({ off }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
+    }
+
+    // GET /cards (public) → {cards}: the shared Fill the Blank answer cards.
+    if (req.method === 'GET' && url.pathname === '/cards') return json({ cards: await cardsStub(env).list() });
+
+    // /admin/api/*: only for an admin signed in through Cloudflare Access (see admin.ts).
+    if (url.pathname.startsWith('/admin/api/')) {
+      const admin = await adminEmail(req, env);
+      if (!admin) return json({ error: 'sign in as an admin' }, 401);
+      if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(env.DB) });
+      const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
+      if (req.method === 'PUT' && game) {
+        const body = (await req.json().catch(() => null)) as { enabled?: unknown } | null;
+        if (typeof body?.enabled !== 'boolean') return json({ error: 'send {enabled: true|false}' }, 400);
+        // Exact ids only (not aliases), so each game has one row.
+        if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
+        return json(await setGame(env.DB, game[1]!, body.enabled, admin));
+      }
+      // Shared cards: writes answer {cards} (the whole list).
+      const card = /^\/admin\/api\/cards(?:\/([\w-]{1,64}))?$/.exec(url.pathname);
+      if (!card || !['POST', 'PATCH', 'DELETE'].includes(req.method) || (req.method === 'POST') === !!card[1]) return json({ error: 'not found' }, 404);
       const id = card[1];
-      if (req.method === 'GET' && !id) return json({ cards: await cardsStub(env).list() });
-      if (!['POST', 'PATCH', 'DELETE'].includes(req.method) || (req.method === 'POST') === !!id) return json({ error: 'not found' }, 404);
-      if (!(await isAdmin(req, env))) return json({ error: env.ADMIN_KEY ? 'wrong admin key' : 'card editing is turned off' }, env.ADMIN_KEY ? 401 : 403);
       const body = req.method === 'DELETE' ? null : await req.json().catch(() => null);
       let r: CardsResult;
       if (req.method === 'DELETE') r = await cardsStub(env).remove(id!);

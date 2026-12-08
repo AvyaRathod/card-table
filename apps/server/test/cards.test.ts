@@ -1,31 +1,24 @@
 import { MIN_ANSWERS, PACKS, fillBlankDef } from '@cardtable/templates';
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import worker from '../src/index';
 import type { Room } from '../src/room';
-import { BASE } from './helpers';
+import { BASE, asAdmin } from './helpers';
 
 type Card = { id: string; text: string };
-const KEY = { 'x-admin-key': 'test-admin-key' };
-const call = (method: string, path = '', body?: unknown, headers: Record<string, string> = KEY) =>
-  SELF.fetch(`${BASE}/cards${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+const call = async (method: string, path = '', body?: unknown, headers?: Record<string, string>) =>
+  SELF.fetch(`${BASE}${method === 'GET' ? '' : '/admin/api'}/cards${path}`, { method, headers: headers ?? (await asAdmin()), body: body === undefined ? undefined : JSON.stringify(body) });
 const list = async () => ((await (await call('GET')).json()) as { cards: Card[] }).cards;
 const clear = async () => {
   for (const c of await list()) await call('DELETE', `/${c.id}`);
 };
 
 describe('shared cards', () => {
-  it('needs the admin key to write; GET is public', async () => {
+  it('needs an admin to write; GET is public', async () => {
     await clear();
     expect((await call('POST', '', { text: 'x' }, {})).status).toBe(401);
-    expect((await call('POST', '', { text: 'x' }, { 'x-admin-key': 'nope' })).status).toBe(401);
+    expect((await call('POST', '', { text: 'x' }, await asAdmin('someone@example.com'))).status).toBe(401);
     expect((await call('GET', '', undefined, {})).status).toBe(200);
     expect(await list()).toEqual([]);
-  });
-
-  it('refuses every write when ADMIN_KEY is unset (fail closed)', async () => {
-    const res = await worker.fetch(new Request(`${BASE}/cards`, { method: 'POST', headers: KEY, body: JSON.stringify({ text: 'x' }) }), { ...env, ADMIN_KEY: undefined });
-    expect(res.status).toBe(403);
   });
 
   it('validates, trims and dedupes ignoring case; caps the list', async () => {

@@ -2,11 +2,11 @@
 import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
-import { getPrefs, getProfile, setName as saveName, setPref } from '../profile';
+import { getPrefs, getProfile, setName as saveName, setPref, usePrefs } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
-import { cardsApi, createRoom } from './api';
+import { cardsApi, createRoom, refreshOffGames } from './api';
 import { saveSeat } from './db';
 
 /**
@@ -14,8 +14,10 @@ import { saveSeat } from './db';
  * POST /rooms → store the GM token → `onCreated(code)`. Name and per-game options are prefilled from this device.
  */
 export function Create({ onCreated, game }: { onCreated: (code: string) => void; game?: string }) {
-  // Games anyone can start a room for, in home-page order.
-  const online = ALL_GAMES.filter((g) => g.online);
+  // Games anyone can start a room for, in home-page order, minus those switched off in /admin.
+  const off = usePrefs()?.offGames ?? [];
+  const online = ALL_GAMES.filter((g) => g.online && !off.includes(g.id));
+  useEffect(() => void refreshOffGames(), []);
   const asked = game === undefined ? null : findGame(game);
   const [id, setId] = useState<GameId>(asked?.game.id ?? online[0]!.id);
   const [name, setName] = useState('');

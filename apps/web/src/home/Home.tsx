@@ -4,6 +4,7 @@ import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } fr
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
+import { refreshOffGames } from '../lobby/api';
 import { GAME_UI } from '../games/registry';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
@@ -236,6 +237,8 @@ export function Home() {
   const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
+  useEffect(() => void refreshOffGames(), []);
+  const off = prefs?.offGames ?? [];
   return (
     <main className="home landing">
       <header className="landing-head">
@@ -260,7 +263,7 @@ export function Home() {
       </section>
       <h2 className="grid-title">Start a game</h2>
       <ul className="game-grid">
-        {ALL_GAMES.map((g) => (
+        {ALL_GAMES.filter((g) => !off.includes(g.id)).map((g) => (
           <li key={g.id}>
             <button type="button" className={`game-card${last === g.id ? ' last' : ''}`} onClick={() => (setGame(g), setPref('lastGame', g.id))}>
               <GameArt id={g.id} />

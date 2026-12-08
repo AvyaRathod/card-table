@@ -59,6 +59,7 @@ export default function Play() {
     if (!asked) return setProblem('No game picked.');
     const found = findGame(asked);
     if (!found) return setProblem(`Unknown game “${asked}”.`);
+    if (getPrefs().offGames?.includes(found.game.id)) return setProblem(`${found.game.name} is switched off for now.`);
     if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
     const link = linkOptions(found.game, q);
