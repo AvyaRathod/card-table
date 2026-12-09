@@ -9,6 +9,7 @@ import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
+import { hueOf, initials } from '../table/model';
 import { skinOf } from '../home/catalog';
 import { joinLink } from './api';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
@@ -123,17 +124,33 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
         {code}
       </p>
       {gm && room.lobby && room.lobby.pending.length > 0 && (
-        <section aria-label="Waiting to join">
-          <h2>Waiting to join</h2>
+        <section className="lb-pending" aria-label="Waiting to join">
+          <header className="lb-pending-head">
+            <h2>
+              <span className="lb-dot" aria-hidden="true" />
+              {room.lobby.pending.length} waiting to join
+            </h2>
+            {room.lobby.pending.length > 1 && (
+              <button type="button" className="btn small lb-all" onClick={() => room.lobby!.pending.forEach((p) => room.sendRoom({ type: 'approveJoin', joinId: p.joinId }))}>
+                Let everyone in
+              </button>
+            )}
+          </header>
           <ul>
             {room.lobby.pending.map((p) => (
-              <li key={p.joinId}>
-                {p.name}{' '}
-                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
-                  Let in
-                </button>{' '}
-                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
+              <li key={p.joinId} className="lb-person">
+                <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(p.name) }}>
+                  {initials(p.name)}
+                </span>
+                <span className="lb-name">
+                  <strong>{p.name}</strong>
+                  <small>wants to join</small>
+                </span>
+                <button type="button" className="btn lb-deny" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
                   Deny
+                </button>
+                <button type="button" className="btn primary-btn lb-let" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
+                  Let in
                 </button>
               </li>
             ))}
@@ -146,16 +163,22 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           <NearbyPlayers code={code} gameName={gameName ?? 'cards'} from={seats.find((s) => s.id === room.seat)?.name} />
         </section>
       )}
-      <section aria-label="At the table">
-        <h2>At the table</h2>
+      <section className="lb-table" aria-label="At the table">
+        <h2>At the table · {seats.length}</h2>
         <ul>
           {seats.map((s) => (
-            <li key={s.id}>
-              {s.name}
-              {s.id === room.seat && ' (you)'}
+            <li key={s.id} className={`lb-person${s.connected ? '' : ' off'}`}>
+              <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(s.name) }}>
+                {initials(s.name)}
+              </span>
+              <span className="lb-name">
+                <strong>
+                  {s.name}
+                  {s.id === room.seat && ' (you)'}
+                </strong>
+                {(!s.plays || !s.connected) && <small>{[!s.plays && 'dealing', !s.connected && 'offline'].filter(Boolean).join(' · ')}</small>}
+              </span>
               {s.role === 'gm' && <span className="badge">Host</span>}
-              {!s.plays && ' · dealing'}
-              {!s.connected && ' · offline'}
               {gm && s.id !== room.seat && (
                 <button type="button" className="btn small remove" aria-label={`Remove ${s.name}`} onClick={() => room.send({ type: 'remove', seat: s.id })}>
                   ✕
