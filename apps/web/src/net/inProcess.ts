@@ -10,9 +10,10 @@ export type SavedGame = { def: GameDef; seats: Seat[]; now: Frame; undo: Frame[]
 /** Undo steps kept (and saved). */
 const UNDO_MAX = 200;
 /** Test mode only: what a CPU seat plays next, or null for nothing (see apps/web/src/testBots). */
-export type BotPicker = (def: GameDef, state: GameState, rs: RulesState | null, seat: SeatId, rng: Rng) => GameIntent | RulesIntent | null;
+export type BotPicker = (def: GameDef, state: GameState, rs: RulesState | null, seat: SeatId, rng: Rng, memory: Set<string>) => GameIntent | RulesIntent | null;
 /** Pause before each CPU move, so the table can be followed. */
-const BOT_DELAY_MS = 900;
+const BOT_DELAY_MIN_MS = 900;
+const BOT_DELAY_MAX_MS = 2400;
 
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
@@ -47,6 +48,8 @@ export class InProcessTransport implements Transport {
   private botTimer?: ReturnType<typeof setTimeout>;
   /** The state (by seq) at which the CPU seats last found nothing legal, so they don't loop on it. */
   private botStalledAt?: number;
+  /** Moves each CPU has already made this round (see testBots/cpu.ts). */
+  private botMemory = new Set<string>();
 
   constructor(
     private engine: Engine,
@@ -128,7 +131,7 @@ export class InProcessTransport implements Transport {
     this.botTimer = setTimeout(() => {
       this.botTimer = undefined;
       this.botTurn();
-    }, BOT_DELAY_MS);
+    }, BOT_DELAY_MIN_MS + Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
   }
 
   /** One CPU move: the first CPU seat with a legal move makes it, acting as that seat and then back as the phone's owner. */
@@ -138,7 +141,7 @@ export class InProcessTransport implements Transport {
     const before = this.state.seq;
     for (const s of this.state.seats) {
       if (!s.plays || s.id === this.screen) continue;
-      const intent = pick(this.state.def, this.state, this.rs, s.id, this.rng);
+      const intent = pick(this.state.def, this.state, this.rs, s.id, this.rng, this.botMemory);
       if (!intent) continue;
       const owner = this.viewer;
       this.viewer = s.id;

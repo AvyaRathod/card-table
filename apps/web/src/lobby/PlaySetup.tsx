@@ -7,6 +7,9 @@ import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
 import { TEST_MODE, playModeFor } from '../testMode';
+import { CPU_NAMES } from '../testBots/words';
+
+const shuffled = <T,>(xs: readonly T[]): T[] => [...xs].sort(() => Math.random() - 0.5);
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -30,8 +33,10 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const me = getProfile().name;
     if (TEST_MODE && r.ok) {
       // Test mode: the full table is seated with filled-in names; only your own name is asked for.
-      setCount(r.def.players.max);
-      setNames([me || 'You', ...Array.from({ length: r.def.players.max - 1 }, (_, i) => `Test ${i + 2}`)]);
+      // A realistic group to start with: near the game's minimum, not its maximum.
+      const people = Math.min(r.def.players.max, Math.max(r.def.players.min, 4));
+      setCount(people);
+      setNames([me || 'You', ...shuffled(CPU_NAMES).slice(0, people - 1)]);
       return;
     }
     setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
@@ -42,7 +47,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
   if (!setup.ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
   const def = setup.def;
   const n = clamp(count, def);
-  const nameOf = (i: number) => names[i]?.trim() || `Player ${i + 1}`;
+  const nameOf = (i: number) => names[i]?.trim() || (TEST_MODE && i > 0 ? CPU_NAMES[(i - 1) % CPU_NAMES.length]! : `Player ${i + 1}`);
   const Options = GAME_UI[game].Options;
 
   const start = (e: FormEvent) => {
