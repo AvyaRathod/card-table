@@ -1,4 +1,5 @@
 'use client';
+import { LeaveButton } from './party';
 import { type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -524,6 +525,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       <header className="hud">
         <div className="guide">
+          <LeaveButton />
           {guideText && (
             <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
               {guideText}

@@ -1537,3 +1537,82 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 @media (prefers-reduced-motion: reduce) { .home .form label.option > input[type='checkbox'], .home .form label.option > input[type='checkbox']::after { transition: none; } }
 .home .form fieldset > label.option:has(> input[type='radio']) { justify-content: flex-start; align-items: center; gap: 12px; padding: 10px 12px; border-top: 0; border-radius: 14px; margin: 4px 0; }
 .home .form fieldset > label.option:has(> input[type='radio']:checked) { background: var(--panel-2); }
+/* ===== Never Have I Ever: the statement fills the screen, two big answer buttons at the thumb, last round on top. ===== */
+.play:has(.nhie) { min-height: 100dvh; }
+.play:has(.nhie) > .nhie { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.nhie .nhie-last { padding: 12px 14px; border-radius: 18px; }
+.nh-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
+.nhie .nh-prompt { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: max(260px, 40dvh); padding: 26px 22px; border-radius: 26px; text-align: left; }
+.nh-lead { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.75; }
+.nh-big { font: 700 clamp(28px, 8vw, 40px)/1.15 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.01em; }
+.nhie .nh-status { font-size: 16px; }
+.nh-wait { display: grid; place-items: center; width: 140px; height: 140px; margin: 0 auto; border-radius: 50%; background: var(--panel-2); color: var(--accent); }
+.nh-progress { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.nh-progress li { padding: 6px 12px; border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 14px; }
+.nh-progress li.in { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.nh-progress li.in::before { content: '✓ '; }
+.nh-options { gap: 10px; }
+.nhie .nh-options .fb-answer { position: relative; min-height: 64px; padding: 14px 16px 14px 48px; font-size: 16px; border-radius: 18px; }
+.nhie .nh-options .fb-answer::before { content: ''; position: absolute; left: 16px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 2px solid currentColor; opacity: 0.4; }
+.nhie .nh-options .fb-answer.picked::before { opacity: 1; background: currentColor; box-shadow: inset 0 0 0 4px #fff; }
+.nhie .thumb { position: sticky; bottom: 0; padding: 10px 0 calc(8px + var(--safe-b)); gap: 10px; flex-wrap: nowrap; }
+.nhie .thumb > .btn { max-width: none; flex: 1 1 0; border-radius: 18px; }
+.nhie .thumb > .nh-ask { min-height: 56px; font-size: 17px; }
+.nhie .thumb > .nh-big-btn { display: flex; flex-direction: column; gap: 4px; min-height: 112px; font-size: 20px; }
+.nh-ico { font-size: 34px; line-height: 1; }
+/* ===== Leave game button and its check ===== */
+.leave-btn { flex: none; }
+.fb-top > .leave-btn { margin-right: 2px; }
+.guide > .leave-btn { margin-right: 6px; }
+.leave-overlay { z-index: 60; }
+.leave-box { max-width: 360px; }
+.leave-box p { color: var(--muted); margin: 0 0 18px; line-height: 1.45; }
+
+/* ===== Game over / paused: a proper card, trophy, results, big buttons ===== */
+.overlay:has(.over-box) { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); padding: 16px; }
+.over-box {
+  width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 28px 22px 22px; border-radius: 28px;
+  background: var(--felt-2); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); text-align: center;
+}
+.over-icon { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 10px; border-radius: 50%; background: var(--accent); font-size: 40px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.over-box h2 { margin: 0 0 14px; font: 700 30px/1.1 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
+.over-box .fb-standings, .over-box .mafia-win { text-align: left; }
+.over-box .mafia-win { text-align: center; font-size: 19px; }
+.over-box .fb-standings { margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: st; }
+.over-box .fb-standings li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); font-size: 16px; }
+.over-box ol.fb-standings li::before { counter-increment: st; content: counter(st); font-weight: 800; color: var(--accent); margin-right: 8px; }
+.over-box ol.fb-standings li:first-child { background: var(--accent); color: var(--accent-ink); }
+.over-box ol.fb-standings li:first-child::before { color: inherit; }
+.over-box > .btn.primary-btn { width: 100%; min-height: 52px; margin-top: 8px; }
+.over-buttons { display: flex; gap: 10px; margin-top: 18px; }
+.over-buttons > .btn { flex: 1; min-height: 54px; border-radius: 16px; font-size: 17px; text-decoration: none; }
+
+/* ===== Join from a link, and waiting for the host (home look) ===== */
+.bt-join, .bt-wait { max-width: 480px; }
+.bt-join-icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 14px auto 8px; border-radius: 22px; background: var(--b-card); border: 1px solid var(--b-bd); font-size: 38px; }
+.bt-join-kicker { margin: 0 0 14px; text-align: center; font: 700 30px/1.1 var(--b-font); letter-spacing: -0.02em; }
+.bt-join .bt-ticket { padding: 18px; }
+.bt-join .join-compact, .bt-join .form { gap: 10px; }
+.bt-join .form h1 { display: none; }
+.bt-join .form label { font-size: 14px; font-weight: 600; color: var(--b-onlime); gap: 6px; }
+.bt-join .form .code-input { height: 64px; font: 700 30px/1 var(--b-font); letter-spacing: 0.24em; text-align: center; }
+.bt-join .form .primary { min-height: 54px; border-radius: 14px; border: 0; background: var(--b-onlime); color: var(--b-lime); font-weight: 700; font-size: 17px; }
+.bt-join .form .primary:disabled { opacity: 0.5; }
+.bt-wait-card { margin-top: 18vh; padding: 30px 22px; border-radius: 24px; background: var(--b-card); border: 1px solid var(--b-bd); text-align: center; }
+.bt-wait-card h1 { margin: 16px 0 8px; font: 700 26px/1.15 var(--b-font); letter-spacing: -0.02em; }
+.bt-wait-card p { margin: 0 0 8px; color: var(--b-mu); line-height: 1.45; }
+.bt-wait-card .bt-wait-code { margin-top: 14px; display: inline-block; padding: 8px 14px; border-radius: 999px; background: var(--b-lime); color: var(--b-onlime); font-size: 14px; }
+.bt-wait-code b { letter-spacing: 0.08em; }
+.bt-pulse { display: inline-flex; gap: 8px; align-items: center; }
+.bt-pulse i { width: 12px; height: 12px; border-radius: 50%; background: currentColor; opacity: 0.3; animation: bt-pulse 1.2s ease-in-out infinite; }
+.bt-wait-card .bt-pulse { color: var(--b-ink); }
+.bt-pulse i:nth-child(2) { animation-delay: 0.2s; } .bt-pulse i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bt-pulse { 50% { opacity: 1; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .bt-pulse i { animation: none; opacity: 0.7; } }
+.bt .back-link { color: var(--b-mu); }
+.lobby-wait { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--panel); font-weight: 600; }
+.lobby-wait .bt-pulse { color: var(--accent); }
+main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) { background: rgba(255, 255, 255, 0.6); color: var(--b-onlime); border: 2px solid var(--b-onlime); }
+.bt-join .bt-ticket .form .code-input { border-style: dashed; }
+main.bt-join .bt-ticket .form .primary { width: 100%; max-width: none; align-self: stretch; }
+main.bt-join .bt-ticket .form .code-input { border-style: dashed; }

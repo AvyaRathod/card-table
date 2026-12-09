@@ -48,23 +48,6 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
         </ul>
       </PartyTop>
 
-      {t.step === 'answer' && t.prompt && (
-        <PromptCard label="Statement">Never have I ever {text(t.prompt)}.</PromptCard>
-      )}
-      <StatusLine>{status}</StatusLine>
-
-      {options.length > 0 && (
-        <ul className="tod-options" aria-label="Statements to ask">
-          {options.map((id) => (
-            <li key={id}>
-              <ChoiceCard picked={sel === id} onPick={() => setSel(id)}>
-                Never have I ever {text(id)}.
-              </ChoiceCard>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {t.last && (
         <Recap label="Last answers">
           <p className="nhie-last-q">
@@ -84,18 +67,57 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
         </Recap>
       )}
 
+      <section className="nh-stage">
+        {t.step === 'answer' && t.prompt && (
+          <PromptCard label="Statement" className="fb-prompt nh-prompt">
+            <span className="nh-lead">Never have I ever </span>
+            <span className="nh-big">{text(t.prompt)}.</span>
+          </PromptCard>
+        )}
+        {t.step === 'pick' && !asker && (
+          <div className="nh-wait" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="88" height="88">
+              <path d="M22 34V14a4 4 0 0 1 8 0v16M30 30V10a4 4 0 0 1 8 0v20M38 30V13a4 4 0 0 1 8 0v23M22 34v-6a4 4 0 0 0-8 0v10c0 12 8 20 19 20s15-8 15-18V24a4 4 0 0 0-8 0" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        )}
+        <StatusLine className="nh-status">{status}</StatusLine>
+        {t.step === 'answer' && !answering && (
+          <ul className="nh-progress" aria-label="Who has answered">
+            {players.map((s) => (
+              <li key={s} className={t.answered.includes(s) ? 'in' : ''}>
+                {name(s)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {options.length > 0 && (
+          <ul className="tod-options nh-options" aria-label="Statements to ask">
+            {options.map((id) => (
+              <li key={id}>
+                <ChoiceCard picked={sel === id} onPick={() => setSel(id)}>
+                  Never have I ever {text(id)}.
+                </ChoiceCard>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <ActionDock>
         {options.length > 0 && (
-          <button type="button" className="btn primary-btn" disabled={!sel} onClick={() => sel && send({ type: 'ask', card: sel })}>
+          <button type="button" className="btn primary-btn nh-ask" disabled={!sel} onClick={() => sel && send({ type: 'ask', card: sel })}>
             Ask everyone
           </button>
         )}
         {answering && (
           <>
-            <button type="button" className="btn nhie-have" onClick={() => send({ type: 'answer', yes: true })}>
+            <button type="button" className="btn nhie-have nh-big-btn" onClick={() => send({ type: 'answer', yes: true })}>
+              <span aria-hidden="true" className="nh-ico">🙋</span>
               I have
             </button>
-            <button type="button" className="btn nhie-havenot" onClick={() => send({ type: 'answer', yes: false })}>
+            <button type="button" className="btn nhie-havenot nh-big-btn" onClick={() => send({ type: 'answer', yes: false })}>
+              <span aria-hidden="true" className="nh-ico">🙅</span>
               I have not
             </button>
           </>

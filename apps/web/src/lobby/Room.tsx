@@ -52,6 +52,9 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
   if (rec === null || room.fatal)
     return (
       <main className="home">
+        <a href="/" className="back-link">
+          ← All games
+        </a>
         <p>{room.fatal === 'denied' && room.seat ? 'The host removed you.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
         {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a href={`/join#${code}`}>Join room {code}</a>}
         <p>
@@ -61,10 +64,32 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
     );
   if (!room.seat)
     return (
-      <main className="loading" role="status">
-        {rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}
-        {room.error && <p role="alert">{room.error}</p>}
-      </main>
+      <div className="bt">
+        <main className="home bt-home bt-wait">
+          <a href="/" className="back-link">
+            ← All games
+          </a>
+          <section className="bt-wait-card" role="status">
+            <span className="bt-pulse" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. This page moves on by itself.'}</p>
+            <p className="bt-wait-code">
+              Room <b>{code}</b>
+              {rec.name && (
+                <>
+                  {' '}
+                  · joining as <b>{rec.name}</b>
+                </>
+              )}
+            </p>
+          </section>
+          {room.error && <p role="alert">{room.error}</p>}
+        </main>
+      </div>
     );
   if (room.snapshot)
     return (
@@ -85,6 +110,9 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   const gameName = named?.name ?? known?.name;
   return (
     <main className="home lobby" data-skin={skinOf(id ? findGame(id)?.game.id : null)}>
+      <a href="/" className="back-link">
+        ← All games
+      </a>
       {room.status !== 'open' && (
         <div className="banner" role="status">
           Reconnecting…
@@ -146,7 +174,14 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           </button>
         </div>
       ) : (
-        <p>Waiting for the host to start…</p>
+        <p className="lobby-wait">
+          <span className="bt-pulse" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          Waiting for the host to start…
+        </p>
       )}
       {room.error && (
         <p className="toast" role="alert">

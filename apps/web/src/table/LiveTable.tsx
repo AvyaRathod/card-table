@@ -85,7 +85,10 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
       {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
       {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
-          <div className="overlay-box">
+          <div className={`overlay-box over-box${snap.phase === 'ended' ? ' ended' : ''}`}>
+            <span className="over-icon" aria-hidden="true">
+              {snap.phase === 'paused' ? '⏸' : '🏆'}
+            </span>
             <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
             {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
             {snap.phase === 'ended' && Result && (
@@ -102,9 +105,16 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
                 <p>Waiting for the host to resume.</p>
               ))}
             {snap.phase === 'ended' && (
-              <p>
-                <a href="/">Back to home</a>
-              </p>
+              <div className="over-buttons">
+                {local && (
+                  <button type="button" className="btn primary-btn" onClick={local.restart}>
+                    Play again
+                  </button>
+                )}
+                <a className={`btn${local ? '' : ' primary-btn'}`} href="/">
+                  Back to home
+                </a>
+              </div>
             )}
           </div>
         </div>
