@@ -1081,6 +1081,10 @@ body:has(.play), body:has(.home) {
 .nhie-side.havenot { background: var(--havenot); color: #00213a; }
 .nhie .thumb .nhie-have { background: var(--have); color: #2a1500; border-color: var(--have); }
 .nhie .thumb .nhie-havenot { background: var(--havenot); color: #00213a; border-color: var(--havenot); }
+/* Hot Seat: the two answers stack one above the other, and a long answer wraps inside its button instead of clipping. */
+.hotseat > .thumb { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.hotseat > .thumb > .btn { flex: none; width: 100%; max-width: none; height: auto; min-height: 56px; padding: 12px 16px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.hotseat .nhie-sides { grid-template-columns: 1fr; }
 .nhie .thumb .btn { flex: 1 1 140px; }
 /* ===== Mafia: secret role card, morning news, one tap per pick. ===== */
 .mafia-phase { margin: 0; text-align: center; font-size: 22px; font-weight: 800; }
@@ -1578,8 +1582,14 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .over-box h2 { margin: 0 0 14px; font: 700 30px/1.1 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
 .over-box .fb-standings, .over-box .mafia-win { text-align: left; }
 .over-box .mafia-win { text-align: center; font-size: 19px; }
-.over-box .fb-standings { margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: st; }
-.over-box .fb-standings li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); font-size: 16px; }
+.over-box .fb-standings { width: 100%; max-width: none; box-sizing: border-box; margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: st; text-align: left; }
+.over-box .fb-standings strong { float: none; margin-left: auto; }
+.over-box .fb-standings li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.over-box .fb-standings li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); font-size: 16px; text-align: left; }
+/* Final standings (rounds games) sit in the same card as every other game-over screen. */
+.over-box.over-box:has(.jd-final) { width: min(440px, 100%); }
+.over-box .jd-final { width: 100%; text-align: left; }
+.over-box .standings-list { width: 100%; box-sizing: border-box; }
 .over-box ol.fb-standings li::before { counter-increment: st; content: counter(st); font-weight: 800; color: var(--accent); margin-right: 8px; }
 .over-box ol.fb-standings li:first-child { background: var(--accent); color: var(--accent-ink); }
 .over-box ol.fb-standings li:first-child::before { color: inherit; }
@@ -1655,3 +1665,16 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .nhie .thumb > .nh-big-btn { min-height: 96px; }
 @media (max-height: 700px) { .nhie .nh-prompt { min-height: 160px; padding: 18px; } .nh-big { font-size: 26px; } .nhie .thumb > .nh-big-btn { min-height: 80px; } }
 .host[open] .host-panel { z-index: 45; }
+
+/* ===== Winners' confetti: a quiet pop when a game ends with winners; off for reduced motion ===== */
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.confetti i {
+  position: absolute; top: -24px; width: var(--w); height: var(--h); border-radius: 2px; background: var(--c); opacity: 0.95;
+  animation-name: confetti-fall; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); animation-fill-mode: forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift), 110vh, 0) rotate(var(--spin)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

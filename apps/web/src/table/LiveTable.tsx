@@ -6,6 +6,7 @@ import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
+import { Confetti } from './Confetti';
 
 type Room = ReturnType<typeof useRoom>;
 
@@ -85,6 +86,7 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
       {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
       {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
+          {snap.phase === 'ended' && !!snap.rules?.winners?.length && <Confetti />}
           <div className={`overlay-box over-box${snap.phase === 'ended' ? ' ended' : ''}`}>
             <span className="over-icon" aria-hidden="true">
               {snap.phase === 'paused' ? '⏸' : '🏆'}
