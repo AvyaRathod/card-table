@@ -128,7 +128,9 @@ export function pickCpuIntent(
 /** The round a CPU's choices belong to: the round number, the phase, and a game's own step (e.g. Mafia's night or day). */
 function roundKey(rs: RulesState): string {
   const inner = Object.values(rs).find((v): v is { step: unknown } => !!v && typeof v === 'object' && 'step' in v);
-  return `${rs.round}|${rs.phase}|${String(inner?.step ?? '')}`;
+  // A tied vote or a tied night pick starts the same step again: the last result tells a new attempt apart.
+  const again = inner ? JSON.stringify([(inner as Record<string, unknown>).lastVote ?? null, (inner as Record<string, unknown>).revote ?? null]) : '';
+  return `${rs.round}|${rs.phase}|${String(inner?.step ?? '')}|${again}`;
 }
 
 /** The letter a letter game is on this round (Name Place Animal Thing), else every letter. */
