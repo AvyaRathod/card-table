@@ -6,6 +6,7 @@ import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
+import { TEST_MODE } from '../testMode';
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -26,8 +27,14 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     setInput(start.input);
     setLinkError(start.error);
     const r = resolveGame(game, start.input, 'local');
-    setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
     const me = getProfile().name;
+    if (TEST_MODE && r.ok) {
+      // Test mode: the full table is seated with filled-in names; only your own name is asked for.
+      setCount(r.def.players.max);
+      setNames([me || 'You', ...Array.from({ length: r.def.players.max - 1 }, (_, i) => `Test ${i + 2}`)]);
+      return;
+    }
+    setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
@@ -53,6 +60,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
         ← All games
       </a>
       <h1>{def.name} on this phone</h1>
+      {TEST_MODE && <p className="muted">Test mode: the other seats are filled in for you.</p>}
       <p className="muted">
         {def.players.max > 1 ? 'Pass the phone to whoever’s turn it is. ' : ''}
         {rulesFor(def)?.summary}{' '}
@@ -81,7 +89,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
             </button>
           </div>
           <div className="name-list">
-            {Array.from({ length: n }, (_, i) => (
+            {Array.from({ length: TEST_MODE ? 1 : n }, (_, i) => (
               <label key={i}>
                 {i === 0 ? 'Player 1 (you)' : `Player ${i + 1}`}
                 <input
