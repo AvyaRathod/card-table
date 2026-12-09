@@ -38,8 +38,9 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
     <form className={`form${compact ? ' join-compact' : ''}`} onSubmit={submit}>
       {!compact && <h1>Join a game</h1>}
       <label>
-        Room code
+        <span className="label-text">Room code</span>
         <input
+          placeholder="Room code"
           required
           value={raw}
           onChange={(e) => (setRaw(e.target.value), setError(null))}
@@ -52,13 +53,13 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
       </label>
       {!(compact && known) && (
         <label>
-          Your name
-          <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
+          <span className="label-text">Your name</span>
+          <input required placeholder="Your name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
         </label>
       )}
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary" disabled={!name.trim()}>
-        {compact && known ? `Join as ${name}` : 'Ask to join'}
+        {compact && known ? `Join as ${name.trim().split(/\s+/)[0]}` : 'Ask to join'}
       </button>
     </form>
   );

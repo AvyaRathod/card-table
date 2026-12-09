@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { ALL_GAMES } from '@cardtable/templates';
 import { expect, it } from 'vitest';
 import { GAME_UI, uiOfDef } from './registry';
@@ -7,4 +8,8 @@ it('every registered game has a web entry; party and solo games bring their own 
   for (const g of ALL_GAMES) expect(!!GAME_UI[g.id].Screen, g.id).toBe(g.category !== 'cards');
   expect(uiOfDef({ id: 'last-card-colour-liar' })).toBe(GAME_UI['last-card-colour']); // a variation's definition
   expect(uiOfDef({ id: 'custom-table' })).toBeNull(); // a custom definition plays on the card table
+});
+
+it('every game has its home-card illustration in public/games', () => {
+  for (const g of ALL_GAMES) expect(existsSync(`${__dirname}/../../public/games/${g.id}.svg`), g.id).toBe(true);
 });

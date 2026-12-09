@@ -1,47 +1,24 @@
 'use client';
-import type { GameDef, ViewCard } from '@cardtable/schema';
+import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeCode } from '../lobby/api';
 import { Join } from '../lobby/Join';
 import { refreshOffGames } from '../lobby/api';
 import { getContent, refreshContent } from '../lobby/content';
-import { GAME_UI } from '../games/registry';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
-import { CardFace } from '../table/Card';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
-import { Bottle } from '../table/TruthOrDare';
+import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, skinOf } from './catalog';
 
 const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
 
+/** A game's illustration (public/games/<id>.svg), on its home card and in its sheet. */
 export function GameArt({ id }: { id: GameId }) {
-  const art = GAME_UI[id].art;
-  if (art === 'bottle')
-    return (
-      <div className="game-art tod-art" aria-hidden="true">
-        <Bottle />
-      </div>
-    );
-  if ('text' in art)
-    return (
-      <div className="game-art fb-art" aria-hidden="true">
-        <span className="fb-art-prompt">{art.text[0]}</span>
-        <span className="fb-art-answer">{art.text[1]}</span>
-      </div>
-    );
-  const { cards } = art;
-  return (
-    <div className="game-art" aria-hidden="true">
-      {cards.map((c, i) => (
-        <span key={i} className="card static art-card" style={{ ['--a' as string]: i - (cards.length - 1) / 2 }}>
-          <CardFace card={(c ? { id: `${c}#0`, faceUp: true } : { hidden: true }) as ViewCard} />
-        </span>
-      ))}
-    </div>
-  );
+  return <img className="game-art game-img" src={`/games/${id}.svg`} alt="" width={320} height={200} />;
 }
 
 export function Avatar({ name, small }: { name: string; small?: boolean }) {
@@ -53,7 +30,7 @@ export function Avatar({ name, small }: { name: string; small?: boolean }) {
 }
 
 /** Bottom sheet: closes on Escape or a tap on the backdrop. */
-function Sheet({ label, onClose, children, className = '' }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
+function Sheet({ label, onClose, children, className = '', skin }: { label: string; onClose: () => void; children: ReactNode; className?: string; skin?: string }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', key);
@@ -61,7 +38,7 @@ function Sheet({ label, onClose, children, className = '' }: { label: string; on
   }, [onClose]);
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className={`sheet ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -151,15 +128,17 @@ export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () =
   const multi = def.players.max > 1;
   const pick = () => setPref('lastGame', game.id);
   return (
-    <Sheet label={game.name} onClose={onClose} className="game-sheet">
-      <header className="sheet-head">
-        <h2>{game.name}</h2>
-        <button type="button" className="btn" onClick={onClose}>
-          Close
+    <Sheet label={game.name} onClose={onClose} className="game-sheet" skin={skinOf(game.id)}>
+      <div className="gs-hero">
+        <GameArt id={game.id} />
+        <button type="button" className="btn gs-close" onClick={onClose} aria-label="Close">
+          ✕
         </button>
+      </div>
+      <header className="gs-head">
+        <h2>{game.name}</h2>
       </header>
       <div className="game-sheet-top">
-        <GameArt id={game.id} />
         <div>
           <p className="players-pill">{playersText(def)}</p>
           <p className="teaser">{rulesFor(def)?.summary}</p>
@@ -225,7 +204,231 @@ export function DrunkSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Landing page: your profile, join by code, and a card per game. */
+const tileHue = (id: GameId) => (id === 'mafia' ? 'night' : CATEGORIES.indexOf(CATALOG[id].cat) + 1);
+
+/** A game on the home page: its illustration on a category-coloured panel, name, players and pitch. */
+function Tile({ g, last, onPick }: { g: Game<GameId>; last: boolean; onPick: (g: Game<GameId>) => void }) {
+  return (
+    <button type="button" className={`bt-tile${last ? ' last' : ''}`} onClick={() => onPick(g)}>
+      <span className={`bt-art k${tileHue(g.id)}`}>
+        <GameArt id={g.id} />
+      </span>
+      <span className="bt-meta">
+        <strong>{g.name}</strong>
+        <span>
+          {playersText(g.def)}
+          {last && ' · last played'}
+        </span>
+        <small>{g.pitch}</small>
+      </span>
+    </button>
+  );
+}
+
+const fits = (g: Game<GameId>, n: number) => n >= g.def.players.min && n <= g.def.players.max;
+
+/** "How many are playing?": a stepper and quick picks; the home list then shows only games for that many. */
+function CountSheet({ initial, onDone, onClose }: { initial: number; onDone: (n: number | null) => void; onClose: () => void }) {
+  const [n, setN] = useState(initial);
+  const set = (v: number) => setN(Math.max(1, Math.min(40, v)));
+  return (
+    <Sheet label="How many are playing?" onClose={onClose} className="bt-sheet">
+      <h2>How many are playing?</h2>
+      <p className="bt-mu">We’ll show the games that work for your group.</p>
+      <div className="bt-step">
+        <button type="button" onClick={() => set(n - 1)} aria-label="One fewer player">
+          −
+        </button>
+        <output className="bt-big" aria-live="polite">
+          {n}
+        </output>
+        <button type="button" onClick={() => set(n + 1)} aria-label="One more player">
+          +
+        </button>
+      </div>
+      <p className="bt-mu bt-center">players</p>
+      <div className="bt-quick">
+        {[2, 4, 6, 8, 12].map((v) => (
+          <button key={v} type="button" className={`bt-chip${v === n ? ' sel' : ''}`} onClick={() => setN(v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="bt-pri bt-wide" onClick={() => onDone(n)}>
+        Show games
+      </button>
+      <button type="button" className="bt-link" onClick={() => onDone(null)}>
+        Show all games
+      </button>
+    </Sheet>
+  );
+}
+
+const DIE: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+/** "Pick for us": a vibe and a length, a roll of the dice, one game. */
+function PickSheet({ games, players, onPlay, onClose }: { games: readonly Game<GameId>[]; players: number | null; onPlay: (g: Game<GameId>) => void; onClose: () => void }) {
+  const [count, setCount] = useState(players ?? 4);
+  const [vibe, setVibe] = useState<Vibe | 'Surprise me'>('Surprise me');
+  const [length, setLength] = useState<Length | 'Any'>('Any');
+  const [face, setFace] = useState(5);
+  const [rolling, setRolling] = useState(false);
+  const [picked, setPicked] = useState<Game<GameId> | null>(null);
+  const [step, setStep] = useState<'ask' | 'roll'>('ask');
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  useEffect(() => () => clearInterval(timer.current), []);
+  const roll = () => {
+    const v = (g: Game<GameId>) => vibe === 'Surprise me' || CATALOG[g.id].vibe === vibe;
+    const l = (g: Game<GameId>) => length === 'Any' || CATALOG[g.id].length === length;
+    const fit = games.filter((g) => fits(g, count));
+    const pool = [fit.filter((g) => v(g) && l(g)), fit.filter(v), fit].find((p) => p.length) ?? [];
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? null;
+    setStep('roll');
+    setPicked(null);
+    setRolling(true);
+    let t = 0;
+    clearInterval(timer.current);
+    timer.current = setInterval(() => {
+      setFace(1 + Math.floor(Math.random() * 6));
+      if (++t > 14) {
+        clearInterval(timer.current);
+        setRolling(false);
+        setPicked(pick);
+      }
+    }, 110);
+  };
+  const chips = <T extends string>(opts: readonly T[], value: T, set: (v: T) => void) => (
+    <div className="bt-quick bt-left">
+      {opts.map((o) => (
+        <button key={o} type="button" className={`bt-chip${o === value ? ' sel' : ''}`} aria-pressed={o === value} onClick={() => set(o)}>
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <Sheet label="Pick a game for us" onClose={onClose} className="bt-sheet bt-tall">
+      <div className="bt-sheet-top">
+        {step === 'roll' ? (
+          <button type="button" className="bt-link bt-back" onClick={() => (clearInterval(timer.current), setRolling(false), setStep('ask'))}>
+            ‹ Change answers
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" className="bt-chip" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {step === 'ask' ? (
+        <>
+          <h2>Let’s pick for you</h2>
+          <p className="bt-mu">How many are playing?</p>
+          <div className="bt-step bt-step-sm">
+            <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="One fewer player">
+              −
+            </button>
+            <output className="bt-big" aria-label="Players" aria-live="polite">
+              {count}
+            </output>
+            <button type="button" onClick={() => setCount((n) => Math.min(40, n + 1))} aria-label="One more player">
+              +
+            </button>
+          </div>
+          <p className="bt-mu">What’s the vibe?</p>
+          {chips(['Chill', 'Competitive', 'Silly', 'Surprise me'] as const, vibe, setVibe)}
+          <p className="bt-mu">How long do you have?</p>
+          {chips(['Quick', 'Medium', 'Long', 'Any'] as const, length, setLength)}
+          <button type="button" className="bt-pri bt-wide bt-bottom" onClick={roll}>
+            🎲 Roll the dice
+          </button>
+        </>
+      ) : (
+        <>
+          <div className={`bt-stage${picked ? ' done' : ''}`}>
+            <div className={`bt-die${rolling ? ' roll' : ''}`} aria-hidden="true">
+              {Array.from({ length: 9 }, (_, i) => (
+                <i key={i} className={DIE[face]!.includes(i) ? 'p' : ''} />
+              ))}
+            </div>
+            <p className="bt-mu bt-center" aria-live="polite">
+              {rolling ? 'Rolling…' : picked ? `For ${count} player${count === 1 ? '' : 's'}, you’re playing…` : 'No games fit. Try another group size.'}
+            </p>
+          </div>
+          {picked && (
+            <>
+              <div className="bt-pick">
+                <Tile g={picked} last={false} onPick={onPlay} />
+              </div>
+              <div className="bt-row">
+                <button type="button" className="bt-sec" onClick={roll}>
+                  Roll again
+                </button>
+                <button type="button" className="bt-pri" onClick={() => onPlay(picked)}>
+                  Play this
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** The room code in a scanned link: `/join#CODE` (our QR) or a bare code. */
+const codeFromScan = (text: string) => normalizeCode(text.includes('#') ? text.slice(text.lastIndexOf('#') + 1) : text);
+
+type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+
+/** Scan a room's QR with the camera, where the browser can read QR codes; otherwise say how to use the phone's camera. */
+function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [msg, setMsg] = useState('Point the camera at the QR on the host’s phone.');
+  useEffect(() => {
+    const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
+    if (!BD || !navigator.mediaDevices?.getUserMedia) {
+      setMsg('Open your phone’s camera app and point it at the QR. It opens the game for you.');
+      return;
+    }
+    let stream: MediaStream | null = null;
+    let stop = false;
+    const detector = new BD({ formats: ['qr_code'] });
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: 'environment' } })
+      .then(async (s) => {
+        stream = s;
+        if (stop || !video.current) return;
+        video.current.srcObject = s;
+        await video.current.play();
+        while (!stop) {
+          const found = await detector.detect(video.current).catch(() => []);
+          const code = found.map((f) => codeFromScan(f.rawValue)).find(Boolean);
+          if (code) return onCode(code);
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      })
+      .catch(() => setMsg('No camera access. Open your phone’s camera app and point it at the QR instead.'));
+    return () => {
+      stop = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [onCode]);
+  return (
+    <div className="bt-scan" role="dialog" aria-modal="true" aria-label="Scan QR code">
+      <video ref={video} playsInline muted />
+      <div className="bt-vf" />
+      <p>{msg}</p>
+      <button type="button" className="bt-sec" onClick={onClose}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+type Theme = 'light' | 'dark';
+
+/** Landing page: name and join ticket, search, group size, Pick for us, categories, Popular, then every game. */
 export function Home() {
   const router = useRouter();
   const profile = useProfile();
@@ -234,53 +437,130 @@ export function Home() {
   const [editing, setEditing] = useState(false);
   // How drunk the group is: asked only when someone taps the 🍻 chip.
   const [drunk, setDrunk] = useState(false);
+  const [sheet, setSheet] = useState<'count' | 'pick' | 'scan' | null>(null);
+  const [query, setQuery] = useState('');
+  const [cat, setCat] = useState<Category | 'All'>('All');
+  const [sub, setSub] = useState('All');
+  const players = typeof prefs?.players === 'number' ? prefs.players : null;
+  const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia('(prefers-color-scheme: dark)');
+    const on = () => setSystemDark(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  const dark = theme ? theme === 'dark' : systemDark;
   // Asked once on a first visit; skipping counts as answered.
   const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
+  const open = (g: Game<GameId>) => (setSheet(null), setGame(g), setPref('lastGame', g.id));
+  const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
+
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const off = prefs?.offGames ?? [];
+  const forGroup = ALL_GAMES.filter((g) => !off.includes(g.id) && (players === null || fits(g, players)));
+  const q = query.trim().toLowerCase();
+  const shown = forGroup.filter(
+    (g) => (cat === 'All' || CATALOG[g.id].cat === cat) && (sub === 'All' || CATALOG[g.id].sub === sub) && (!q || g.name.toLowerCase().includes(q) || CATALOG[g.id].cat.toLowerCase().includes(q)),
+  );
+  const subs = cat === 'All' ? [] : ['All', ...new Set(ALL_GAMES.filter((g) => CATALOG[g.id].cat === cat).map((g) => CATALOG[g.id].sub))];
+  const popular = cat === 'All' && sub === 'All' && !q ? POPULAR.map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
+
   return (
-    <main className="home landing">
-      <header className="landing-head">
-        <span className="brand">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
-            <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
-            <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
-          </svg>
-          Card Table
-        </span>
-        <button type="button" className="profile-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
-          🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : '?'}
-        </button>
-        <button type="button" className="profile-chip" onClick={() => setEditing(true)} aria-label="Your profile">
-          <Avatar name={profile?.name ?? ''} small />
-          <span>{profile?.name || 'Add your name'}</span>
-        </button>
-      </header>
-      <section className="join-card" aria-label="Join a game">
-        <h2>Join a game</h2>
-        <Join compact onJoin={(c) => router.push(`/room#${c}`)} />
-      </section>
-      <h2 className="grid-title">Start a game</h2>
-      <ul className="game-grid">
-        {ALL_GAMES.filter((g) => !off.includes(g.id)).map((g) => (
-          <li key={g.id}>
-            <button type="button" className={`game-card${last === g.id ? ' last' : ''}`} onClick={() => (setGame(g), setPref('lastGame', g.id))}>
-              <GameArt id={g.id} />
-              <strong>{g.name}</strong>
-              <small>
-                {playersText(g.def)}
-                {last === g.id && ' · last played'}
-              </small>
-              <span>{g.pitch}</span>
+    <div className="bt" data-theme={theme}>
+      <main className="home landing bt-home">
+        <header className="landing-head">
+          <span className="brand">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
+              <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
+              <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
+            </svg>
+            Card Table
+          </span>
+          <button type="button" className="bt-chip bt-icon" onClick={() => setPref('theme', dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
+            {dark ? '☀︎' : '☾'}
+          </button>
+          <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
+            🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : '?'}
+          </button>
+          <button type="button" className="bt-chip bt-profile" onClick={() => setEditing(true)} aria-label="Your profile">
+            <Avatar name={profile?.name ?? ''} small />
+            <span>{profile?.name || 'Add your name'}</span>
+          </button>
+        </header>
+        <section className="bt-ticket" aria-label="Join a game">
+          <p>Already have a code? Enter it to join.</p>
+          <Join compact onJoin={(c) => router.push(`/room#${c}`)} />
+          <button type="button" className="bt-scanbtn" onClick={() => setSheet('scan')}>
+            Scan QR to join
+          </button>
+        </section>
+        <input className="bt-search" type="search" placeholder="Search games…" aria-label="Search games" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="bt-chips" role="group" aria-label="Filters">
+          <button type="button" className="bt-chip pick" onClick={() => setSheet('pick')}>
+            🎲 Pick for us
+          </button>
+          <button type="button" className={`bt-chip${players === null ? ' sel' : ''}`} aria-pressed={players === null} onClick={() => setPref('players', null)}>
+            All games
+          </button>
+          <button type="button" className={`bt-chip${players !== null ? ' sel' : ''}`} onClick={() => setSheet('count')}>
+            {players !== null ? `For ${players} players ▾` : 'Filter by group size'}
+          </button>
+        </div>
+        <div className="bt-chips" role="group" aria-label="Categories">
+          {(['All', ...CATEGORIES] as const).map((c) => (
+            <button key={c} type="button" className={`bt-chip${c === cat ? ' sel' : ''}`} aria-pressed={c === cat} onClick={() => (setCat(c), setSub('All'))}>
+              {c}
             </button>
-          </li>
-        ))}
-      </ul>
-      {game && <GameSheet game={game} onClose={() => setGame(null)} />}
-      {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
-      {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
-    </main>
+          ))}
+        </div>
+        {subs.length > 0 && (
+          <div className="bt-chips bt-subs" role="group" aria-label="Kinds">
+            {subs.map((s) => (
+              <button key={s} type="button" className={`bt-chip sub${s === sub ? ' sel' : ''}`} aria-pressed={s === sub} onClick={() => setSub(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        {shown.length === 0 ? (
+          <div className="bt-empty">
+            <strong>No games match</strong>
+            <p className="bt-mu">Try another search, or change the group size.</p>
+          </div>
+        ) : (
+          <>
+            {popular.length > 0 && (
+              <>
+                <h2 className="bt-sec-title">Popular right now</h2>
+                <div className="bt-pop">
+                  {popular.map((g) => (
+                    <Tile key={g.id} g={g} last={false} onPick={open} />
+                  ))}
+                </div>
+                <h2 className="bt-sec-title">All games</h2>
+              </>
+            )}
+            <ul className="bt-grid">
+              {shown.map((g) => (
+                <li key={g.id}>
+                  <Tile g={g} last={last === g.id} onPick={open} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {game && <GameSheet game={game} onClose={() => setGame(null)} />}
+        {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
+        {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
+        {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPref('players', n), setSheet(null))} />}
+        {sheet === 'pick' && <PickSheet games={ALL_GAMES} players={players} onPlay={open} onClose={() => setSheet(null)} />}
+        {sheet === 'scan' && <Scanner onCode={onCode} onClose={() => setSheet(null)} />}
+      </main>
+    </div>
   );
 }

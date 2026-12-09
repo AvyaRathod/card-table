@@ -7,6 +7,10 @@ import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
 import { getContent, refreshContent, useContent } from './content';
+import { TEST_MODE, playModeFor } from '../testMode';
+import { CPU_NAMES } from '../testBots/words';
+
+const shuffled = <T,>(xs: readonly T[]): T[] => [...xs].sort(() => Math.random() - 0.5);
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -28,18 +32,26 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const start = startingInput(game, 'local', new URLSearchParams(location.search), p);
     setInput(start.input);
     setLinkError(start.error);
-    const r = resolveGame(game, start.input, 'local', getContent());
-    setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
+    const r = resolveGame(game, start.input, playModeFor(game), getContent());
     const me = getProfile().name;
+    if (TEST_MODE && r.ok) {
+      // Test mode: the full table is seated with filled-in names; only your own name is asked for.
+      // A realistic group to start with: near the game's minimum, not its maximum.
+      const people = Math.min(r.def.players.max, Math.max(r.def.players.min, 4));
+      setCount(people);
+      setNames([me || 'You', ...shuffled(CPU_NAMES).slice(0, people - 1)]);
+      return;
+    }
+    setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
-  const setup = resolveGame(game, input, 'local', content);
+  const setup = resolveGame(game, input, playModeFor(game), content);
   // Options that can't be played (e.g. a pack switched off) keep the form, so another can be picked.
   if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
   const def = setup.ok ? setup.def : gameById(game).def;
   const n = clamp(count, def);
-  const nameOf = (i: number) => names[i]?.trim() || `Player ${i + 1}`;
+  const nameOf = (i: number) => names[i]?.trim() || (TEST_MODE && i > 0 ? CPU_NAMES[(i - 1) % CPU_NAMES.length]! : `Player ${i + 1}`);
   const Options = GAME_UI[game].Options;
 
   const start = (e: FormEvent) => {
@@ -58,6 +70,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
         ← All games
       </a>
       <h1>{def.name} on this phone</h1>
+      {TEST_MODE && <p className="muted">Test mode: the other seats are filled in for you.</p>}
       <p className="muted">
         {def.players.max > 1 ? 'Pass the phone to whoever’s turn it is. ' : ''}
         {rulesFor(def)?.summary}{' '}
@@ -86,7 +99,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
             </button>
           </div>
           <div className="name-list">
-            {Array.from({ length: n }, (_, i) => (
+            {Array.from({ length: TEST_MODE ? 1 : n }, (_, i) => (
               <label key={i}>
                 {i === 0 ? 'Player 1 (you)' : `Player ${i + 1}`}
                 <input

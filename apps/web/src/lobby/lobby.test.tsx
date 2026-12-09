@@ -183,7 +183,7 @@ describe('room', () => {
     expect(await screen.findByAltText(/QR code/)).toBeTruthy();
     // The host's lobby carries the nearby-players section in its slot.
     expect(document.getElementById('nearby-slot')?.textContent).toMatch(/Show me to people on this network/);
-    expect(screen.getByText(/offline/).textContent).toMatch(/Asha/);
+    expect(screen.getByText(/offline/).closest('li')!.textContent).toMatch(/Asha/);
     fireEvent.change(screen.getByLabelText(/host role goes to/), { target: { value: 's2' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Let in' })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: 'Deny' })[1]!);

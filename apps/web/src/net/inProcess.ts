@@ -1,4 +1,4 @@
-import type { ClientMsg, Engine, Event, EventBody, GameDef, GameIntent, GameState, Rng, RulesAction, Seat, SeatId, ServerMsg, Transport } from '@cardtable/schema';
+import type { ClientMsg, Engine, Event, EventBody, GameDef, GameIntent, GameState, Rng, RulesAction, RulesIntent, Seat, SeatId, ServerMsg, Transport } from '@cardtable/schema';
 import { GameIntent as GameIntentSchema, RulesIntent as RulesIntentSchema } from '@cardtable/schema';
 import { cryptoRng } from '@cardtable/engine';
 import { type RuleIntent, type RulesOut, type RulesState, actionOf, afterEvent, applyRulesIntent, checkIntent, deadline, skipTurn, startRules, viewOf } from '@cardtable/rules';
@@ -9,6 +9,11 @@ type Frame = { state: Omit<GameState, 'def'>; rs: RulesState | null };
 export type SavedGame = { def: GameDef; seats: Seat[]; now: Frame; undo: Frame[]; initial: Frame };
 /** Undo steps kept (and saved). */
 const UNDO_MAX = 200;
+/** Test mode only: what a CPU seat plays next, or null for nothing (see apps/web/src/testBots). */
+export type BotPicker = (def: GameDef, state: GameState, rs: RulesState | null, seat: SeatId, rng: Rng, memory: Set<string>) => GameIntent | RulesIntent | null;
+/** Pause before each CPU move, so the table can be followed. */
+const BOT_DELAY_MIN_MS = 900;
+const BOT_DELAY_MAX_MS = 2400;
 
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
@@ -37,6 +42,14 @@ export class InProcessTransport implements Transport {
   private initial!: Frame;
   /** Called after every change the player makes (moves, undo, restart): the page saves the game here. */
   onChange?: () => void;
+  /** The seat the phone shows (its redaction); it changes only by actAs, and never while CPU seats are on. */
+  private screen: SeatId;
+  private picker?: BotPicker;
+  private botTimer?: ReturnType<typeof setTimeout>;
+  /** The state (by seq) at which the CPU seats last found nothing legal, so they don't loop on it. */
+  private botStalledAt?: number;
+  /** Moves each CPU has already made this round (see testBots/cpu.ts). */
+  private botMemory = new Set<string>();
 
   constructor(
     private engine: Engine,
@@ -46,6 +59,7 @@ export class InProcessTransport implements Transport {
     private now: () => number = Date.now,
   ) {
     this.viewer = seats[0]!.id;
+    this.screen = this.viewer;
     const { state, events } = engine.init(def, seats, rng);
     this.state = state;
     const rules = def.turn !== undefined || !!def.rules?.length;
@@ -97,8 +111,49 @@ export class InProcessTransport implements Transport {
     this.state = { ...copy.state, def: this.state.def };
     this.rs = copy.rs;
     this.history = [];
+    this.botStalledAt = undefined;
     if (this.rs) this.armTimer();
     this.welcome();
+    this.kickBots();
+  }
+
+  /**
+   * Test mode only: every seat except the phone's own is played by `picker`, one legal move at a time, each after a
+   * short pause. The moves go through the same send() path as a player's, so the rules and the screens see nothing new.
+   */
+  enableBots(picker: BotPicker): void {
+    this.picker = picker;
+    this.kickBots();
+  }
+
+  private kickBots() {
+    if (!this.picker || this.botTimer || this.botStalledAt === this.state.seq) return;
+    this.botTimer = setTimeout(() => {
+      this.botTimer = undefined;
+      this.botTurn();
+    }, BOT_DELAY_MIN_MS + Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
+  }
+
+  /** One CPU move: the first CPU seat with a legal move makes it, acting as that seat and then back as the phone's owner. */
+  private botTurn() {
+    const pick = this.picker;
+    if (!pick || this.state.phase !== 'playing') return;
+    const before = this.state.seq;
+    for (const s of this.state.seats) {
+      if (!s.plays || s.id === this.screen) continue;
+      const intent = pick(this.state.def, this.state, this.rs, s.id, this.rng, this.botMemory);
+      if (!intent) continue;
+      const owner = this.viewer;
+      this.viewer = s.id;
+      try {
+        this.send({ type: 'intent', reqId: `cpu-${before}-${s.id}`, intent });
+      } finally {
+        this.viewer = owner;
+      }
+      if (this.state.seq === before) this.botStalledAt = before; // refused: wait for the table to change
+      this.kickBots();
+      return;
+    }
   }
 
   /** Remember the game before a player's change, so Undo can go back to it. */
@@ -108,7 +163,7 @@ export class InProcessTransport implements Transport {
 
   send(msg: ClientMsg): void {
     if (msg.type === 'hello') return this.welcome();
-    if (msg.type === 'resync') return this.emit({ type: 'snapshot', snapshot: this.engine.redactState(this.state, this.viewer) });
+    if (msg.type === 'resync') return this.emit({ type: 'snapshot', snapshot: this.engine.redactState(this.state, this.screen) });
     if (msg.type === 'draw') return; // Draw & Guess is online only
     const reject = (reason: string) => this.emit({ type: 'reject', reqId: msg.reqId, reason });
     const ri = RulesIntentSchema.safeParse(msg.intent);
@@ -137,7 +192,9 @@ export class InProcessTransport implements Transport {
    * events follow, redacted for the new seat, so their log shows what just happened (e.g. the bluff call they missed).
    */
   actAs(seat: SeatId): void {
+    if (this.picker) return; // test mode: the CPU seats play the handed-over turns, and the phone stays with its owner
     this.viewer = seat;
+    this.screen = seat;
     const recent = this.history.slice(-REPLAY);
     if (!recent.length) return this.welcome();
     this.welcome(recent[0]![1]);
@@ -173,8 +230,8 @@ export class InProcessTransport implements Transport {
   }
 
   private welcome(at: GameState = this.state) {
-    const role = this.seats.find((s) => s.id === this.viewer)!.role;
-    this.emit({ type: 'welcome', seat: this.viewer, role, seatToken: `local:${this.viewer}`, snapshot: this.engine.redactState(at, this.viewer) });
+    const role = this.seats.find((s) => s.id === this.screen)!.role;
+    this.emit({ type: 'welcome', seat: this.screen, role, seatToken: `local:${this.screen}`, snapshot: this.engine.redactState(at, this.screen) });
   }
 
   /** Mirrors apps/server Room.commit: every event goes through afterEvent, rule intents run as the system, then a `rules` event if the view changed. */
@@ -185,7 +242,7 @@ export class InProcessTransport implements Transport {
       const before = this.state;
       this.state = this.engine.reduce(before, event);
       this.history = [...this.history.slice(1 - REPLAY), [event, before]];
-      this.emit({ type: 'event', event: this.engine.redactEvent(event, this.viewer, before), ...(reqId && { reqId }) });
+      this.emit({ type: 'event', event: this.engine.redactEvent(event, this.screen, before), ...(reqId && { reqId }) });
       if (this.rs && !step?.start && event.kind !== 'ruleFlag' && event.kind !== 'rules') take(afterEvent(this.state.def, this.state, this.rs, event), event.seq);
     };
     const note = (messages: string[], target?: number) => push({ kind: 'ruleFlag', verdict: 'note', ruleIds: [], messages, ...(target ? { target } : {}) }, null);
@@ -218,6 +275,7 @@ export class InProcessTransport implements Transport {
         push({ kind: 'rules', view, ...(step?.action ? { action: step.action } : {}) }, step?.action ? actor : null);
       this.armTimer();
     }
+    this.kickBots();
   }
 
   private emit(msg: ServerMsg) {

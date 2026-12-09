@@ -351,7 +351,7 @@ describe('Mafia screen', () => {
     expect(screen.getByText(/Night\. The mafia, police and doctors/)).toBeTruthy();
     expect(screen.queryAllByRole('button', { name: /^Kill|^Save|^Suspect/ })).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /Your secret role/ }));
-    expect(screen.getByText('You are a civilian')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /You are\s*Civilian/ })).toBeTruthy();
 
     // The mafia kills the civilian, the doctor saves them, the police suspect the mafia.
     ui(maf!);

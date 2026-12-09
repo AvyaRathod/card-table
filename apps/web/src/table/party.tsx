@@ -13,6 +13,7 @@ export function PartyTop({ def, hostMenu, extra, className = '', children }: { d
   return (
     <>
       <header className={`fb-top${className ? ` ${className}` : ''}`}>
+        <LeaveButton />
         {children}
         <div className="guide-buttons">
           {extra}
@@ -128,3 +129,33 @@ export const Recap = ({ label, children }: { label: string; children: ReactNode 
     {children}
   </section>
 );
+
+/** Back to the home page from a game, after a "Leave the game?" check. */
+export function LeaveButton() {
+  const [ask, setAsk] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn icon-btn leave-btn" aria-label="Leave game" title="Leave game" onClick={() => setAsk(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {ask && (
+        <div className="overlay leave-overlay" onClick={() => setAsk(false)}>
+          <div className="overlay-box leave-box" role="dialog" aria-modal="true" aria-label="Leave the game?" onClick={(e) => e.stopPropagation()}>
+            <h2>Leave the game?</h2>
+            <p>You go back to all games. Others keep playing, and you can rejoin with the room code.</p>
+            <div className="over-buttons">
+              <button type="button" className="btn" onClick={() => setAsk(false)}>
+                Stay
+              </button>
+              <a className="btn primary-btn" href="/">
+                Leave
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

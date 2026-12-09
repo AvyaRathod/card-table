@@ -1,4 +1,5 @@
 'use client';
+import { LeaveButton } from './party';
 import { type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,7 @@ import { BidChips, BidsStrip, NextRound, bidLine, partnerOf } from './Judgement'
 import { HeartsPass, HeartsStrip, passLine } from './Hearts';
 import { RoundSummary, Scoreboard } from './Rounds';
 import { OrientationPrompt } from './Orientation';
+import { Confetti } from './Confetti';
 import { RulesSheet } from './Rules';
 import { type TurnSound, shouldChime, turnChime, unlockAudio } from './sound';
 
@@ -524,6 +526,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       <header className="hud">
         <div className="guide">
+          <LeaveButton />
           {guideText && (
             <p className="guide-text" role="status" aria-live="polite" aria-label="What to do now">
               {guideText}
@@ -938,6 +941,7 @@ function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Ra
 function Standings({ order, last, name, onClose }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void }) {
   return (
     <div className="overlay standings-backdrop">
+      {order.length > 0 && <Confetti />}
       <div className="overlay-box standings" role="dialog" aria-label="Standings">
         <h2>Game over</h2>
         <ol className="standings-list">
