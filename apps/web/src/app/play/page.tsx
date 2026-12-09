@@ -7,6 +7,7 @@ import { PlaySetup } from '../../lobby/PlaySetup';
 import { getPrefs } from '../../profile';
 import { InProcessTransport } from '../../net/inProcess';
 import { clearSaved, loadSaved, writeSaved } from '../../net/saved';
+import { getContent } from '../../lobby/content';
 import { LiveTable } from '../../table/LiveTable';
 import { claimPattern, ordinal } from '../../table/model';
 import { GAME_UI, type LocalControls, uiOfDef } from '../../games/registry';
@@ -63,7 +64,7 @@ export default function Play() {
     if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
     const link = linkOptions(found.game, q);
-    const r = link.ok ? resolveGame(asked, link.input, 'local') : link;
+    const r = link.ok ? resolveGame(asked, link.input, 'local', getContent()) : link;
     if (!r.ok) return setProblem(r.error);
     const n = Math.min(r.def.players.max, Math.max(r.def.players.min, Number(q.get('p')) || r.def.players.min));
     start(found.game.id, r.def, Array.from({ length: n }, (_, i) => `Player ${i + 1}`));
@@ -102,7 +103,7 @@ export default function Play() {
     undo: (n) => transport.undo(n),
     restart: () => transport.restart(),
     newGame: (options) => {
-      const r = resolveGame(game, options, 'local');
+      const r = resolveGame(game, options, 'local', getContent());
       if (r.ok) start(game, r.def, snapshot.seats.map((s) => s.name));
     },
     home: () => setup(game),

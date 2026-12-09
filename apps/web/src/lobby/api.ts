@@ -46,7 +46,7 @@ export async function refreshOffGames(server = SERVER_URL): Promise<void> {
 export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string; updatedBy: string };
 
 /** /admin/api: the browser sends the Cloudflare Access login cookie (same origin); the edge adds the signed token. */
-export async function adminApi<T>(method: 'GET' | 'PUT', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
+export async function adminApi<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${server}/admin/api${path}`, { method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });

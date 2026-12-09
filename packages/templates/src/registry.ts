@@ -37,6 +37,7 @@ import {
   teenPatti,
   truthOrDareDef,
 } from './games';
+import { type Content, type PackSource, packProblem, toPack } from './content';
 import { HELP, type HowToPlay } from './howToPlay';
 import { MLT_PACKS } from './mostLikelyTo';
 import { NHIE_PACKS } from './neverHaveIEver';
@@ -80,7 +81,10 @@ interface GameSpec<Id extends string, S extends z.ZodType<object>> {
   online: boolean;
   local: boolean;
   options: S;
-  build: (o: z.output<S>) => GameDef;
+  /** `src`: the pack to build from (its items from the database); without it, the built-in pack the options name. */
+  build: (o: z.output<S>, src?: PackSource) => GameDef;
+  /** Games with text in the database (content.ts): the pack these options play. */
+  packOf?: (o: z.output<S>) => string;
   /** How to play (the rules sheet). */
   help: HowToPlay;
   /** Variations, picked by the option `variant`. */
@@ -128,8 +132,13 @@ export interface Game<Id extends string = string, O = unknown> {
   /** Validate options (unknown keys and bad values are errors; missing ones take their defaults). */
   parseOptions(input: unknown): Result<{ options: O }>;
   build(options: O): GameDef;
-  /** parseOptions then build, in one step, for callers that only hold the erased type. */
-  resolve(input: unknown): Result<{ options: O; def: GameDef; sharedAnswers: AnswerMode | null }>;
+  /**
+   * parseOptions then build, in one step, for callers that only hold the erased type. With `content` (the database's
+   * packs), the game is built from its pack there and carries the pack's text; without, from the built-in pack.
+   */
+  resolve(input: unknown, content?: Content): Result<{ options: O; def: GameDef; sharedAnswers: AnswerMode | null }>;
+  /** The pack these options play, for games with text in the database. */
+  packOf(options: O): string | null;
   aliasOptions(id: string): Record<string, unknown>;
   legacyParams(q: LinkParams): Record<string, unknown>;
   legacyPrefs(old: Record<string, unknown>): Record<string, unknown>;
@@ -178,11 +187,24 @@ export function defineGame<const Id extends string, S extends z.ZodType<object>>
     ...(spec.tableHints ? { tableHints: spec.tableHints } : {}),
     parseOptions,
     build: spec.build,
-    resolve(input) {
+    resolve(input, content) {
       const p = parseOptions(input);
       if (!p.ok) return p;
-      return { ok: true, options: p.options, def: spec.build(p.options), sharedAnswers: spec.sharedAnswers?.(p.options) ?? null };
+      const packId = spec.packOf?.(p.options);
+      let src: PackSource | undefined;
+      if (packId !== undefined && content) {
+        const c = content[packId];
+        if (c?.game !== spec.id) return { ok: false, error: `That ${spec.name} pack is switched off or gone. Pick another.` };
+        const problem = packProblem(c);
+        if (problem) return { ok: false, error: problem };
+        src = { id: packId, pack: toPack(c) };
+      } else if (packId !== undefined && !spec.packs?.[packId]) return { ok: false, error: `That ${spec.name} pack isn't on this phone yet. Go online once to load it.` };
+      const built = spec.build(p.options, src);
+      // The text travels with the game, so every phone shows the same items.
+      const def: GameDef = src && built.deck.base === 'text' ? { ...built, deck: { ...built.deck, text: { prompts: src.pack.prompts, answers: src.pack.answers } } } : built;
+      return { ok: true, options: p.options, def, sharedAnswers: spec.sharedAnswers?.(p.options) ?? null };
     },
+    packOf: (o) => spec.packOf?.(o) ?? null,
     aliasOptions: (id) => ({ ...spec.aliases?.[id] }),
     legacyParams: (q) => spec.legacyParams?.(q) ?? {},
     legacyPrefs: (old) => spec.legacyPrefs?.(old) ?? {},
@@ -196,6 +218,8 @@ export function defineGame<const Id extends string, S extends z.ZodType<object>>
 }
 
 const none = z.strictObject({});
+/** A pack added in /admin (or a built-in one by id); unset = the pack the game's other options name. */
+const pack = z.string().regex(/^[a-z0-9-]{1,64}$/).optional();
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** A nested object from old saved prefs, or nothing. */
 const sub = (v: unknown) => (isRecord(v) ? v : {});
@@ -333,13 +357,14 @@ export const GAMES = [
     online: true,
     local: false, // everyone holds a secret hand at once
     options: z.strictObject({
-      pack: z.enum(['family', 'spicy', 'nsfw']).default('family'),
+      pack: z.string().regex(/^[a-z0-9-]{1,64}$/).default('family'),
       target: z.number().int().min(1).max(50).default(7),
       vote: z.boolean().default(false),
       rando: z.boolean().default(false),
       answers: z.enum(['pack', 'shared', 'both']).default('pack'),
     }),
-    build: ({ answers: _answers, ...o }) => fillBlankDef(o),
+    build: ({ answers: _answers, ...o }, src) => fillBlankDef(o, src),
+    packOf: (o) => o.pack,
     sharedAnswers: (o) => o.answers,
     legacyPrefs: (old) => sub(old.fb),
     packs: PACKS,
@@ -353,8 +378,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: true,
-    options: z.strictObject({ mode: z.enum(['couples', 'singles']).default('couples') }),
-    build: ({ mode }) => truthOrDareDef(mode),
+    options: z.strictObject({ mode: z.enum(['couples', 'singles']).default('couples'), pack }),
+    build: ({ mode }, src) => truthOrDareDef(mode, src),
+    packOf: (o) => o.pack ?? `tod-${o.mode}`,
     legacyPrefs: (old) => one('mode', old.tod),
     packs: TOD_PACKS,
     version: 1,
@@ -367,8 +393,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: true,
-    options: z.strictObject({ mode: z.enum(['mild', 'spicy']).default('mild') }),
-    build: ({ mode }) => neverHaveIEverDef(mode),
+    options: z.strictObject({ mode: z.enum(['mild', 'spicy']).default('mild'), pack }),
+    build: ({ mode }, src) => neverHaveIEverDef(mode, src),
+    packOf: (o) => o.pack ?? `nhie-${o.mode}`,
     legacyPrefs: (old) => one('mode', old.nhie),
     packs: NHIE_PACKS,
     version: 1,
@@ -381,8 +408,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: true,
-    options: none,
-    build: () => wouldYouRatherDef(),
+    options: z.strictObject({ pack }),
+    build: (_o, src) => wouldYouRatherDef(src),
+    packOf: (o) => o.pack ?? 'wyr-party',
     packs: WYR_PACKS,
     version: 1,
   }),
@@ -394,8 +422,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // the word must stay off the guesser's phone
-    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(2), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ rounds, timer }) => foreheadDef(rounds, FOREHEAD_SECONDS[timer]),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(2), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ rounds, timer }, src) => foreheadDef(rounds, FOREHEAD_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'forehead-mixed',
     packs: FOREHEAD_PACKS,
     version: 1,
   }),
@@ -407,8 +436,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // the word must stay off the actor's teammates' phones
-    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ rounds, timer }) => charadesDef(rounds, CHARADES_SECONDS[timer]),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ rounds, timer }, src) => charadesDef(rounds, CHARADES_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'charades-mixed',
     packs: CHARADES_PACKS,
     version: 1,
   }),
@@ -420,8 +450,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // the card must stay off the describer's teammates' phones
-    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ rounds, timer }) => secretWordDef(rounds, CHARADES_SECONDS[timer]),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ rounds, timer }, src) => secretWordDef(rounds, CHARADES_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'secret-word-mixed',
     packs: SECRET_WORD_PACKS,
     version: 1,
   }),
@@ -433,8 +464,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // the word must stay off the player's teammates' phones
-    options: z.strictObject({ words: z.number().int().min(2).max(8).default(4), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ words, timer }) => fishbowlDef(words, CHARADES_SECONDS[timer]),
+    options: z.strictObject({ words: z.number().int().min(2).max(8).default(4), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ words, timer }, src) => fishbowlDef(words, CHARADES_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'fishbowl-words',
     packs: { 'fishbowl-words': FOREHEAD_PACKS['forehead-mixed']! },
     version: 1,
   }),
@@ -446,8 +478,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // the word stays on the drawer's phone; the drawing goes to everyone else's
-    options: z.strictObject({ rounds: z.number().int().min(1).max(3).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ rounds, timer }) => drawGuessDef(rounds, DRAW_SECONDS[timer]),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(3).default(1), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ rounds, timer }, src) => drawGuessDef(rounds, DRAW_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'draw-words',
     packs: { 'draw-words': FOREHEAD_PACKS['forehead-mixed']! },
     version: 1,
   }),
@@ -463,8 +496,10 @@ export const GAMES = [
       mode: z.enum(['classic', 'categories']).default('classic'),
       rounds: z.number().int().min(3).max(15).default(5),
       timer: z.enum(['short', 'normal', 'long']).default('normal'),
+      pack,
     }),
-    build: ({ mode, rounds, timer }) => nameplaceDef(mode, rounds, NPAT_SECONDS[timer]),
+    build: ({ mode, rounds, timer }, src) => nameplaceDef(mode, rounds, NPAT_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? `npat-${o.mode}`,
     packs: NPAT_PACKS,
     version: 1,
   }),
@@ -476,8 +511,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // picks and guesses are secret
-    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(2) }),
-    build: ({ rounds }) => hotSeatDef(rounds),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(5).default(2), pack }),
+    build: ({ rounds }, src) => hotSeatDef(rounds, src),
+    packOf: (o) => o.pack ?? 'hotseat-questions',
     packs: { 'hotseat-questions': WYR_PACKS['wyr-party']! },
     version: 1,
   }),
@@ -502,8 +538,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // answers are secret until all are in
-    options: z.strictObject({ rounds: z.number().int().min(5).max(30).default(10), timer: z.enum(['short', 'normal', 'long']).default('normal') }),
-    build: ({ rounds, timer }) => triviaDef(rounds, TRIVIA_SECONDS[timer]),
+    options: z.strictObject({ rounds: z.number().int().min(5).max(30).default(10), timer: z.enum(['short', 'normal', 'long']).default('normal'), pack }),
+    build: ({ rounds, timer }, src) => triviaDef(rounds, TRIVIA_SECONDS[timer], src),
+    packOf: (o) => o.pack ?? 'trivia-general',
     packs: TRIVIA_PACKS,
     version: 1,
   }),
@@ -515,8 +552,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // secret votes need one phone each
-    options: z.strictObject({ rounds: z.number().int().min(3).max(30).default(10) }),
-    build: ({ rounds }) => mostLikelyToDef(rounds),
+    options: z.strictObject({ rounds: z.number().int().min(3).max(30).default(10), pack }),
+    build: ({ rounds }, src) => mostLikelyToDef(rounds, src),
+    packOf: (o) => o.pack ?? 'mlt-party',
     packs: MLT_PACKS,
     version: 1,
   }),
@@ -586,14 +624,14 @@ export type Resolution = Result<{ game: Game<GameId>; options: unknown; def: Gam
  * shared links, saved preferences). Unknown ids, games not playable in `mode`, and invalid options are errors: nothing
  * falls back to another game.
  */
-export function resolveGame(id: string, input: unknown, mode: PlayMode): Resolution {
+export function resolveGame(id: string, input: unknown, mode: PlayMode, content?: Content): Resolution {
   const found = findGame(id);
   if (!found) return { ok: false, error: `Unknown game "${id}".` };
   const { game, aliasOptions } = found;
   if (mode === 'online' && !game.online) return { ok: false, error: `${game.name} can't be played online.` };
   if (mode === 'local' && !game.local) return { ok: false, error: `${game.name} needs everyone on their own phone.` };
   if (input !== undefined && (typeof input !== 'object' || input === null || Array.isArray(input))) return { ok: false, error: `Invalid ${game.name} options.` };
-  const r = game.resolve({ ...aliasOptions, ...input });
+  const r = game.resolve({ ...aliasOptions, ...input }, content);
   return r.ok ? { ok: true, game, options: r.options, def: r.def, sharedAnswers: r.sharedAnswers } : r;
 }
 

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Join } from '../lobby/Join';
 import { refreshOffGames } from '../lobby/api';
+import { getContent, refreshContent } from '../lobby/content';
 import { GAME_UI } from '../games/registry';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
@@ -145,7 +146,7 @@ export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () =
   // A game with variations has one home card; the variation is picked here (and remembered); the links carry it.
   const [variant, setVariant] = useState(() => lastVariant(game) || (game.variants[0]?.id ?? ''));
   const options = game.variants.length ? { variant } : {};
-  const r = resolveGame(game.id, options, game.local ? 'local' : 'online');
+  const r = resolveGame(game.id, options, game.local ? 'local' : 'online', getContent());
   const def = r.ok ? r.def : game.def;
   const multi = def.players.max > 1;
   const pick = () => setPref('lastGame', game.id);
@@ -237,7 +238,7 @@ export function Home() {
   const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
-  useEffect(() => void refreshOffGames(), []);
+  useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const off = prefs?.offGames ?? [];
   return (
     <main className="home landing">

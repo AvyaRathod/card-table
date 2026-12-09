@@ -1,7 +1,8 @@
-import { AddCards, EditCard, GameDef, MAX_CUSTOM_CARDS } from '@cardtable/schema';
-import { findGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
+import { GameDef } from '@cardtable/schema';
+import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import { adminEmail, gameIsOff, gameSettings, setGame } from './admin';
-import type { Cards, CardsResult } from './cards';
+import type { Cards } from './cards';
+import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import { type Nearby, networkHash } from './nearby';
 import type { Room } from './room';
 
@@ -32,7 +33,6 @@ export interface Env {
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b & 31]).join('');
 
-const cardsStub = (env: Env) => env.CARDS.get(env.CARDS.idFromName('global'));
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -50,13 +50,16 @@ export default {
     if (req.method === 'POST' && url.pathname === '/rooms') {
       const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
       if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
-      const r = resolveGame(body.game, body.options, 'online');
+      const gameId = findGame(body.game)?.game.id;
+      // Games with text in the database are built from it (and carry their pack's text).
+      const content = gameId && isContentGame(gameId) ? await loadContent(env.DB, gameId) : undefined;
+      const r = resolveGame(body.game, body.options, 'online', content);
       if (!r.ok) return json({ error: r.error }, 400);
-      if (await gameIsOff(env.DB, findGame(body.game)!.game.id)) return json({ error: 'this game is switched off' }, 403);
+      if (await gameIsOff(env.DB, r.game.id)) return json({ error: 'this game is switched off' }, 403);
       let def: GameDef = r.def;
       // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
       if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
-        const texts = (await cardsStub(env).list()).map((c) => c.text);
+        const texts = content?.[SHARED_PACK]?.answers ?? [];
         const withShared = GameDef.safeParse(withCustomAnswers(def, r.sharedAnswers, texts));
         if (!withShared.success) return json({ error: 'not enough shared answer cards' }, 400);
         def = withShared.data;
@@ -82,8 +85,18 @@ export default {
       return Response.json({ off }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
     }
 
-    // GET /cards (public) → {cards}: the shared Fill the Blank answer cards.
-    if (req.method === 'GET' && url.pathname === '/cards') return json({ cards: await cardsStub(env).list() });
+    // GET /content (public) → {packs}: the switched-on packs and items the question-and-answer games are built from,
+    // for games on one phone and offline. Short cache: an edit shows within a minute.
+    if (req.method === 'GET' && url.pathname === '/content') {
+      const packs = Object.values(await loadContent(env.DB));
+      return Response.json({ packs }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
+    }
+
+    // GET /cards (public) → {cards}: the shared Fill the Blank answer cards (apps before /content count them here).
+    if (req.method === 'GET' && url.pathname === '/cards') {
+      const answers = (await loadContent(env.DB, 'fill-blank'))[SHARED_PACK]?.answers ?? [];
+      return json({ cards: answers.map((text, i) => ({ id: String(i), text })) });
+    }
 
     // /admin/api/*: only for an admin signed in through Cloudflare Access (see admin.ts).
     if (url.pathname.startsWith('/admin/api/')) {
@@ -98,23 +111,29 @@ export default {
         if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
         return json(await setGame(env.DB, game[1]!, body.enabled, admin));
       }
-      // Shared cards: writes answer {cards} (the whole list).
-      const card = /^\/admin\/api\/cards(?:\/([\w-]{1,64}))?$/.exec(url.pathname);
-      if (!card || !['POST', 'PATCH', 'DELETE'].includes(req.method) || (req.method === 'POST') === !!card[1]) return json({ error: 'not found' }, 404);
-      const id = card[1];
-      const body = req.method === 'DELETE' ? null : await req.json().catch(() => null);
-      let r: CardsResult;
-      if (req.method === 'DELETE') r = await cardsStub(env).remove(id!);
-      else if (req.method === 'PATCH') {
-        const p = EditCard.safeParse(body);
-        if (!p.success) return json({ error: 'a card is 1-150 characters' }, 400);
-        r = await cardsStub(env).edit(id!, p.data.text);
-      } else {
-        const p = AddCards.safeParse(body);
-        if (!p.success) return json({ error: `cards are 1-150 characters, at most ${MAX_CUSTOM_CARDS}` }, 400);
-        r = await cardsStub(env).add('text' in p.data ? [p.data.text] : p.data.texts);
+      // Content: packs and their items.
+      const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
+      const out = (r: object) => (isFail(r) ? json({ error: r.error }, r.status) : json(r));
+      if (url.pathname === '/admin/api/packs') {
+        if (req.method === 'GET') return json({ packs: await adminPacks(env.DB) });
+        if (req.method === 'POST') return out(await createPack(env.DB, body, admin));
       }
-      return r.ok ? json(r) : json({ error: r.error }, r.status);
+      const pack = /^\/admin\/api\/packs\/([a-z0-9-]{1,64})(\/items)?$/.exec(url.pathname);
+      if (pack && !pack[2]) {
+        if (req.method === 'PATCH') return out(await editPack(env.DB, pack[1]!, body, admin));
+        if (req.method === 'DELETE') return out(await deletePack(env.DB, pack[1]!));
+      }
+      if (pack?.[2]) {
+        if (req.method === 'GET') {
+          const items = await adminItems(env.DB, pack[1]!);
+          return Array.isArray(items) ? json({ items }) : out(items);
+        }
+        if (req.method === 'POST') return out(await addItems(env.DB, pack[1]!, body, admin));
+      }
+      const item = /^\/admin\/api\/items\/(\d{1,12})$/.exec(url.pathname);
+      if (item && req.method === 'PATCH') return out(await editItem(env.DB, Number(item[1]), body, admin));
+      if (item && req.method === 'DELETE') return out(await deleteItem(env.DB, Number(item[1])));
+      return json({ error: 'not found' }, 404);
     }
 
     // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).

@@ -8,7 +8,8 @@ import { CHARADES_PACKS } from './charades';
 import { SECRET_WORD_PACKS } from './secretWord';
 import { TRIVIA_PACKS } from './trivia';
 import { FOREHEAD_PACKS } from './forehead';
-import { NPAT_LETTERS, NPAT_PACKS } from './npat';
+import { NPAT_PACKS } from './npat';
+import type { PackSource } from './content';
 
 /** Answer cards per hand in Fill the Blank (packages/rules HAND_SIZE). */
 const HAND_SIZE = 7;
@@ -410,8 +411,8 @@ export function lastCardDef(variant: LastCardVariant = 'classic'): GameDef {
 
 /** Fill the Blank setup choices. */
 export interface FillBlankOptions {
-  /** Card pack: `family` (clean), `spicy` (adults) or `nsfw` (explicit, 18+). */
-  pack?: 'family' | 'spicy' | 'nsfw';
+  /** Card pack: built in `family` (clean), `spicy` (adults), `nsfw` (explicit, 18+), or one added in /admin. */
+  pack?: string;
   /** Points to win. */
   target?: number;
   /** No judge: everyone plays a card and votes for the best one (not their own). */
@@ -452,7 +453,7 @@ export function withCustomAnswers(def: GameDef, mode: AnswerMode, custom: string
   return {
     ...def,
     players: { ...def.players, max: Math.min(def.players.max, Math.floor(answers / HAND_SIZE) - 1) },
-    deck: { ...deck, answers, ...(mine.length ? { customAnswers: mine } : {}) },
+    deck: { ...deck, answers, ...(mine.length ? { customAnswers: mine } : {}), ...(deck.text && mode === 'shared' ? { text: { ...deck.text, answers: [] } } : {}) },
   };
 }
 
@@ -460,8 +461,8 @@ export function withCustomAnswers(def: GameDef, mode: AnswerMode, custom: string
  * Fill the Blank: an original fill-in-the-blank party game on text cards (packs.ts). A rotating judge shows a prompt,
  * everyone else secretly plays answer cards, the judge picks the funniest without knowing whose it is.
  */
-export function fillBlankDef({ pack = 'family', target = 7, vote = false, rando = false }: FillBlankOptions = {}): GameDef {
-  const p = PACKS[pack]!;
+export function fillBlankDef({ pack: packId = 'family', target = 7, vote = false, rando = false }: FillBlankOptions = {}, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: packId, pack: PACKS[packId]! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -499,9 +500,8 @@ export type TodMode = 'couples' | 'singles';
  * Truth or Dare (spin the bottle), on a text deck: truths are the prompts, dares the answers (truthOrDare.ts). The
  * bottle (server random) picks the asker and answerer; packages/rules `spin` pattern runs the round.
  */
-export function truthOrDareDef(mode: TodMode = 'couples'): GameDef {
-  const pack = `tod-${mode}`;
-  const p = TOD_PACKS[pack]!;
+export function truthOrDareDef(mode: TodMode = 'couples', src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: `tod-${mode}`, pack: TOD_PACKS[`tod-${mode}`]! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -532,9 +532,8 @@ export type NhieMode = 'mild' | 'spicy';
  * Never Have I Ever, on a text deck (prompts = statements; neverHaveIEver.ts). Turns go round the circle; packages/rules
  * `nhie` pattern deals the asker 5 options and collects everyone's answers.
  */
-export function neverHaveIEverDef(mode: NhieMode = 'mild'): GameDef {
-  const pack = `nhie-${mode}`;
-  const p = NHIE_PACKS[pack]!;
+export function neverHaveIEverDef(mode: NhieMode = 'mild', src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: `nhie-${mode}`, pack: NHIE_PACKS[`nhie-${mode}`]! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -560,9 +559,8 @@ export function neverHaveIEverDef(mode: NhieMode = 'mild'): GameDef {
  * Would You Rather, on a text deck (prompts = "first|second"; wouldYouRather.ts). Same flow as Never Have I Ever (the
  * packages/rules `nhie` pattern): the asker picks 1 of 5, everyone answers; `yes` = the first choice, `no` = the second.
  */
-export function wouldYouRatherDef(): GameDef {
-  const pack = 'wyr-party';
-  const p = WYR_PACKS[pack]!;
+export function wouldYouRatherDef(src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'wyr-party', pack: WYR_PACKS['wyr-party']! };
   return { ...neverHaveIEverDef(), id: 'would-you-rather', name: 'Would You Rather', deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length }, setup: [{ move: { from: 'box', to: 'questions', count: p.prompts.length } }, { shuffle: 'questions' }] };
 }
 
@@ -573,9 +571,8 @@ export const FOREHEAD_SECONDS = { short: 30, normal: 60, long: 90 } as const;
  * Forehead (guess the word), on a text deck (prompts = words; forehead.ts). packages/rules `guess` pattern: each
  * player in turn guesses while everyone else sees the word and gives clues, for `seconds`; `rounds` turns each.
  */
-export function foreheadDef(rounds = 2, seconds = 60): GameDef {
-  const pack = 'forehead-mixed';
-  const p = FOREHEAD_PACKS[pack]!;
+export function foreheadDef(rounds = 2, seconds = 60, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'forehead-mixed', pack: FOREHEAD_PACKS['forehead-mixed']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -598,9 +595,8 @@ export const CHARADES_SECONDS = { short: 45, normal: 60, long: 90 } as const;
  * Charades: Forehead's rules with two teams (guess pattern, `teams`): the player up acts the word, which only they and
  * the other team see; their teammates guess. Text deck: prompts = things to act (charades.ts).
  */
-export function charadesDef(rounds = 1, seconds = 60): GameDef {
-  const pack = 'charades-mixed';
-  const p = CHARADES_PACKS[pack]!;
+export function charadesDef(rounds = 1, seconds = 60, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'charades-mixed', pack: CHARADES_PACKS['charades-mixed']! };
   return { ...foreheadDef(rounds, seconds), id: 'charades', name: 'Charades', players: { min: 4, max: 20 }, deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length }, setup: [{ move: { from: 'box', to: 'words', count: p.prompts.length } }, { shuffle: 'words' }], turn: { pattern: 'guess', rounds, seconds, teams: true } };
 }
 
@@ -608,9 +604,8 @@ export function charadesDef(rounds = 1, seconds = 60): GameDef {
  * Secret Word: Charades' rules (guess pattern, teams) but the player up describes the word out loud without saying it
  * or its forbidden words. Text deck: prompts = "word|forbidden, …" (secretWord.ts).
  */
-export function secretWordDef(rounds = 1, seconds = 60): GameDef {
-  const pack = 'secret-word-mixed';
-  const p = SECRET_WORD_PACKS[pack]!;
+export function secretWordDef(rounds = 1, seconds = 60, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'secret-word-mixed', pack: SECRET_WORD_PACKS['secret-word-mixed']! };
   return { ...charadesDef(rounds, seconds), id: 'secret-word', name: 'Secret Word', deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length }, setup: [{ move: { from: 'box', to: 'words', count: p.prompts.length } }, { shuffle: 'words' }] };
 }
 
@@ -638,11 +633,11 @@ export function twoTruthsDef(seconds = 180): GameDef {
  * and the same words go round three stages: describe, one word, act.
  * shortcut: pack words only; players typing their own words (the paper-slip original) needs typed slips in the guess pattern.
  */
-export function fishbowlDef(perPlayer = 4, seconds = 60): GameDef {
+export function fishbowlDef(perPlayer = 4, seconds = 60, src?: PackSource): GameDef {
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
-  const base = foreheadDef(1, seconds);
-  const pack = 'fishbowl-words'; // the Forehead words, under their own key
-  const p = FOREHEAD_PACKS['forehead-mixed']!;
+  // The Forehead words, under their own key.
+  const { id: pack, pack: p } = src ?? { id: 'fishbowl-words', pack: FOREHEAD_PACKS['forehead-mixed']! };
+  const base = foreheadDef(1, seconds, { id: pack, pack: p });
   return { ...base, id: 'fishbowl', name: 'Fishbowl', players: { min: 4, max: 20 }, deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length }, zones: [...base.zones, pile('bowl'), pile('passed')], turn: { pattern: 'guess', rounds: 1, seconds, teams: true, bowl: perPlayer } };
 }
 
@@ -650,9 +645,8 @@ export function fishbowlDef(perPlayer = 4, seconds = 60): GameDef {
 export const TRIVIA_SECONDS = { short: 10, normal: 20, long: 30 } as const;
 
 /** Team Trivia, on a text deck (prompts = "question|right|wrong|wrong|wrong"; trivia.ts). packages/rules `trivia` pattern. */
-export function triviaDef(rounds = 10, seconds = 20): GameDef {
-  const pack = 'trivia-general';
-  const p = TRIVIA_PACKS[pack]!;
+export function triviaDef(rounds = 10, seconds = 20, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'trivia-general', pack: TRIVIA_PACKS['trivia-general']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -672,10 +666,10 @@ export function triviaDef(rounds = 10, seconds = 20): GameDef {
 export const DRAW_SECONDS = { short: 60, normal: 80, long: 120 } as const;
 
 /** Draw & Guess, on the Forehead words under their own key (packages/rules `draw` pattern; strokes on the room's drawing channel). */
-export function drawGuessDef(rounds = 1, seconds = 80): GameDef {
-  const base = foreheadDef(rounds, seconds);
-  const p = FOREHEAD_PACKS['forehead-mixed']!;
-  return { ...base, id: 'draw-guess', name: 'Draw & Guess', deck: { base: 'text', pack: 'draw-words', prompts: p.prompts.map(() => 1), answers: p.answers.length }, turn: { pattern: 'draw', rounds, seconds } };
+export function drawGuessDef(rounds = 1, seconds = 80, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'draw-words', pack: FOREHEAD_PACKS['forehead-mixed']! };
+  const base = foreheadDef(rounds, seconds, { id: pack, pack: p });
+  return { ...base, id: 'draw-guess', name: 'Draw & Guess', deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length }, turn: { pattern: 'draw', rounds, seconds } };
 }
 
 /** Name Place Animal Thing setup: the classic four categories, or 6 drawn at random each round (Categories). */
@@ -687,9 +681,8 @@ export const NPAT_SECONDS = { short: 60, normal: 90, long: 120 } as const;
  * Name Place Animal Thing, on a text deck (prompts = letters, answers = categories; npat.ts). packages/rules `npat`
  * pattern: each round a letter and the categories go up, everyone types answers against the clock, then all show.
  */
-export function nameplaceDef(mode: NpatMode = 'classic', rounds = 5, seconds = 90): GameDef {
-  const pack = `npat-${mode}`;
-  const p = NPAT_PACKS[pack]!;
+export function nameplaceDef(mode: NpatMode = 'classic', rounds = 5, seconds = 90, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: `npat-${mode}`, pack: NPAT_PACKS[`npat-${mode}`]! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   const up = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'spread', visibility: 'all', perms: {} });
   return {
@@ -707,7 +700,7 @@ export function nameplaceDef(mode: NpatMode = 'classic', rounds = 5, seconds = 9
       ...(mode === 'categories' ? [{ shuffle: 'cats' }] : []),
     ],
     turns: { order: 'clockwise', enforce: true },
-    turn: { pattern: 'npat', rounds, seconds, pick: mode === 'classic' ? 4 : 6, letters: NPAT_LETTERS },
+    turn: { pattern: 'npat', rounds, seconds, pick: Math.min(p.answers.length, mode === 'classic' ? 4 : 6), letters: p.prompts.join('') },
     counters: [],
   };
 }
@@ -716,9 +709,8 @@ export function nameplaceDef(mode: NpatMode = 'classic', rounds = 5, seconds = 9
  * Hot Seat, on Would You Rather's questions (prompts = "first|second"; wouldYouRather.ts, its own pack key).
  * packages/rules `hotseat` pattern: each player in turn picks a side in secret while everyone else predicts it.
  */
-export function hotSeatDef(rounds = 2): GameDef {
-  const pack = 'hotseat-questions';
-  const p = WYR_PACKS['wyr-party']!;
+export function hotSeatDef(rounds = 2, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'hotseat-questions', pack: WYR_PACKS['wyr-party']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
@@ -738,9 +730,8 @@ export function hotSeatDef(rounds = 2): GameDef {
  * Most Likely To, on a text deck (prompts = "Who is most likely to …"; mostLikelyTo.ts). packages/rules `mlt` pattern
  * puts a prompt up each round and collects everyone's secret vote for another player, for `rounds` rounds.
  */
-export function mostLikelyToDef(rounds = 10): GameDef {
-  const pack = 'mlt-party';
-  const p = MLT_PACKS[pack]!;
+export function mostLikelyToDef(rounds = 10, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'mlt-party', pack: MLT_PACKS['mlt-party']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,

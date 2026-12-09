@@ -7,6 +7,7 @@ import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
 import { cardsApi, createRoom, refreshOffGames } from './api';
+import { refreshContent, useContent } from './content';
 import { saveSeat } from './db';
 
 /**
@@ -17,7 +18,8 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
   // Games anyone can start a room for, in home-page order, minus those switched off in /admin.
   const off = usePrefs()?.offGames ?? [];
   const online = ALL_GAMES.filter((g) => g.online && !off.includes(g.id));
-  useEffect(() => void refreshOffGames(), []);
+  useEffect(() => void (refreshOffGames(), refreshContent()), []);
+  const content = useContent();
   const asked = game === undefined ? null : findGame(game);
   const [id, setId] = useState<GameId>(asked?.game.id ?? online[0]!.id);
   const [name, setName] = useState('');
@@ -29,7 +31,7 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
   const [input, setInput] = useState<Record<string, unknown>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
   const [shared, setShared] = useState<number | null>(null); // how many shared Fill the Blank cards; null = loading/offline
-  const setup = resolveGame(id, input, 'online');
+  const setup = resolveGame(id, input, 'online', content);
   const sharedCards = findGame(id)!.game.sharedCards;
   const ui = GAME_UI[id];
   const blocked = ui.blocked(input, shared);

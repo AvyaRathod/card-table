@@ -1,11 +1,12 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { type GameId, resolveGame, rulesFor } from '@cardtable/templates';
+import { type GameId, gameById, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
+import { getContent, refreshContent, useContent } from './content';
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -19,27 +20,31 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
   const [count, setCount] = useState(0);
   const [names, setNames] = useState<string[]>([]);
   const [rules, setRules] = useState(false);
+  const content = useContent();
+  useEffect(() => void refreshContent(), []);
   useEffect(() => {
     const p = getPrefs();
     const last = p.local?.game === game ? p.local : undefined;
     const start = startingInput(game, 'local', new URLSearchParams(location.search), p);
     setInput(start.input);
     setLinkError(start.error);
-    const r = resolveGame(game, start.input, 'local');
+    const r = resolveGame(game, start.input, 'local', getContent());
     setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
     const me = getProfile().name;
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
-  const setup = resolveGame(game, input, 'local');
-  if (!setup.ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
-  const def = setup.def;
+  const setup = resolveGame(game, input, 'local', content);
+  // Options that can't be played (e.g. a pack switched off) keep the form, so another can be picked.
+  if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
+  const def = setup.ok ? setup.def : gameById(game).def;
   const n = clamp(count, def);
   const nameOf = (i: number) => names[i]?.trim() || `Player ${i + 1}`;
   const Options = GAME_UI[game].Options;
 
   const start = (e: FormEvent) => {
     e.preventDefault();
+    if (!setup.ok) return;
     const all = Array.from({ length: n }, (_, i) => nameOf(i));
     if (names[0]?.trim()) setName(names[0]);
     setPref('lastGame', game);
@@ -97,6 +102,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
         </fieldset>
       )}
       <Options value={input} onChange={setInput} />
+      {!setup.ok && <p role="alert">{setup.error}</p>}
       {linkError && <p role="alert">{linkError}</p>}
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
       {onResume && (
@@ -104,7 +110,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
           Continue saved game
         </button>
       )}
-      <button type="submit" className={onResume ? 'secondary' : 'primary'}>
+      <button type="submit" className={onResume ? 'secondary' : 'primary'} disabled={!setup.ok}>
         {onResume ? 'Start a new game' : 'Start game'}
       </button>
     </form>

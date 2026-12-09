@@ -1,7 +1,8 @@
 'use client';
 /** Each game's setup controls (registered per game in games/registry.tsx). */
-import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, SOLITAIRE_LEVELS, type SolitaireLevel, gameById } from '@cardtable/templates';
+import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, SOLITAIRE_LEVELS, type SolitaireLevel, gameById, packChoice, packsFor } from '@cardtable/templates';
 import { setLastVariant } from './config';
+import { useContent } from './content';
 
 /** What a game's options UI gets. `shared` = shared Fill the Blank cards on the server (null: loading/offline); only Create passes it. */
 export type OptionsProps<O> = { value: O; onChange: (o: O) => void; shared?: number | null };
@@ -15,34 +16,16 @@ export function LastCardOptions({ value, onChange }: OptionsProps<OptionsOf<type
   return <VariantPicker game={game} value={value.variant} onChange={(id) => onChange({ variant: LAST_CARD_VARIANTS.find((v) => v.id === id)?.id ?? value.variant })} />;
 }
 
-export function TruthOrDareOptions({ value, onChange }: OptionsProps<OptionsOf<'truth-or-dare'>>) {
-  return (
-    <Modes
-      legend="Mode (adults only)"
-      name="tod-mode"
-      value={value.mode}
-      onChange={(mode) => onChange({ mode })}
-      modes={[
-        ['couples', 'Couples', 'Flirty, with your own partner only.'],
-        ['singles', 'Singles', 'Spicy: kisses, lap dances, 7 minutes in heaven. Willing players only.'],
-      ]}
-    />
-  );
-}
-
-export function NhieOptions({ value, onChange }: OptionsProps<OptionsOf<'never-have-i-ever'>>) {
-  return (
-    <Modes
-      legend="Statements"
-      name="nhie-mode"
-      value={value.mode}
-      onChange={(mode) => onChange({ mode })}
-      modes={[
-        ['mild', 'Party', 'Embarrassing, silly, fine for most groups.'],
-        ['spicy', 'Spicy (18+)', 'Sex, dating and hookups. Adults only.'],
-      ]}
-    />
-  );
+/**
+ * The pack a question-and-answer game plays: the built-in ones and those added in /admin (as last loaded on this
+ * phone). Hidden when there's only the one pack and it's the one picked.
+ */
+export function PackPicker({ game, value, onChange }: { game: Game<GameId>; value: Record<string, unknown>; onChange: (o: Record<string, unknown>) => void }) {
+  const packs = packsFor(game.id, useContent());
+  const parsed = game.parseOptions(value);
+  const current = parsed.ok ? (game.packOf(parsed.options) ?? '') : '';
+  if (packs.length === 1 && packs[0]!.id === current) return null;
+  return <Modes legend="Pack" name={`${game.id}-pack`} value={current} onChange={(id) => onChange({ ...value, ...packChoice(id) })} modes={packs.map((p) => [p.id, p.name, p.about] as const)} />;
 }
 
 /** A game's variations (from its registration); each says in one line what it changes. The pick is remembered on this device. */
@@ -223,14 +206,6 @@ export function FillBlankOptions({ value: fb, onChange, shared }: OptionsProps<O
   return (
     <fieldset className="jd-setup">
       <legend>Fill the Blank setup</legend>
-      <label>
-        Cards{' '}
-        <select value={fb.pack} onChange={(e) => set({ pack: e.target.value === 'nsfw' ? 'nsfw' : e.target.value === 'spicy' ? 'spicy' : 'family' })}>
-          <option value="family">Family</option>
-          <option value="spicy">Spicy (adults)</option>
-          <option value="nsfw">Filthy (18+): explicit and crude, adults only</option>
-        </select>
-      </label>
       {shared !== undefined && (
         <label>
           Answer cards{' '}
@@ -358,16 +333,6 @@ export function DrawGuessOptions({ value, onChange }: OptionsProps<OptionsOf<'dr
 export function NameplaceOptions({ value, onChange }: OptionsProps<OptionsOf<'name-place-animal-thing'>>) {
   return (
     <>
-      <Modes
-        legend="Categories"
-        name="npat-mode"
-        value={value.mode}
-        onChange={(mode) => onChange({ ...value, mode })}
-        modes={[
-          ['classic', 'Classic', 'Name, Place, Animal, Thing.'],
-          ['categories', 'Mixed categories', '6 different categories every round.'],
-        ]}
-      />
       <Stepper label="Rounds" about="One letter a round." noun="rounds" value={value.rounds} min={3} max={15} onChange={(rounds) => onChange({ ...value, rounds })} />
       <Modes
         legend="Writing time"

@@ -1,6 +1,6 @@
 'use client';
 import type { DrawOp, GameDef, Rng, RulesIntent, Seat, SeatId, Snapshot } from '@cardtable/schema';
-import { type Game, type GameId, LAST_CARD, gameById, gameOfDef } from '@cardtable/templates';
+import { type Game, type GameId, LAST_CARD, gameById, gameOfDef, isContentGame } from '@cardtable/templates';
 import { type ComponentType, type ReactNode, lazy } from 'react';
 import {
   FillBlankOptions,
@@ -21,10 +21,9 @@ import {
   HousieOptions,
   NameplaceOptions,
   MostLikelyToOptions,
-  NhieOptions,
   SolitaireOptions,
   type OptionsProps,
-  TruthOrDareOptions,
+  PackPicker,
   fillBlankBlocked,
 } from '../lobby/GameOptions';
 import { winnableRng } from '../solitaire/deal';
@@ -93,7 +92,12 @@ function ui<O extends Record<string, unknown>>(game: Game<GameId, O>, { Options,
     ...rest,
     Options({ value, onChange, shared }) {
       const p = game.parseOptions(value);
-      return p.ok && Options ? <Options value={p.options} onChange={onChange} {...(shared !== undefined ? { shared } : {})} /> : null;
+      return (
+        <>
+          {isContentGame(game.id) && <PackPicker game={game} value={value} onChange={onChange} />}
+          {p.ok && Options && <Options value={p.options} onChange={onChange} {...(shared !== undefined ? { shared } : {})} />}
+        </>
+      );
     },
     blocked(input, shared) {
       const p = game.parseOptions(input);
@@ -128,14 +132,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
   }),
   'truth-or-dare': ui(gameById('truth-or-dare'), {
     art: 'bottle',
-    Options: TruthOrDareOptions,
     Screen: load(() => import('../table/TruthOrDare').then((m) => m.TruthOrDare)),
     // The screen follows whoever acts next (answerer, then asker).
     handoff: (snap) => snap.turn,
   }),
   'never-have-i-ever': ui(gameById('never-have-i-ever'), {
     art: { text: ['Never have I ever…', 'I have!'] },
-    Options: NhieOptions,
     Screen: load(() => import('../table/NeverHaveIEver').then((m) => m.NeverHaveIEver)),
     handoff: nhieHandoff,
   }),

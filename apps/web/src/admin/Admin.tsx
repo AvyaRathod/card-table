@@ -3,6 +3,7 @@ import { ALL_GAMES, type GameId } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { GameArt } from '../home/Home';
 import { type GameSetting, adminApi } from '../lobby/api';
+import { ContentAdmin } from './ContentAdmin';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -12,6 +13,7 @@ export function Admin() {
   const [settings, setSettings] = useState<Record<string, GameSetting>>({});
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tab, setTab] = useState<'games' | 'content'>('games');
 
   useEffect(() => {
     adminApi<{ admin: string; games: GameSetting[] }>('GET', '/games').then(
@@ -37,20 +39,36 @@ export function Admin() {
   return (
     <div className="admin">
       <header className="admin-head">
-        <h1>Games</h1>
+        <h1>Admin</h1>
         {admin && (
           <p className="muted">
             Signed in as {admin} · <a href="/cdn-cgi/access/logout">Sign out</a>
           </p>
         )}
       </header>
-      <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>
-      {note && (
+      {admin && (
+        <div className="admin-tabs" role="tablist" aria-label="Admin">
+          <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
+            Games
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => (setTab('content'), setNote(null))}>
+            Questions &amp; answers
+          </button>
+        </div>
+      )}
+      {admin && tab === 'content' && (
+        <>
+          <p className="lead">The packs the question-and-answer games play. Changes reach new games within a minute; games already being played carry on.</p>
+          <ContentAdmin />
+        </>
+      )}
+      {tab === 'games' && <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>}
+      {tab === 'games' && note && (
         <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
           {note.text}
         </p>
       )}
-      {admin && (
+      {admin && tab === 'games' && (
         <ul className="admin-games">
           {ALL_GAMES.map((g) => {
             const s = settings[g.id];

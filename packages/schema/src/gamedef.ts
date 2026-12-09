@@ -124,8 +124,9 @@ export const EditCard = z.strictObject({ text: CardText });
 /**
  * Text cards for fill-in-the-blank games: answers A0…A(answers-1) at the bottom, then prompts P0…, on top (so a setup
  * `move` of `prompts.length` cards splits them off). `prompts[i]` = blanks on prompt i (1 or 2). Card text lives in
- * the named pack (packages/templates), not in the def, except `customAnswers`: the shared custom answer cards (server
- * /cards, snapshotted at room creation), which are the last `customAnswers.length` answers (the ids before them are the pack's).
+ * the named pack (packages/templates), or in `text` when the game was built from the database's copy of the pack
+ * (prompt n = text.prompts[n], answer n = text.answers[n]); `customAnswers`: the shared answer cards (snapshotted at
+ * room creation), which are the last `customAnswers.length` answers (the ids before them are the pack's).
  */
 const TextDeck = z.strictObject({
   base: z.literal('text'),
@@ -133,6 +134,7 @@ const TextDeck = z.strictObject({
   prompts: z.array(z.number().int().min(1).max(2)).min(1),
   answers: z.number().int().positive(),
   customAnswers: z.array(CardText).max(MAX_CUSTOM_CARDS).refine(uniqueCards, 'duplicate custom answer').optional(),
+  text: z.strictObject({ prompts: z.array(z.string().max(300)), answers: z.array(z.string().max(300)) }).optional(),
 });
 
 /**
@@ -176,6 +178,9 @@ export const GameDef = z
     const issue = (message: string, path: (string | number)[]) => ctx.addIssue({ code: 'custom', message, path });
     if (def.players.max < def.players.min) issue('players.max < players.min', ['players']);
     if (def.deck.base === 'text' && (def.deck.customAnswers?.length ?? 0) > def.deck.answers) issue('more custom answers than answers', ['deck', 'customAnswers']);
+    const text = def.deck.base === 'text' ? def.deck.text : undefined;
+    if (def.deck.base === 'text' && text && (text.prompts.length !== def.deck.prompts.length || text.answers.length !== def.deck.answers - (def.deck.customAnswers?.length ?? 0)))
+      issue('text does not match the deck', ['deck', 'text']);
 
     const zones = new Map<string, ZoneDef>();
     def.zones.forEach((z, i) => {

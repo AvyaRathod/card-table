@@ -13,7 +13,8 @@ export function cardText(def: GameDef, id: CardId): string {
   const pack = packFor(def);
   const mine = def.deck.customAnswers ?? [];
   const k = t.n - (def.deck.answers - mine.length);
-  return (t.kind === 'P' ? pack?.prompts[t.n] : k >= 0 ? mine[k] : pack?.answers[t.n]) || '…';
+  const text = def.deck.text; // the pack's text when the game was built from the database
+  return (t.kind === 'P' ? (text?.prompts[t.n] ?? pack?.prompts[t.n]) : k >= 0 ? mine[k] : (text?.answers[t.n] ?? pack?.answers[t.n])) || '…';
 }
 
 const nameOf = (snap: Snapshot, viewer: SeatId, s: string) => (s === RANDO ? 'Rando' : seatName(snap, viewer, s));
