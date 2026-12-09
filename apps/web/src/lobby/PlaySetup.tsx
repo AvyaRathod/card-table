@@ -6,7 +6,7 @@ import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
-import { TEST_MODE } from '../testMode';
+import { TEST_MODE, playModeFor } from '../testMode';
 
 const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(def.players.min, n));
 
@@ -26,7 +26,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const start = startingInput(game, 'local', new URLSearchParams(location.search), p);
     setInput(start.input);
     setLinkError(start.error);
-    const r = resolveGame(game, start.input, 'local');
+    const r = resolveGame(game, start.input, playModeFor(game));
     const me = getProfile().name;
     if (TEST_MODE && r.ok) {
       // Test mode: the full table is seated with filled-in names; only your own name is asked for.
@@ -38,7 +38,7 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
-  const setup = resolveGame(game, input, 'local');
+  const setup = resolveGame(game, input, playModeFor(game));
   if (!setup.ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
   const def = setup.def;
   const n = clamp(count, def);

@@ -12,6 +12,8 @@ import { claimPattern, ordinal } from '../../table/model';
 import { GAME_UI, type LocalControls, uiOfDef } from '../../games/registry';
 import { useRoom } from '../../table/useRoom';
 import { skinOf } from '../../home/catalog';
+import { TEST_MODE, playModeFor } from '../../testMode';
+import { pickCpuIntent } from '../../testBots/cpu';
 
 /**
  * Single-player / pass-and-play on one device (R9). `/play?t=judgement` opens the setup (players, names, options);
@@ -32,6 +34,7 @@ export default function Play() {
 
   const open = (id: GameId, t: InProcessTransport) => {
     if (GAME_UI[id].saves) t.onChange = () => writeSaved(id, t);
+    if (TEST_MODE) t.enableBots(pickCpuIntent); // test mode only: every other seat is a CPU player
     setGame(id);
     setSetupFor(null);
     setTransport(t);
@@ -63,7 +66,7 @@ export default function Play() {
     if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
     const link = linkOptions(found.game, q);
-    const r = link.ok ? resolveGame(asked, link.input, 'local') : link;
+    const r = link.ok ? resolveGame(asked, link.input, playModeFor(asked)) : link;
     if (!r.ok) return setProblem(r.error);
     const n = Math.min(r.def.players.max, Math.max(r.def.players.min, Number(q.get('p')) || r.def.players.min));
     start(found.game.id, r.def, Array.from({ length: n }, (_, i) => `Player ${i + 1}`));
@@ -102,7 +105,7 @@ export default function Play() {
     undo: (n) => transport.undo(n),
     restart: () => transport.restart(),
     newGame: (options) => {
-      const r = resolveGame(game, options, 'local');
+      const r = resolveGame(game, options, playModeFor(game));
       if (r.ok) start(game, r.def, snapshot.seats.map((s) => s.name));
     },
     home: () => setup(game),

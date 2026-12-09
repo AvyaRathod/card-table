@@ -58,10 +58,19 @@ function write(key: string, value: unknown) {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
 }
 
+/** A random v4 UUID. crypto.randomUUID exists only in secure contexts (https or localhost), so a phone on a LAN http address needs this. */
+function newId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function getProfile(): Profile {
   const p = read<Profile>(PROFILE);
   if (p?.id) return { id: p.id, name: typeof p.name === 'string' ? p.name : '' };
-  const fresh = { id: crypto.randomUUID(), name: '' };
+  const fresh = { id: newId(), name: '' };
   write(PROFILE, fresh);
   return fresh;
 }
