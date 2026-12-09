@@ -127,14 +127,16 @@ export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () =
   const pick = () => setPref('lastGame', game.id);
   return (
     <Sheet label={game.name} onClose={onClose} className="game-sheet" skin={skinOf(game.id)}>
-      <header className="sheet-head">
-        <h2>{game.name}</h2>
-        <button type="button" className="btn" onClick={onClose}>
-          Close
+      <div className="gs-hero">
+        <GameArt id={game.id} />
+        <button type="button" className="btn gs-close" onClick={onClose} aria-label="Close">
+          ✕
         </button>
+      </div>
+      <header className="gs-head">
+        <h2>{game.name}</h2>
       </header>
       <div className="game-sheet-top">
-        <GameArt id={game.id} />
         <div>
           <p className="players-pill">{playersText(def)}</p>
           <p className="teaser">{rulesFor(def)?.summary}</p>
