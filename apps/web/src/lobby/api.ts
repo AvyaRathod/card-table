@@ -1,4 +1,4 @@
-import { adminToken, signOut } from '../admin/auth';
+import { adminToken, signOutLocal } from '../admin/auth';
 import { SERVER_URL } from '../net/ws';
 import { setPref } from '../profile';
 
@@ -50,12 +50,12 @@ export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string;
 export async function adminApi<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken() ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await adminToken()) ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new Error('Could not reach the server.');
   }
   const r = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (res.status === 401) signOut(); // expired or not an admin: the page asks for a fresh sign-in
+  if (res.status === 401) signOutLocal(); // expired or not an admin: the page asks for a fresh sign-in
   if (!res.ok) throw new Error(r.error ?? `server error ${res.status}`);
   return r;
 }

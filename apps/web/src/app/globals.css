@@ -1267,7 +1267,12 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .admin-head h1 { margin: 8px 0 0; }
 .admin-head p { margin: 0; font-size: 14px; }
 .admin-head .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.admin-signin { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 16px 0; }
+.admin-signin { display: flex; flex-direction: column; gap: 14px; max-width: 380px; margin: 24px auto; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.admin-signin h2, .admin-signin p { margin: 0; }
+.admin-signin label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.admin-signin [role='alert'] { color: #ffb4b6; }
+.admin-password { display: flex; gap: 8px; }
+.admin-password input { flex: 1; }
 .admin-games { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .admin-games li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
 .admin-games li.off { opacity: 0.6; }

@@ -1,12 +1,14 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Admin } from './Admin';
 
 const row = (gameId: string, enabled: boolean) => ({ gameId, enabled, updatedAt: '2026-12-08T10:00:00.000Z', updatedBy: 'admin@example.com' });
 const reply = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-beforeEach(() => sessionStorage.setItem('cardtable.admin.token', 'tok'));
-afterEach(() => (cleanup(), vi.unstubAllGlobals(), sessionStorage.clear()));
+const session = (access_token: string, expires_at = Math.floor(Date.now() / 1000) + 3600) =>
+  sessionStorage.setItem('cardtable.admin.session', JSON.stringify({ access_token, refresh_token: 'refresh', expires_at }));
+beforeEach(() => (session('tok'), vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'), vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon')));
+afterEach(() => (cleanup(), vi.unstubAllGlobals(), vi.unstubAllEnvs(), sessionStorage.clear()));
 
 describe('admin', () => {
   it('lists every game with a switch; a tap saves; a failed save leaves the switch as it was', async () => {
@@ -41,21 +43,40 @@ describe('admin', () => {
     render(<Admin />);
     expect((await screen.findByRole('alert')).textContent).toBe('sign in as an admin');
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(sessionStorage.getItem('cardtable.admin.token')).toBeNull();
-    expect(screen.getByLabelText('Admin email')).toBeTruthy();
+    expect(sessionStorage.getItem('cardtable.admin.session')).toBeNull();
+    expect(screen.getByRole('form', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('asks for an email when not signed in, and keeps the token a magic link brings back', async () => {
+  it('signs in on our own form, then shows the switches; a wrong password says why', async () => {
     sessionStorage.clear();
-    vi.stubGlobal('fetch', vi.fn(() => reply(200, { admin: 'admin@example.com', games: [] })));
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('grant_type=password'))
+        return JSON.parse(String(init?.body)).password === 'right'
+          ? reply(200, { access_token: 'new', refresh_token: 'r', expires_in: 3600 })
+          : reply(400, { error_description: 'Invalid login credentials' });
+      return reply(200, { admin: 'admin@example.com', games: [] });
+    });
+    vi.stubGlobal('fetch', fetch);
     render(<Admin />);
-    expect(await screen.findByLabelText('Admin email')).toBeTruthy();
-    expect(fetch).not.toHaveBeenCalled();
-    cleanup();
-    window.location.hash = '#access_token=fresh&token_type=bearer';
-    render(<Admin />);
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } });
+    await act(async () => fireEvent.submit(screen.getByRole('form', { name: 'Sign in' })));
+    expect(screen.getByRole('alert').textContent).toBe('Invalid login credentials');
+    expect(fetch).toHaveBeenCalledWith('https://x.supabase.co/auth/v1/token?grant_type=password', expect.objectContaining({ headers: expect.objectContaining({ apikey: 'anon' }) }));
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'right' } });
+    await act(async () => fireEvent.submit(screen.getByRole('form', { name: 'Sign in' })));
     expect(await screen.findByText(/Signed in as admin@example.com/)).toBeTruthy();
-    expect(sessionStorage.getItem('cardtable.admin.token')).toBe('fresh');
-    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('form', { name: 'Sign in' })).toBeNull();
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer new' }) }));
+  });
+
+  it('refreshes an expiring session before calling the server', async () => {
+    session('old', Math.floor(Date.now() / 1000) + 10);
+    const fetch = vi.fn((url: string) =>
+      url.includes('grant_type=refresh_token') ? reply(200, { access_token: 'fresh', refresh_token: 'r2', expires_in: 3600 }) : reply(200, { admin: 'admin@example.com', games: [] }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    render(<Admin />);
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fresh' }) })));
   });
 });

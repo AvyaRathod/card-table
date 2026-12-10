@@ -1,9 +1,9 @@
 'use client';
 import { ALL_GAMES, type GameId } from '@cardtable/templates';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { GameArt } from '../home/Home';
 import { type GameSetting, adminApi } from '../lobby/api';
-import { adminToken, sendSignInLink, signOut } from './auth';
+import { isSignedIn, signIn as supabaseSignIn, signOut } from './auth';
 import { ContentAdmin } from './ContentAdmin';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -17,13 +17,15 @@ export function Admin() {
   const [tab, setTab] = useState<'games' | 'content'>('games');
   const [signIn, setSignIn] = useState(false);
 
-  useEffect(() => {
-    if (!adminToken()) return setSignIn(true);
+  const load = useCallback(() => {
+    if (!isSignedIn()) return setSignIn(true);
+    setSignIn(false);
     adminApi<{ admin: string; games: GameSetting[] }>('GET', '/games').then(
-      (r) => (setAdmin(r.admin), setSettings(Object.fromEntries(r.games.map((g) => [g.gameId, g])))),
-      (e: Error) => (setNote({ ok: false, text: e.message }), setSignIn(!adminToken())),
+      (r) => (setNote(null), setAdmin(r.admin), setSettings(Object.fromEntries(r.games.map((g) => [g.gameId, g])))),
+      (e: Error) => (setNote({ ok: false, text: e.message }), setSignIn(!isSignedIn())),
     );
   }, []);
+  useEffect(load, [load]);
 
   const toggle = async (id: GameId, name: string, enabled: boolean) => {
     setBusy(id);
@@ -46,13 +48,13 @@ export function Admin() {
         {admin && (
           <p className="muted">
             Signed in as {admin} ·{' '}
-            <button type="button" className="link" onClick={() => (signOut(), window.location.reload())}>
+            <button type="button" className="link" onClick={() => void signOut().then(() => (setAdmin(null), setSettings({}), setNote(null), setSignIn(true)))}>
               Sign out
             </button>
           </p>
         )}
       </header>
-      {signIn && <SignIn />}
+      {signIn && <SignIn onSignedIn={load} refused={note?.text} />}
       {admin && (
         <div className="admin-tabs" role="tablist" aria-label="Admin">
           <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
@@ -69,8 +71,8 @@ export function Admin() {
           <ContentAdmin />
         </>
       )}
-      {tab === 'games' && <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>}
-      {tab === 'games' && note && (
+      {admin && tab === 'games' && <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>}
+      {!signIn && tab === 'games' && note && (
         <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
           {note.text}
         </p>
@@ -107,36 +109,48 @@ export function Admin() {
   );
 }
 
-/** Email in, sign-in link out. Only emails that are Supabase users and in ADMIN_EMAILS get past the server. */
-function SignIn() {
+/** Our own sign-in screen: email + password checked by Supabase; only ADMIN_EMAILS get past the server after that. */
+function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refused?: string }) {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const send = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setState(null);
+    setError(null);
     try {
-      await sendSignInLink(email.trim());
-      setState({ ok: true, text: `Check ${email.trim()} for a sign-in link. Open it on this device.` });
+      await supabaseSignIn(email.trim(), password);
+      setPassword('');
+      onSignedIn();
     } catch (err) {
-      setState({ ok: false, text: (err as Error).message });
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }
   };
   return (
-    <form className="admin-signin" onSubmit={send}>
-      <label htmlFor="admin-email">Admin email</label>
-      <input id="admin-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+    <form className="admin-signin" onSubmit={submit} aria-labelledby="admin-signin-title">
+      <h2 id="admin-signin-title">Sign in</h2>
+      <p className="muted">For Card Table admins only.</p>
+      <label>
+        Email
+        <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label>
+        Password
+        <span className="admin-password">
+          <input type={show ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" className="btn small" aria-pressed={show} onClick={() => setShow(!show)}>
+            {show ? 'Hide' : 'Show'}
+          </button>
+        </span>
+      </label>
+      {(error ?? refused) && <p role="alert">{error ?? refused}</p>}
       <button type="submit" className="btn primary" disabled={busy}>
-        {busy ? 'Sending…' : 'Email me a sign-in link'}
+        {busy ? 'Signing in…' : 'Sign in'}
       </button>
-      {state && (
-        <p role={state.ok ? 'status' : 'alert'} className={state.ok ? 'muted' : undefined}>
-          {state.text}
-        </p>
-      )}
     </form>
   );
 }
