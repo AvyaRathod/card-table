@@ -775,11 +775,41 @@ const housie: HowToPlay = {
   zones: { bag: { name: 'Bag', purpose: 'Numbers not yet drawn.' }, called: { name: 'Called', purpose: 'Numbers drawn.' }, spare: { name: 'Spare', purpose: 'Unused.' } },
 };
 
+const cabo: HowToPlay = {
+  summary: 'A memory card game. Everyone has face-down cards and has only seen some of them. Swap high cards for low ones, spy and swap, and call Cabo when you think your hand is the lowest.',
+  goal: 'Have the fewest points in your hand at the end of each round. The game ends when someone passes 100 points: the lowest total wins.',
+  onScreen: [
+    'Your cards are at the bottom, face down. Other players are around the table.',
+    'In the middle: the draw pile and the discard pile (top card face up).',
+    'Card points: A = 1, 2 to 10 as shown, J = 11, Q = 12, red K = 0, black K = 13. Each card shows its points.',
+  ],
+  onYourTurn: [
+    'Start of each round: tap two of your cards (three with 6 cards) to look at them. Remember them, then tap Ready. You can’t look again.',
+    'Take the top discard: put it in place of one of your cards, or in place of two or more matching cards (same points). The cards you gave up go on the discard pile.',
+    'Or draw from the draw pile and look at it. Keep it (in place of one card, or matching cards), or discard it.',
+    'Discarding a 7 or 8 lets you peek at one of your cards. A 9 or 10: spy on another player’s card. A J or Q: swap one of your cards with another player’s, without looking. Only for cards you just drew; you can skip it.',
+    'A failed match: the cards are shown to everyone and stay where they are, the drawn card is discarded and your turn ends.',
+    'Or call Cabo instead of drawing, when you think you are lowest. Everyone else gets one more turn, then all cards turn up.',
+  ],
+  winning: [
+    'Lowest hand scores 0. Everyone else scores their hand. A tie for lowest: the caller wins it if tied, otherwise all tied players score 0.',
+    'Called Cabo and not lowest? Your hand plus 5 penalty points.',
+    'Kamikaze: end a round with exactly two queens and both black kings, and you score 0 while everyone else scores 50.',
+    'Land on exactly 100 and you drop to 50. Once someone passes 100, the lowest total wins.',
+    'The round winner starts the next round.',
+  ],
+  appChecks: 'The app deals, keeps every card secret, shows you only what you are allowed to see, checks matches and actions, reshuffles the discard pile when the draw pile runs out, and keeps score.',
+  tips: ['Watch where swaps go: if you knew a card, you still know it after it moves.', 'A failed match shows your cards to everyone. Be sure before you try.'],
+  variations: ['6 cards each: you look at 3. More to remember, great with 2 players.', 'Easy mode: the app keeps showing every card you have seen. Good for learning.'],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 /** Every game's instructions. Each one is registered by exactly one game (registry.ts); the registry test checks none is orphaned. */
 export const HELP = {
   teenPatti,
   rummy,
   bluff,
+  cabo,
   kaaliTeeri,
   judgement,
   hearts,

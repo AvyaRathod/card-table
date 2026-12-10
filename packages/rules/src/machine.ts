@@ -60,7 +60,8 @@ export type Pattern =
   | { pattern: 'klondike'; draw: 1 | 3 }
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
-  | { pattern: 'mafia'; mafia: number; police: number; doctor: number };
+  | { pattern: 'mafia'; mafia: number; police: number; doctor: number }
+  | { pattern: 'cabo'; cards: 4 | 6; easy: boolean; target: number };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
 export type BidsDef = { scoring?: 'taash' | 'tenPlusBid'; blindLast?: boolean; spades?: { target: number } };
@@ -118,6 +119,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return 'seconds' in t ? { pattern: 'guess', rounds: t.rounds, seconds: t.seconds, teams: !!t.teams, bowl: t.bowl ?? 0 } : { pattern: 'guess', rounds: 2, seconds: 60, teams: false, bowl: 0 };
     case 'mafia':
       return 'mafia' in t ? { pattern: 'mafia', mafia: t.mafia, police: t.police, doctor: t.doctor } : { pattern: 'mafia', mafia: 1, police: 1, doctor: 1 };
+    case 'cabo':
+      return { pattern: 'cabo', cards: 'cards' in t && t.cards === 6 ? 6 : 4, easy: 'easy' in t && !!t.easy, target: ('target' in t && t.target) || 100 };
     case 'free':
     case 'bet-round':
       return { pattern: 'free' };
@@ -158,7 +161,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'cabo' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
