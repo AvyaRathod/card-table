@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "cf:deploy": "cd ../web && NEXT_PUBLIC_SERVER_URL=https://cardtable.playcardtable.workers.dev pnpm build && cd ../server && wrangler deploy --name cardtable --assets ../web/out --var ALLOWED_ORIGIN:https://cardtable.playcardtable.workers.dev",
+    "cf:deploy": "cd ../web && NEXT_PUBLIC_SERVER_URL=https://cardtable.playcardtable.workers.dev NEXT_PUBLIC_SUPABASE_URL=https://fodrvlvxdaoddqhwwexb.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY pnpm build && cd ../server && wrangler deploy --name cardtable --assets ../web/out --var ALLOWED_ORIGIN:https://cardtable.playcardtable.workers.dev",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
