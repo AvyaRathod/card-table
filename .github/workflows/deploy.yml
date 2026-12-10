@@ -1,5 +1,7 @@
-# Every push to main: typecheck, test, then deploy the Worker (web + server) to Cloudflare.
-# Needs repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and SUPABASE_ANON_KEY.
+# Every push to main: typecheck, test against a local Supabase database, apply the Supabase migrations, then deploy
+# the Worker (web + server) to Cloudflare.
+# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SUPABASE_ANON_KEY, and SUPABASE_DB_URL (the session
+# pooler connection string, postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres).
 name: Deploy
 
 on:
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
@@ -23,20 +25,22 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
-      # Per folder: the server's test config resolves migrations/ relative to its own folder.
-      # e2e is left out: its tests have no D1 tables yet and fail on main.
+      # The server and e2e tests use the local database (wrangler.jsonc localConnectionString), seeded from supabase/seed.sql.
+      - run: supabase db start
+      # Per folder: each has its own test config.
       - name: Test
-        run: for d in packages/* apps/web apps/server; do (cd "$d" && pnpm exec vitest run --passWithNoTests) || exit 1; done
+        run: for d in packages/* apps/web apps/server e2e; do (cd "$d" && pnpm exec vitest run --passWithNoTests) || exit 1; done
 
-      - name: Apply D1 migrations
-        working-directory: apps/server
-        run: pnpm exec wrangler d1 migrations apply cardtable --remote
+      - name: Apply Supabase migrations
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
       - name: Build and deploy
         working-directory: apps/server

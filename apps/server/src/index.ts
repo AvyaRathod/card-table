@@ -1,6 +1,7 @@
 import { GameDef } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
-import { adminEmail, gameIsOff, gameSettings, setGame } from './admin';
+import postgres, { type Sql } from 'postgres';
+import { currentUser, gameIsOff, gameSettings, setGame } from './admin';
 import type { Cards } from './cards';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import { type Nearby, networkHash } from './nearby';
@@ -14,12 +15,10 @@ export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   NEARBY: DurableObjectNamespace<Nearby>;
   CARDS: DurableObjectNamespace<Cards>;
-  /** Game on/off switches (D1, migrations/). */
-  DB: D1Database;
+  /** Supabase Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
+  HYPERDRIVE: Hyperdrive;
   /** The Supabase project that signs admins in (https://<ref>.supabase.co); unset = admin refused. */
   SUPABASE_URL?: string;
-  /** Comma-separated emails allowed to use /admin, the only ones the Supabase sign-in lets through. */
-  ADMIN_EMAILS?: string;
   /** Tests only: the Supabase signing keys as JSON, instead of fetching them from the project. */
   SUPABASE_JWKS?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
@@ -34,124 +33,143 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)
 
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const cors = {
-      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    };
-    const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
-    const url = new URL(req.url);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-
-    // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
-    // The server builds the definition from the game registry: a client can only start a registered game, with valid options.
-    if (req.method === 'POST' && url.pathname === '/rooms') {
-      const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-      if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
-      const gameId = findGame(body.game)?.game.id;
-      // Games with text in the database are built from it (and carry their pack's text).
-      const content = gameId && isContentGame(gameId) ? await loadContent(env.DB, gameId) : undefined;
-      const r = resolveGame(body.game, body.options, 'online', content);
-      if (!r.ok) return json({ error: r.error }, 400);
-      if (await gameIsOff(env.DB, r.game.id)) return json({ error: 'this game is switched off' }, 403);
-      let def: GameDef = r.def;
-      // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
-      if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
-        const texts = content?.[SHARED_PACK]?.answers ?? [];
-        const withShared = GameDef.safeParse(withCustomAnswers(def, r.sharedAnswers, texts));
-        if (!withShared.success) return json({ error: 'not enough shared answer cards' }, 400);
-        def = withShared.data;
-      }
-      const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
-      const plays = body?.plays !== false;
-      const secs = (v: unknown, min: number, dflt: number | null) =>
-        v === undefined || v === null ? dflt : Number.isInteger(v) && (v as number) >= min && (v as number) <= 3600 ? (v as number) : undefined;
-      const turnSeconds = secs(body?.turnSeconds, 5, null); // null = no turn timer
-      const gmTimeoutSeconds = secs(body?.gmTimeoutSeconds, 0, 60);
-      if (turnSeconds === undefined || gmTimeoutSeconds === undefined) return json({ error: 'turnSeconds must be 5-3600, gmTimeoutSeconds 0-3600' }, 400);
-      for (let i = 0; i < 5; i++) {
-        const code = newCode();
-        const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def, name, plays, turnSeconds, gmTimeoutSeconds!);
-        if (gmToken) return json({ code, gmToken }, 201);
-      }
-      return json({ error: 'could not allocate a room code' }, 503);
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // One client per request, opened only by routes that query (Hyperdrive pools the real connections).
+    let pg: Sql | undefined;
+    const db = () => (pg ??= postgres(env.HYPERDRIVE.connectionString, { max: 5 }));
+    try {
+      return await handle(req, env, db);
+    } finally {
+      if (pg) ctx.waitUntil(pg.end());
     }
-
-    // GET /games (public) → {off}: the games switched off in /admin. Short cache: a switch shows within a minute.
-    if (req.method === 'GET' && url.pathname === '/games') {
-      const off = (await gameSettings(env.DB)).filter((g) => !g.enabled).map((g) => g.gameId);
-      return Response.json({ off }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
-    }
-
-    // GET /content (public) → {packs}: the switched-on packs and items the question-and-answer games are built from,
-    // for games on one phone and offline. Short cache: an edit shows within a minute.
-    if (req.method === 'GET' && url.pathname === '/content') {
-      const packs = Object.values(await loadContent(env.DB));
-      return Response.json({ packs }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
-    }
-
-    // GET /cards (public) → {cards}: the shared Fill the Blank answer cards (apps before /content count them here).
-    if (req.method === 'GET' && url.pathname === '/cards') {
-      const answers = (await loadContent(env.DB, 'fill-blank'))[SHARED_PACK]?.answers ?? [];
-      return json({ cards: answers.map((text, i) => ({ id: String(i), text })) });
-    }
-
-    // /admin/api/*: only for an admin signed in through Supabase Auth (see admin.ts).
-    if (url.pathname.startsWith('/admin/api/')) {
-      const admin = await adminEmail(req, env);
-      if (!admin) return json({ error: 'sign in as an admin' }, 401);
-      if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(env.DB) });
-      const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
-      if (req.method === 'PUT' && game) {
-        const body = (await req.json().catch(() => null)) as { enabled?: unknown } | null;
-        if (typeof body?.enabled !== 'boolean') return json({ error: 'send {enabled: true|false}' }, 400);
-        // Exact ids only (not aliases), so each game has one row.
-        if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
-        return json(await setGame(env.DB, game[1]!, body.enabled, admin));
-      }
-      // Content: packs and their items.
-      const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
-      const out = (r: object) => (isFail(r) ? json({ error: r.error }, r.status) : json(r));
-      if (url.pathname === '/admin/api/packs') {
-        if (req.method === 'GET') return json({ packs: await adminPacks(env.DB) });
-        if (req.method === 'POST') return out(await createPack(env.DB, body, admin));
-      }
-      const pack = /^\/admin\/api\/packs\/([a-z0-9-]{1,64})(\/items)?$/.exec(url.pathname);
-      if (pack && !pack[2]) {
-        if (req.method === 'PATCH') return out(await editPack(env.DB, pack[1]!, body, admin));
-        if (req.method === 'DELETE') return out(await deletePack(env.DB, pack[1]!));
-      }
-      if (pack?.[2]) {
-        if (req.method === 'GET') {
-          const items = await adminItems(env.DB, pack[1]!);
-          return Array.isArray(items) ? json({ items }) : out(items);
-        }
-        if (req.method === 'POST') return out(await addItems(env.DB, pack[1]!, body, admin));
-      }
-      const item = /^\/admin\/api\/items\/(\d{1,12})$/.exec(url.pathname);
-      if (item && req.method === 'PATCH') return out(await editItem(env.DB, Number(item[1]), body, admin));
-      if (item && req.method === 'DELETE') return out(await deleteItem(env.DB, Number(item[1])));
-      return json({ error: 'not found' }, 404);
-    }
-
-    // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
-    if (req.method === 'GET' && url.pathname === '/nearby/ws') {
-      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
-      const allowed = env.ALLOWED_ORIGIN ?? '*';
-      if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
-      const hash = await networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
-      return env.NEARBY.get(env.NEARBY.idFromName(hash)).fetch(new Request(req.url, { headers: { Upgrade: 'websocket' } }));
-    }
-
-    const ws = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/ws$/.exec(url.pathname);
-    if (req.method === 'GET' && ws) {
-      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
-      // Only the web app may open sockets; browsers always send Origin on an upgrade.
-      const allowed = env.ALLOWED_ORIGIN ?? '*';
-      if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
-      return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
-    }
-    return json({ error: 'not found' }, 404);
   },
 } satisfies ExportedHandler<Env>;
+
+async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> {
+  const cors = {
+    'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  };
+  const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
+  const url = new URL(req.url);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
+  // The server builds the definition from the game registry: a client can only start a registered game, with valid options.
+  if (req.method === 'POST' && url.pathname === '/rooms') {
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
+    const gameId = findGame(body.game)?.game.id;
+    // Games with text in the database are built from it (and carry their pack's text).
+    const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId) : undefined;
+    const r = resolveGame(body.game, body.options, 'online', content);
+    if (!r.ok) return json({ error: r.error }, 400);
+    if (await gameIsOff(db(), r.game.id)) return json({ error: 'this game is switched off' }, 403);
+    let def: GameDef = r.def;
+    // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
+    if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
+      const texts = content?.[SHARED_PACK]?.answers ?? [];
+      const withShared = GameDef.safeParse(withCustomAnswers(def, r.sharedAnswers, texts));
+      if (!withShared.success) return json({ error: 'not enough shared answer cards' }, 400);
+      def = withShared.data;
+    }
+    const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
+    const plays = body?.plays !== false;
+    const secs = (v: unknown, min: number, dflt: number | null) =>
+      v === undefined || v === null ? dflt : Number.isInteger(v) && (v as number) >= min && (v as number) <= 3600 ? (v as number) : undefined;
+    const turnSeconds = secs(body?.turnSeconds, 5, null); // null = no turn timer
+    const gmTimeoutSeconds = secs(body?.gmTimeoutSeconds, 0, 60);
+    if (turnSeconds === undefined || gmTimeoutSeconds === undefined) return json({ error: 'turnSeconds must be 5-3600, gmTimeoutSeconds 0-3600' }, 400);
+    for (let i = 0; i < 5; i++) {
+      const code = newCode();
+      const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def, name, plays, turnSeconds, gmTimeoutSeconds!);
+      if (gmToken) return json({ code, gmToken }, 201);
+    }
+    return json({ error: 'could not allocate a room code' }, 503);
+  }
+
+  // GET /games (public) → {off}: the games switched off in /admin. Short cache: a switch shows within a minute.
+  if (req.method === 'GET' && url.pathname === '/games') {
+    const off = (await gameSettings(db())).filter((g) => !g.enabled).map((g) => g.gameId);
+    return Response.json({ off }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
+  }
+
+  // GET /content (public) → {packs}: the switched-on packs and items the question-and-answer games are built from,
+  // for games on one phone and offline. Short cache: an edit shows within a minute.
+  if (req.method === 'GET' && url.pathname === '/content') {
+    const packs = Object.values(await loadContent(db()));
+    return Response.json({ packs }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
+  }
+
+  // GET /cards (public) → {cards}: the shared Fill the Blank answer cards (apps before /content count them here).
+  if (req.method === 'GET' && url.pathname === '/cards') {
+    const answers = (await loadContent(db(), 'fill-blank'))[SHARED_PACK]?.answers ?? [];
+    return json({ cards: answers.map((text, i) => ({ id: String(i), text })) });
+  }
+
+  // GET /me → {id, email, role}: who the Supabase token belongs to, so the app knows where to send them.
+  if (req.method === 'GET' && url.pathname === '/me') {
+    const user = await currentUser(req, env, db);
+    return user ? json(user) : json({ error: 'sign in' }, 401);
+  }
+
+  // /admin/api/*: only for a signed-in user whose role is admin (see admin.ts).
+  if (url.pathname.startsWith('/admin/api/')) {
+    const user = await currentUser(req, env, db);
+    if (!user) return json({ error: 'sign in as an admin' }, 401);
+    if (user.role !== 'admin') return json({ error: 'this account is not an admin' }, 403);
+    const admin = user.email;
+    if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
+    const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
+    if (req.method === 'PUT' && game) {
+      const body = (await req.json().catch(() => null)) as { enabled?: unknown } | null;
+      if (typeof body?.enabled !== 'boolean') return json({ error: 'send {enabled: true|false}' }, 400);
+      // Exact ids only (not aliases), so each game has one row.
+      if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
+      return json(await setGame(db(), game[1]!, body.enabled, admin));
+    }
+    // Content: packs and their items.
+    const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
+    const out = (r: object) => (isFail(r) ? json({ error: r.error }, r.status) : json(r));
+    if (url.pathname === '/admin/api/packs') {
+      if (req.method === 'GET') return json({ packs: await adminPacks(db()) });
+      if (req.method === 'POST') return out(await createPack(db(), body, admin));
+    }
+    const pack = /^\/admin\/api\/packs\/([a-z0-9-]{1,64})(\/items)?$/.exec(url.pathname);
+    if (pack && !pack[2]) {
+      if (req.method === 'PATCH') return out(await editPack(db(), pack[1]!, body, admin));
+      if (req.method === 'DELETE') return out(await deletePack(db(), pack[1]!));
+    }
+    if (pack?.[2]) {
+      if (req.method === 'GET') {
+        const items = await adminItems(db(), pack[1]!);
+        return Array.isArray(items) ? json({ items }) : out(items);
+      }
+      if (req.method === 'POST') return out(await addItems(db(), pack[1]!, body, admin));
+    }
+    const item = /^\/admin\/api\/items\/(\d{1,12})$/.exec(url.pathname);
+    if (item && req.method === 'PATCH') return out(await editItem(db(), Number(item[1]), body, admin));
+    if (item && req.method === 'DELETE') return out(await deleteItem(db(), Number(item[1])));
+    return json({ error: 'not found' }, 404);
+  }
+
+  // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
+  if (req.method === 'GET' && url.pathname === '/nearby/ws') {
+    if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
+    const allowed = env.ALLOWED_ORIGIN ?? '*';
+    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
+    const hash = await networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
+    return env.NEARBY.get(env.NEARBY.idFromName(hash)).fetch(new Request(req.url, { headers: { Upgrade: 'websocket' } }));
+  }
+
+  const ws = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/ws$/.exec(url.pathname);
+  if (req.method === 'GET' && ws) {
+    if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
+    // Only the web app may open sockets; browsers always send Origin on an upgrade.
+    const allowed = env.ALLOWED_ORIGIN ?? '*';
+    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
+    return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
+  }
+  return json({ error: 'not found' }, 404);
+}

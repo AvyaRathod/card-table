@@ -6,9 +6,16 @@ const row = (gameId: string, enabled: boolean) => ({ gameId, enabled, updatedAt:
 const reply = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 const session = (access_token: string, expires_at = Math.floor(Date.now() / 1000) + 3600) =>
-  sessionStorage.setItem('cardtable.admin.session', JSON.stringify({ access_token, refresh_token: 'refresh', expires_at }));
-beforeEach(() => (session('tok'), vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'), vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon')));
-afterEach(() => (cleanup(), vi.unstubAllGlobals(), vi.unstubAllEnvs(), sessionStorage.clear()));
+  localStorage.setItem('cardtable.session', JSON.stringify({ access_token, refresh_token: 'refresh', expires_at }));
+// jsdom can't navigate: record where the page sends us instead.
+const replace = vi.fn();
+beforeEach(() => {
+  session('tok');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+  vi.stubGlobal('location', { ...window.location, replace });
+});
+afterEach(() => (cleanup(), vi.unstubAllGlobals(), vi.unstubAllEnvs(), localStorage.clear(), replace.mockReset()));
 
 describe('admin', () => {
   it('lists every game with a switch; a tap saves; a failed save leaves the switch as it was', async () => {
@@ -38,36 +45,30 @@ describe('admin', () => {
     expect(screen.getByRole('alert').textContent).toContain('boom');
   });
 
-  it('explains when the server refuses the sign-in', async () => {
+  it('sends a signed-out visitor, or one whose session the server refuses, to the shared sign-in', async () => {
+    localStorage.clear();
+    vi.stubGlobal('fetch', vi.fn());
+    render(<Admin />);
+    expect(replace).toHaveBeenCalledWith('/signin?next=/admin');
+    expect(fetch).not.toHaveBeenCalled();
+    cleanup();
+    replace.mockReset();
+    session('expired-on-server');
     vi.stubGlobal('fetch', vi.fn(() => reply(401, { error: 'sign in as an admin' })));
     render(<Admin />);
-    expect((await screen.findByRole('alert')).textContent).toBe('sign in as an admin');
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(sessionStorage.getItem('cardtable.admin.session')).toBeNull();
-    expect(screen.getByRole('form', { name: 'Sign in' })).toBeTruthy();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/signin?next=/admin'));
+    expect(localStorage.getItem('cardtable.session')).toBeNull();
   });
 
-  it('signs in on our own form, then shows the switches; a wrong password says why', async () => {
-    sessionStorage.clear();
-    const fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes('grant_type=password'))
-        return JSON.parse(String(init?.body)).password === 'right'
-          ? reply(200, { access_token: 'new', refresh_token: 'r', expires_in: 3600 })
-          : reply(400, { error_description: 'Invalid login credentials' });
-      return reply(200, { admin: 'admin@example.com', games: [] });
-    });
-    vi.stubGlobal('fetch', fetch);
+  it('a signed-in player is told this is for admins, and can switch account', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => reply(403, { error: 'this account is not an admin' })));
     render(<Admin />);
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'admin@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } });
-    await act(async () => fireEvent.submit(screen.getByRole('form', { name: 'Sign in' })));
-    expect(screen.getByRole('alert').textContent).toBe('Invalid login credentials');
-    expect(fetch).toHaveBeenCalledWith('https://x.supabase.co/auth/v1/token?grant_type=password', expect.objectContaining({ headers: expect.objectContaining({ apikey: 'anon' }) }));
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'right' } });
-    await act(async () => fireEvent.submit(screen.getByRole('form', { name: 'Sign in' })));
-    expect(await screen.findByText(/Signed in as admin@example.com/)).toBeTruthy();
-    expect(screen.queryByRole('form', { name: 'Sign in' })).toBeNull();
-    expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer new' }) }));
+    expect((await screen.findByRole('alert')).textContent).toBe('this account is not an admin');
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(localStorage.getItem('cardtable.session')).not.toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' })));
+    expect(localStorage.getItem('cardtable.session')).toBeNull();
+    expect(replace).toHaveBeenCalledWith('/signin?next=/admin');
   });
 
   it('refreshes an expiring session before calling the server', async () => {

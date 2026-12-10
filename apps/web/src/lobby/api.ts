@@ -1,4 +1,4 @@
-import { adminToken, signOutLocal } from '../admin/auth';
+import { accessToken, signOutLocal } from '../auth/auth';
 import { SERVER_URL } from '../net/ws';
 import { setPref } from '../profile';
 
@@ -46,16 +46,26 @@ export async function refreshOffGames(server = SERVER_URL): Promise<void> {
 
 export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string; updatedBy: string };
 
-/** /admin/api: sends the Supabase access token from the admin sign-in (admin/auth.ts); the server verifies it. */
+/** /admin/api: sends the Supabase access token from the sign-in (auth/auth.ts); the server verifies it and the role. */
 export async function adminApi<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await adminToken()) ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await accessToken()) ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new Error('Could not reach the server.');
   }
   const r = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (res.status === 401) signOutLocal(); // expired or not an admin: the page asks for a fresh sign-in
+  if (res.status === 401) signOutLocal(); // expired or unknown: the page asks for a fresh sign-in
   if (!res.ok) throw new Error(r.error ?? `server error ${res.status}`);
   return r;
+}
+
+export type Me = { id: string; email: string; role: 'player' | 'admin' };
+/** Who is signed in, by the server's reading of the token and the database; null when signed out or expired. */
+export async function me(server = SERVER_URL): Promise<Me | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const res = await fetch(`${server}/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+  if (res?.status === 401) signOutLocal();
+  return res?.ok ? ((await res.json()) as Me) : null;
 }

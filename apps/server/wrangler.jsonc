@@ -3,6 +3,8 @@
   "name": "cardtable-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // postgres.js (Supabase) needs Node built-ins.
+  "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [
     { "name": "ROOM", "class_name": "Room" },
     { "name": "NEARBY", "class_name": "Nearby" },
@@ -13,8 +15,9 @@
     { "tag": "v2", "new_sqlite_classes": ["Nearby"] },
     { "tag": "v3", "new_sqlite_classes": ["Cards"] }
   ],
-  "d1_databases": [
-    { "binding": "DB", "database_name": "cardtable", "database_id": "a4576b8b-3ade-4320-966e-bb8c657322a4", "migrations_dir": "migrations" }
+  // Supabase Postgres (session pooler, caching off). Local dev and tests use `supabase start` on this machine.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "f36d92a3ebaf45c98fc089320616a331", "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:54322/postgres" }
   ],
   "vars": { "ALLOWED_ORIGIN": "*", "SUPABASE_URL": "https://fodrvlvxdaoddqhwwexb.supabase.co" }
 }

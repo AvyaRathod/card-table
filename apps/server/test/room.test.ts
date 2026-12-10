@@ -1,7 +1,7 @@
 import type { Event, GameIntent, GameState, ServerMsg, Snapshot } from '@cardtable/schema';
 import { verifyDeck } from '@cardtable/engine';
 import { rummy } from '@cardtable/templates';
-import { SELF, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { SELF, createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { engine } from '../src/engine';
@@ -72,7 +72,7 @@ describe('worker', () => {
     const { code } = await createRoom();
     const strict = { ...env, ALLOWED_ORIGIN: 'https://cards.example' };
     const upgrade = (origin?: string) =>
-      worker.fetch(new Request(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}) } }), strict);
+      worker.fetch(new Request(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}) } }), strict, createExecutionContext());
     expect((await upgrade('https://evil.example')).status).toBe(403);
     expect((await upgrade()).status).toBe(403);
     const ok = await upgrade('https://cards.example');

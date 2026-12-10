@@ -1,7 +1,7 @@
-import { SELF, env } from 'cloudflare:test';
+import { SELF, createExecutionContext, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
-import { BASE, accessToken, asAdmin, createRoom } from './helpers';
+import { BASE, PLAYER_ID, accessToken, asAdmin, createRoom } from './helpers';
 
 const put = async (game: string, enabled: unknown, headers?: Record<string, string>) =>
   SELF.fetch(`${BASE}/admin/api/games/${game}`, { method: 'PUT', headers: headers ?? (await asAdmin()), body: JSON.stringify({ enabled }) });
@@ -12,8 +12,8 @@ describe('admin sign-in (Supabase token)', () => {
   it('lets in only a valid token for an allowed email', async () => {
     expect((await SELF.fetch(`${BASE}/admin/api/games`)).status).toBe(401);
     expect((await adminGet(await accessToken())).status).toBe(200);
-    expect((await adminGet(await accessToken('ADMIN@example.com'))).status).toBe(200); // emails ignore case
-    expect((await adminGet(await accessToken('someone@example.com'))).status).toBe(401);
+    expect((await adminGet(await accessToken(PLAYER_ID))).status).toBe(403); // signed in, but a player
+    expect((await adminGet(await accessToken('00000000-0000-4000-8000-000000000000'))).status).toBe(401); // no such user
     expect((await adminGet(await accessToken(undefined, { aud: 'another-app' }))).status).toBe(401);
     expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.supabase.co/auth/v1' }))).status).toBe(401);
     expect((await adminGet(await accessToken(undefined, { exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
@@ -28,8 +28,16 @@ describe('admin sign-in (Supabase token)', () => {
 
   it('fails closed when Supabase is not configured', async () => {
     const req = new Request(`${BASE}/admin/api/games`, { headers: await asAdmin() });
-    expect((await worker.fetch(req, { ...env, SUPABASE_URL: undefined })).status).toBe(401);
-    expect((await worker.fetch(req.clone(), { ...env, ADMIN_EMAILS: '' })).status).toBe(401);
+    expect((await worker.fetch(req, { ...env, SUPABASE_URL: undefined }, createExecutionContext())).status).toBe(401);
+  });
+});
+
+describe('GET /me', () => {
+  it('says who the token belongs to and their role; sign-ups are players', async () => {
+    const me = (headers: Record<string, string>) => SELF.fetch(`${BASE}/me`, { headers });
+    expect((await me({})).status).toBe(401);
+    expect(await (await me(await asAdmin())).json()).toMatchObject({ email: 'admin@example.com', role: 'admin' });
+    expect(await (await me(await asAdmin(PLAYER_ID))).json()).toMatchObject({ email: 'player@example.com', role: 'player' });
   });
 });
 
@@ -52,7 +60,7 @@ describe('game switches', () => {
 
   it('refuses non-admins, unknown games and bad bodies', async () => {
     expect((await put('rummy-13', false, {})).status).toBe(401);
-    expect((await put('rummy-13', false, await asAdmin('someone@example.com'))).status).toBe(401);
+    expect((await put('rummy-13', false, await asAdmin(PLAYER_ID))).status).toBe(403);
     expect((await put('no-such-game', false)).status).toBe(404);
     expect((await put('rummy-13', 'no')).status).toBe(400);
     expect(await off()).not.toContain('rummy-13');
