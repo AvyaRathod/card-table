@@ -1,3 +1,4 @@
+import { adminToken, signOut } from '../admin/auth';
 import { SERVER_URL } from '../net/ws';
 import { setPref } from '../profile';
 
@@ -45,16 +46,16 @@ export async function refreshOffGames(server = SERVER_URL): Promise<void> {
 
 export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string; updatedBy: string };
 
-/** /admin/api: the browser sends the Cloudflare Access login cookie (same origin); the edge adds the signed token. */
+/** /admin/api: sends the Supabase access token from the admin sign-in (admin/auth.ts); the server verifies it. */
 export async function adminApi<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${server}/admin/api${path}`, { method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken() ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    // Access answers an expired login with a redirect to its sign-in page, which fetch can't follow.
-    throw new Error('Could not reach the server. If your sign-in expired, reload the page.');
+    throw new Error('Could not reach the server.');
   }
   const r = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (res.status === 401) signOut(); // expired or not an admin: the page asks for a fresh sign-in
   if (!res.ok) throw new Error(r.error ?? `server error ${res.status}`);
   return r;
 }

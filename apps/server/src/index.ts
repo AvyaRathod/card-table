@@ -16,13 +16,12 @@ export interface Env {
   CARDS: DurableObjectNamespace<Cards>;
   /** Game on/off switches (D1, migrations/). */
   DB: D1Database;
-  /** Cloudflare Access team domain (`<team>.cloudflareaccess.com`) and the /admin application's audience tag; unset = admin refused. */
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
-  /** Comma-separated emails allowed to use /admin, checked on top of the Access policy. */
+  /** The Supabase project that signs admins in (https://<ref>.supabase.co); unset = admin refused. */
+  SUPABASE_URL?: string;
+  /** Comma-separated emails allowed to use /admin, the only ones the Supabase sign-in lets through. */
   ADMIN_EMAILS?: string;
-  /** Tests only: the Access signing keys as JSON, instead of fetching them from the team domain. */
-  ACCESS_JWKS?: string;
+  /** Tests only: the Supabase signing keys as JSON, instead of fetching them from the project. */
+  SUPABASE_JWKS?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
@@ -39,7 +38,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     };
     const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
     const url = new URL(req.url);
@@ -98,7 +97,7 @@ export default {
       return json({ cards: answers.map((text, i) => ({ id: String(i), text })) });
     }
 
-    // /admin/api/*: only for an admin signed in through Cloudflare Access (see admin.ts).
+    // /admin/api/*: only for an admin signed in through Supabase Auth (see admin.ts).
     if (url.pathname.startsWith('/admin/api/')) {
       const admin = await adminEmail(req, env);
       if (!admin) return json({ error: 'sign in as an admin' }, 401);

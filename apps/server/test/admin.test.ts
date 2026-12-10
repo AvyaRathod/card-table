@@ -6,16 +6,16 @@ import { BASE, accessToken, asAdmin, createRoom } from './helpers';
 const put = async (game: string, enabled: unknown, headers?: Record<string, string>) =>
   SELF.fetch(`${BASE}/admin/api/games/${game}`, { method: 'PUT', headers: headers ?? (await asAdmin()), body: JSON.stringify({ enabled }) });
 const off = async () => ((await (await SELF.fetch(`${BASE}/games`)).json()) as { off: string[] }).off;
-const adminGet = (token: string) => SELF.fetch(`${BASE}/admin/api/games`, { headers: { 'Cf-Access-Jwt-Assertion': token } });
+const adminGet = (token: string) => SELF.fetch(`${BASE}/admin/api/games`, { headers: { Authorization: `Bearer ${token}` } });
 
-describe('admin sign-in (Cloudflare Access token)', () => {
+describe('admin sign-in (Supabase token)', () => {
   it('lets in only a valid token for an allowed email', async () => {
     expect((await SELF.fetch(`${BASE}/admin/api/games`)).status).toBe(401);
     expect((await adminGet(await accessToken())).status).toBe(200);
     expect((await adminGet(await accessToken('ADMIN@example.com'))).status).toBe(200); // emails ignore case
     expect((await adminGet(await accessToken('someone@example.com'))).status).toBe(401);
     expect((await adminGet(await accessToken(undefined, { aud: 'another-app' }))).status).toBe(401);
-    expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.cloudflareaccess.com' }))).status).toBe(401);
+    expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.supabase.co/auth/v1' }))).status).toBe(401);
     expect((await adminGet(await accessToken(undefined, { exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
     expect((await adminGet('not-a-token')).status).toBe(401);
   });
@@ -26,9 +26,9 @@ describe('admin sign-in (Cloudflare Access token)', () => {
     expect((await adminGet(forged)).status).toBe(401);
   });
 
-  it('fails closed when Access is not configured', async () => {
+  it('fails closed when Supabase is not configured', async () => {
     const req = new Request(`${BASE}/admin/api/games`, { headers: await asAdmin() });
-    expect((await worker.fetch(req, { ...env, ACCESS_AUD: undefined })).status).toBe(401);
+    expect((await worker.fetch(req, { ...env, SUPABASE_URL: undefined })).status).toBe(401);
     expect((await worker.fetch(req.clone(), { ...env, ADMIN_EMAILS: '' })).status).toBe(401);
   });
 });

@@ -1,25 +1,25 @@
 import { type JSONWebKeySet, type JWTVerifyGetKey, createLocalJWKSet, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Env } from './index';
 
-let remote: { team: string; keys: JWTVerifyGetKey } | null = null;
-const keysFor = (env: Env, team: string): JWTVerifyGetKey => {
-  if (env.ACCESS_JWKS) return createLocalJWKSet(JSON.parse(env.ACCESS_JWKS) as JSONWebKeySet);
-  if (remote?.team !== team) remote = { team, keys: createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`)) };
+let remote: { url: string; keys: JWTVerifyGetKey } | null = null;
+const keysFor = (env: Env, url: string): JWTVerifyGetKey => {
+  if (env.SUPABASE_JWKS) return createLocalJWKSet(JSON.parse(env.SUPABASE_JWKS) as JSONWebKeySet);
+  if (remote?.url !== url) remote = { url, keys: createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) };
   return remote.keys;
 };
 
 /**
- * The signed-in admin's email, or null. Cloudflare Access puts the login in front of /admin and signs every request
- * that gets through (Cf-Access-Jwt-Assertion); this checks that signature, the issuer (our team), the audience (our
- * Access application) and expiry, then that the email is in ADMIN_EMAILS. Fails closed when any of it is unset.
+ * The signed-in admin's email, or null. The admin page signs in with Supabase Auth and sends its access token as
+ * `Authorization: Bearer`; this checks the signature (the project's published keys), the issuer (our project), the
+ * audience and expiry, then that the email is in ADMIN_EMAILS. Fails closed when any of it is unset.
  */
 export async function adminEmail(req: Request, env: Env): Promise<string | null> {
-  const token = req.headers.get('Cf-Access-Jwt-Assertion');
-  const team = env.ACCESS_TEAM_DOMAIN;
+  const token = /^Bearer (.+)$/.exec(req.headers.get('Authorization') ?? '')?.[1];
+  const url = env.SUPABASE_URL?.replace(/\/+$/, '');
   const admins = (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (!token || !team || !env.ACCESS_AUD || !admins.length) return null;
+  if (!token || !url || !admins.length) return null;
   try {
-    const { payload } = await jwtVerify(token, keysFor(env, team), { issuer: `https://${team}`, audience: env.ACCESS_AUD, algorithms: ['RS256'] });
+    const { payload } = await jwtVerify(token, keysFor(env, url), { issuer: `${url}/auth/v1`, audience: 'authenticated', algorithms: ['ES256', 'RS256'] });
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
     return admins.includes(email) ? email : null;
   } catch {

@@ -1266,6 +1266,8 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .admin-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .admin-head h1 { margin: 8px 0 0; }
 .admin-head p { margin: 0; font-size: 14px; }
+.admin-head .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.admin-signin { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 16px 0; }
 .admin-games { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .admin-games li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
 .admin-games li.off { opacity: 0.6; }

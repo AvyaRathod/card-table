@@ -3,6 +3,7 @@ import { ALL_GAMES, type GameId } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { GameArt } from '../home/Home';
 import { type GameSetting, adminApi } from '../lobby/api';
+import { adminToken, sendSignInLink, signOut } from './auth';
 import { ContentAdmin } from './ContentAdmin';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -14,11 +15,13 @@ export function Admin() {
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [tab, setTab] = useState<'games' | 'content'>('games');
+  const [signIn, setSignIn] = useState(false);
 
   useEffect(() => {
+    if (!adminToken()) return setSignIn(true);
     adminApi<{ admin: string; games: GameSetting[] }>('GET', '/games').then(
       (r) => (setAdmin(r.admin), setSettings(Object.fromEntries(r.games.map((g) => [g.gameId, g])))),
-      (e: Error) => setNote({ ok: false, text: e.message }),
+      (e: Error) => (setNote({ ok: false, text: e.message }), setSignIn(!adminToken())),
     );
   }, []);
 
@@ -42,10 +45,14 @@ export function Admin() {
         <h1>Admin</h1>
         {admin && (
           <p className="muted">
-            Signed in as {admin} · <a href="/cdn-cgi/access/logout">Sign out</a>
+            Signed in as {admin} ·{' '}
+            <button type="button" className="link" onClick={() => (signOut(), window.location.reload())}>
+              Sign out
+            </button>
           </p>
         )}
       </header>
+      {signIn && <SignIn />}
       {admin && (
         <div className="admin-tabs" role="tablist" aria-label="Admin">
           <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
@@ -97,5 +104,39 @@ export function Admin() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Email in, sign-in link out. Only emails that are Supabase users and in ADMIN_EMAILS get past the server. */
+function SignIn() {
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setState(null);
+    try {
+      await sendSignInLink(email.trim());
+      setState({ ok: true, text: `Check ${email.trim()} for a sign-in link. Open it on this device.` });
+    } catch (err) {
+      setState({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="admin-signin" onSubmit={send}>
+      <label htmlFor="admin-email">Admin email</label>
+      <input id="admin-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button type="submit" className="btn primary" disabled={busy}>
+        {busy ? 'Sending…' : 'Email me a sign-in link'}
+      </button>
+      {state && (
+        <p role={state.ok ? 'status' : 'alert'} className={state.ok ? 'muted' : undefined}>
+          {state.text}
+        </p>
+      )}
+    </form>
   );
 }
