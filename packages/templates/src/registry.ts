@@ -5,6 +5,7 @@ import {
   LAST_CARD,
   LAST_CARD_VARIANTS,
   bluff,
+  caboDef,
   fillBlankDef,
   housie,
   bingo,
@@ -243,6 +244,18 @@ export const GAMES = [
     local: true,
     options: none,
     build: () => bluff,
+    version: 1,
+  }),
+  defineGame({
+    id: 'cabo',
+    help: HELP.cabo,
+    name: 'Cabo',
+    pitch: 'Remember your cards. Swap high for low. Call Cabo!',
+    category: 'cards',
+    online: true,
+    local: false, // face-down cards you peek at need one phone each
+    options: z.strictObject({ cards: z.union([z.literal(4), z.literal(6)]).default(4), easy: z.boolean().default(false) }),
+    build: (o) => caboDef(o),
     version: 1,
   }),
   defineGame({

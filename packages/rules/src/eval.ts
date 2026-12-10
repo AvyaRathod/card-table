@@ -96,6 +96,22 @@ export interface RulesState {
   guess?: NonNullable<RulesView['guess']> & { word: CardId | null; seers: SeatId[] };
   /** housie pattern. Tickets, marks and the called numbers are private (RulesView.tickets: each seat its own, the host the numbers). */
   housie?: Omit<NonNullable<RulesView['housie']>, 'count'> & { tickets: Record<SeatId, number[][]>; marks: Record<SeatId, number[]>; called: number[] };
+  /**
+   * cabo pattern. Every card lives here, never in a zone (the deck zone only shuffles): `hands` by slot (null = matched
+   * away), the `draw` pile and the discard `pile` (top last), the turn player's `drawn` card. `known` = what each seat
+   * has seen and is still where they saw it (key "seat:slot"); `glimpse` = what each is looking at now. `shuffling`:
+   * a shuffle is on its way to deal the round or to turn the discard into a new draw pile. `starter` leads the round.
+   */
+  cabo?: Omit<NonNullable<RulesView['cabo']>, 'slots' | 'discard' | 'piles'> & {
+    hands: Record<SeatId, (CardId | null)[]>;
+    draw: CardId[];
+    pile: CardId[];
+    drawn: CardId | null;
+    known: Record<SeatId, Record<string, CardId>>;
+    glimpse: Record<SeatId, { seat: SeatId; slot: number; card: CardId }[]>;
+    shuffling: 'deal' | 'refill' | null;
+    starter: SeatId | null;
+  };
   /** mafia pattern. Roles, night picks and police results are private: viewOf shows each seat only its own (RulesView.secret). */
   mafia?: Omit<NonNullable<RulesView['mafia']>, 'voted' | 'alive' | 'roles'> & {
     roles: Record<SeatId, MafiaRole>;

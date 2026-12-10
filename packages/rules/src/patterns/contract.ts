@@ -6,7 +6,7 @@ import type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern } from '../machin
 export type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern };
 
 /** Patterns that run a self-contained game on the table (party games): each owns one RulesState slice. */
-export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw' | 'klondike';
+export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw' | 'klondike' | 'cabo';
 export type PartyDef<N extends PartyName> = Extract<Pattern, { pattern: N }>;
 export type Deadline = { key: string; seconds: number | null };
 /** How long everyone else has to call a face-down claim (bluff, Liar's): then it stands (the pattern's timeout, or the machine's). */

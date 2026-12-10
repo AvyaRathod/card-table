@@ -781,6 +781,35 @@ export function mafiaDef({ mafia = 1, police = 1, doctor = 1 }: Partial<MafiaOpt
 
 export const mafia = mafiaDef();
 
+/** Cabo setup choices. */
+export interface CaboOptions {
+  /** Cards each (you look at half). */
+  cards: 4 | 6;
+  /** The app keeps showing the cards you have seen (a memory aid). */
+  easy: boolean;
+}
+
+/**
+ * Cabo: a memory card game on a standard deck (the packages/rules `cabo` pattern deals and holds every card; the one
+ * zone is shuffled for the deal). Points A 1 … Q 12, red K 0, black K 13. Lowest wins; past 100 the game ends.
+ */
+export function caboDef({ cards = 4, easy = false }: Partial<CaboOptions> = {}): GameDef {
+  return {
+    schema: 1,
+    id: 'cabo',
+    name: 'Cabo',
+    players: { min: 2, max: 5 },
+    deck: { base: 'standard52', copies: 1, jokers: 0 },
+    zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+    setup: [],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'cabo', cards, easy },
+    counters: [],
+  };
+}
+
+export const cabo = caboDef();
+
 /**
  * Housie (tambola): 90 numbers on a text deck (answer n = number n + 1; the one prompt card is set aside). The
  * packages/rules `housie` pattern deals tickets, draws numbers for the host and checks claims. The host need not play.

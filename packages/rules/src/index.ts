@@ -35,6 +35,7 @@ export { HOTSEAT_SECONDS } from './patterns/hotseat';
 export { TT_VOTE_SECONDS } from './patterns/twotruths';
 export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
+export { CABO_PENALTY, CABO_KAMIKAZE, caboAction, caboValue } from './patterns/cabo';
 export * as Klondike from './klondike';
 export {
   type CardName,

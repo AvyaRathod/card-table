@@ -17,6 +17,7 @@ export const CATALOG: Record<GameId, Entry> = {
   judgement: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   hearts: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   spades: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
+  cabo: { cat: 'Cards', sub: 'Memory', vibe: 'Competitive', length: 'Medium' },
   'last-card-colour': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
   klondike: { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Chill', length: 'Quick' },
   bluff: { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Medium' },

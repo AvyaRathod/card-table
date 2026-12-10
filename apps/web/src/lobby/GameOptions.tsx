@@ -165,6 +165,34 @@ export function HeartsOptions({ value, onChange }: OptionsProps<OptionsOf<'heart
   );
 }
 
+/** Cabo: cards each (you look at half) and whether the app keeps showing what you have seen. */
+export function CaboOptions({ value, onChange }: OptionsProps<OptionsOf<'cabo'>>) {
+  return (
+    <>
+      <Modes
+        legend="Cards each"
+        name="cabo-cards"
+        value={String(value.cards)}
+        onChange={(n) => onChange({ ...value, cards: n === '6' ? 6 : 4 })}
+        modes={[
+          ['4', '4 cards', 'The classic. You look at 2.'],
+          ['6', '6 cards', 'You look at 3. More to remember, great for 2 players.'],
+        ]}
+      />
+      <Modes
+        legend="Memory"
+        name="cabo-memory"
+        value={value.easy ? 'easy' : 'classic'}
+        onChange={(m) => onChange({ ...value, easy: m === 'easy' })}
+        modes={[
+          ['classic', 'Classic', 'Cards you look at turn back down. Remember them!'],
+          ['easy', 'Easy', 'Cards you have seen stay face up for you. Good for learning.'],
+        ]}
+      />
+    </>
+  );
+}
+
 export function SpadesOptions({ value, onChange }: OptionsProps<OptionsOf<'spades'>>) {
   return (
     <Modes

@@ -6,8 +6,8 @@ import { RulesView, perSeat, perSeatKeys, redactRulesView } from '../src';
 const unwrap = (s: z.core.$ZodType): z.core.$ZodType => (s instanceof z.ZodOptional || s instanceof z.ZodNullable ? unwrap(s.unwrap()) : s);
 
 describe('RulesView visibility', () => {
-  it('declares Mafia secrets and Housie tickets per seat', () => {
-    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'choices', 'drafts', 'lies', 'received', 'secret', 'tickets', 'words']);
+  it('declares Mafia secrets, Housie tickets and Cabo cards per seat', () => {
+    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'caboMine', 'choices', 'drafts', 'lies', 'received', 'secret', 'tickets', 'words']);
   });
 
   it('every top-level seat-keyed record is declared per seat (a new one cannot be forgotten)', () => {

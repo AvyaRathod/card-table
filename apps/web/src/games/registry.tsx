@@ -7,6 +7,7 @@ import {
   JudgementOptions,
   HeartsOptions,
   SpadesOptions,
+  CaboOptions,
   KaaliTeeriOptions,
   LastCardOptions,
   MafiaRoles,
@@ -109,6 +110,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
   'teen-patti': ui(gameById('teen-patti'), { art: { cards: ['AS', 'AH', 'AD'] } }),
   'rummy-13': ui(gameById('rummy-13'), { art: { cards: ['6H', '7H', '8H', '9H'] } }),
   bluff: ui(gameById('bluff'), { art: { cards: ['', '', 'KS'] } }),
+  cabo: ui(gameById('cabo'), {
+    art: { cards: ['', 'KH', ''] },
+    Options: CaboOptions,
+    Screen: load(() => import('../table/Cabo').then((m) => m.Cabo)),
+    Result: load(() => import('../table/Cabo').then((m) => m.CaboStandings)),
+  }),
   'kaali-teeri': ui(gameById('kaali-teeri'), {
     art: { cards: ['AH', '3S', 'KD'] },
     Options: KaaliTeeriOptions,

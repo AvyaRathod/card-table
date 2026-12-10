@@ -21,7 +21,7 @@ describe('game registry', () => {
   it('has one registration per game, unique ids, and its default definition parses and belongs to it', () => {
     const ids = ALL_GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(['teen-patti', 'rummy-13', 'bluff', 'kaali-teeri', 'judgement', 'hearts', 'spades', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'mafia', 'housie', 'klondike']);
+    expect(ids).toEqual(['teen-patti', 'rummy-13', 'bluff', 'cabo', 'kaali-teeri', 'judgement', 'hearts', 'spades', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'mafia', 'housie', 'klondike']);
     for (const g of ALL_GAMES) {
       expect(GameDef.parse(g.def)).toEqual(g.def);
       expect(g.def.id, g.id).toBe(g.id);
