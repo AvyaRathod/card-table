@@ -46,11 +46,15 @@ export async function refreshOffGames(server = SERVER_URL): Promise<void> {
 
 export type GameSetting = { gameId: string; enabled: boolean; updatedAt: string; updatedBy: string };
 
-/** /admin/api: sends the Supabase access token from the sign-in (auth/auth.ts); the server verifies it and the role. */
-export async function adminApi<T>(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, server = SERVER_URL): Promise<T> {
+type Method = 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
+/** /admin/api: the signed-in calls below, for admins (the server checks the role). */
+export const adminApi = <T>(method: Method, path: string, body?: unknown, server = SERVER_URL) => userApi<T>(method, `/admin/api${path}`, body, server);
+
+/** A call as the signed-in user: sends the Supabase access token from the sign-in (auth/auth.ts); the server verifies it. */
+export async function userApi<T>(method: Method, path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${server}/admin/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await accessToken()) ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${server}${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await accessToken()) ?? ''}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new Error('Could not reach the server.');
   }

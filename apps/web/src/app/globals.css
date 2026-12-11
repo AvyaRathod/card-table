@@ -1719,3 +1719,58 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
   100% { transform: translate3d(var(--drift), 110vh, 0) rotate(var(--spin)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* Experience: level badge + bar (profile sheet, profile page, end-of-game award). */
+.xp { display: flex; align-items: center; gap: 12px; text-align: left; }
+.xp-level { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 18px; }
+.xp-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.xp-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.xp-text small { color: var(--muted); }
+.xp-track { height: 10px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.xp-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 600ms ease-out; }
+.guest-xp { display: grid; gap: 10px; background: var(--panel); border-radius: 12px; padding: 12px; }
+.guest-xp small { text-align: center; }
+/* Above the game-over panel (z 30) and the toasts. */
+.xp-award-backdrop { z-index: 40; }
+.xp-award { display: grid; gap: 12px; width: min(380px, calc(100vw - 32px)); }
+.xp-award p { margin: 0; }
+.xp-award-gain { font-size: 34px; font-weight: 700; color: var(--accent); }
+.xp-award .over-buttons { justify-content: center; }
+
+/* /profile */
+.profile-page { display: grid; gap: 14px; }
+.profile-head { display: flex; align-items: center; gap: 12px; }
+.profile-head .avatar { width: 56px; height: 56px; font-size: 20px; flex: none; }
+.profile-head h1 { margin: 0; font-size: 24px; }
+.profile-head p { margin: 2px 0 0; }
+.profile-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 10px; }
+.profile-card h2 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; align-items: baseline; }
+.profile-card h2 small { font-size: 14px; font-weight: 500; }
+.profile-card h3 { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.profile-card p { margin: 0; }
+.small-print { font-size: 14px; }
+.trophies { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.trophies li { display: grid; justify-items: center; gap: 2px; text-align: center; padding: 10px 6px; border-radius: 12px; background: var(--panel-2); opacity: 0.55; }
+.trophies li.earned { opacity: 1; outline: 2px solid var(--accent); outline-offset: -2px; }
+.trophies li:not(.earned) .trophy-icon { filter: grayscale(1); }
+.trophy-icon { font-size: 28px; line-height: 1.1; }
+.trophies strong { font-size: 13px; }
+.trophies small { font-size: 12px; color: var(--muted); }
+.game-counts, .recent-games, .people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.game-counts li, .recent-games li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); }
+.recent-games li > :first-child { flex: 1; }
+.xp-gain { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.leaderboard { width: 100%; border-collapse: collapse; font-size: 15px; }
+.leaderboard caption { text-align: left; font-weight: 700; padding: 6px 0; }
+.leaderboard th, .leaderboard td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); }
+.leaderboard th { font-size: 13px; color: var(--muted); font-weight: 600; }
+.leaderboard td:first-child, .leaderboard th:first-child { width: 2.5em; }
+.leaderboard tr.me td { color: var(--accent); font-weight: 700; }
+.friend-code { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.friend-code .code { font-family: ui-monospace, monospace; letter-spacing: 0.08em; font-size: 18px; margin-left: 4px; }
+.friend-add { display: flex; gap: 8px; align-items: flex-end; }
+.friend-add label { display: grid; gap: 6px; font-weight: 600; }
+.friend-add input::placeholder { text-transform: none; }
+.friend-add input { text-transform: uppercase; font-family: ui-monospace, monospace; letter-spacing: 0.06em; }
+.people li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2); }
+.profile-foot { text-align: center; }

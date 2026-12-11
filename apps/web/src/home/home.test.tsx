@@ -8,7 +8,8 @@ import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { OrientationPrompt } from '../table/Orientation';
 import { Home } from './Home';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // Test mode (dev and test only) fills the seats; these tests cover the normal setup, so it is off here.
 vi.mock('../testMode', () => ({ TEST_MODE: false, playModeFor: () => 'local' }));
 
@@ -147,6 +148,23 @@ describe('home flow', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(getProfile().name).toBe('Meera');
     await waitFor(() => expect(chip.textContent).toBe('MMeera'));
+  });
+
+  it("signed out, the profile sheet shows this phone's XP and a sign-in; signed in, the chip opens the profile page", async () => {
+    setName('Asha');
+    localStorage.setItem('cardtable.progress', JSON.stringify({ pending: [{ id: 'x', gameId: 'hearts', won: true, players: 4, playedAt: new Date().toISOString(), xp: 120 }], seen: [] }));
+    const { unmount } = render(<Home />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your profile' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your profile' });
+    expect(within(sheet).getByRole('progressbar').getAttribute('aria-label')).toBe('Level 2: 20 of 150 XP to level 3');
+    expect(within(sheet).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toMatch(/^\/signin\?next=/);
+    unmount();
+    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600 }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 500 }))));
+    render(<Home />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your profile' }));
+    expect(push).toHaveBeenCalledWith('/profile');
+    expect(screen.queryByRole('dialog', { name: 'Your profile' })).toBeNull();
   });
 
   it('home → game sheet → play on this phone or online; the join card knows the name', async () => {

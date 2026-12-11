@@ -7,6 +7,7 @@ import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
 import { Confetti } from './Confetti';
+import { recordFinished } from '../progress';
 
 type Room = ReturnType<typeof useRoom>;
 
@@ -45,6 +46,11 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
     const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [message]);
+  // XP: count the game once when it ends. On a shared phone (pass-and-play, CPU seats) the device's player is the first seat.
+  const ended = snap?.phase === 'ended';
+  useEffect(() => {
+    if (ended && snap && seat) recordFinished(snap, local ? 's1' : seat);
+  }, [ended]); // once, when the game ends
   if (!snap || !seat) return null;
   const gm = snap.seats.find((s) => s.id === seat)?.role === 'gm';
   const gmSeat = snap.seats.find((s) => s.role === 'gm');

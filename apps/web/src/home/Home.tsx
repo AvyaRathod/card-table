@@ -9,7 +9,11 @@ import { refreshOffGames } from '../lobby/api';
 import { getContent, refreshContent } from '../lobby/content';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
+import { isSignedIn } from '../auth/auth';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
+import { useXp } from '../progress';
+import { XpBar } from '../xp/XpBar';
+import { signInHere } from '../xp/XpAward';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
 import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, skinOf } from './catalog';
@@ -41,6 +45,20 @@ function Sheet({ label, onClose, children, className = '', skin }: { label: stri
       <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Signed out, the profile sheet shows this device's XP and the way to keep it: sign in. */
+function GuestXp() {
+  const xp = useXp();
+  return (
+    <div className="guest-xp">
+      <XpBar xp={xp ?? 0} />
+      <a className="btn primary-btn" href={signInHere()}>
+        Sign in
+      </a>
+      <small className="muted">Sign in to save your progress and compete with your friends.</small>
     </div>
   );
 }
@@ -77,6 +95,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             <input ref={input} maxLength={40} value={name} onChange={(e) => setDraft(e.target.value)} autoComplete="nickname" placeholder="e.g. Asha" />
           </label>
         </div>
+        {!first && <GuestXp />}
         {!first && prefs?.upright && (
           <div className="pref-row">
             <span>
@@ -487,7 +506,7 @@ export function Home() {
           <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
             🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : '?'}
           </button>
-          <button type="button" className="bt-chip bt-profile" onClick={() => setEditing(true)} aria-label="Your profile">
+          <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
             <Avatar name={profile?.name ?? ''} small />
             <span>{profile?.name || 'Add your name'}</span>
           </button>

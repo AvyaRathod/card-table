@@ -61,7 +61,7 @@ function write(key: string, value: unknown) {
 }
 
 /** A random v4 UUID. crypto.randomUUID exists only in secure contexts (https or localhost), so a phone on a LAN http address needs this. */
-function newId(): string {
+export function newId(): string {
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6]! & 0x0f) | 0x40;
   b[8] = (b[8]! & 0x3f) | 0x80;

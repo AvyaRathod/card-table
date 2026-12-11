@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SignIn } from '../../auth/SignIn';
 import { isSignedIn, takeSessionFromUrl } from '../../auth/auth';
 import { me } from '../../lobby/api';
+import { sync } from '../../progress';
 
 /** Only paths on this site, so `?next=` can't send anyone elsewhere. */
 const nextPath = () => {
@@ -10,7 +11,10 @@ const nextPath = () => {
   return n?.startsWith('/') && !n.startsWith('//') ? n : null;
 };
 
-/** `/signin[?next=/admin]`: one sign-in for everyone. Admins go on to /admin (or `next`); players go home (or `next`). */
+/**
+ * `/signin[?next=…]`: one sign-in for everyone. XP earned on this device while signed out joins the account first.
+ * Admins go on to /admin (or `next`); players to their profile (or `next`).
+ */
 export default function SignInPage() {
   const [refused, setRefused] = useState<string>();
   const [ready, setReady] = useState(false);
@@ -18,8 +22,9 @@ export default function SignInPage() {
   const route = useCallback(async () => {
     const user = await me();
     if (!user) return (setRefused(isSignedIn() ? 'Could not reach the server. Try again.' : undefined), setReady(true));
+    await sync();
     const next = nextPath();
-    location.replace(user.role === 'admin' ? (next ?? '/admin') : next && next !== '/admin' ? next : '/');
+    location.replace(user.role === 'admin' ? (next ?? '/admin') : next && next !== '/admin' ? next : '/profile');
   }, []);
 
   useEffect(() => {

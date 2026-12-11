@@ -124,9 +124,10 @@ export const lobbyWhere = async (c: Client, ok: (m: Msg<'lobby'>) => boolean) =>
   }
 };
 
-/** Users test/setup.ts creates in the local Supabase database: one admin, one player. */
+/** Users test/setup.ts creates in the local Supabase database: one admin, two players. */
 export const ADMIN_ID = '00000000-0000-4000-8000-00000000a001';
 export const PLAYER_ID = '00000000-0000-4000-8000-00000000b001';
+export const FRIEND_ID = '00000000-0000-4000-8000-00000000b002';
 
 /** A Supabase access token as Auth would sign it for user `sub` (vitest.config.ts holds the test key). */
 export async function accessToken(sub = ADMIN_ID, claims: { aud?: string; iss?: string; exp?: number } = {}) {
