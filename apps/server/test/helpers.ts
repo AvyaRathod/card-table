@@ -124,16 +124,21 @@ export const lobbyWhere = async (c: Client, ok: (m: Msg<'lobby'>) => boolean) =>
   }
 };
 
-/** A Cloudflare Access token as the edge would sign it for `email` (vitest.config.ts holds the test key). */
-export async function accessToken(email = 'admin@example.com', claims: { aud?: string; iss?: string; exp?: number } = {}) {
+/** Users test/setup.ts creates in the local Supabase database: one admin, one player. */
+export const ADMIN_ID = '00000000-0000-4000-8000-00000000a001';
+export const PLAYER_ID = '00000000-0000-4000-8000-00000000b001';
+
+/** A Supabase access token as Auth would sign it for user `sub` (vitest.config.ts holds the test key). */
+export async function accessToken(sub = ADMIN_ID, claims: { aud?: string; iss?: string; exp?: number } = {}) {
   const { SignJWT, importJWK } = await import('jose');
-  const jwk = JSON.parse(env.TEST_ACCESS_KEY) as import('jose').JWK;
-  return new SignJWT({ email })
+  const jwk = JSON.parse(env.TEST_AUTH_KEY) as import('jose').JWK;
+  return new SignJWT({ role: 'authenticated' })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
-    .setIssuer(claims.iss ?? `https://${env.ACCESS_TEAM_DOMAIN}`)
-    .setAudience(claims.aud ?? env.ACCESS_AUD!)
+    .setSubject(sub)
+    .setIssuer(claims.iss ?? `${env.SUPABASE_URL}/auth/v1`)
+    .setAudience(claims.aud ?? 'authenticated')
     .setIssuedAt()
     .setExpirationTime(claims.exp ?? '1h')
     .sign(await importJWK(jwk, 'RS256'));
 }
-export const asAdmin = async (email?: string) => ({ 'Cf-Access-Jwt-Assertion': await accessToken(email) });
+export const asAdmin = async (sub?: string) => ({ Authorization: `Bearer ${await accessToken(sub)}` });

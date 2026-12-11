@@ -3,6 +3,7 @@ import { ALL_GAMES, type GameId } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { GameArt } from '../home/Home';
 import { type GameSetting, adminApi } from '../lobby/api';
+import { isSignedIn, signOut } from '../auth/auth';
 import { ContentAdmin } from './ContentAdmin';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -15,10 +16,13 @@ export function Admin() {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [tab, setTab] = useState<'games' | 'content'>('games');
 
+  // Signed out (or the session ran out): the one sign-in page brings admins back here.
+  const toSignIn = () => window.location.replace('/signin?next=/admin');
   useEffect(() => {
+    if (!isSignedIn()) return toSignIn();
     adminApi<{ admin: string; games: GameSetting[] }>('GET', '/games').then(
       (r) => (setAdmin(r.admin), setSettings(Object.fromEntries(r.games.map((g) => [g.gameId, g])))),
-      (e: Error) => setNote({ ok: false, text: e.message }),
+      (e: Error) => (isSignedIn() ? setNote({ ok: false, text: e.message }) : toSignIn()),
     );
   }, []);
 
@@ -42,10 +46,20 @@ export function Admin() {
         <h1>Admin</h1>
         {admin && (
           <p className="muted">
-            Signed in as {admin} · <a href="/cdn-cgi/access/logout">Sign out</a>
+            Signed in as {admin} ·{' '}
+            <button type="button" className="link" onClick={() => void signOut().then(toSignIn)}>
+              Sign out
+            </button>
           </p>
         )}
       </header>
+      {!admin && note && (
+        <p>
+          <button type="button" className="btn" onClick={() => void signOut().then(toSignIn)}>
+            Sign in with another account
+          </button>
+        </p>
+      )}
       {admin && (
         <div className="admin-tabs" role="tablist" aria-label="Admin">
           <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
@@ -62,7 +76,7 @@ export function Admin() {
           <ContentAdmin />
         </>
       )}
-      {tab === 'games' && <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>}
+      {admin && tab === 'games' && <p className="lead">Switch a game off to hide it from everyone. Games already being played carry on.</p>}
       {tab === 'games' && note && (
         <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
           {note.text}
@@ -99,3 +113,4 @@ export function Admin() {
     </div>
   );
 }
+

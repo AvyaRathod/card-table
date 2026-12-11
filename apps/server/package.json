@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "cf:deploy": "cd ../web && NEXT_PUBLIC_SERVER_URL=https://cardtable.playcardtable.workers.dev pnpm build && cd ../server && wrangler deploy --name cardtable --assets ../web/out --var ALLOWED_ORIGIN:https://cardtable.playcardtable.workers.dev",
+    "cf:deploy": "cd ../web && NEXT_PUBLIC_SERVER_URL=https://cardtable.playcardtable.workers.dev NEXT_PUBLIC_SUPABASE_URL=https://fodrvlvxdaoddqhwwexb.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZvZHJ2bHZ4ZGFvZGRxaHd3ZXhiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4OTkxNDYsImV4cCI6MjExMjQ3NTE0Nn0.IHo2PCTMj4suHrcYQ0sEewjw0JM96eoOmr98QGhtW_g pnpm build && cd ../server && wrangler deploy --name cardtable --assets ../web/out --var ALLOWED_ORIGIN:https://cardtable.playcardtable.workers.dev",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
@@ -13,7 +13,8 @@
     "@cardtable/rules": "workspace:*",
     "@cardtable/schema": "workspace:*",
     "@cardtable/templates": "workspace:*",
-    "jose": "6.3.1"
+    "jose": "6.3.1",
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.2",

@@ -1,3 +1,24 @@
-import { applyD1Migrations, env } from 'cloudflare:test';
+import { env } from 'cloudflare:test';
+import postgres from 'postgres';
+import { ADMIN_ID, PLAYER_ID } from './helpers';
 
-await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+// Every test file starts from the seeded database (`supabase db start` / `supabase db reset` load supabase/seed.sql).
+// The first run keeps a copy of the seeded content in test_seed; each file then puts it back. Files run one at a time
+// (vitest.config.ts) because they share this database.
+const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, onnotice: () => {} });
+await sql.begin(async (tx) => {
+  await tx`CREATE SCHEMA IF NOT EXISTS test_seed`;
+  await tx`CREATE TABLE IF NOT EXISTS test_seed.packs AS TABLE public.content_packs`;
+  await tx`CREATE TABLE IF NOT EXISTS test_seed.items AS TABLE public.content_items`;
+  await tx`TRUNCATE public.game_settings, public.content_items, public.content_packs`;
+  await tx`INSERT INTO public.content_packs SELECT * FROM test_seed.packs`;
+  await tx`INSERT INTO public.content_items OVERRIDING SYSTEM VALUE SELECT * FROM test_seed.items`;
+  // Sign-ups become players (the auth.users trigger); the admin is promoted the way a real one is.
+  await tx`
+    INSERT INTO auth.users (id, email, aud, role) VALUES
+      (${ADMIN_ID}::uuid, 'admin@example.com', 'authenticated', 'authenticated'),
+      (${PLAYER_ID}::uuid, 'player@example.com', 'authenticated', 'authenticated')
+    ON CONFLICT (id) DO NOTHING`;
+  await tx`UPDATE public.profiles SET role = 'admin' WHERE id = ${ADMIN_ID}::uuid`;
+});
+await sql.end();
