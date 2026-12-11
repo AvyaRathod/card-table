@@ -27,7 +27,7 @@ export type Profile = {
 };
 
 /**
- * Stores finished games sent by the phone (its own record while signed out included, so a guest's XP joins the account).
+ * Stores finished games sent by the phone (POST /me/results; its own record while signed out included, so a guest's XP joins the account).
  * The server works out each game's XP itself; an id already stored is skipped, so a retried upload counts once.
  * shortcut: results are what the phone reports (a client could claim wins); move to server-side results from the Room DO
  * if friends' leaderboards ever carry stakes.

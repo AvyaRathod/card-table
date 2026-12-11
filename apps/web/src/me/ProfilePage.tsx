@@ -38,7 +38,7 @@ export function ProfilePage() {
   const load = useCallback(async () => {
     try {
       await sync(); // games played while signed out (or offline) first
-      const data = await userApi<ProfileData>('GET', '/profile');
+      const data = await userApi<ProfileData>('GET', '/me/profile');
       setAccountXp(data.xp);
       setP(data);
       setError(null);
@@ -56,7 +56,7 @@ export function ProfilePage() {
   // The name friends see is the one this phone uses at the table.
   const name = device?.name ?? '';
   useEffect(() => {
-    if (p && name.trim() && name.trim() !== p.name) void userApi('PATCH', '/profile', { name }).then(() => setP((x) => x && { ...x, name: name.trim() }), () => {});
+    if (p && name.trim() && name.trim() !== p.name) void userApi('PATCH', '/me/profile', { name }).then(() => setP((x) => x && { ...x, name: name.trim() }), () => {});
   }, [p, name]);
 
   const out = () => void signOut().then(() => (clearAccountXp(), window.location.replace('/')));
@@ -213,7 +213,7 @@ function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> })
   const add = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
-      const r = await userApi<{ status: string }>('POST', '/friends', { code: code.trim() });
+      const r = await userApi<{ status: string }>('POST', '/me/friends', { code: code.trim() });
       setCode('');
       return r;
     }, 'Request sent. You become friends when they accept.');
@@ -252,10 +252,10 @@ function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> })
               <li key={f.id}>
                 <Avatar name={f.name} small />
                 <span className="grow">{f.name}</span>
-                <button type="button" className="btn small primary-btn" disabled={busy} onClick={() => void act(() => userApi('POST', `/friends/${f.id}/accept`), `${f.name} is now your friend.`)}>
+                <button type="button" className="btn small primary-btn" disabled={busy} onClick={() => void act(() => userApi('POST', `/me/friends/${f.id}/accept`), `${f.name} is now your friend.`)}>
                   Accept
                 </button>
-                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/friends/${f.id}`), 'Request declined.')}>
+                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request declined.')}>
                   Decline
                 </button>
               </li>
@@ -271,7 +271,7 @@ function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> })
               <span className="grow">
                 {f.name} <small className="muted">Level {levelOf(f.xp).level}</small>
               </span>
-              <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/friends/${f.id}`), `${f.name} removed.`)}>
+              <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), `${f.name} removed.`)}>
                 Remove
               </button>
             </li>
@@ -288,7 +288,7 @@ function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> })
               <li key={f.id}>
                 <Avatar name={f.name} small />
                 <span className="grow">{f.name}</span>
-                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/friends/${f.id}`), 'Request cancelled.')}>
+                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request cancelled.')}>
                   Cancel
                 </button>
               </li>

@@ -53,7 +53,7 @@ describe('progress on this device', () => {
     const post = vi.fn((_url: string, init?: RequestInit) => reply(200, { ok: true, added: JSON.parse(String(init?.body)).results.length, xp: 500 }));
     vi.stubGlobal('fetch', post);
     await sync();
-    expect(post).toHaveBeenCalledWith(expect.stringMatching(/\/profile\/results$/), expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer t' }) }));
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/\/me\/results$/), expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer t' }) }));
     expect(JSON.parse(String(post.mock.calls[0]![1]!.body)).results[0]).toMatchObject({ gameId: 'hearts', won: false, players: 2 });
     expect(pending()).toEqual([]);
     expect(totalXp()).toBe(500);

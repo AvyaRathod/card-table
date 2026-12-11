@@ -8,7 +8,7 @@ import { newId } from './profile';
 
 /**
  * Experience on this device. Every finished game is kept here as a result until it reaches the signed-in account
- * (POST /profile/results, which works out the XP again and skips ids it already has): a guest's games wait here until
+ * (POST /me/results, which works out the XP again and skips ids it already has): a guest's games wait here until
  * they sign up or sign in, then join that account's XP. XP only ever goes up.
  */
 export type GameResult = Outcome & { id: string; gameId: string; playedAt: string; xp: number };
@@ -87,7 +87,7 @@ export function sync(): Promise<void> {
   return (syncing ??= (async () => {
     try {
       const sent = read().pending;
-      const r = await userApi<{ xp: number }>('POST', '/profile/results', { results: sent });
+      const r = await userApi<{ xp: number }>('POST', '/me/results', { results: sent });
       const done = new Set(sent.map((x) => x.id));
       const now = read();
       write({ ...now, pending: now.pending.filter((x) => !done.has(x.id)), accountXp: r.xp });

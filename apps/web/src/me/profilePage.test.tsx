@@ -44,7 +44,7 @@ describe('profile page', () => {
   });
 
   it('shows level, trophies, games with counts, friends’ leaderboards and friends', async () => {
-    vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/profile/results') ? { ok: true, added: 0, xp: 260 } : data)));
+    vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/me/results') ? { ok: true, added: 0, xp: 260 } : data)));
     render(<ProfilePage />);
     expect(await screen.findByRole('heading', { name: 'Asha' })).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-label')).toBe('Level 3: 10 of 200 XP to level 4'); // 260 = 100 + 150 + 10
@@ -61,15 +61,15 @@ describe('profile page', () => {
 
   it('adds a friend by code and answers a request', async () => {
     const fetch = vi.fn((url: string, init?: RequestInit) =>
-      reply(200, url.endsWith('/friends') ? { ok: true, status: 'pending' } : url.includes('/friends/') ? { ok: true } : url.endsWith('/results') ? { xp: 260 } : data),
+      reply(200, url.endsWith('/me/friends') ? { ok: true, status: 'pending' } : url.includes('/me/friends/') ? { ok: true } : url.endsWith('/results') ? { xp: 260 } : data),
     );
     vi.stubGlobal('fetch', fetch);
     render(<ProfilePage />);
     fireEvent.change(await screen.findByLabelText('Add a friend by their code'), { target: { value: ' ab12cd34ef ' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add' })));
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/friends$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'ab12cd34ef' }) }));
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/me\/friends$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'ab12cd34ef' }) }));
     expect(screen.getByRole('status').textContent).toContain('Request sent');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Accept' })));
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/friends/${CARA}/accept$`)), expect.objectContaining({ method: 'POST' }));
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/me/friends/${CARA}/accept$`)), expect.objectContaining({ method: 'POST' }));
   });
 });

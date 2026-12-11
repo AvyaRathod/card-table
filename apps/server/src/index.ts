@@ -115,17 +115,18 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     return user ? json(user) : json({ error: 'sign in' }, 401);
   }
 
-  // The signed-in player's own progress and friends (see progress.ts). Every route here needs a Supabase sign-in.
-  if (url.pathname === '/profile' || url.pathname.startsWith('/profile/') || url.pathname === '/friends' || url.pathname.startsWith('/friends/')) {
+  // /me/*: the signed-in player's own progress and friends (see progress.ts). Every route here needs a Supabase sign-in.
+  // Not /profile or /friends: the Worker serves the web app's pages at those paths, and a page wins over an API route.
+  if (url.pathname.startsWith('/me/')) {
     const user = await currentUser(req, env, db);
     if (!user) return json({ error: 'sign in' }, 401);
     const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
     const out = (r: object) => (isFail(r) ? json({ error: r.error }, r.status) : json(r));
-    if (url.pathname === '/profile' && req.method === 'GET') return json(await profile(db(), user));
-    if (url.pathname === '/profile' && req.method === 'PATCH') return out(await setName(db(), user, body));
-    if (url.pathname === '/profile/results' && req.method === 'POST') return out(await addResults(db(), user, body));
-    if (url.pathname === '/friends' && req.method === 'POST') return out(await addFriend(db(), user, body));
-    const friend = /^\/friends\/([0-9a-f-]{36})(\/accept)?$/i.exec(url.pathname);
+    if (url.pathname === '/me/profile' && req.method === 'GET') return json(await profile(db(), user));
+    if (url.pathname === '/me/profile' && req.method === 'PATCH') return out(await setName(db(), user, body));
+    if (url.pathname === '/me/results' && req.method === 'POST') return out(await addResults(db(), user, body));
+    if (url.pathname === '/me/friends' && req.method === 'POST') return out(await addFriend(db(), user, body));
+    const friend = /^\/me\/friends\/([0-9a-f-]{36})(\/accept)?$/i.exec(url.pathname);
     if (friend?.[2] && req.method === 'POST') return out(await acceptFriend(db(), user, friend[1]!));
     if (friend && !friend[2] && req.method === 'DELETE') return out(await removeFriend(db(), user, friend[1]!));
     return json({ error: 'not found' }, 404);
