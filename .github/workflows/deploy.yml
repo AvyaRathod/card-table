@@ -1,6 +1,6 @@
 # Every push to dev (the branch that is live for now): typecheck, test against a local Supabase database, apply the Supabase migrations, then deploy
 # the Worker (web + server) to Cloudflare.
-# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and SUPABASE_DB_URL (the session
+# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST and SUPABASE_DB_URL (the session
 # pooler connection string, postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres).
 name: Deploy
 
@@ -48,3 +48,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # PostHog (analytics + error tracking); the web build reads them. Unset = analytics off.
+          NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}

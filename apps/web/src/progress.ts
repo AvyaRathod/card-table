@@ -2,6 +2,7 @@
 import type { Snapshot } from '@cardtable/schema';
 import { type Outcome, gameOfDef, xpFor } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
+import { track } from './analytics';
 import { isSignedIn } from './auth/auth';
 import { userApi } from './lobby/api';
 import { newId } from './profile';
@@ -61,6 +62,7 @@ export function recordGame(key: string, gameId: string, outcome: Outcome): GameR
   const result: GameResult = { id: newId(), gameId, ...outcome, playedAt: new Date().toISOString(), xp: xpFor(outcome) };
   const before = totalXp(s);
   write({ ...s, pending: [...s.pending, result].slice(-MAX_PENDING), seen: [...s.seen, key].slice(-50) });
+  track('game_finished', { game_id: gameId, won: outcome.won, players: outcome.players, xp: result.xp, signed_in: isSignedIn() });
   window.dispatchEvent(new CustomEvent<Award>(AWARD, { detail: { result, before, after: before + result.xp } }));
   void sync();
   return result;

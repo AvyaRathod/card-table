@@ -1,6 +1,8 @@
 // Sign-in for players and admins with Supabase Auth, from our own form: email + password straight to Supabase's auth
 // API. The session stays on this device and is refreshed before it expires. Roles live in the database (public.profiles):
 // every sign-up is a player; the server decides who is an admin.
+import { resetAnalytics } from '../analytics';
+
 const KEY = 'cardtable.session';
 
 type Session = { access_token: string; refresh_token: string; expires_at: number };
@@ -79,5 +81,6 @@ export async function signIn(email: string, password: string): Promise<void> {
 export async function signOut(): Promise<void> {
   const token = load()?.access_token;
   signOutLocal();
+  resetAnalytics();
   if (token) await auth('/logout', undefined, token).catch(() => {});
 }

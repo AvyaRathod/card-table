@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SignIn } from '../../auth/SignIn';
 import { isSignedIn, takeSessionFromUrl } from '../../auth/auth';
+import { identifySession } from '../../analytics';
 import { me } from '../../lobby/api';
 import { sync } from '../../progress';
 
@@ -23,6 +24,7 @@ export default function SignInPage() {
     const user = await me();
     if (!user) return (setRefused(isSignedIn() ? 'Could not reach the server. Try again.' : undefined), setReady(true));
     await sync();
+    identifySession({ email: user.email, role: user.role });
     const next = nextPath();
     location.replace(user.role === 'admin' ? (next ?? '/admin') : next && next !== '/admin' ? next : '/profile');
   }, []);
