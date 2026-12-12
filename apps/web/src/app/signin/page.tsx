@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { SignIn } from '../../auth/SignIn';
 import { isSignedIn, takeSessionFromUrl } from '../../auth/auth';
 import { me } from '../../lobby/api';
@@ -18,6 +19,7 @@ export default function SignInPage() {
   const route = useCallback(async () => {
     const user = await me();
     if (!user) return (setRefused(isSignedIn() ? 'Could not reach the server. Try again.' : undefined), setReady(true));
+    posthog.identify(user.id, { email: user.email, role: user.role });
     const next = nextPath();
     location.replace(user.role === 'admin' ? (next ?? '/admin') : next && next !== '/admin' ? next : '/');
   }, []);

@@ -2,6 +2,7 @@
 import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { getPrefs, getProfile, setName as saveName, setPref, usePrefs } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
@@ -62,8 +63,11 @@ export function Create({ onCreated, game }: { onCreated: (code: string) => void;
       setPref('create', { ...getPrefs().create, [id]: { options: input, timer, plays } });
       const { code, gmToken } = await createRoom(id, setup.options, name.trim(), plays, timer && !ui.ownClock ? { turnSeconds: Number(timer) } : {});
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
+      posthog.capture('room_created', { game_id: id, host_plays: plays, has_turn_timer: !!timer && !ui.ownClock, from_game_page: game !== undefined });
+      posthog.logger.info('room created', { game_id: id, host_plays: plays });
       onCreated(code);
     } catch (err) {
+      posthog.logger.error('room creation failed', { game_id: id });
       setError(`Could not create the room: ${(err as Error).message}`);
       setBusy(false);
     }

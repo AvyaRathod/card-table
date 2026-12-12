@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { canPrompt, installed, isIOS, onOfferChange, promptInstall } from './install';
 
 const DISMISSED_KEY = 'cardtable-install-dismissed';
@@ -55,14 +56,17 @@ export function InstallPrompt() {
   if (!open) return null;
 
   const notNow = () => {
+    posthog.capture('install_prompt_responded', { response: 'dismissed', platform: ios ? 'ios' : 'chromium' });
     try {
       localStorage.setItem(DISMISSED_KEY, String(Date.now()));
     } catch {}
     setOpen(false);
   };
   const add = async () => {
-    if (ios) return setSteps(true);
-    if (await promptInstall()) setOpen(false);
+    if (ios) return (posthog.capture('install_prompt_responded', { response: 'show_steps', platform: 'ios' }), setSteps(true));
+    const accepted = await promptInstall();
+    posthog.capture('install_prompt_responded', { response: accepted ? 'accepted' : 'declined', platform: 'chromium' });
+    if (accepted) setOpen(false);
   };
 
   return (
