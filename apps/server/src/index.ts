@@ -1,6 +1,7 @@
 import { GameDef } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
+import { reportError } from './errors';
 import { currentUser, gameIsOff, gameSettings, setGame } from './admin';
 import type { Cards } from './cards';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
@@ -26,6 +27,9 @@ export interface Env {
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
   ALLOWED_ORIGIN?: string;
+  /** PostHog error tracking (errors.ts); unset = off. */
+  POSTHOG_PROJECT_TOKEN?: string;
+  POSTHOG_HOST?: string;
 }
 
 /** 32 symbols, no 0/O/1/I; 32 divides 256 so `byte & 31` is unbiased. */
@@ -40,6 +44,10 @@ export default {
     const db = () => (pg ??= postgres(env.HYPERDRIVE.connectionString, { max: 5 }));
     try {
       return await handle(req, env, db);
+    } catch (err) {
+      const url = new URL(req.url);
+      ctx.waitUntil(reportError(env, err, { distinctId: req.headers.get('X-POSTHOG-DISTINCT-ID'), where: 'worker', method: req.method, path: url.pathname }));
+      throw err;
     } finally {
       if (pg) ctx.waitUntil(pg.end());
     }
@@ -50,7 +58,8 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const cors = {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    // X-POSTHOG-*: the web app's PostHog tags its API calls, so server errors land on the same visitor (errors.ts).
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-POSTHOG-DISTINCT-ID, X-POSTHOG-SESSION-ID',
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
   const url = new URL(req.url);

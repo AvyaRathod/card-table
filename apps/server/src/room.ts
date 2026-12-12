@@ -34,6 +34,7 @@ import {
   viewOf,
 } from '@cardtable/rules';
 import { cryptoRng, engine } from './engine';
+import { reportError } from './errors';
 import type { Env } from './index';
 
 const SNAP_EVERY = 50; // full GameState saved at every multiple of this seq
@@ -157,6 +158,15 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    try {
+      return await this.message(ws, raw);
+    } catch (err) {
+      this.ctx.waitUntil(reportError(this.env, err, { where: 'room.message' }));
+      throw err;
+    }
+  }
+
+  private async message(ws: WebSocket, raw: string | ArrayBuffer) {
     let parsed;
     try {
       parsed = ClientMsg.safeParse(JSON.parse(raw as string));
@@ -189,6 +199,15 @@ export class Room extends DurableObject<Env> {
    * successor set: the successor becomes GM. Both are applied with the GM's rights and logged with actor null.
    */
   async alarm() {
+    try {
+      return await this.timers();
+    } catch (err) {
+      this.ctx.waitUntil(reportError(this.env, err, { where: 'room.alarm' }));
+      throw err;
+    }
+  }
+
+  private async timers() {
     const now = Date.now();
     const s = this.state;
     if (s && this.turnAt !== undefined && this.turnAt <= now) {
@@ -362,6 +381,7 @@ export class Room extends DurableObject<Env> {
       } else if (isRulesIntent(intent)) res = this.rulesIntent(seat, intent);
       else res = this.gameIntent(seat, intent);
     } catch (err) {
+      this.ctx.waitUntil(reportError(this.env, err, { where: 'room.intent', game: this.state?.def.id, intent: intent.type }));
       res = { ok: false, reason: `engine error: ${(err as Error).message}` };
     }
     if (!res.ok) {

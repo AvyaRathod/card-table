@@ -35,6 +35,9 @@ importers:
       postgres:
         specifier: 4.3.0
         version: 4.3.0
+      posthog-node:
+        specifier: 6.9.0
+        version: 6.9.0
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.10.2
@@ -1804,6 +1807,21 @@ packages:
       '@types/react':
         optional: true
       react:
+        optional: true
+
+  posthog-node@6.9.0:
+    resolution: {integrity: sha512-I8q83yJofzI/dRCEO02T4oW6OTYGBfDi3psjTKOfupHzH7CaSD27oaw0Rk9BIw8d2J3U3Z0zef4xtODDZWSYZQ==}
+    engines: {node: '>=22.22.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.2.0
+      '@react-email/render': ^2.1.0
+      rxjs: ^7.0.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      '@react-email/render':
+        optional: true
+      rxjs:
         optional: true
 
   preact@10.29.8:
@@ -3650,6 +3668,10 @@ snapshots:
       react: 19.3.1
     transitivePeerDependencies:
       - preact-render-to-string
+
+  posthog-node@6.9.0:
+    dependencies:
+      '@posthog/core': 1.73.1
 
   preact@10.29.8: {}
 

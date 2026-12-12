@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { InviteToast } from '../nearby/InviteToast';
+import { CookieBanner } from '../consent/CookieBanner';
 import { XpAward } from '../xp/XpAward';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <InviteToast />
         <RegisterSW />
         <XpAward />
+        <CookieBanner />
       </body>
     </html>
   );

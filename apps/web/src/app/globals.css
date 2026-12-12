@@ -1774,3 +1774,8 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .friend-add input { text-transform: uppercase; font-family: ui-monospace, monospace; letter-spacing: 0.06em; }
 .people li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2); }
 .profile-foot { text-align: center; }
+
+/* Cookie consent (consent/CookieBanner.tsx) */
+.cookie-banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); z-index: 50; max-width: 520px; margin: 0 auto; background: var(--felt-2); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.cookie-banner p { margin: 0; font-size: 14px; }
+.cookie-buttons { display: flex; gap: 8px; justify-content: flex-end; }
