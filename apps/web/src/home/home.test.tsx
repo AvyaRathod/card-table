@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // Test mode (dev and test only) fills the seats; these tests cover the normal setup, so it is off here.
 vi.mock('../testMode', () => ({ TEST_MODE: false, playModeFor: () => 'local' }));
 
-beforeEach(() => (localStorage.clear(), sessionStorage.clear()));
+beforeEach(() => (localStorage.clear(), sessionStorage.clear(), localStorage.setItem('cardtable.consent', '{"experience":true}')));
 afterEach(() => (cleanup(), vi.unstubAllGlobals()));
 
 describe('remembered name', () => {

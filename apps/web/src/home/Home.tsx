@@ -10,7 +10,7 @@ import { getContent, refreshContent } from '../lobby/content';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
 import { isSignedIn } from '../auth/auth';
-import { analyticsOn, reopenConsent } from '../analytics';
+import { reopenConsent } from '../consent/consent';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { useXp } from '../progress';
 import { XpBar } from '../xp/XpBar';
@@ -108,11 +108,11 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             </button>
           </div>
         )}
-        {!first && analyticsOn() && (
+        {!first && (
           <div className="pref-row">
             <span>
               <strong>Cookies</strong>
-              <small>Choose again whether Card Table may use analytics cookies.</small>
+              <small>Choose what Card Table keeps on this phone.</small>
             </span>
             <button type="button" className="btn small" onClick={() => (reopenConsent(), onClose())}>
               Change

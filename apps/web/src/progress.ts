@@ -4,6 +4,7 @@ import { type Outcome, gameOfDef, xpFor } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { track } from './analytics';
 import { isSignedIn } from './auth/auth';
+import { experienceAllowed, onConsent } from './consent/consent';
 import { userApi } from './lobby/api';
 import { newId } from './profile';
 
@@ -27,7 +28,15 @@ const EVENT = 'cardtable:progress';
 /** shortcut: a guest's record keeps its last 1000 games (and their XP); sign-in empties it. */
 const MAX_PENDING = 1000;
 
+/**
+ * Signed out without the cookie banner's "experience" choice: XP is not kept on this phone, only for this visit.
+ * Signed in, results stay here only until the account has them.
+ */
+let visit: Stored | null = null;
+const kept = () => isSignedIn() || experienceAllowed();
+
 function read(): Stored {
+  if (!kept()) return visit ?? { pending: [], seen: [] };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
     return { pending: s?.pending ?? [], accountXp: s?.accountXp, seen: s?.seen ?? [] };
@@ -36,6 +45,11 @@ function read(): Stored {
   }
 }
 function write(s: Stored) {
+  if (!kept()) {
+    visit = s;
+    window.dispatchEvent(new Event(EVENT));
+    return;
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
@@ -43,6 +57,22 @@ function write(s: Stored) {
   }
   window.dispatchEvent(new Event(EVENT));
 }
+
+/** On a new cookie choice: experience allowed keeps this visit's XP; declined forgets a signed-out visitor's XP. */
+if (typeof window !== 'undefined')
+  onConsent((e) => {
+    if (isSignedIn() || (e as CustomEvent).detail === 'open') return;
+    if (experienceAllowed() && visit) {
+      const v = visit;
+      visit = null;
+      write(v);
+    } else if (!experienceAllowed()) {
+      try {
+        localStorage.removeItem(KEY);
+      } catch {}
+      window.dispatchEvent(new Event(EVENT));
+    }
+  });
 
 /** XP to show: the account's (when signed in) plus every game still waiting here. */
 export function totalXp(s = read()): number {

@@ -17,7 +17,8 @@ const snap = (over: Partial<Snapshot> = {}) =>
     ...over,
   }) as unknown as Snapshot;
 
-beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => reply(500, {}))));
+// These tests keep a guest's XP on the phone: the cookie banner's "experience" choice (consent.ts).
+beforeEach(() => (localStorage.setItem('cardtable.consent', '{"experience":true}'), vi.stubGlobal('fetch', vi.fn(() => reply(500, {})))));
 afterEach(() => (vi.unstubAllGlobals(), localStorage.clear()));
 
 describe('progress on this device', () => {

@@ -8,8 +8,10 @@ Known gaps, most important first. Move an item out when it ships.
       analytics and no errors. Fix: serve PostHog through our own domain (a reverse proxy on the Worker, e.g.
       `/ingest/*` → `us.i.posthog.com`, and `api_host: '/ingest'` with `ui_host` set to the PostHog app).
       See https://posthog.com/docs/advanced/proxy.
-- [ ] **Errors before consent are lost.** Browser errors are only sent after the visitor accepts the cookie banner.
-      Consider PostHog's cookieless mode for declined/undecided visitors (needs enabling in project settings).
+- [ ] **Analytics counted as necessary.** The cookie banner lists PostHog (analytics, returning-visitor recognition,
+      error tracking) as necessary, always on. EU/UK rules (GDPR, ePrivacy/PECR) usually treat analytics as optional,
+      needing opt-in. Check with someone who knows the law before marketing to EU/UK players; the fallback is PostHog's
+      cookieless mode until the visitor opts in.
 - [ ] **Nearby server errors aren't reported.** `apps/server/src/nearby.ts` (players on the same network) doesn't call
       `reportError` yet; the Worker and the Room do.
 - [ ] **Privacy policy page.** The cookie banner has nowhere to link to.
