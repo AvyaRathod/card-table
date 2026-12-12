@@ -4,6 +4,7 @@ import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
 import { knownDef, rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { LiveTable, Successor } from '../table/LiveTable';
@@ -100,10 +101,10 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
             {room.lobby.pending.map((p) => (
               <li key={p.joinId}>
                 {p.name}{' '}
-                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
+                <button type="button" className="btn small" onClick={() => (posthog.capture('join_request_decided', { decision: 'approved', game_id: id }), room.sendRoom({ type: 'approveJoin', joinId: p.joinId }))}>
                   Let in
                 </button>{' '}
-                <button type="button" className="btn small" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
+                <button type="button" className="btn small" onClick={() => (posthog.capture('join_request_decided', { decision: 'denied', game_id: id }), room.sendRoom({ type: 'denyJoin', joinId: p.joinId }))}>
                   Deny
                 </button>
               </li>
@@ -140,7 +141,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
       {gm && seats.length > 1 && <Successor room={room} />}
       {gm ? (
         <div className="start-bar">
-          <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
+          <button type="button" className="primary" onClick={() => (posthog.capture('online_game_started', { game_id: id, seat_count: seats.length }), room.sendRoom({ type: 'start' }))}>
             Start game
           </button>
         </div>
@@ -195,6 +196,7 @@ function Share({ code }: { code: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
+      posthog.capture('invite_link_shared', { method: 'copy' });
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -212,7 +214,7 @@ function Share({ code }: { code: string }) {
           {copied ? 'Copied ✓' : 'Copy link'}
         </button>
         {typeof navigator !== 'undefined' && 'share' in navigator && (
-          <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>
+          <button type="button" className="btn small" onClick={() => (posthog.capture('invite_link_shared', { method: 'share' }), void navigator.share({ title: 'Card Table', url: link }).catch(() => {}))}>
             Share
           </button>
         )}

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import posthog from 'posthog-js';
 import { signIn, signUp } from './auth';
 
 /**
@@ -20,15 +21,20 @@ export function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refuse
     setBusy(true);
     setMsg(null);
     try {
-      if (!up) await signIn(email.trim(), password);
-      else if (!(await signUp(email.trim(), password))) {
+      if (!up) {
+        await signIn(email.trim(), password);
+        posthog.capture('user_signed_in');
+      } else if (!(await signUp(email.trim(), password))) {
+        posthog.capture('user_signed_up', { email_confirmation_required: true });
         setMsg({ ok: true, text: `Almost there: open the link we sent to ${email.trim()}, then sign in.` });
         setMode('in');
         return;
       }
+      if (up) posthog.capture('user_signed_up', { email_confirmation_required: false });
       setPassword('');
       onSignedIn();
     } catch (err) {
+      posthog.logger.warn('auth attempt failed', { mode: up ? 'sign_up' : 'sign_in' });
       setMsg({ ok: false, text: (err as Error).message });
     } finally {
       setBusy(false);
