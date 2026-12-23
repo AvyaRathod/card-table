@@ -31,7 +31,7 @@ Game rules can be reused; brand names, card names, card text and art cannot. So 
 
 - The same 24 faces for both players. Each gets one secret face; the two are never the same.
 - On your turn, either ask one yes/no question or name the face. Naming uses the turn.
-- **Tapped questions** ("Do they wear glasses?") are answered by the app, and it turns down the faces that no longer fit. **Your own question**, typed or said out loud, is answered Yes or No by the other player, and you turn faces down yourself.
+- A question is tapped from a list ("Do they wear glasses?"), typed, or said out loud. The other player always answers it, Yes or No, and you turn faces down yourself. The app does not check the answer.
 - Right name: you win the round. Wrong name: the other player does.
 - First to the chosen number of wins (1–5, default 1).
 - Both players see how many faces the other still has up, never which.

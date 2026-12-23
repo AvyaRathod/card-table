@@ -148,16 +148,14 @@ describe('who', () => {
     expect(JSON.stringify(seen.who)).not.toContain('faces');
   });
 
-  it('answers a listed question truthfully, turns down who it rules out, and passes the turn', () => {
+  it('puts a listed question to the other player, and turns no faces down by itself', () => {
     const r = start();
     ok(r, 's1', { type: 'who', act: 'trait', n: 0 });
-    const w = r.rs.who!;
-    const yes = !!WHO_FACES[w.faces.s2!]!.glasses;
-    expect(w.log).toEqual([{ seat: 's1', trait: 0, text: null, yes }]);
-    expect(w.down.s1).toEqual(WHO_FACES.flatMap((f, i) => (!!f.glasses === yes ? [] : [i])));
-    expect(w.down.s1).not.toContain(w.faces.s2);
-    expect(w.turn).toBe('s2');
+    expect(r.rs.who).toMatchObject({ step: 'answer', turn: 's1', ask: { seat: 's1', trait: 0, text: null }, log: [] });
+    no(r, 's1', { type: 'who', act: 'yes' });
     no(r, 's1', { type: 'who', act: 'trait', n: 1 });
+    ok(r, 's2', { type: 'who', act: 'yes' });
+    expect(r.rs.who).toMatchObject({ step: 'ask', turn: 's2', ask: null, log: [{ seat: 's1', trait: 0, text: null, yes: true }], down: { s1: [], s2: [] } });
   });
 
   it('puts your own question to the other player; faces can be turned at any time', () => {

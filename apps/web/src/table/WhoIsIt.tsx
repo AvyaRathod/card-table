@@ -28,7 +28,7 @@ function Ask({ asked, naming, onNaming, send }: { asked: readonly number[]; nami
     <section className="who-ask" aria-label="Ask a question">
       {!naming && (
         <>
-          <ul className="who-traits" aria-label="Questions the app answers">
+          <ul className="who-traits" aria-label="Questions to ask">
             {WHO_TRAITS.map((t, n) =>
               asked.includes(n) ? null : (
                 <li key={t.ask}>
@@ -109,7 +109,7 @@ function Round({ snap, viewer, sendRules, hostMenu, turnAt = null, w }: ScreenPr
       </div>
       {answering && (
         <>
-          <p className="who-q">{w.ask!.text ?? 'They are asking out loud. Listen, then answer.'}</p>
+          <p className="who-q">{w.ask!.trait !== undefined ? WHO_TRAITS[w.ask!.trait]!.ask : (w.ask!.text ?? 'They are asking out loud. Listen, then answer.')}</p>
           <div className="who-yesno">
             <button type="button" className="btn primary-btn" onClick={() => send({ type: 'who', act: 'yes' })}>
               Yes

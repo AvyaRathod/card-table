@@ -479,8 +479,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)).min(1).max(5) }),
   /**
-   * who pattern: `trait` asks a listed question (the app answers), `ask` your own (typed in `text`, or said out loud),
-   * `yes`/`no` answer it, `guess` names face `n`, `flip` turns face `n` down or up on your own board (secret).
+   * who pattern: `trait` asks a listed question, `ask` your own (typed in `text`, or said out loud); the other player's
+   * `yes`/`no` answers either. `guess` names face `n`, `flip` turns face `n` down or up on your own board (secret).
    */
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess', 'flip']), n: z.number().int().min(0).max(23).optional(), text: z.string().trim().max(WRITE_MAX).optional() }),
   /**
@@ -803,7 +803,7 @@ export const RulesView = z.strictObject({
       turn: seat.nullable(),
       starter: seat,
       turns: z.number().int().nonnegative(),
-      ask: z.strictObject({ seat, text: z.string().nullable() }).nullable(),
+      ask: z.strictObject({ seat, trait: z.number().int().optional(), text: z.string().nullable() }).nullable(),
       log: z.array(z.strictObject({ seat, trait: z.number().int().nullable(), text: z.string().nullable(), yes: z.boolean() })),
       left: z.record(seat, z.number().int().nonnegative()),
       wins: z.record(seat, z.number().int().nonnegative()),

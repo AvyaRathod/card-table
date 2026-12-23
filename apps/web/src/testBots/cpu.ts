@@ -145,15 +145,21 @@ export function pickCpuIntent(
   return null;
 }
 
-/** Who Is It?: answer, ask something new, and name a face only when it is the last one standing. */
+/** Who Is It?: answer truthfully, turn down the faces ruled out, ask something new; name a face once no question helps. */
 function whoMoves(rs: RulesState, seat: SeatId): RulesIntent[] {
   const w = rs.who!;
-  if (w.step === 'answer') return [{ type: 'who', act: 'yes' }, { type: 'who', act: 'no' }];
-  if (w.turn !== seat) return [];
+  if (w.step === 'answer' && w.ask!.seat !== seat) {
+    const yes = w.ask!.trait === undefined ? rand(2) === 1 : WHO_TRAITS[w.ask!.trait]!.is(WHO_FACES[w.faces[seat]!]!);
+    return [{ type: 'who', act: yes ? 'yes' : 'no' }];
+  }
   const up = WHO_FACES.flatMap((_, n) => (w.down[seat]!.includes(n) ? [] : [n]));
-  if (up.length === 1) return [{ type: 'who', act: 'guess', n: up[0]! }];
+  const out = up.filter((n) => w.log.some((q) => q.seat === seat && q.trait !== null && WHO_TRAITS[q.trait]!.is(WHO_FACES[n]!) !== q.yes));
+  if (out.length) return out.map((n) => ({ type: 'who', act: 'flip', n }));
+  if (w.step !== 'ask' || w.turn !== seat) return [];
   const useful = WHO_TRAITS.flatMap((t, n) => (up.some((i) => t.is(WHO_FACES[i]!)) && up.some((i) => !t.is(WHO_FACES[i]!)) ? [n] : []));
-  return useful.map((n) => ({ type: 'who', act: 'trait', n }));
+  if (useful.length) return useful.map((n) => ({ type: 'who', act: 'trait', n }));
+  // One face left, or none after a wrong answer from the other player.
+  return (up.length ? up : WHO_FACES.map((_, n) => n)).map((n) => ({ type: 'who', act: 'guess', n }));
 }
 
 /** Land Grab: streets first, then anything playable, else the bank; answers the plain way, with a No Way! now and then. */

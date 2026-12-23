@@ -547,13 +547,21 @@ describe('board games', () => {
     expect(render(<SeaBattleResult snap={snap} viewer="s1" />).container.textContent).toBe(''); // only once it's over
   });
 
-  it('Who Is It?: a listed question turns faces down, your own goes to the other player, naming asks first', () => {
+  it('Who Is It?: the other player answers listed and typed questions, only you turn faces down, naming asks first', () => {
     const { ui } = game(whoIsItDef(), ['Ravi', 'Asha'], WhoIsIt);
     ui('s1');
     press('Do they wear glasses?');
     ui('s1');
-    expect(document.querySelectorAll('.who-card.down').length).toBeGreaterThan(0);
+    expect(screen.getByText('Waiting for Asha to answer…')).toBeTruthy();
+    ui('s2');
+    expect(screen.getByText('Do they wear glasses?')).toBeTruthy();
+    press('Yes');
+    ui('s1');
     expect(screen.getByText(/^You: Do they wear glasses\?/)).toBeTruthy();
+    expect(document.querySelectorAll('.who-card.down')).toHaveLength(0);
+    press('Asha');
+    ui('s1');
+    expect(document.querySelectorAll('.who-card.down')).toHaveLength(1);
     ui('s2');
     fireEvent.change(screen.getByLabelText('Your own yes/no question'), { target: { value: 'Would they sing karaoke?' } });
     press('Ask');
