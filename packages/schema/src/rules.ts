@@ -773,7 +773,7 @@ export const RulesView = z.strictObject({
     })
     .optional(),
   /**
-   * battle pattern. `seas` = each player's own sea as the other sees it: the shots at it, its sunk ships, how many are
+   * battle pattern. `seas` = each player's own sea as the other sees it: the shots at it (with the squares cleared round a sunk ship), its sunk ships, how many are
    * afloat, and the whole `fleet` only once the game is over. `ready` = whose ships are placed; `shots` = how many the
    * turn player fires now; `last` = the latest salvo.
    */

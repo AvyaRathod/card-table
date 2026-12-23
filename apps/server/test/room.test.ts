@@ -701,7 +701,7 @@ describe('the turn timer in Sea Battle', () => {
     const { gm, p, stub } = await lobby(1, { game: 'sea-battle', turnSeconds: 30 });
     gm.send(act('go', { type: 'start' }));
     await gm.answer('go');
-    const ships = [0, 10, 20, 30, 40].map((at) => ({ at, down: false }));
+    const ships = [0, 20, 40, 60, 80].map((at) => ({ at, down: false }));
     const turnAt = () => runInDurableObject(stub, (room) => room.turnAt);
     gm.send(act('f1', { type: 'fleet', ships }));
     await gm.answer('f1');

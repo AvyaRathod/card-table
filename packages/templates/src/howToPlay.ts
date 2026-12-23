@@ -352,15 +352,15 @@ const four: HowToPlay = {
 };
 
 const seaBattle: HowToPlay = {
-  summary: 'Two players hide five ships each, then take turns firing at squares they can’t see.',
+  summary: 'Two players hide five ships each, then fire at squares they can’t see. A hit earns another shot.',
   goal: 'Sink all five of the other player’s ships first.',
-  onScreen: ['Their sea is the big board: tap it to fire. Your own sea is below, with your ships.', 'A burst is a hit; a dot is a miss. A sunk ship is shown whole.', 'The list of ships crosses out the ones that are sunk.'],
+  onScreen: ['Their sea is the big board: tap it to fire. Your own sea is below, with your ships.', 'Fire is a hit; a dot is a miss. A sunk ship is shown whole, and the sea round it is cleared.', 'The list of ships crosses out the ones that are sunk.'],
   onYourTurn: [
-    'First, place your ships: tap one, then tap the sea. Turn swings it round, and Shuffle places all five for you. Tap Ready when done.',
-    'Then take turns: tap a square on their sea, and tap Fire.',
-    'In Salvo, you fire one shot for each ship you still have afloat, all at once.',
+    'First, place your ships: tap one, then tap the sea. Turn swings it round, and Shuffle places all five for you. Ships can’t touch, not even at a corner. Tap Ready when done.',
+    'Then take turns: tap a square on their sea, and tap Fire. Hit a ship and you fire again; miss and it is their turn.',
+    'In Salvo, you fire one shot for each ship you still have afloat, all at once, and then it is always their turn.',
   ],
-  winning: ['A ship sinks when every square of it is hit.', 'The first to sink all five wins. Then both seas are shown.'],
+  winning: ['A ship sinks when every square of it is hit. The squares round it are cleared for you, since no ship can be there.', 'The first to sink all five wins. Then both seas are shown.'],
   appChecks: 'The app keeps your ships off the other phone, answers every shot, and says when a ship sinks.',
   tips: ['After a hit, try the squares next to it.', 'The smallest ship is 2 long, so you never need to try two squares side by side when searching.'],
   variations: [],

@@ -2,7 +2,7 @@ import type { BattleShip, RulesView, SeatId } from '@cardtable/schema';
 import { type RulesState, type Run, emit, turnOrder } from '../eval';
 import { NO_CLOCK, type PartyPattern } from './contract';
 
-// ---- battle (Sea Battle): both hide five ships, then take turns firing; the first to sink all five wins ----
+// ---- battle (Sea Battle): both hide five ships, then take turns firing (a hit fires again); the first to sink all five wins ----
 
 export const BATTLE_SIZE = 10;
 /** The fleet, longest first: a ship's number is its place here. */
@@ -23,14 +23,24 @@ export function shipCells(s: BattleShip, i: number): number[] | null {
   return end > BATTLE_SIZE ? null : Array.from({ length }, (_, k) => s.at + k * (s.down ? BATTLE_SIZE : 1));
 }
 
+/** Ship number `i` at `s` and every square round it, corners too: no other ship may be there. */
+export function shipArea(s: BattleShip, i: number): number[] {
+  const near = (c: number) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [Math.floor(c / BATTLE_SIZE) + dy, (c % BATTLE_SIZE) + dx] as const));
+  const on = (n: number) => n >= 0 && n < BATTLE_SIZE;
+  return [...new Set((shipCells(s, i) ?? []).flatMap(near).filter(([y, x]) => on(y) && on(x)).map(([y, x]) => y * BATTLE_SIZE + x))];
+}
+
 /** Why a fleet can't be placed so; null = it can. */
 export function fleetProblem(ships: readonly BattleShip[]): string | null {
   const used = new Set<number>();
+  const near = new Set<number>();
   for (const [i, s] of ships.entries()) {
     const cells = shipCells(s, i);
     if (!cells) return `the ${BATTLE_SHIPS[i]!.name} goes off the board`;
     if (cells.some((c) => used.has(c))) return 'two ships overlap';
+    if (cells.some((c) => near.has(c))) return 'ships can’t touch, not even at a corner';
     for (const c of cells) used.add(c);
+    for (const c of shipArea(s, i)) near.add(c);
   }
   return null;
 }
@@ -66,9 +76,12 @@ function fire(run: Run, seat: SeatId, cells: number[]): string | null {
   b.fired[foe]!.push(...cells);
   const ships = b.fleets[foe]!.flatMap((s, i) => shipCells(s, i)!);
   const sunk = BATTLE_SHIPS.map((_, i) => i).filter((i) => !before[i] && isSunk(b, foe, i));
-  b.last = { seat, cells, hits: cells.filter((c) => ships.includes(c)).length, sunk };
+  const hits = cells.filter((c) => ships.includes(c)).length;
+  b.last = { seat, cells, hits, sunk };
+  // Nothing can be next to a ship, so sinking one clears the sea round it.
+  for (const i of sunk) b.fired[foe]!.push(...shipArea(b.fleets[foe]![i]!, i).filter((c) => !b.fired[foe]!.includes(c) && !ships.includes(c)));
   if (!afloat(b, foe)) finish(run, seat);
-  else giveTurn(run, foe);
+  else giveTurn(run, hits && !b.salvo ? seat : foe); // Classic: a hit fires again
   return null;
 }
 

@@ -68,7 +68,7 @@ describe('four', () => {
 });
 
 describe('battle', () => {
-  const FLEET: BattleShip[] = [0, 10, 20, 30, 40].map((at) => ({ at, down: false }));
+  const FLEET: BattleShip[] = [0, 20, 40, 60, 80].map((at) => ({ at, down: false }));
   const start = (salvo = false) => {
     const r = room(def({ pattern: 'battle', salvo }), 2);
     ok(r, 's1', { type: 'fleet', ships: FLEET });
@@ -76,11 +76,14 @@ describe('battle', () => {
     return r;
   };
 
-  it('refuses ships off the board or on top of each other', () => {
+  it('refuses ships off the board, on top of each other or touching', () => {
     expect(fleetProblem(FLEET)).toBeNull();
     expect(fleetProblem([{ at: 6, down: false }, ...FLEET.slice(1)])).toMatch(/off the board/);
     expect(fleetProblem([{ at: 60, down: true }, ...FLEET.slice(1)])).toMatch(/off the board/);
     expect(fleetProblem([{ at: 0, down: true }, ...FLEET.slice(1)])).toMatch(/overlap/);
+    expect(fleetProblem([{ at: 10, down: false }, ...FLEET.slice(1)])).toMatch(/touch/);
+    expect(fleetProblem([...FLEET.slice(0, 4), { at: 73, down: false }])).toMatch(/touch/); // corner to corner
+    expect(fleetProblem([...FLEET.slice(0, 4), { at: 74, down: false }])).toBeNull();
   });
 
   it('keeps each fleet to its owner until the end', () => {
@@ -90,29 +93,36 @@ describe('battle', () => {
     expect(seen.battle!.seas.s2).toEqual({ shots: [], sunk: [], afloat: 5 });
   });
 
-  it('answers shots, shows a sunk ship, and ends with the last one', () => {
+  it('a hit fires again, a miss passes the turn; the last ship ends it', () => {
     const r = start();
-    ok(r, 's1', { type: 'fire', cells: [40] });
-    no(r, 's1', { type: 'fire', cells: [41] });
+    ok(r, 's1', { type: 'fire', cells: [80] });
+    no(r, 's2', { type: 'fire', cells: [99] });
+    no(r, 's1', { type: 'fire', cells: [80] });
+    no(r, 's1', { type: 'fire', cells: [81, 82] });
+    ok(r, 's1', { type: 'fire', cells: [99] });
+    expect(r.rs.battle!.turn).toBe('s2');
     ok(r, 's2', { type: 'fire', cells: [99] });
-    expect(r.rs.battle!.last).toMatchObject({ seat: 's2', hits: 0 });
-    no(r, 's1', { type: 'fire', cells: [40] });
-    no(r, 's1', { type: 'fire', cells: [41, 42] });
-    ok(r, 's1', { type: 'fire', cells: [41] });
-    expect(r.rs.battle!.last).toEqual({ seat: 's1', cells: [41], hits: 1, sunk: [4] });
-    expect(viewOf(r.rs).battle!.seas.s2).toMatchObject({ sunk: [{ at: 40, down: false, ship: 4 }], afloat: 4 });
-    for (const [i, c] of [0, 1, 2, 3, 4, 10, 11, 12, 13, 20, 21, 22, 30, 31, 32].entries()) {
-      ok(r, 's2', { type: 'fire', cells: [50 + i] });
-      ok(r, 's1', { type: 'fire', cells: [c] });
-    }
+    for (const c of [81, 0, 1, 2, 3, 4, 20, 21, 22, 23, 40, 41, 42, 60, 61, 62]) ok(r, 's1', { type: 'fire', cells: [c] });
     expect(r.rs.winners).toEqual(['s1']);
     expect(viewOf(r.rs).battle!.seas.s1!.fleet).toEqual(FLEET);
   });
 
-  it('salvo: a shot per ship afloat', () => {
+  it('sinking a ship shows it and clears the squares round it, and only those', () => {
+    const r = start();
+    ok(r, 's1', { type: 'fire', cells: [80] });
+    ok(r, 's1', { type: 'fire', cells: [81] });
+    expect(r.rs.battle!.last).toEqual({ seat: 's1', cells: [81], hits: 1, sunk: [4] });
+    const { shots, sunk, afloat } = viewOf(r.rs).battle!.seas.s2!;
+    expect({ sunk, afloat }).toEqual({ sunk: [{ at: 80, down: false, ship: 4 }], afloat: 4 });
+    expect(shots.filter((s) => s.hit).map((s) => s.cell)).toEqual([80, 81]);
+    expect(shots.filter((s) => !s.hit).map((s) => s.cell).sort((a, b) => a - b)).toEqual([70, 71, 72, 82, 90, 91, 92]);
+    no(r, 's1', { type: 'fire', cells: [82] });
+  });
+
+  it('salvo: a shot per ship afloat, and the turn passes even after a hit', () => {
     const r = start(true);
     expect(viewOf(r.rs).battle!.shots).toBe(5);
-    ok(r, 's1', { type: 'fire', cells: [40, 41, 90, 91, 92] });
+    ok(r, 's1', { type: 'fire', cells: [80, 81, 97, 98, 99] });
     no(r, 's2', { type: 'fire', cells: [0, 1, 2, 3, 4] });
     ok(r, 's2', { type: 'fire', cells: [0, 1, 2, 3] });
   });

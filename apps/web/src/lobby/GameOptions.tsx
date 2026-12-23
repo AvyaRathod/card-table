@@ -434,7 +434,7 @@ export function SeaBattleOptions({ value, onChange }: OptionsProps<OptionsOf<'se
       value={value.salvo ? 'salvo' : 'classic'}
       onChange={(m) => onChange({ salvo: m === 'salvo' })}
       modes={[
-        ['classic', 'Classic', 'One shot a turn.'],
+        ['classic', 'Classic', 'One shot a turn. A hit fires again.'],
         ['salvo', 'Salvo', 'One shot for each ship you have afloat. Faster.'],
       ]}
     />

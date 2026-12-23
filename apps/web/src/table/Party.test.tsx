@@ -540,9 +540,9 @@ describe('board games', () => {
     expect((button('Pick a square') as HTMLButtonElement).disabled).toBe(true);
     press('B7');
     press('Fire at B7');
-    ui('s2');
-    expect(screen.getByText(/^Ravi fired at B7: (hit|miss)\.$/)).toBeTruthy();
-    expect(screen.getByText('Your turn: pick a square on Ravi’s sea.')).toBeTruthy();
+    const { last } = ui('s2').rules!.battle!;
+    expect(screen.getByText(last!.hits ? 'Ravi fired at B7: hit. They fire again.' : 'Ravi fired at B7: miss.')).toBeTruthy();
+    expect(screen.getByText(last!.hits ? 'Ravi is taking aim…' : 'Your turn: pick a square on Ravi’s sea.')).toBeTruthy();
     cleanup();
     expect(render(<SeaBattleResult snap={snap} viewer="s1" />).container.textContent).toBe(''); // only once it's over
   });

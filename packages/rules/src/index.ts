@@ -37,7 +37,7 @@ export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
 export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
-export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipCells } from './patterns/battle';
+export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
 export { WHO_FACES, WHO_TRAITS, type WhoFace } from './whoFaces';
 export { IOUS, LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } from './patterns/land';
 export * as Klondike from './klondike';
