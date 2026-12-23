@@ -33,7 +33,7 @@ describe('analytics', () => {
 
   it('no room code and no tapped words leave the phone', () => {
     initAnalytics();
-    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ mask_all_text: true, mask_all_element_attributes: true, before_send: hideRoomCodes }));
+    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ mask_all_text: true, mask_all_element_attributes: true, disable_session_recording: true, before_send: hideRoomCodes }));
     const e = hideRoomCodes({
       uuid: 'u', event: '$pageview',
       properties: { $current_url: 'https://x.test/create?t=bluff&room=ABCDEF', list: ['/signin?next=%2Froom%23ABCDEF'], n: 1, $set_once: { $initial_current_url: 'https://x.test/?room=ABCDEF' } },

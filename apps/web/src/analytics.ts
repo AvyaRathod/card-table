@@ -28,7 +28,9 @@ export function initAnalytics() {
     // What people tap here is friends' names and party-game answers: record that a button was used, never its words.
     mask_all_text: true,
     mask_all_element_attributes: true,
-    session_recording: { maskAllInputs: true, maskTextSelector: '*' },
+    // No screen recordings, whatever the PostHog project says: they can hide text, but not the QR image, the names in
+    // button labels or the room code in the page address.
+    disable_session_recording: true,
     before_send: hideRoomCodes,
     person_profiles: 'always',
     // Our API calls carry this visitor's PostHog id, so server errors land on them (apps/server/src/errors.ts).
@@ -51,7 +53,7 @@ export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
         : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
           ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
           : v;
-  if (!e || e.event === '$snapshot') return e; // replays are big, and already masked
+  if (!e) return e;
   return { ...e, properties: clean(e.properties) as Properties, ...(e.$set && { $set: clean(e.$set) as Properties }), ...(e.$set_once && { $set_once: clean(e.$set_once) as Properties }) };
 }
 
