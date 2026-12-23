@@ -38,6 +38,7 @@ import {
 } from './model';
 import { AuctionResult, AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
 import { BidChips, BidsStrip, NextRound, bidLine, partnerOf } from './Judgement';
+import { WhistStrip } from './Whist';
 import { HeartsPass, HeartsStrip, passLine } from './Hearts';
 import { RoundSummary, Scoreboard } from './Rounds';
 import { OrientationPrompt } from './Orientation';
@@ -100,7 +101,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const me = players.findIndex((s) => s.id === viewer);
   const opponents = me < 0 ? players : [...players.slice(me + 1), ...players.slice(0, me)]; // clockwise from the seat after you
   // Kaali Teeri's / Judgement's won piles are face down and the points / tricks show on each player: they stay off the table.
-  const wonOff = snap.rules?.auction || snap.rules?.bids || snap.rules?.hearts ? (trickPattern(def)?.wonZone ?? 'won') : null;
+  const wonOff = snap.rules?.auction || snap.rules?.bids || snap.rules?.hearts || snap.rules?.whist ? (trickPattern(def)?.wonZone ?? 'won') : null;
   const eachZones = def.zones.filter((z) => z.owner === 'each' && z.id !== wonOff);
   const hand = handRef(snap, viewer);
   const hasHand = !!hand;
@@ -115,6 +116,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const bids = rv?.bids;
   /** Hearts: pass 3, avoid points (scored negative), many rounds. */
   const hearts = rv?.hearts;
+  /** German Whist: win cards, then the tricks that count. */
+  const whist = rv?.whist;
   const [scoresOpen, setScoresOpen] = useState(false);
   // Blind round: nobody looks at their card until every bid is in.
   const blindNow = !!bids?.blind && rv?.phase === 'bid';
@@ -551,6 +554,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
         {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} log={log} />}
         {bids && <BidsStrip snap={snap} b={bids} />}
+        {whist && <WhistStrip snap={snap} viewer={viewer} w={whist} />}
         {hearts && <HeartsStrip snap={snap} viewer={viewer} h={hearts} />}
       </header>
 
@@ -826,7 +830,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} log={log} onCall={kt.partners} />}
-      {(auction || bids || hearts) && <HandToast snap={snap} viewer={viewer} log={log} />}
+      {(auction || bids || hearts || whist) && <HandToast snap={snap} viewer={viewer} log={log} />}
       {rv?.history && (
         <RoundSummary
           snap={snap}

@@ -1,10 +1,13 @@
 import { engine, seededRng } from '@cardtable/engine';
 import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
-import { bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { golfScore } from '@cardtable/rules';
+import { golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
+import { Golf, GolfStandings } from './Golf';
+import { WhistStandings, WhistStrip } from './Whist';
 import { Forehead, ForeheadStandings } from './Forehead';
 import { HotSeat, HotSeatStandings } from './HotSeat';
 import { Housie } from './Housie';
@@ -456,4 +459,62 @@ describe('Most Likely To screen', () => {
     render(<MostLikelyToStandings snap={snap} viewer="s3" />);
     expect([...document.querySelectorAll('.fb-standings li')].map((li) => li.textContent)).toEqual(['Asha 2', 'You 1']);
   });
+});
+
+describe('Golf screen', () => {
+  const sixUp = (seat: string) => screen.getByRole('region', { name: seat });
+  const taps = () => screen.queryAllByRole('button', { name: /card \d|Stock|Discard pile/ }).map((b) => b.getAttribute('aria-label')!);
+
+  it('says what to do and only what can be tapped is a button: two flips, take a card, place it', () => {
+    const { ui } = game(golf, ['Ravi', 'Asha', 'Meera'], Golf);
+    ui('s1');
+    expect(screen.getByText('Tap any 2 of your cards to turn them up.')).toBeTruthy();
+    expect(taps()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Your card ${n}: face down`));
+    fireEvent.click(screen.getByRole('button', { name: 'Your card 1: face down' }));
+    ui('s1');
+    expect(screen.getByText('Tap 1 more card to turn it up.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Your card 5: face down' }));
+    ui('s1');
+    expect(screen.getByText('Waiting for Asha, Meera to turn up 2 cards…')).toBeTruthy();
+    expect(taps()).toEqual([]);
+    for (const s of ['s2', 's3']) for (const n of [1, 2]) (ui(s), fireEvent.click(screen.getByRole('button', { name: `Your card ${n}: face down` })));
+
+    const snap = ui('s1');
+    expect(screen.getByText('Your turn: take a card from the stock or the discard pile.')).toBeTruthy();
+    expect(taps()).toHaveLength(2);
+    expect(sixUp('Your cards').querySelector('strong')!.textContent).toBe(String(golfScore(snap.rules!.golf!.grids.s1!)));
+    fireEvent.click(screen.getByRole('button', { name: /^Stock/ }));
+    ui('s2');
+    expect(screen.getByText(/^Ravi took .+ and is choosing where it goes…$/)).toBeTruthy();
+    expect(taps()).toEqual([]);
+    const card = ui('s1').rules!.golf!.drawn!.card;
+    expect(taps()).toHaveLength(6); // the taken card can't go back
+    fireEvent.click(screen.getByRole('button', { name: 'Your card 3: face down' }));
+    const g = ui('s2').rules!.golf!;
+    expect([g.grids.s1![2], g.turn]).toEqual([card, 's2']);
+  });
+
+  it('standings: lowest total first, with the cards', () => {
+    const { ui } = game(golf, ['Ravi', 'Asha'], Golf);
+    const snap = ui('s1');
+    const up = (codes: string) => codes.split(' ').map((c) => `${c}#0`);
+    const over = { ...snap, rules: { ...snap.rules!, golf: { ...snap.rules!.golf!, step: 'over' as const, grids: { s1: up('9S 8S 7S 6S 5S 4S'), s2: up('KS 2H AD KD 3C 4C') } } } };
+    cleanup();
+    render(<GolfStandings snap={over as typeof snap} viewer="s1" />);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Asha: K♠ 2♥ A♦ K♦ 3♣ 4♣ 6', 'You: 9♠ 8♠ 7♠ 6♠ 5♠ 4♠ 39']);
+  });
+});
+
+it('German Whist: the strip shows trump and the cards left, then the score; standings count the last 13 tricks', () => {
+  const { ui } = game(germanWhist, ['Ravi', 'Asha'], () => null);
+  const snap = ui('s1');
+  render(<WhistStrip snap={snap} viewer="s1" w={snap.rules!.whist!} />);
+  expect(screen.getByRole('status').textContent).toMatch(/^Trump [♠♥♦♣]Cards to win: 26 leftTricks don’t count yet$/);
+  cleanup();
+  const whist = { stage: 'final' as const, won: { s1: 6, s2: 7 } };
+  render(<WhistStrip snap={snap} viewer="s1" w={whist} />);
+  expect(screen.getByRole('status').textContent).toContain('Tricks: You 6 · Asha 7');
+  cleanup();
+  render(<WhistStandings snap={{ ...snap, rules: { ...snap.rules!, whist } }} viewer="s1" />);
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Asha 7 tricks', 'You 6 tricks']);
 });

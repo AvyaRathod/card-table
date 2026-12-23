@@ -29,6 +29,8 @@ export type Prefs = {
   drunk?: number | null;
   /** Games switched off in /admin, as last loaded (GET /games); kept so offline play respects them too. */
   offGames?: string[];
+  /** Games in testing, for a signed-in admin only (not in `offGames` then). */
+  testingGames?: string[];
   /** Dismissed the one-line "people on your network can see your name" note. */
   nearbyNoted?: boolean;
   /** Home page: light or dark (unset = follow the phone). */

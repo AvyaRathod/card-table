@@ -2,7 +2,7 @@ import { GameDef } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { reportError } from './errors';
-import { currentUser, gameIsOff, gameSettings, setGame } from './admin';
+import { STAGES, type Stage, currentUser, gameSettings, gameStage, setGame, stats } from './admin';
 import type { Cards } from './cards';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import { type Nearby, networkHash } from './nearby';
@@ -60,9 +60,9 @@ const seconds = (v: unknown, min: number, dflt: number | null) =>
 
 /**
  * {game, options?, turnSeconds?} → the definition to play. The server builds it from the game registry: a client can only
- * start a registered game that is switched on, with valid options.
+ * start a registered game that is switched on (`isAdmin`: or in testing), with valid options.
  */
-async function gameSetup(body: Record<string, unknown> | null, db: () => Sql): Promise<{ ok: true; def: GameDef; turnSeconds: number | null } | { ok: false; status: number; error: string }> {
+async function gameSetup(body: Record<string, unknown> | null, db: () => Sql, isAdmin: () => Promise<boolean>): Promise<{ ok: true; def: GameDef; turnSeconds: number | null } | { ok: false; status: number; error: string }> {
   const fail = (status: number, error: string) => ({ ok: false as const, status, error });
   if (typeof body?.game !== 'string') return fail(400, 'missing game');
   const turnSeconds = seconds(body.turnSeconds, 5, null); // null = no turn timer
@@ -72,7 +72,8 @@ async function gameSetup(body: Record<string, unknown> | null, db: () => Sql): P
   const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId) : undefined;
   const r = resolveGame(body.game, body.options, 'online', content);
   if (!r.ok) return fail(400, r.error);
-  if (await gameIsOff(db(), r.game.id)) return fail(403, 'this game is switched off');
+  const stage = await gameStage(db(), r.game.id);
+  if (stage === 'off' || (stage === 'testing' && !(await isAdmin()))) return fail(403, 'this game is switched off');
   if (!r.sharedAnswers || r.sharedAnswers === 'pack') return { ok: true, def: r.def, turnSeconds };
   // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
   const withShared = GameDef.safeParse(withCustomAnswers(r.def, r.sharedAnswers, content?.[SHARED_PACK]?.answers ?? []));
@@ -108,11 +109,14 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
 
   if (url.pathname.startsWith('/ct/') && env.POSTHOG_HOST) return posthogProxy(req, url, env.POSTHOG_HOST);
 
+  /** Admins may host games in testing. */
+  const isAdmin = async () => (await currentUser(req, env, db))?.role === 'admin';
+
   // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
   // {night: true} instead of a game: a game night. The host picks each game in the room (/rooms/CODE/next).
   if (req.method === 'POST' && url.pathname === '/rooms') {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-    const setup = body?.night === true ? { ok: true as const, def: null, turnSeconds: null } : await gameSetup(body, db);
+    const setup = body?.night === true ? { ok: true as const, def: null, turnSeconds: null } : await gameSetup(body, db, isAdmin);
     if (!setup.ok) return json({ error: setup.error }, setup.status);
     const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
     const plays = body?.plays !== false;
@@ -132,16 +136,18 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (req.method === 'POST' && next) {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (typeof body?.gmToken !== 'string' || !body.gmToken) return json({ error: 'missing gmToken' }, 400);
-    const setup = body.game === undefined ? undefined : await gameSetup(body, db);
+    const setup = body.game === undefined ? undefined : await gameSetup(body, db, isAdmin);
     if (setup && !setup.ok) return json({ error: setup.error }, setup.status);
     const r = await env.ROOM.get(env.ROOM.idFromName(next[1]!)).nextGame(body.gmToken, setup && { def: setup.def, turnSeconds: setup.turnSeconds });
     return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status);
   }
 
-  // GET /games (public) → {off}: the games switched off in /admin. Short cache: a switch shows within a minute.
+  // GET /games (public) → {off, testing}: the games hidden in /admin; `testing` = those of them an admin can still host. Short cache: a switch shows within a minute.
   if (req.method === 'GET' && url.pathname === '/games') {
-    const off = (await gameSettings(db())).filter((g) => !g.enabled).map((g) => g.gameId);
-    return Response.json({ off }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
+    const hidden = (await gameSettings(db())).filter((g) => g.stage !== 'live');
+    const off = hidden.map((g) => g.gameId);
+    const testing = hidden.filter((g) => g.stage === 'testing').map((g) => g.gameId);
+    return Response.json({ off, testing }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
   }
 
   // GET /content (public) → {packs}: the switched-on packs and items the question-and-answer games are built from,
@@ -187,13 +193,14 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (user.role !== 'admin') return json({ error: 'this account is not an admin' }, 403);
     const admin = user.email;
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
+    if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));
     const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
     if (req.method === 'PUT' && game) {
-      const body = (await req.json().catch(() => null)) as { enabled?: unknown } | null;
-      if (typeof body?.enabled !== 'boolean') return json({ error: 'send {enabled: true|false}' }, 400);
+      const body = (await req.json().catch(() => null)) as { stage?: unknown } | null;
+      if (!STAGES.includes(body?.stage as Stage)) return json({ error: `send {stage: ${STAGES.join('|')}}` }, 400);
       // Exact ids only (not aliases), so each game has one row.
       if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
-      return json(await setGame(db(), game[1]!, body.enabled, admin));
+      return json(await setGame(db(), game[1]!, body!.stage as Stage, admin));
     }
     // Content: packs and their items.
     const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;

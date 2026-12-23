@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Create } from '../lobby/Create';
 import { Join } from '../lobby/Join';
 import { PlaySetup } from '../lobby/PlaySetup';
+import { createRoom, refreshOffGames } from '../lobby/api';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { OrientationPrompt } from '../table/Orientation';
 import { existsSync } from 'node:fs';
@@ -102,6 +103,28 @@ describe('home flow', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Teen Patti/ })).toBeNull());
     expect(screen.getByRole('button', { name: /^Hearts/ })).toBeTruthy();
     expect(getPrefs().offGames).toEqual(['teen-patti']);
+    vi.unstubAllGlobals();
+  });
+
+  it('a game in testing shows, marked, only to a signed-in admin, who says so when hosting it', async () => {
+    setPref('askedName', true);
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.endsWith('/games') ? Response.json({ off: ['hearts', 'golf'], testing: ['golf'] })
+      : url.endsWith('/me') ? Response.json({ id: 'u', email: 'a@example.com', role })
+      : url.endsWith('/rooms') ? Response.json({ code: 'ABCDEF', gmToken: 't' })
+      : Response.json({}),
+    );
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 'tok', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600 }));
+    let role = 'player';
+    await refreshOffGames();
+    expect([getPrefs().offGames, getPrefs().testingGames]).toEqual([['hearts', 'golf'], []]);
+    role = 'admin';
+    render(<Home />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Golf/ }).textContent).toContain('Testing'));
+    expect(screen.queryByRole('button', { name: /^Hearts/ })).toBeNull();
+    await createRoom('golf', {}, 'Ravi', true);
+    expect(fetch.mock.lastCall![1]!.headers).toMatchObject({ Authorization: 'Bearer tok' });
     vi.unstubAllGlobals();
   });
 

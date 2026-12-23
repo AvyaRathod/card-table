@@ -34,21 +34,58 @@ export async function currentUser(req: Request, env: Env, db: () => Sql): Promis
   return row ? { id: sub, email: row.email ?? '', role: row.role } : null;
 }
 
-export type GameSetting = { gameId: string; enabled: boolean; updatedAt: Date; updatedBy: string };
+/** Where a game is in its life. `testing`: only admins can see and host it (others join by the room's link). `off`: nobody. */
+export const STAGES = ['live', 'testing', 'off'] as const;
+export type Stage = (typeof STAGES)[number];
+export type GameSetting = { gameId: string; stage: Stage; updatedAt: Date; updatedBy: string };
 
-/** Every game the admin has switched (a game with no row is on). */
+const setting = (sql: Sql) => sql`game_id AS "gameId", CASE WHEN enabled THEN 'live' WHEN testing THEN 'testing' ELSE 'off' END AS stage, updated_at AS "updatedAt", updated_by AS "updatedBy"`;
+
+/** Every game the admin has changed (a game with no row is live). */
 export async function gameSettings(sql: Sql): Promise<GameSetting[]> {
-  return sql<GameSetting[]>`SELECT game_id AS "gameId", enabled, updated_at AS "updatedAt", updated_by AS "updatedBy" FROM game_settings ORDER BY game_id`;
+  return sql<GameSetting[]>`SELECT ${setting(sql)} FROM game_settings ORDER BY game_id`;
 }
 
-export async function gameIsOff(sql: Sql, gameId: string): Promise<boolean> {
-  return (await sql`SELECT 1 FROM game_settings WHERE game_id = ${gameId} AND NOT enabled`).length > 0;
+export async function gameStage(sql: Sql, gameId: string): Promise<Stage> {
+  const [row] = await sql<GameSetting[]>`SELECT ${setting(sql)} FROM game_settings WHERE game_id = ${gameId}`;
+  return row?.stage ?? 'live';
 }
 
-export async function setGame(sql: Sql, gameId: string, enabled: boolean, by: string): Promise<GameSetting> {
+export async function setGame(sql: Sql, gameId: string, stage: Stage, by: string): Promise<GameSetting> {
   const [row] = await sql<GameSetting[]>`
-    INSERT INTO game_settings (game_id, enabled, updated_at, updated_by) VALUES (${gameId}, ${enabled}, now(), ${by})
-    ON CONFLICT (game_id) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at, updated_by = excluded.updated_by
-    RETURNING game_id AS "gameId", enabled, updated_at AS "updatedAt", updated_by AS "updatedBy"`;
+    INSERT INTO game_settings (game_id, enabled, testing, updated_at, updated_by) VALUES (${gameId}, ${stage === 'live'}, ${stage === 'testing'}, now(), ${by})
+    ON CONFLICT (game_id) DO UPDATE SET enabled = excluded.enabled, testing = excluded.testing, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+    RETURNING ${setting(sql)}`;
   return row!;
+}
+
+/** A game in an online room, as counted for the admin. `rounds` so far, the one being played included. */
+export type Play = { id: string; gameId: string; players: number; rounds: number; startedAt: number };
+
+/** Save a play's count so far. Each save carries the whole row, so one that got lost is made good by the next. */
+export async function savePlay(sql: Sql, p: Play, ended: boolean): Promise<void> {
+  await sql`
+    INSERT INTO game_plays (id, game_id, players, rounds, started_at, ended_at)
+    VALUES (${p.id}, ${p.gameId}, ${p.players}, ${p.rounds}, ${new Date(p.startedAt)}, ${ended ? new Date() : null})
+    ON CONFLICT (id) DO UPDATE SET rounds = greatest(game_plays.rounds, excluded.rounds), ended_at = coalesce(game_plays.ended_at, excluded.ended_at)`;
+}
+
+/** Counts over a time: `players` adds up the seats of every game, so one person in two games counts twice. */
+export type PlayCount = { gameId: string; games: number; finished: number; rounds: number; players: number };
+export type Stats = Record<'week' | 'month' | 'all', { accounts: number; games: PlayCount[] }>;
+
+/** What was played in online rooms, and accounts made, in the last 7 days, the last 30 and ever; most played first. */
+export async function stats(sql: Sql): Promise<Stats> {
+  const since = async (days: number | null) => {
+    const from = days === null ? new Date(0) : new Date(Date.now() - days * 86_400_000);
+    const [games, accounts] = await Promise.all([
+      sql<PlayCount[]>`
+        SELECT game_id AS "gameId", count(*)::int AS games, count(ended_at)::int AS finished, sum(rounds)::int AS rounds, sum(players)::int AS players
+        FROM game_plays WHERE started_at >= ${from} GROUP BY game_id ORDER BY games DESC, game_id`,
+      sql<{ n: number }[]>`SELECT count(*)::int AS n FROM profiles WHERE created_at >= ${from}`,
+    ]);
+    return { accounts: accounts[0]!.n, games: [...games] };
+  };
+  const [week, month, all] = await Promise.all([since(7), since(30), since(null)]);
+  return { week, month, all };
 }

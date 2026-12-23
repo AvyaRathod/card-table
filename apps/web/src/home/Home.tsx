@@ -239,6 +239,7 @@ const tileHue = (id: GameId) => (id === 'mafia' ? 'night' : CATEGORIES.indexOf(C
 
 /** A game on the home page: its illustration on a category-coloured panel, name, players and pitch. */
 function Tile({ g, last, onPick }: { g: Game<GameId>; last: boolean; onPick: (g: Game<GameId>) => void }) {
+  const testing = usePrefs()?.testingGames?.includes(g.id); // admins only
   return (
     <button type="button" className={`bt-tile${last ? ' last' : ''}`} onClick={() => onPick(g)}>
       <span className={`bt-art k${tileHue(g.id)}`}>
@@ -247,6 +248,7 @@ function Tile({ g, last, onPick }: { g: Game<GameId>; last: boolean; onPick: (g:
       <span className="bt-meta">
         <strong>{g.name}</strong>
         <span>
+          {testing && <b>Testing · </b>}
           {playersText(g.def)}
           {last && ' · last played'}
         </span>

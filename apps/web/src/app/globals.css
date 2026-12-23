@@ -1293,6 +1293,24 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .switch:disabled { cursor: progress; }
 .switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch::before { transition: none; } }
+.admin-games li { flex-wrap: wrap; }
+.admin-stage, .admin-periods { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, 0.28); }
+.admin-stage button, .admin-periods button { flex: 1; min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.admin-stage button[aria-pressed='true'], .admin-periods button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.admin-stage button:disabled { cursor: progress; }
+.admin-stage button:focus-visible, .admin-periods button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 600px) { .admin-stage { flex: 1 1 100%; } }
+.admin-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+@media (max-width: 480px) { .admin-tiles { grid-template-columns: 1fr 1fr; } }
+.admin-tiles div { padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
+.admin-tiles dt { font-size: 14px; color: var(--muted); }
+.admin-tiles dd { margin: 2px 0 0; font-size: 30px; font-weight: 700; line-height: 1.15; }
+.admin-posthog { display: flex; align-items: center; justify-content: center; min-height: 48px; text-align: center; text-decoration: none; }
+.admin-table { width: 100%; margin: 16px 0; border-collapse: collapse; font-size: 14px; }
+.admin-table caption { padding: 0 0 6px; text-align: left; font-weight: 700; }
+.admin-table th, .admin-table td { padding: 9px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.admin-table thead th { font-size: 12px; color: var(--muted); }
+.admin-table th:first-child { text-align: left; overflow-wrap: anywhere; }
 .admin-tabs { display: flex; gap: 4px; margin: 12px 0; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); }
 .admin-tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-weight: 700; font-size: 15px; cursor: pointer; }
 .admin-tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-ink); }
@@ -1896,3 +1914,33 @@ body:has(.cookie-banner) { padding-bottom: 300px; }
 .seated .hand-tools .btn::before, .seated .my-counters .btn::before { content: ''; position: absolute; inset: -8px -2px -6px; }
 .play:has(> .table.seated) > .seats .chip { min-height: 36px; }
 .link, .linkish.inline { padding: 12px 0; margin: -12px 0; }
+
+/* ===== Golf: everyone's 3×2 grid, the piles in the middle, your cards big at the bottom ===== */
+.golf { display: flex; flex-direction: column; gap: 10px; }
+/* Always two lines tall, and the last-turn note comes after your cards: they never move under your thumb. */
+.golf .fb-status { display: grid; place-content: center; min-height: 2.9em; margin: 0; }
+.gf-key { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.gf-others { display: flex; justify-content: center; gap: 8px; }
+.gf-seat { min-width: 0; padding: 6px 8px 8px; border-radius: 14px; background: var(--panel); --gfw: clamp(26px, 7.6vw, 44px); }
+.gf-seat.big { align-self: center; padding: 8px 14px 14px; --gfw: clamp(54px, min(19vw, 11dvh), 84px); }
+.gf-seat.turn { box-shadow: 0 0 0 2px var(--accent); }
+.gf-who { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.gf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(var(--gfw) * 2.2); }
+.gf-who strong { padding: 0 8px; border-radius: 999px; background: var(--panel-2); font-variant-numeric: tabular-nums; }
+.gf-who .badge { font-size: 11px; }
+.gf-grid { display: grid; grid-template-columns: repeat(3, var(--gfw)); gap: 6px; justify-content: center; }
+.gf-seat.big .gf-grid { gap: 10px; }
+.gf-card { display: block; width: var(--gfw); padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); }
+.gf-card svg { display: block; width: 100%; height: auto; }
+.gf-card.up { animation: gf-flip 0.25s ease-out; }
+.gf-card.paired { opacity: 0.6; }
+.gf-card.ring { box-shadow: 0 0 0 2px var(--accent); }
+button.gf-card.tap { cursor: pointer; box-shadow: 0 0 0 3px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.4); }
+button.gf-card.tap:active { transform: scale(0.96); }
+.gf-middle { display: flex; justify-content: center; gap: 18px; --gfw: clamp(48px, min(15vw, 9dvh), 68px); }
+.gf-pile { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.gf-drawn span:last-child { color: var(--accent); font-weight: 700; }
+.gf-gap { width: var(--gfw); aspect-ratio: 60 / 84; border: 2px dashed var(--line); border-radius: 6px; }
+.gf-last { margin: 0; text-align: center; font-weight: 600; color: var(--accent); }
+@keyframes gf-flip { from { transform: rotateY(90deg); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .gf-card.up { animation: none; } }

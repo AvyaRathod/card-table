@@ -315,6 +315,46 @@ export function spadesDef(target = 500): GameDef {
 export const spades = spadesDef();
 
 /**
+ * German Whist: 2 players, 13 cards each, the other 26 are the stock with its top card turned up (its suit is trump). The
+ * first 13 tricks win cards from the stock and any card may be played; the last 13 count and suit must be followed
+ * (packages/rules whist.ts).
+ */
+export const germanWhist: GameDef = {
+  schema: 1,
+  id: 'german-whist',
+  name: 'German Whist',
+  players: { min: 2, max: 2 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [
+    { ...drawPile, perms: {} },
+    { id: 'up', owner: 'table', layout: 'stack', visibility: 'all', perms: {} },
+    hand,
+    { id: 'trick', owner: 'table', layout: 'spread', visibility: 'all', perms: { put: 'any' } },
+    { id: 'won', owner: 'each', layout: 'stack', visibility: 'none', perms: {} },
+  ],
+  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 13 } }, { move: { from: 'draw', to: 'up', count: 1, faceUp: true } }],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'trick', trickZone: 'trick', wonZone: 'won', whist: true },
+  counters: [],
+  cardOrder: { ace: 'high' },
+  rules: [{ id: 'follow suit', mode: 'block', legal: { any: [{ cmp: [{ count: 'up' }, 'gt', 0] }, { followsSuit: true }] } }],
+};
+
+/** Golf: 2–4 players, a 3×2 grid each, lowest total wins. The packages/rules `golf` pattern deals and holds every card. */
+export const golf: GameDef = {
+  schema: 1,
+  id: 'golf',
+  name: 'Golf',
+  players: { min: 2, max: 4 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+  setup: [],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'golf' },
+  counters: [],
+};
+
+/**
  * Last Card: shed your hand on a standard deck (docs/rule-library/games/09-uno-style.md). 8 = wild, choose the suit;
  * 2 = next player draws 2 and misses a turn; J = skip; Q = reverse. Two decks so 2–8 can play. First empty hand wins.
  * `stack`: a 2 may answer a 2 and the draw grows until someone can't. `drawUntil`: stuck players draw until they can play.

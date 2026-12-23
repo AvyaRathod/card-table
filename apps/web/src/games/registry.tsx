@@ -1,5 +1,6 @@
 'use client';
 import type { DrawOp, GameDef, Rng, RulesIntent, Seat, SeatId, Snapshot } from '@cardtable/schema';
+import { GOLF_FLIPS } from '@cardtable/rules';
 import { type Game, type GameId, LAST_CARD, gameById, gameOfDef, isContentGame } from '@cardtable/templates';
 import { type ComponentType, type ReactNode, lazy } from 'react';
 import {
@@ -122,6 +123,20 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
   judgement: ui(gameById('judgement'), { art: { cards: ['QC', 'AS', 'KS', '10D'] }, Options: JudgementOptions }),
   hearts: ui(gameById('hearts'), { art: { cards: ['QS', 'AH', '2C'] }, Options: HeartsOptions }),
   spades: ui(gameById('spades'), { art: { cards: ['AS', 'KS', 'QS'] }, Options: SpadesOptions }),
+  'german-whist': ui(gameById('german-whist'), {
+    art: { cards: ['9D', 'QH', 'AS'] },
+    Result: load(() => import('../table/Whist').then((m) => m.WhistStandings)),
+  }),
+  golf: ui(gameById('golf'), {
+    art: { cards: ['KH', '2C', 'KS'] },
+    Screen: load(() => import('../table/Golf').then((m) => m.Golf)),
+    Result: load(() => import('../table/Golf').then((m) => m.GolfStandings)),
+    // Turning up the first two cards, then turns.
+    handoff: (snap) => {
+      const g = snap.rules?.golf;
+      return (g?.step === 'flip' ? g.order.find((s) => g.grids[s]!.filter(Boolean).length < GOLF_FLIPS) : g?.turn) ?? null;
+    },
+  }),
   [LAST_CARD]: ui(gameById(LAST_CARD), { art: { cards: ['t5', 'r5', 'W4'] }, Options: LastCardOptions }),
   'fill-blank': ui(gameById('fill-blank'), {
     art: { text: ['Lunch was ruined by ____.', 'A very confused llama.'] },

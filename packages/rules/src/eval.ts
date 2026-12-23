@@ -69,6 +69,10 @@ export interface RulesState {
   bids?: NonNullable<RulesView['bids']>;
   /** Hearts: `chosen` = each seat's 3 cards to pass (secret until all are in); `received` = what each was passed. */
   hearts?: NonNullable<RulesView['hearts']> & { chosen: Record<SeatId, CardId[]>; received: Record<SeatId, CardId[]> };
+  /** German Whist. All public (RulesView.whist). */
+  whist?: NonNullable<RulesView['whist']>;
+  /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
+  golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
   /**
    * judge pattern. `subs` (who submitted which cards) and `votes` (who voted for which group) are private: viewOf
    * only shows who is done, until `last` names the round's winners.

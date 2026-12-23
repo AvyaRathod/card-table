@@ -35,6 +35,9 @@ import {
   startRules,
   viewOf,
 } from '@cardtable/rules';
+import { gameOfDef } from '@cardtable/templates';
+import postgres from 'postgres';
+import { type Play, savePlay } from './admin';
 import { cryptoRng, engine } from './engine';
 import { reportError } from './errors';
 import type { Env } from './index';
@@ -80,6 +83,8 @@ const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENT_TYPES.has(i.typ
 const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENT_TYPES.has(i.type);
 /** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
 const hasRules = (def: GameDef) => def.turn !== undefined || !!def.rules?.length;
+/** Rounds begun so far. Games that go by turns (a guesser, a drawer, a question) count those; one without rounds is one. */
+const roundsOf = (rs: RulesState | null) => Math.max(1, rs?.guess?.turn ?? rs?.draw?.turn ?? rs?.twotruths?.turn ?? rs?.round ?? 1);
 /** The night with the game that just ended in `s` added to it. */
 function logGame(night: NightLog, s: GameState): NightLog {
   const { startedAt = 0, ...rest } = night;
@@ -117,6 +122,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  *   snap:<seq>     GameState at seq 0 (init) and every SNAP_EVERY
  *   req:<seat>     last REQ_KEEP ReqResults for that seat
  *   gmGoneAt       ms when the GM's last socket closed (absent while connected)
+ *   play           Play: what this game counts as for the admin (game_plays table)
  *   emptyAt        ms when the last phone left (absent while any is connected); ROOM_TTL_MS later the room is deleted
  *   votes          {voter: candidate} GM votes cast while the GM is away
  *   turnAt         ms when the running turn timer expires (absent when no timer is running), or the rules' own deadline
@@ -140,6 +146,7 @@ export class Room extends DurableObject<Env> {
   // In-memory copies of the small keys above (lobby() is sync and reads them).
   gmGoneAt?: number;
   emptyAt?: number;
+  play?: Play;
   votes: Record<SeatId, SeatId> = {};
   turnAt?: number;
   // shortcut: rate-limit counters live in memory and reset when the room hibernates; persist them if abuse shows up.
@@ -152,13 +159,14 @@ export class Room extends DurableObject<Env> {
 
   /** Cold start: latest snapshot + tail of the log. */
   async load() {
-    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'emptyAt', 'votes', 'turnAt', 'rules', 'drawing']);
+    const m = await this.ctx.storage.get(['meta', 'gmGoneAt', 'emptyAt', 'votes', 'turnAt', 'rules', 'drawing', 'play']);
     this.meta = m.get('meta') as Meta | undefined;
     this.rs = (m.get('rules') as RulesState | undefined) ?? null;
     this.gmGoneAt = m.get('gmGoneAt') as number | undefined;
     this.emptyAt = m.get('emptyAt') as number | undefined;
     this.votes = (m.get('votes') as Record<SeatId, SeatId> | undefined) ?? {};
     this.turnAt = m.get('turnAt') as number | undefined;
+    this.play = m.get('play') as Play | undefined;
     this.drawing = (m.get('drawing') as Drawing | undefined) ?? null;
     const head = await this.ctx.storage.get<number>('head');
     this.state = head === undefined ? null : await this.stateAt(head);
@@ -293,7 +301,7 @@ export class Room extends DurableObject<Env> {
     if (this.emptyAt !== undefined && this.emptyAt + ROOM_TTL_MS <= now && !this.sockets().length) {
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
-      this.meta = this.turnAt = this.gmGoneAt = this.emptyAt = undefined;
+      this.meta = this.turnAt = this.gmGoneAt = this.emptyAt = this.play = undefined;
       this.state = this.rs = this.drawing = null;
       this.votes = {};
       return;
@@ -579,6 +587,9 @@ export class Room extends DurableObject<Env> {
       puts.meta = { ...m, night: logGame(m.night!, s!) };
     }
     if (s) puts.head = s.seq;
+    const rounds = roundsOf(rs);
+    const count = this.play && (over || rounds > this.play.rounds) ? { ...this.play, rounds: Math.max(rounds, this.play.rounds) } : null;
+    if (count) puts.play = count;
     const mine = req ? committed.map(([e, before]) => engine.redactEvent(e, req.seat, before)) : [];
     if (req) puts[`req:${req.seat}`] = [...req.done, { reqId: req.reqId, events: mine }].slice(-REQ_KEEP);
     await this.ctx.storage.transaction(async (txn) => {
@@ -588,6 +599,7 @@ export class Room extends DurableObject<Env> {
     this.state = s;
     this.rs = rs;
     if (puts.meta) this.meta = puts.meta as Meta;
+    if (count) this.ctx.waitUntil(this.savePlay((this.play = count), over));
     const kinds = new Set(committed.map(([e]) => e.kind));
     for (const [e] of committed) if (e.kind === 'gmChanged') await this.clearAway(e.seat);
     if (kinds.has('turn') || kinds.has('phase') || kinds.has('ended') || timerMoved) await this.armTimer();
@@ -602,6 +614,18 @@ export class Room extends DurableObject<Env> {
     // A removed seat hears its seatRemoved first, then loses its sockets (its token no longer matches a seat).
     for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');
     if (kinds.has('seatRemoved') || kinds.has('gmChanged') || (over && this.meta!.night)) this.lobby();
+  }
+
+  /** Count the game for the admin. Never holds the game up: a database that is down only costs the count. */
+  async savePlay(play: Play, ended: boolean) {
+    const sql = postgres(this.env.HYPERDRIVE.connectionString, { max: 1 });
+    try {
+      await savePlay(sql, play, ended);
+    } catch (err) {
+      await reportError(this.env, err, { where: 'room.savePlay', game: play.gameId });
+    } finally {
+      await sql.end({ timeout: 0 }); // at once: a socket still closing keeps the room from being unloaded
+    }
   }
 
   /**
@@ -695,6 +719,9 @@ export class Room extends DurableObject<Env> {
       puts[snapKey(0)] = state;
       puts.head = 0;
       if (meta.night) puts.meta = this.meta = { ...meta, night: { ...meta.night, startedAt: Date.now() } };
+      const game = gameOfDef(meta.def.id);
+      this.play = game ? { id: crypto.randomUUID(), gameId: game.id, players, rounds: 0, startedAt: Date.now() } : undefined;
+      puts.play = this.play;
       this.state = state; // committed by the caller together with the setup events
       return { ok: true, events, ...(hasRules(meta.def) ? { rules: { start: true } } : {}) };
     }

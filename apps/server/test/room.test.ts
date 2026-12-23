@@ -667,3 +667,31 @@ describe('abandoned rooms', () => {
     expect(await gone.next('error')).toMatchObject({ code: 'room-not-found' });
   });
 });
+
+describe('Golf through the room', () => {
+  it('nobody is sent a face-down card, and a phone that comes back sees the same table', async () => {
+    const { code, gm, p, pWelcome, stub } = await lobby(1, { game: 'golf' });
+    gm.send(act('go', { type: 'start' }));
+    await gm.answer('go');
+    for (const [who, c] of [['g', gm], ['p', p]] as const)
+      for (const slot of [0, 4]) {
+        c.send(act(`${who}${slot}`, { type: 'golf', act: 'flip', slot }));
+        expect(await c.answer(`${who}${slot}`)).toMatchObject({ type: 'event' });
+      }
+    gm.send(act('draw', { type: 'golf', act: 'draw' }));
+    await gm.answer('draw');
+    gm.send(act('place', { type: 'golf', act: 'place', slot: 1 }));
+    await gm.answer('place');
+    const golf = (await runInDurableObject(stub, (room) => room.rs!.golf))!;
+    const secret = [...Object.values(golf.hands).flatMap((h) => h.filter((c) => !c.up).map((c) => c.card)), ...golf.draw];
+    const back = await connect(code, '10.0.0.2');
+    back.send({ type: 'hello', roomCode: code, seatToken: pWelcome.seatToken, lastSeq: 0 });
+    const { snapshot } = await back.next('welcome');
+    expect(snapshot!.rules!.golf).toMatchObject({ turn: 's2', stock: golf.draw.length, discard: golf.pile.at(-1) });
+    expect(snapshot!.rules!.golf!.grids.s1!.map(Boolean)).toEqual([true, true, false, false, true, false]);
+    for (const c of [gm, p, back]) {
+      const seen = JSON.stringify(c.all);
+      expect(secret.filter((id) => seen.includes(`"${id}"`))).toEqual([]);
+    }
+  });
+});

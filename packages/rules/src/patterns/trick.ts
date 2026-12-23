@@ -3,13 +3,14 @@ import { type Ctx, type Run, cardsAt, handZone, ledCard, moveCards, stepSeat, tr
 import { startAuction } from './auction';
 import { startBids } from './bids';
 import { startHearts } from './hearts';
+import { startWhist, whistTrick } from './whist';
 import type { CardDef, CardPattern } from './contract';
 
-// ---- trick: each plays one card to the trick; the best takes it and leads. Optionally an auction (Kaali Teeri) or exact bids (Judgement) first ----
+// ---- trick: each plays one card to the trick; the best takes it and leads. Optionally an auction (Kaali Teeri) or exact bids (Judgement) first, or a stock to win cards from (German Whist) ----
 
 export const trick: CardPattern<'trick'> = {
   name: 'trick',
-  zones: (p) => [p.trickZone, p.wonZone],
+  zones: (p) => [p.trickZone, p.wonZone, ...(p.whist ? ['draw', 'up'] : [])],
   playZones: (p) => [p.trickZone],
   turnPhase: 'play',
   stuck: () => ({ drawEndsTurn: false }),
@@ -19,6 +20,7 @@ export const trick: CardPattern<'trick'> = {
     if (p.auction) return startAuction(run, p.auction), true;
     if (p.bids) return startBids(run, p.bids), true;
     if (p.hearts) return startHearts(run, p.hearts);
+    if (p.whist) startWhist(run);
     return false;
   },
   firstLead(run, p) {
@@ -66,6 +68,7 @@ function trickPlay(run: Run, ctx: Omit<Ctx, 'def' | 'state' | 'rs'>, p: CardDef<
     moveCards(run, { zone: p.trickZone }, won?.owner === 'each' ? { zone: p.wonZone, seat: w } : { zone: p.wonZone }, 'all', false);
     rs.trick = [];
     rs.lastActor = w;
+    if (rs.whist) whistTrick(run, w);
     if (flow.settleRound()) return;
     return holders().length <= 1 ? flow.endRound() : flow.turnTo(w);
   }

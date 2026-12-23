@@ -24,6 +24,7 @@ export default function PrivacyPage() {
         <h2>When you play online</h2>
         <ul>
           <li>The room keeps the players’ names and every move, so you can reconnect. Other players see your name.</li>
+          <li>We count each game: which one, how many players and rounds, and when. No names.</li>
           <li>A room is deleted 30 days after the last person leaves it.</li>
           <li>
             People on the same network can see your name in “nearby players”, so they can invite you. We group people by a scrambled form of the network address, not
