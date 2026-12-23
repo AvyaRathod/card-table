@@ -47,7 +47,7 @@ export type Pattern =
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string; liar: boolean }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
-  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef; hearts?: HeartsDef }
+  | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef; hearts?: HeartsDef; whist?: true }
   | { pattern: 'judge'; target: number; vote: boolean; rando: boolean }
   | { pattern: 'spin' }
   | { pattern: 'nhie' }
@@ -58,6 +58,7 @@ export type Pattern =
   | { pattern: 'trivia'; rounds: number; seconds: number }
   | { pattern: 'draw'; rounds: number; seconds: number }
   | { pattern: 'klondike'; draw: 1 | 3 }
+  | { pattern: 'golf' }
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
   | { pattern: 'mafia'; mafia: number; police: number; doctor: number };
@@ -91,6 +92,7 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
         ...('auction' in t && t.auction ? { auction: t.auction } : {}),
         ...('bids' in t && t.bids ? { bids: t.bids } : {}),
         ...('hearts' in t && t.hearts ? { hearts: t.hearts } : {}),
+        ...('whist' in t && t.whist ? { whist: t.whist } : {}),
       };
     case 'judge':
       return { pattern: t.pattern, target: ('target' in t && t.target) || 7, vote: 'vote' in t && !!t.vote, rando: 'rando' in t && !!t.rando };
@@ -104,6 +106,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'mlt', rounds: 'rounds' in t ? t.rounds : 10 };
     case 'klondike':
       return { pattern: 'klondike', draw: 'draw' in t && t.draw === 3 ? 3 : 1 };
+    case 'golf':
+      return { pattern: 'golf' };
     case 'draw':
       return 'rounds' in t && 'seconds' in t ? { pattern: 'draw', rounds: t.rounds, seconds: t.seconds } : { pattern: 'draw', rounds: 2, seconds: 80 };
     case 'trivia':
@@ -158,7 +162,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'golf' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
@@ -564,6 +568,7 @@ export function afterEvent(def: GameDef, state: GameState, rs0: RulesState, even
     } else if (event.actor !== null) startTurn(run);
     return out(run);
   }
+  contractOf(rs)?.event?.(run, event);
   if (event.kind === 'moved' && event.actor !== null && rs.phase !== 'dealing') onPlayerMove(run, event as Extract<Event, { kind: 'moved' }>);
   return out(run);
 }
@@ -657,6 +662,7 @@ export const viewOf = (rs: RulesState): RulesView => ({
   ...(rs.rounds ? { rounds: rs.rounds, history: rs.history ?? [] } : {}),
   ...(rs.bids ? { bids: rs.bids } : {}),
   ...(rs.hearts ? { hearts: { target: rs.hearts.target, pass: rs.hearts.pass, passed: rs.hearts.passed }, received: rs.hearts.received } : {}),
+  ...(rs.whist ? { whist: rs.whist } : {}),
   ...partyOf(rs)?.view(rs),
 });
 

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && serwist build",
+    "og": "node scripts/og.mjs",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
@@ -14,6 +15,7 @@
     "@cardtable/templates": "workspace:*",
     "dexie": "4.4.7",
     "next": "16.4.6",
+    "posthog-js": "1.458.9",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

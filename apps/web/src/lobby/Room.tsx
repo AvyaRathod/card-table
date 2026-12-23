@@ -3,15 +3,19 @@ import { engine } from '@cardtable/engine';
 import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
 import { findGame, gameOfDef, knownDef, rulesFor, templates } from '@cardtable/templates';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { track } from '../analytics';
+import { getPrefs, setPref } from '../profile';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
-import { LiveTable, Successor } from '../table/LiveTable';
+import { HostAway, LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { hueOf, initials } from '../table/model';
-import { skinOf } from '../home/catalog';
-import { joinLink } from './api';
+import { playersText, skinOf } from '../home/catalog';
+import { joinLink, nextGame } from './api';
+import { NightOver, NightScores } from './Night';
+import { randomGame } from './random';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
 const FATAL_TEXT: Record<string, string> = {
@@ -37,17 +41,44 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
       if (!r) return;
       t = connect({ code, seatToken: r.token, name: r.name, onToken: (token) => void saveSeat({ ...r, token }) });
       setTransport(t);
-    });
+    }).catch(() => live && setRec(null)); // storage is blocked: offer to join, which says so
     return () => {
       live = false;
       t?.close();
     };
   }, [code]);
 
+  const night = room.lobby?.night;
+  const nightOver = !!night?.ended;
+  // The home page leads back here, until the room is over for this phone.
+  useEffect(() => {
+    if (room.fatal || nightOver) {
+      if (getPrefs().lastRoom?.code === code) setPref('lastRoom', undefined);
+    } else if (room.seat) setPref('lastRoom', { code, at: Date.now() });
+  }, [room.seat, room.fatal, nightOver, code]);
+  // A phone that asked to join and was let in (not one coming back to its seat).
+  const joined = useRef(false);
+  useEffect(() => {
+    if (!rec || rec.token || !room.seat || !room.lobby || joined.current) return;
+    joined.current = true;
+    track('room_joined', { game_id: room.lobby.game?.id ?? null, night: !!room.lobby.night });
+  }, [rec, room.seat, room.lobby]);
+
   // A refused seat or join can't be retried with the same record.
   useEffect(() => {
+    if (room.fatal) track('room_refused', { reason: room.fatal });
     if (room.fatal === 'bad-token' || room.fatal === 'denied') void forgetSeat(code);
   }, [room.fatal, code]);
+
+  const next = async (how: 'again' | 'random') => {
+    const now = room.lobby?.game?.id ?? room.snapshot?.def.id;
+    const current = now ? findGame(now)?.game.id : undefined;
+    const playing = (room.lobby?.seats ?? room.snapshot?.seats ?? []).filter((s) => s.plays).length;
+    const pick = how === 'random' ? randomGame(playing, night?.games.map((g) => g.name), current) : undefined;
+    if (pick === null) throw new Error(`No game fits ${playing} players.`);
+    await nextGame(code, (await getSeat(code))?.token ?? '', pick);
+    track('next_game_picked', { how, game_id: pick?.game ?? current ?? null });
+  };
 
   if (rec === undefined) return <main className="loading">Loading…</main>;
   if (rec === null || room.fatal)
@@ -57,10 +88,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
           ← All games
         </a>
         <p>{room.fatal === 'denied' && room.seat ? 'The host removed you.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
-        {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a href={`/join#${code}`}>Join room {code}</a>}
-        <p>
-          <a href="/">Home</a>
-        </p>
+        {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a className="primary" href={`/join#${code}`}>Join room {code}</a>}
       </main>
     );
   if (!room.seat)
@@ -77,7 +105,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
               <i />
             </span>
             <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
-            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. This page moves on by itself.'}</p>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. If a game is already going, they can let you in for the next one. This page moves on by itself.'}</p>
             <p className="bt-wait-code">
               Room <b>{code}</b>
               {rec.name && (
@@ -92,23 +120,53 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
         </main>
       </div>
     );
+  if (night?.ended) return <NightOver night={night} me={room.seat} />;
   if (room.snapshot)
     return (
       <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-        <LiveTable room={room} online />
+        <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pickHref={`/?room=${code}`} />
       </main>
     );
-  return <Lobby code={code} room={room} game={rec.game} />;
+  return <Lobby code={code} room={room} game={rec.game} random={() => next('random')} />;
 }
 
-function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof useRoom>; game?: string }) {
+function Lobby({ code, room, game, random }: { code: string; room: ReturnType<typeof useRoom>; game?: string; random: () => Promise<void> }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
+  const playing = seats.filter((s) => s.plays).length;
+  const night = room.lobby?.night;
+  const [rolling, setRolling] = useState(false);
+  const [rollError, setRollError] = useState<string | null>(null);
+  const roll = () => {
+    setRolling(true);
+    setRollError(null);
+    random()
+      .catch((e: Error) => setRollError(e.message))
+      .finally(() => setRolling(false));
+  };
   // The room names its game; older rooms don't, so fall back to what this phone picked at create time.
   const named = room.lobby?.game;
   const id = named?.id ?? game;
   const known = id ? (knownDef(id) ?? undefined) : undefined;
   const gameName = named?.name ?? known?.name;
+  const unpicked = !!night && !named;
+  const host = seats.find((s) => s.role === 'gm');
+  const decide = (joinId: string, ok: boolean) => {
+    room.sendRoom({ type: ok ? 'approveJoin' : 'denyJoin', joinId });
+    track('join_request_decided', { decision: ok ? 'approved' : 'denied', game_id: id ?? null });
+  };
+  const endNight = () => {
+    if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
+    room.sendRoom({ type: 'endNight' });
+    track('game_night_ended', { games: night?.games.length ?? 0, players: seats.length });
+  };
+  const problem = rollError ?? room.error;
+  // For the host it sits on the Start bar, always in view: "needs 3-8 players" at the page's end went unseen.
+  const error = problem && (
+    <p className="toast" role="alert">
+      {problem[0]!.toUpperCase() + problem.slice(1)}
+    </p>
+  );
   return (
     <main className="home lobby" data-skin={skinOf(id ? findGame(id)?.game.id : null)}>
       <a href="/" className="back-link">
@@ -119,7 +177,22 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           Reconnecting…
         </div>
       )}
-      {gameName && <h1 className="lobby-game">{gameName}</h1>}
+      {!gm && host && !host.connected && <HostAway room={room} name={host.name} />}
+      {night && !unpicked && <p className="lobby-kicker">Game night · up next</p>}
+      <h1 className="lobby-game" aria-live="polite">
+        {unpicked ? 'Game night' : gameName}
+      </h1>
+      {gm && !unpicked && (
+        <p className="lobby-change">
+          <a className="btn small" href={`/?room=${code}`}>
+            Change game
+          </a>
+          <button type="button" className="btn small" disabled={rolling} onClick={roll}>
+            🎲 Random game
+          </button>
+        </p>
+      )}
+      {unpicked && <p className="lobby-hint">{gm ? 'Invite everyone, then pick the first game. The same room works all night.' : `${host?.name ?? 'The host'} is picking the first game.`}</p>}
       <p className="room-code" aria-label="Room code">
         {code}
       </p>
@@ -131,7 +204,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
               {room.lobby.pending.length} waiting to join
             </h2>
             {room.lobby.pending.length > 1 && (
-              <button type="button" className="btn small lb-all" onClick={() => room.lobby!.pending.forEach((p) => room.sendRoom({ type: 'approveJoin', joinId: p.joinId }))}>
+              <button type="button" className="btn small lb-all" onClick={() => room.lobby!.pending.forEach((p) => decide(p.joinId, true))}>
                 Let everyone in
               </button>
             )}
@@ -146,10 +219,10 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
                   <strong>{p.name}</strong>
                   <small>wants to join</small>
                 </span>
-                <button type="button" className="btn lb-deny" onClick={() => room.sendRoom({ type: 'denyJoin', joinId: p.joinId })}>
+                <button type="button" className="btn lb-deny" onClick={() => decide(p.joinId, false)}>
                   Deny
                 </button>
-                <button type="button" className="btn primary-btn lb-let" onClick={() => room.sendRoom({ type: 'approveJoin', joinId: p.joinId })}>
+                <button type="button" className="btn primary-btn lb-let" onClick={() => decide(p.joinId, true)}>
                   Let in
                 </button>
               </li>
@@ -160,7 +233,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
       {gm && <Share code={code} />}
       {gm && (
         <section id="nearby-slot">
-          <NearbyPlayers code={code} gameName={gameName ?? 'cards'} from={seats.find((s) => s.id === room.seat)?.name} />
+          <NearbyPlayers code={code} gameName={gameName ?? (night ? 'a game night' : 'cards')} from={seats.find((s) => s.id === room.seat)?.name} />
         </section>
       )}
       <section className="lb-table" aria-label="At the table">
@@ -188,13 +261,38 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           ))}
         </ul>
       </section>
-      <HowTo known={known} />
+      {night && <NightScores night={night} me={room.seat} />}
+      {!unpicked && <HowTo known={known} />}
       {gm && seats.length > 1 && <Successor room={room} />}
+      {gm && night && (
+        <button type="button" className="btn night-end" onClick={endNight}>
+          End game night
+        </button>
+      )}
       {gm ? (
         <div className="start-bar">
-          <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
-            Start game
-          </button>
+          {error}
+          {unpicked ? (
+            <div className="start-two">
+              <button type="button" className="btn" disabled={rolling} onClick={roll}>
+                🎲 Random game
+              </button>
+              <a className="btn primary-btn" href={`/?room=${code}`}>
+                Pick a game
+              </a>
+            </div>
+          ) : (
+            <>
+              {known && !error && (playing < known.players.min || playing > known.players.max) && (
+                <p className="start-need">
+                  {known.name} is for {playersText(known)}. You have {playing}.
+                </p>
+              )}
+              <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
+                Start game
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <p className="lobby-wait">
@@ -203,14 +301,10 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
             <i />
             <i />
           </span>
-          Waiting for the host to start…
+          {unpicked ? 'Waiting for the host to pick a game…' : 'Waiting for the host to start…'}
         </p>
       )}
-      {room.error && (
-        <p className="toast" role="alert">
-          {room.error}
-        </p>
-      )}
+      {!gm && error}
     </main>
   );
 }
@@ -254,6 +348,7 @@ function Share({ code }: { code: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
+      track('invite_link_shared', { method: 'copy' });
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -271,7 +366,7 @@ function Share({ code }: { code: string }) {
           {copied ? 'Copied ✓' : 'Copy link'}
         </button>
         {typeof navigator !== 'undefined' && 'share' in navigator && (
-          <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).catch(() => {})}>
+          <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
             Share
           </button>
         )}

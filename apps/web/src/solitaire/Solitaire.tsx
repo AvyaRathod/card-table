@@ -5,6 +5,7 @@
 import { Klondike } from '@cardtable/rules';
 import type { ViewCard } from '@cardtable/schema';
 import { SOLITAIRE_LEVELS, type SolitaireLevel } from '@cardtable/templates';
+import { recordFinished } from '../progress';
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../games/registry';
 import { CardFace } from '../table/Card';
@@ -143,6 +144,10 @@ export function Solitaire({ snap, sendRules, local }: ScreenProps) {
     setLit(null);
     if (sound) tick();
   }, [moves, sound]);
+  // XP for a win (Solitaire decides it on screen; the same key as a finished game, so it counts once).
+  useEffect(() => {
+    if (k?.won) recordFinished(snap, snap.seats[0]?.id ?? 's1', true);
+  }, [k?.won]); // once, when it is won
   // Stuck: nothing left to do.
   useEffect(() => {
     if (!k || k.won || auto || !undoCount || k.hint.kind !== 'none') return;

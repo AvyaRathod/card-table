@@ -68,6 +68,13 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
       const suit = led ? cardText(led.id).slice(-1) : null;
       return { ...base, text: suit ? `Play a ${suit} (any if none)` : b?.spades ? 'Lead a card (a spade only once one has been played)' : 'Lead any card', glow: [trickZone] };
     }
+    if (r.whist) {
+      if (!mine || !plays) return { ...base, text: '' };
+      const led = snap.zones.trick?.cards.find(isVisible);
+      const up = snap.zones.up?.cards.find(isVisible);
+      if (r.whist.stage === 'collect') return { ...base, text: `Play any card${up ? `: the winner takes ${cardText(up.id)}` : ''}`, glow: ['trick'] };
+      return { ...base, text: led ? `Play a ${cardText(led.id).slice(-1)} (any if none)` : 'Lead any card', glow: ['trick'] };
+    }
     if (r.prompt) {
       const what = r.prompt.kind === 'chooseTrump' ? 'trump' : r.prompt.kind === 'swapHands' ? 'a hand to swap with' : isColourDeck(snap.def) ? 'a colour' : 'a suit';
       return r.prompt.seat === viewer ? { ...base, text: `Choose ${what}` } : { ...base, text: `${name(r.prompt.seat)} picks ${what}…` };

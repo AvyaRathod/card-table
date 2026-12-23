@@ -1,13 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { InviteToast } from '../nearby/InviteToast';
+import { CookieBanner } from '../consent/CookieBanner';
+import { XpAward } from '../xp/XpAward';
+import { SERVER_URL } from '../net/ws';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
 import './refresh.css';
 
+const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
 export const metadata: Metadata = {
-  title: 'Card Table',
-  description: 'A shared virtual card table for any game.',
+  metadataBase: new URL(SERVER_URL), // the Worker serves the site and the API from one address
+  title: 'Card Table: play card and party games online with friends',
+  description,
+  openGraph: { siteName: 'Card Table', type: 'website', title: 'Card Table', description, images: [{ url: '/og/default.png', width: 1200, height: 630 }] },
+  twitter: { card: 'summary_large_image' },
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Card Table', statusBarStyle: 'black-translucent' },
@@ -34,6 +41,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <InviteToast />
         <RegisterSW />
+        <XpAward />
+        <CookieBanner />
       </body>
     </html>
   );

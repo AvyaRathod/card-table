@@ -10,7 +10,7 @@ import { TRIVIA_PACKS } from './trivia';
 import { WYR_PACKS } from './wouldYouRather';
 
 /**
- * The question-and-answer games' text, as the admin edits it (server D1: content_packs, content_items). A started game
+ * The question-and-answer games' text, as the admin edits it (Supabase Postgres: content_packs, content_items). A started game
  * carries its pack's text (TextDeck.text), so every phone shows the same items. The packs built into this package are
  * the database's first contents and the fallback for a phone that has never loaded the list.
  */

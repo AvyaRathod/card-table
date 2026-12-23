@@ -1,8 +1,9 @@
 'use client';
 import { type FormEvent, useEffect, useState } from 'react';
+import { track } from '../analytics';
 import { setName as saveName, useProfile } from '../profile';
 import { normalizeCode } from './api';
-import { getSeat, saveSeat } from './db';
+import { getSeat, NO_STORAGE, saveSeat } from './db';
 
 /**
  * Player: room code (prefilled from `/join#CODE`) + name (prefilled from the profile) → remembered in Dexie →
@@ -28,9 +29,16 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
     const code = normalizeCode(raw);
     if (!code) return setError('Codes are 6 letters and digits (no 0, O, 1 or I).');
     saveName(name);
-    const prev = await getSeat(code);
-    // Already seated here (e.g. reopened the link): keep the token, rejoin the same seat.
-    await saveSeat(prev?.token ? prev : { code, name: name.trim() });
+    let rejoining: boolean;
+    try {
+      const prev = await getSeat(code);
+      // Already seated here (e.g. reopened the link): keep the token, rejoin the same seat.
+      rejoining = !!prev?.token;
+      await saveSeat(rejoining ? prev! : { code, name: name.trim() });
+    } catch {
+      return setError(NO_STORAGE);
+    }
+    track('room_join_requested', { rejoining, compact_form: compact });
     onJoin(code);
   };
 

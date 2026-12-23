@@ -201,7 +201,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -259,6 +259,11 @@ export const TurnDef = z.union([
        * The game ends after the round someone reaches -`target`; the highest (least negative) total wins.
        */
       hearts: z.strictObject({ target: z.number().int().min(10).max(200) }).optional(),
+      /**
+       * German Whist, two players, fixed zones `draw` (stock) and `up` (its top card, face up, whose suit is trump). While
+       * the stock lasts a trick's winner takes the `up` card and the loser the next one; the 13 tricks after that count.
+       */
+      whist: z.literal(true).optional(),
     }),
     /**
      * Fill-in-the-blank party game (text deck): a rotating judge shows a prompt, everyone else secretly submits answer
@@ -338,6 +343,13 @@ export const TurnDef = z.union([
      * turned from the stock at a time. `winnable`: the app deals only shuffles its hints can win (Easy).
      */
     z.strictObject({ pattern: z.literal('klondike'), draw: z.union([z.literal(1), z.literal(3)]), winnable: z.boolean().optional() }),
+    /**
+     * Golf (standard deck; K 0, 2 −2, A 1, J Q 10): six face-down cards each, two rows of three. Everyone turns up two;
+     * then each turn takes the top of the stock or the discard and puts it in place of one of their cards, face up. Once
+     * someone's six are all up, everyone else gets one more turn. Two of a rank in a column count 0; the lowest total wins.
+     * Fixed zone: deck (only shuffled: the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('golf') }),
     z.strictObject({ pattern: z.literal('trivia'), rounds: z.number().int().min(1).max(50), seconds: z.number().int().min(5).max(120) }),
     z.strictObject({ pattern: z.literal('twotruths'), seconds: z.number().int().min(60).max(900) }),
     z.strictObject({ pattern: z.literal('hotseat'), rounds: z.number().int().min(1).max(10) }),
@@ -430,6 +442,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
   /** klondike pattern: make the hinted move (Auto-finish steps through these). */
   z.strictObject({ type: z.literal('autoStep') }),
+  /** golf pattern: `flip` a face-down card at the start; `draw` from the stock or `take` the discard, then `place` it. `slot` = the card in your grid (flip, place). */
+  z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -461,6 +475,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
   z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
+  z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
   /** An answer shows only that it happened. (A mafia `target` has no public action at all.) */
   z.strictObject({ type: z.literal('answer') }),
   /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
@@ -519,6 +534,7 @@ export const RULES_ACTIONS: ActionMeta = {
   stock: { show: as, log: false },
   place: { show: as, log: false },
   autoStep: { show: as, log: false },
+  golf: { show: as, log: false },
 };
 
 /** A rules intent as everyone may see it; undefined = no public action and no actor. */
@@ -628,6 +644,29 @@ export const RulesView = z.strictObject({
       target: z.number().int().positive(),
       pass: z.enum(['left', 'right', 'across', 'none']),
       passed: z.array(seat),
+    })
+    .optional(),
+  /** German Whist (trick `whist`). `collect`: tricks win cards from the stock; `final`: they count, `won` by seat. */
+  whist: z.strictObject({ stage: z.enum(['collect', 'final']), won: z.record(seat, z.number().int().nonnegative()) }).optional(),
+  /**
+   * golf pattern, all public. `step`: flip (everyone turns up two cards) → play → over (all cards up). `grids` = each
+   * player's six cards, top row then bottom (null = face down: nobody knows it, not even its owner). `drawn` = the card
+   * the turn player must now place; `closer` = whose cards were all up first, `left` = who still gets a last turn after
+   * the one to play; `last` = the latest replacement: `card` went in, `out` went on the discard pile.
+   */
+  golf: z
+    .strictObject({
+      step: z.enum(['flip', 'play', 'over']),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      grids: z.record(seat, z.array(CardId.nullable())),
+      stock: z.number().int().nonnegative(),
+      discard: CardId.nullable(),
+      drawn: z.strictObject({ card: CardId, from: z.enum(['stock', 'discard']) }).nullable(),
+      closer: seat.nullable(),
+      left: z.array(seat),
+      last: z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId, out: CardId }).nullable(),
     })
     .optional(),
   /**

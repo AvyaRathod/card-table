@@ -76,6 +76,22 @@ describe('WsTransport', () => {
     expect(got[0]).toMatchObject({ type: 'welcome' });
   });
 
+  it('a new game in the room drops the old one: seq, unsent moves, and the next hello names the game', () => {
+    const { t, got } = seated(5);
+    last().drop();
+    t.send({ type: 'intent', reqId: 'old', intent: { type: 'endTurn' } });
+    vi.runOnlyPendingTimers();
+    last().open();
+    last().recv({ type: 'reset', game: 2 });
+    last().recv({ ...welcome(null), game: 2 } as ServerMsg);
+    expect(got.some((m) => m.type === 'reset')).toBe(true);
+    expect(last().sent.filter((m) => m.type === 'intent')).toEqual([]);
+    last().drop();
+    vi.runOnlyPendingTimers();
+    last().open();
+    expect(last().sent[0]).toEqual({ type: 'hello', roomCode: 'ABCDEF', seatToken: 'tok2', lastSeq: 0, game: 2 });
+  });
+
   it('asks to join by name when it has no token, then rejoins with the token it was given', () => {
     make({ seatToken: undefined, name: 'Asha' });
     last().open();

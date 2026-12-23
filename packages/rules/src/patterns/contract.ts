@@ -6,7 +6,7 @@ import type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern } from '../machin
 export type { Allowed, AuctionDef, BidsDef, HeartsDef, Pattern };
 
 /** Patterns that run a self-contained game on the table (party games): each owns one RulesState slice. */
-export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw' | 'klondike';
+export type PartyName = 'judge' | 'spin' | 'nhie' | 'mafia' | 'housie' | 'mlt' | 'guess' | 'npat' | 'hotseat' | 'twotruths' | 'trivia' | 'draw' | 'klondike' | 'golf';
 export type PartyDef<N extends PartyName> = Extract<Pattern, { pattern: N }>;
 export type Deadline = { key: string; seconds: number | null };
 /** How long everyone else has to call a face-down claim (bluff, Liar's): then it stands (the pattern's timeout, or the machine's). */
@@ -103,12 +103,14 @@ export interface CardPattern<N extends CardName> {
 
 /** A trick game's contract (auction or exact bids): owns its slice of the rules state while it runs. */
 export interface TrickContract {
-  readonly name: 'auction' | 'bids' | 'hearts';
+  readonly name: 'auction' | 'bids' | 'hearts' | 'whist';
   owns(rs: RulesState): boolean;
   /** The bidding phase: who may bid or pass. */
   allowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[];
   /** Its rules intents: null = applied, a string = why not, undefined = not its intent. */
   intent(run: Run, seat: SeatId, ri: RulesIntent): string | null | undefined;
+  /** Capability: any event but a turn (e.g. a player left). */
+  event?(run: Run, e: Event): void;
   /** Round end: score the contract. */
   score(run: Run, p: Pattern): void;
   readonly clock?: Clock;

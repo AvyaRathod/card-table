@@ -35,6 +35,7 @@ export { HOTSEAT_SECONDS } from './patterns/hotseat';
 export { TT_VOTE_SECONDS } from './patterns/twotruths';
 export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
+export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
 export * as Klondike from './klondike';
 export {
   type CardName,
@@ -55,3 +56,4 @@ export {
 export { type RuleIntent, type RulesState, teamOf, trickWinner } from './eval';
 export { minDeadwood, teenPattiScore } from './forms';
 export { Amount, CardOrder, Cond, Effect, Rule, TurnDef } from '@cardtable/schema';
+export { playsToLast } from './eval';

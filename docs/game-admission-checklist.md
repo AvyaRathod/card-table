@@ -122,6 +122,8 @@ Rows for games built before this checklist are **proposed retro-classifications*
 | Bingo (75-ball) | Build | Host calls numbers | Housie variation (`bingo` flag) | **Built** as a Housie variation; Step 6 re-check passed (browser QA) | 2026-12-06 |
 | Hearts | Build | — | trick + `hearts` contract + legal rules | **Built** (4 players; points shown negative; no-points-on-first-trick rule not enforced). Step 6 re-check passed (browser QA) | 2026-12-06 |
 | Spades | Build | — | trick + bids (`spades`) + teams | **Built** (fixed partners, nil, bags; no blind nil). Step 6 re-check passed (browser QA) | 2026-12-06 |
+| German Whist | Build | The other player always has the next move | A (`trick` pattern + `whist`) | **Built** 13/15 (social 2, easy 2, setup 3, repeat 3, ours 3): a two-player game, dealing and trump done by the app | 2026-12-23 |
+| Golf | Build | Turn-based; two flips together at the start | B (`golf` pattern) | **Built** 13/15 (social 2, easy 3, setup 3, repeat 3, ours 2): scores itself, nobody can peek | 2026-12-23 |
 | Word Relay | Adapt | Turn-based; others vote on challenges | B + dictionary | Admitted 12/15 (borderline) | 2026-12-06 |
 | Telephone Pictionary (draw relay) | Adapt | — | needs Draw & Guess canvas | Deferred | 2026-12-06 |
 | 21 Questions | Skip | — | — | Rejected: fails the own-screen rule | 2026-12-06 |

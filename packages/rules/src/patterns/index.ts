@@ -6,6 +6,8 @@ import { hearts } from './hearts';
 import type { CardName, CardPattern, Clock, PartyDef, PartyName, PartyPattern, TrickContract } from './contract';
 import { drawDiscard } from './drawDiscard';
 import { free } from './free';
+import { golf } from './golf';
+import { whist } from './whist';
 import { hotseat } from './hotseat';
 import { draw } from './draw';
 import { klondike } from './klondike';
@@ -24,7 +26,7 @@ import { spin } from './spin';
 import { trick } from './trick';
 
 /** Every party pattern, by name. A name in PartyName without a pattern here does not compile. */
-const PARTY: { [N in PartyName]: PartyPattern<N> } = { judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike };
+const PARTY: { [N in PartyName]: PartyPattern<N> } = { judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike, golf };
 const ALL = Object.values(PARTY);
 
 export const isParty = (p: Pattern): p is PartyDef<PartyName> => Object.hasOwn(PARTY, p.pattern);
@@ -37,7 +39,7 @@ const CARD: { [N in CardName]: CardPattern<N> } = { free, 'draw-discard': drawDi
 export const cardFor = <N extends CardName>(name: N): CardPattern<N> => CARD[name];
 
 /** A trick game's contracts; at most one owns a rules state. */
-const CONTRACTS: readonly TrickContract[] = [auction, bids, hearts];
+const CONTRACTS: readonly TrickContract[] = [auction, bids, hearts, whist];
 export const contractOf = (rs: RulesState) => CONTRACTS.find((c) => c.owns(rs)) ?? null;
 
 /** The clocks card patterns and contracts declare (each reads only its own state; party clocks go through partyOf). */

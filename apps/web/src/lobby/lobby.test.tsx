@@ -6,8 +6,9 @@ import type { WsOptions } from '../net/ws';
 import { fixtures } from '../table/fixtures';
 import { normalizeCode } from './api';
 import { Create } from './Create';
-import { db, getSeat, saveSeat } from './db';
+import { db, getSeat, saveSeat, NO_STORAGE } from './db';
 import { Join } from './Join';
+import { randomGame } from './random';
 import { Room } from './Room';
 
 class FakeTransport implements Transport {
@@ -28,6 +29,10 @@ class FakeTransport implements Transport {
     return () => void this.st.delete(cb);
   }
   close() {}
+  /** The page has subscribed: anything emitted before that is lost. */
+  get heard() {
+    return this.msg.size > 0;
+  }
   emit(m: ServerMsg) {
     if (m.type === 'welcome') {
       this.opts.onToken?.(m.seatToken);
@@ -170,7 +175,7 @@ describe('room', () => {
   it('GM lobby: code, share link + QR, approve/deny, start; then the live table with GM controls', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     expect(transport.opts).toMatchObject({ code: 'XYZ234', seatToken: 'gm-tok' });
     transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
     transport.emit(lobby([{ joinId: 'j1', name: 'Meera' }, { joinId: 'j2', name: 'Spam' }]));
@@ -218,7 +223,7 @@ describe('room', () => {
   it('joiner: asks by name, waits, stores the seat token on welcome, then waits for start', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Asha' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     expect(transport.opts).toMatchObject({ seatToken: undefined, name: 'Asha' });
     expect(screen.getByRole('status').textContent).toMatch(/Waiting for the host to let you in/);
     transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'seat-tok', snapshot: null });
@@ -243,13 +248,16 @@ describe('room', () => {
   it('player with the GM offline: votes for a new GM; a short vote shows as info, not an error', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot: fixtures[0]!.snapshot }); // fixture GM is s2 (Asha)
-    expect(screen.queryByRole('region', { name: 'Vote for new GM' })).toBeNull();
+    vi.useFakeTimers();
     transport.emit(lobby()); // Asha offline
-    const vote = screen.getByRole('region', { name: 'Vote for new GM' });
-    expect(vote.textContent).toMatch(/Asha \(GM\) is offline/);
-    fireEvent.change(screen.getByLabelText('Candidate'), { target: { value: 's3' } });
+    expect(screen.getByText(/Asha \(host\) lost connection/)).toBeTruthy(); // the room takes no votes for the first minute
+    expect(screen.queryByRole('button', { name: 'Vote' })).toBeNull();
+    act(() => vi.advanceTimersByTime(60_000));
+    vi.useRealTimers();
+    expect(screen.getByRole('region', { name: 'Vote for a new host' }).textContent).toMatch(/Asha \(host\) is still away/);
+    fireEvent.change(screen.getByLabelText('New host'), { target: { value: 's3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
     const sent = transport.sent.at(-1) as Extract<ClientMsg, { type: 'intent' }>;
     expect(sent.intent).toEqual({ type: 'handover', seat: 's3' });
@@ -263,7 +271,7 @@ describe('room', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
     transport.emit(lobby());
     vi.useFakeTimers();
@@ -278,10 +286,117 @@ describe('room', () => {
     }
   });
 
+  it('after a game: the host plays again or picks another; the others are told to wait; the room then shows the lobby again', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', fetch);
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="ABCDEF" connect={connect} />);
+    await screen.findByText('Connecting…');
+    const snapshot = { ...fixtures[0]!.snapshot, phase: 'ended' as const };
+    const host = snapshot.seats.find((s) => s.role === 'gm')!;
+    transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
+    expect(screen.getByRole('link', { name: 'Another game' }).getAttribute('href')).toBe('/?room=ABCDEF');
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(fetch.mock.calls[0]![0]).toBe('http://localhost:8787/rooms/ABCDEF/next');
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).toEqual({ gmToken: 'gm-tok' });
+    transport.emit({ type: 'reset', game: 2 });
+    transport.emit({ ...lobby(), seats: [{ ...host, connected: true }] } as ServerMsg);
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeTruthy();
+
+    const guest = snapshot.seats.find((s) => s.role !== 'gm')!;
+    transport.emit({ type: 'welcome', seat: guest.id, role: 'player', seatToken: 't', snapshot });
+    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    expect(screen.getByText(/can start another game/).textContent).toContain(host.name);
+  });
+
+  it('game night: no game yet, a random one, wins so far, and the final leaderboard on every phone', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('confirm', () => true);
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="ABCDEF" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
+    const none = { games: [], scores: [], ended: false };
+    transport.emit({ ...lobby(), night: none } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Game night');
+    expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Pick a game' }).getAttribute('href')).toBe('/?room=ABCDEF');
+    expect(JSON.parse(localStorage.getItem('cardtable.prefs')!).lastRoom.code).toBe('ABCDEF');
+    fireEvent.click(screen.getByRole('button', { name: /Random game/ }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/rooms/ABCDEF/next'))).toBe(true));
+    const sent = JSON.parse(String(fetch.mock.calls.find(([u]) => u.endsWith('/next'))![1]!.body));
+    expect(sent).toMatchObject({ gmToken: 'gm-tok', game: expect.any(String) });
+
+    const night = { games: [{ name: 'Bluff', winners: ['s2'] }], scores: [{ seat: 's2', name: 'Asha', wins: 1, played: 1 }, { seat: 's1', name: 'Ravi', wins: 0, played: 1 }], ended: false };
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' }, night } as ServerMsg);
+    expect(screen.getByRole('region', { name: 'Tonight so far' }).textContent).toMatch(/1.*Asha.*1 win.*2.*Ravi \(you\).*0 wins/);
+    expect(screen.getByText('Bluff is for 3–8 players. You have 2.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'End game night' }));
+    expect(transport.intents().at(-1)).toEqual({ type: 'endNight' });
+    transport.emit({ ...lobby(), night: { ...night, ended: true } } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Asha wins the night');
+    expect(screen.getByRole('region', { name: 'Games played' }).textContent).toContain('Won by Asha');
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('cardtable.prefs')!).lastRoom).toBeUndefined());
+  });
+
+  it('Join: a browser that blocks storage gets told, not a dead button', async () => {
+    const get = vi.spyOn(db.seats, 'get').mockRejectedValue(new Error('blocked'));
+    const onJoin = vi.fn();
+    render(<Join onJoin={onJoin} initialCode="ABCDEF" />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Asha' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to join' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(NO_STORAGE);
+    expect(onJoin).not.toHaveBeenCalled();
+    get.mockRestore();
+  });
+
+  it('removing someone in the lobby does not leave "Sending…" on the table for the whole game', async () => {
+    await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
+    transport.emit(lobby());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Asha' }));
+    transport.emit(lobby());
+    const snap = fixtures[0]!.snapshot;
+    transport.emit({ type: 'snapshot', snapshot: { ...snap, phase: 'playing', seats: snap.seats.map((x) => ({ ...x, role: x.id === 's1' ? 'gm' : 'player' })) } });
+    expect(screen.queryByText('Sending…')).toBeNull();
+    // The host menu covers the players: a tap on the table puts it away.
+    const menu = document.querySelector<HTMLDetailsElement>('details.host')!;
+    menu.open = true;
+    fireEvent.pointerDown(menu.querySelector('.host-panel')!);
+    expect(menu.open).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(menu.open).toBe(false);
+  });
+
+  it('a random game fits the group, is not switched off, and avoids what was just played', () => {
+    localStorage.setItem('cardtable.prefs', JSON.stringify({ offGames: ['mafia'] }));
+    for (let i = 0; i < 40; i++) {
+      const g = randomGame(2, [], 'spades', () => i / 40)!.game;
+      expect(['mafia', 'spades', 'bluff', 'klondike']).not.toContain(g); // off, just played, needs 3, solo
+    }
+    expect(randomGame(500)).toBeNull();
+  });
+
+  it('Create for a room changes its game: no name to type, the seat token goes along', async () => {
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => (url.endsWith('/next') ? Response.json({ error: 'only the host can start the next game' }, { status: 403 }) : Response.json({})));
+    vi.stubGlobal('fetch', fetch);
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
+    render(<Create game="bluff" room="ABCDEF" onCreated={() => {}} />);
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play this next' }));
+    expect((await screen.findByText(/Could not change the game/)).textContent).toContain('only the host');
+    const call = fetch.mock.calls.find(([u]) => u.endsWith('/rooms/ABCDEF/next'))!;
+    expect(JSON.parse(String(call[1]!.body))).toEqual({ gmToken: 'gm-tok', game: 'bluff', options: {} });
+  });
+
   it('removed by the host in the lobby: a friendly line, not an error', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'tok', snapshot: null });
     transport.emit(lobby());
     transport.emit({ type: 'error', code: 'denied', message: 'removed by the GM' });
@@ -292,7 +407,7 @@ describe('room', () => {
   it('removed mid-game: says so and forgets the seat', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot: fixtures[0]!.snapshot });
     transport.emit({ type: 'error', code: 'denied', message: 'denied' });
     expect(screen.getByText('The host removed you.')).toBeTruthy();
@@ -302,7 +417,7 @@ describe('room', () => {
   it('denied: says so and forgets the join request', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Asha' });
     render(<Room code="XYZ234" connect={connect} />);
-    await waitFor(() => expect(transport).toBeTruthy());
+    await waitFor(() => expect(transport?.heard).toBe(true));
     transport.emit({ type: 'error', code: 'denied', message: 'denied' });
     expect(screen.getByText("The host didn't let you in.")).toBeTruthy();
     await waitFor(async () => expect(await getSeat('XYZ234')).toBeUndefined());

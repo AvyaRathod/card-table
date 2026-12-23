@@ -1,7 +1,7 @@
 'use client';
 import { Admin } from '../../admin/Admin';
 
-/** `/admin`: switch games on and off. Cloudflare Access signs the admin in before this page loads; the server checks again. */
+/** `/admin`: switch games on and off. Signed-out visitors go to /signin first; the server checks the token and the admin role on every call. */
 export default function AdminPage() {
   return (
     <main className="home">

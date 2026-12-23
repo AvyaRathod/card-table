@@ -94,6 +94,10 @@ export function pickCpuIntent(
   if (want('passCards') && hand.length >= 3 && fresh('passCards')) options.push({ type: 'passCards', cards: hand.slice(0, 3) });
   if (want('check') && fresh('check'))
     for (const s of others) for (const prize of ['line1', 'line2', 'line3', 'corners', 'full', 'bingo'] as const) options.push({ type: 'check', seat: s, prize });
+  if (want('golf')) {
+    options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
+    for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
+  }
   if (want('mark')) for (let n = 1; n <= 90; n++) options.push({ type: 'mark', n });
   if (want('flag') && fresh('flag') && Math.random() < FLAG_CHANCE) for (const s of others) for (let item = 0; item < 8; item++) options.push({ type: 'flag', seat: s, item });
   for (const a of allowed)

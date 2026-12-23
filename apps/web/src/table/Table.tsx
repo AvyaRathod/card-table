@@ -26,6 +26,7 @@ import {
   rankName,
   sameZone,
   seatName,
+  crowdSpots,
   seatSpots,
   sortedOrder,
   stillIn,
@@ -37,6 +38,7 @@ import {
 } from './model';
 import { AuctionResult, AuctionStrip, BidPanel, HandToast, PartnerPicker, SecretNote, TrumpPicker, auctionSend } from './KaaliTeeri';
 import { BidChips, BidsStrip, NextRound, bidLine, partnerOf } from './Judgement';
+import { WhistStrip } from './Whist';
 import { HeartsPass, HeartsStrip, passLine } from './Hearts';
 import { RoundSummary, Scoreboard } from './Rounds';
 import { OrientationPrompt } from './Orientation';
@@ -56,6 +58,8 @@ export interface TableProps {
   online?: Record<SeatId, boolean>;
   /** Host-only menu, shown in the guide bar next to Rules. */
   hostMenu?: ReactNode;
+  /** Buttons for a finished game (play again, home), shown under the standings. */
+  afterGame?: ReactNode;
   /** Show the first-game tour (default true). */
   coach?: boolean;
   /** Chime on a new turn: yours only (online, default), anyone's (pass-and-play), or never. */
@@ -78,7 +82,7 @@ const TOAST_MS = 2000;
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
 /** The table screen (R5–R8): a "what to do now" line, opponents, shared piles, your cards, and a named-action bar. */
-export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, coach = true, turnSound = 'mine' }: TableProps) {
+export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, coach = true, turnSound = 'mine' }: TableProps) {
   const [focus, setFocus] = useState<Focus>(null);
   /** Bluff: cards dropped on the pile while leading a round, waiting for the rank they are claimed as. */
   const [claimFor, setClaimFor] = useState<Selection | null>(null);
@@ -89,14 +93,15 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const [revealDone, setRevealDone] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [tour, setTour] = useState(-1);
+  const [tourStep, setTour] = useState(-1);
+  const tour = snap.phase === 'playing' ? tourStep : -1; // a pause or the end of the game takes over the screen
   const closeRules = useCallback(() => setRulesOpen(false), []);
 
   const players = snap.seats.filter((s) => s.plays);
   const me = players.findIndex((s) => s.id === viewer);
   const opponents = me < 0 ? players : [...players.slice(me + 1), ...players.slice(0, me)]; // clockwise from the seat after you
   // Kaali Teeri's / Judgement's won piles are face down and the points / tricks show on each player: they stay off the table.
-  const wonOff = snap.rules?.auction || snap.rules?.bids || snap.rules?.hearts ? (trickPattern(def)?.wonZone ?? 'won') : null;
+  const wonOff = snap.rules?.auction || snap.rules?.bids || snap.rules?.hearts || snap.rules?.whist ? (trickPattern(def)?.wonZone ?? 'won') : null;
   const eachZones = def.zones.filter((z) => z.owner === 'each' && z.id !== wonOff);
   const hand = handRef(snap, viewer);
   const hasHand = !!hand;
@@ -111,6 +116,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const bids = rv?.bids;
   /** Hearts: pass 3, avoid points (scored negative), many rounds. */
   const hearts = rv?.hearts;
+  /** German Whist: win cards, then the tricks that count. */
+  const whist = rv?.whist;
   const [scoresOpen, setScoresOpen] = useState(false);
   // Blind round: nobody looks at their card until every bid is in.
   const blindNow = !!bids?.blind && rv?.phase === 'bid';
@@ -145,6 +152,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
   // Seats around the table: you at the bottom, the others left → top → right in turn order.
   const spots = seatSpots(opponents.length);
+  const crowd = opponents.length > 3 ? crowdSpots(opponents.length) : null;
   /** Unit vector from the table's centre toward a seat (you = straight down): where its cards come from and land. */
   const dirOf = (s: SeatId | null | undefined): { x: number; y: number } | null => {
     if (!s) return null;
@@ -546,6 +554,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
         {auction && <AuctionStrip snap={snap} viewer={viewer} a={auction} log={log} />}
         {bids && <BidsStrip snap={snap} b={bids} />}
+        {whist && <WhistStrip snap={snap} viewer={viewer} w={whist} />}
         {hearts && <HeartsStrip snap={snap} viewer={viewer} h={hearts} />}
       </header>
 
@@ -638,7 +647,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {opponents.length > 0 && (
         <section className="area opponents-area" aria-label="Other players">
           <h2 className="area-title">Other players</h2>
-          <div className="opponents">
+          <div className={`opponents${crowd ? ' crowd' : ''}`}>
             {opponents.map((s, i) => {
               const held = eachZones.reduce((n, z) => n + cardsOf({ zone: z.id, seat: s.id }).length, 0);
               const handCount = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
@@ -648,7 +657,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                 <div
                   key={s.id}
                   className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}${at.x > 0.75 ? ' at-right' : at.x < 0.25 ? ' at-left' : ''}`}
-                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ['--hue' as string]: hueOf(s.name) }}
+                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ...(crowd && { ['--cx' as string]: crowd[i]!.x, ['--row' as string]: crowd[i]!.row, ['--slot' as string]: (i + 0.5) / crowd.length }), ['--hue' as string]: hueOf(s.name) }}
                 >
                   <div className="seat-row">
                     <span className="avatar" aria-hidden="true">
@@ -821,7 +830,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         </div>
       )}
       {auction && rv?.prompt?.seat === viewer && sendRules && rv.prompt.kind === 'callPartners' && <PartnerPicker snap={snap} viewer={viewer} a={auction} log={log} onCall={kt.partners} />}
-      {(auction || bids || hearts) && <HandToast snap={snap} viewer={viewer} log={log} />}
+      {(auction || bids || hearts || whist) && <HandToast snap={snap} viewer={viewer} log={log} />}
       {rv?.history && (
         <RoundSummary
           snap={snap}
@@ -836,7 +845,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
-      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} />}
+      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
         <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
       )}
@@ -938,7 +947,7 @@ function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Ra
 }
 
 /** Play-to-last games (Bluff), at the end: everyone in finishing order, the player left holding cards marked as the loser. */
-function Standings({ order, last, name, onClose }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void }) {
+function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void; afterGame?: ReactNode }) {
   return (
     <div className="overlay standings-backdrop">
       {order.length > 0 && <Confetti />}
@@ -958,10 +967,8 @@ function Standings({ order, last, name, onClose }: { order: SeatId[]; last: Seat
           <button type="button" className="btn" onClick={onClose}>
             See the table
           </button>
-          <a className="btn primary-btn" href="/">
-            Back to home
-          </a>
         </div>
+        {afterGame}
       </div>
     </div>
   );

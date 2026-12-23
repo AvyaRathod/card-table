@@ -22,6 +22,7 @@ export const ClientMsg = z.discriminatedUnion('type', [
   /**
    * First message on every connection. With `seatToken` = rejoin that seat and resume after `lastSeq`
    * (0 = need a full snapshot). Without it = ask to join; `name` is shown to the GM in the lobby.
+   * `game` = which of the room's games `lastSeq` counts in (see `reset`); absent = the first.
    */
   z.strictObject({
     type: z.literal('hello'),
@@ -29,6 +30,7 @@ export const ClientMsg = z.discriminatedUnion('type', [
     seatToken: z.string().min(1).optional(),
     name: z.string().min(1).optional(),
     lastSeq: z.number().int().nonnegative(),
+    game: z.number().int().positive().optional(),
   }),
   /** `reqId` is unique per seat; the room applies a given reqId at most once (retries are safe). */
   z.strictObject({ type: z.literal('intent'), reqId: z.string().min(1), intent: Intent }),
@@ -42,6 +44,17 @@ export type ClientMsg = z.infer<typeof ClientMsg>;
 /** A seat as listed in the lobby, with live connection status. */
 export const LobbySeat = Seat.extend({ connected: z.boolean() });
 export type LobbySeat = z.infer<typeof LobbySeat>;
+
+/**
+ * A game night: one room, many games. `games` = the finished ones, oldest first (`winners` = seats; empty = nobody won);
+ * `scores` = everyone who played, most wins first. `ended` = the host closed the night: show the final leaderboard.
+ */
+export const Night = z.strictObject({
+  games: z.array(z.strictObject({ name: z.string(), winners: z.array(SeatId) })),
+  scores: z.array(z.strictObject({ seat: SeatId, name: z.string(), wins: z.number().int(), played: z.number().int() })),
+  ended: z.boolean(),
+});
+export type Night = z.infer<typeof Night>;
 
 /** Why the room refused a connection or message. */
 export const ErrorCode = z.enum(['room-not-found', 'room-closed', 'bad-token', 'denied', 'rate-limited', 'bad-message']);
@@ -57,7 +70,11 @@ export const ServerMsg = z.discriminatedUnion('type', [
     seatToken: z.string().min(1),
     snapshot: Snapshot.nullable(),
     turnAt: z.number().nullable().optional(),
+    /** Number of the room's current game; absent = the first. */
+    game: z.number().int().positive().optional(),
   }),
+  /** The room went back to its lobby for game number `game`, seats kept: drop the old game (state, seq, unsent intents). */
+  z.strictObject({ type: z.literal('reset'), game: z.number().int().positive() }),
   /**
    * One committed event, in seq order. `reqId` is set only on the copy sent to the seat whose intent caused it.
    * `turnAt` (also on welcome and snapshot): server ms when the running clock (turn timer or a rules deadline) runs
@@ -77,8 +94,10 @@ export const ServerMsg = z.discriminatedUnion('type', [
     successor: SeatId.nullable().optional(),
     /** Open GM-handover votes: candidate seat → number of votes. */
     votes: z.record(z.string(), z.number().int()).optional(),
-    /** The game being played (from the room's GameDef), so joiners know what they joined. */
+    /** The game being played (from the room's GameDef), so joiners know what they joined; absent = the host hasn't picked one. */
     game: z.strictObject({ id: z.string().optional(), name: z.string() }).optional(),
+    /** Only in a game night room. */
+    night: Night.optional(),
   }),
   z.strictObject({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
   /** Draw & Guess: drawing steps for turn `turn`; `reset` = the whole drawing so far (on connect), else to append. */

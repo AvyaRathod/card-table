@@ -29,10 +29,14 @@ export type Prefs = {
   drunk?: number | null;
   /** Games switched off in /admin, as last loaded (GET /games); kept so offline play respects them too. */
   offGames?: string[];
+  /** Games in testing, for a signed-in admin only (not in `offGames` then). */
+  testingGames?: string[];
   /** Dismissed the one-line "people on your network can see your name" note. */
   nearbyNoted?: boolean;
   /** Home page: light or dark (unset = follow the phone). */
   theme?: 'light' | 'dark';
+  /** The online room this phone was last seated in, so the home page can lead back to it. */
+  lastRoom?: { code: string; at: number };
   /** Home page group-size filter; null = all games. */
   players?: number | null;
   [k: string]: unknown;
@@ -61,7 +65,7 @@ function write(key: string, value: unknown) {
 }
 
 /** A random v4 UUID. crypto.randomUUID exists only in secure contexts (https or localhost), so a phone on a LAN http address needs this. */
-function newId(): string {
+export function newId(): string {
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6]! & 0x0f) | 0x40;
   b[8] = (b[8]! & 0x3f) | 0x80;

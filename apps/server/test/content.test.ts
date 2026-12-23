@@ -3,7 +3,7 @@ import { MIN_ANSWERS, SHARED_PACK, type ContentPack } from '@cardtable/templates
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import type { Room } from '../src/room';
-import { BASE, asAdmin } from './helpers';
+import { BASE, PLAYER_ID, asAdmin } from './helpers';
 
 type Pack = { id: string; gameId: string; name: string; builtin: boolean; enabled: boolean; items: number; on: number };
 type Item = { id: number; kind: string; text: string; enabled: boolean };
@@ -30,7 +30,7 @@ describe('content', () => {
 
   it('admin only', async () => {
     expect((await api('GET', '/packs', undefined, {})).status).toBe(401);
-    expect((await api('POST', '/packs', { game: 'trivia', name: 'x' }, await asAdmin('someone@example.com'))).status).toBe(401);
+    expect((await api('POST', '/packs', { game: 'trivia', name: 'x' }, await asAdmin(PLAYER_ID))).status).toBe(403);
   });
 
   it('a new pack: add items (duplicates skipped, bad ones refused), play it, switch items and the pack off', async () => {

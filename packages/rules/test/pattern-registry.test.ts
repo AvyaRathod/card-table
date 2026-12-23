@@ -9,7 +9,7 @@ import kaaliTeeri from './fixtures/16-kaali-teeri.json';
 /** A card game's rules state at the start. */
 const cardRules = () => initRules(room(rummy, 2).state);
 
-const PARTY: PartyName[] = ['judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike'];
+const PARTY: PartyName[] = ['judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf'];
 
 describe('party pattern registry', () => {
   it('every party pattern in the schema has one registered module, under its own name', () => {
@@ -26,9 +26,9 @@ describe('party pattern registry', () => {
     }
   });
 
-  it('only the judge pattern is timed (the others run at their own pace)', () => {
+  it('only the judge pattern is timed (the others run at their own pace, or on the room clock)', () => {
     const rs = { ...cardRules(), phase: 'play' as const };
-    for (const n of PARTY) expect(partyFor(n).deadline(rs, 30), n).toEqual(n === 'judge' ? { key: 'judge:1:play', seconds: 30 } : NO_CLOCK);
+    for (const n of PARTY.filter((p) => p !== 'golf')) expect(partyFor(n).deadline(rs, 30), n).toEqual(n === 'judge' ? { key: 'judge:1:play', seconds: 30 } : NO_CLOCK);
   });
 });
 

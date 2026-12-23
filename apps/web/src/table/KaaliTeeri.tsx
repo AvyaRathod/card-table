@@ -222,7 +222,7 @@ export function HandToast({ snap, viewer, log }: { snap: Snapshot; viewer: SeatI
   // Judgement calls them tricks, and the winner's count against their bid is what matters.
   const b = snap.rules?.bids;
   const bid = b?.bids[h.winner];
-  const tricks = !!b || !!snap.rules?.hearts;
+  const tricks = !!b || !!snap.rules?.hearts || !!snap.rules?.whist;
   return (
     <div className="kt-hand" role="status" aria-label="Hand result" onClick={() => setDone(h.seq)}>
       <p className="kt-hand-head">

@@ -1,18 +1,23 @@
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Create } from '../lobby/Create';
 import { Join } from '../lobby/Join';
 import { PlaySetup } from '../lobby/PlaySetup';
+import { createRoom, refreshOffGames } from '../lobby/api';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { OrientationPrompt } from '../table/Orientation';
+import { existsSync } from 'node:fs';
+import { CATALOG, POPULAR, gameOfTheWeek } from './catalog';
+import { setConsent } from '../consent/consent';
 import { Home } from './Home';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // Test mode (dev and test only) fills the seats; these tests cover the normal setup, so it is off here.
 vi.mock('../testMode', () => ({ TEST_MODE: false, playModeFor: () => 'local' }));
 
-beforeEach(() => (localStorage.clear(), sessionStorage.clear()));
+beforeEach(() => (localStorage.clear(), sessionStorage.clear(), localStorage.setItem('cardtable.consent', '{"experience":true}')));
 afterEach(() => (cleanup(), vi.unstubAllGlobals()));
 
 describe('remembered name', () => {
@@ -101,6 +106,28 @@ describe('home flow', () => {
     vi.unstubAllGlobals();
   });
 
+  it('a game in testing shows, marked, only to a signed-in admin, who says so when hosting it', async () => {
+    setPref('askedName', true);
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.endsWith('/games') ? Response.json({ off: ['hearts', 'golf'], testing: ['golf'] })
+      : url.endsWith('/me') ? Response.json({ id: 'u', email: 'a@example.com', role })
+      : url.endsWith('/rooms') ? Response.json({ code: 'ABCDEF', gmToken: 't' })
+      : Response.json({}),
+    );
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 'tok', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600 }));
+    let role = 'player';
+    await refreshOffGames();
+    expect([getPrefs().offGames, getPrefs().testingGames]).toEqual([['hearts', 'golf'], []]);
+    role = 'admin';
+    render(<Home />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Golf/ }).textContent).toContain('Testing'));
+    expect(screen.queryByRole('button', { name: /^Hearts/ })).toBeNull();
+    await createRoom('golf', {}, 'Ravi', true);
+    expect(fetch.mock.lastCall![1]!.headers).toMatchObject({ Authorization: 'Bearer tok' });
+    vi.unstubAllGlobals();
+  });
+
   it('never asks how drunk the group is by itself; the 🍻 chip opens it and keeps the answer', async () => {
     setPref('askedName', true);
     render(<Home />);
@@ -120,7 +147,11 @@ describe('home flow', () => {
   });
 
   it('first visit asks for the name once; skipping is remembered', async () => {
+    localStorage.removeItem('cardtable.consent');
     const { unmount } = render(<Home />);
+    await screen.findByRole('button', { name: 'Your profile' });
+    expect(screen.queryByRole('dialog')).toBeNull(); // the cookie banner is up: it goes first
+    act(() => setConsent({ experience: false }));
     const sheet = await screen.findByRole('dialog', { name: 'What should we call you?' });
     expect(sheet.textContent).toContain('Saved on this device only');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Skip for now' }));
@@ -149,12 +180,29 @@ describe('home flow', () => {
     await waitFor(() => expect(chip.textContent).toBe('MMeera'));
   });
 
+  it("signed out, the profile sheet shows this phone's XP and a sign-in; signed in, the chip opens the profile page", async () => {
+    setName('Asha');
+    localStorage.setItem('cardtable.progress', JSON.stringify({ pending: [{ id: 'x', gameId: 'hearts', won: true, players: 4, playedAt: new Date().toISOString(), xp: 120 }], seen: [] }));
+    const { unmount } = render(<Home />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your profile' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your profile' });
+    expect(within(sheet).getByRole('progressbar').getAttribute('aria-label')).toBe('Level 2: 20 of 150 XP to level 3');
+    expect(within(sheet).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toMatch(/^\/signin\?next=/);
+    unmount();
+    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600 }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 500 }))));
+    render(<Home />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Your profile' }));
+    expect(push).toHaveBeenCalledWith('/profile');
+    expect(screen.queryByRole('dialog', { name: 'Your profile' })).toBeNull();
+  });
+
   it('home → game sheet → play on this phone or online; the join card knows the name', async () => {
     setName('Asha');
     setPref('askedName', true);
     render(<Home />);
     expect(await screen.findByRole('button', { name: 'Join as Asha' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Judgement/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Judgement/ }));
     const sheet = screen.getByRole('dialog', { name: 'Judgement' });
     expect(within(sheet).getByRole('link', { name: /Play on this phone/ }).getAttribute('href')).toBe('/play?t=judgement');
     expect(within(sheet).getByRole('link', { name: /Play online with friends/ }).getAttribute('href')).toBe('/create?t=judgement');
@@ -170,5 +218,31 @@ describe('home flow', () => {
     const sheet = screen.getByRole('dialog', { name: /Solitaire/ });
     expect(within(sheet).getByRole('link', { name: /Play now/ })).toBeTruthy();
     expect(within(sheet).queryByRole('link', { name: /online/ })).toBeNull();
+  });
+
+  it('the host picking the next game for a room: online games only, links carry the room, no pass-and-play', async () => {
+    setPref('askedName', true);
+    history.replaceState(null, '', '/?room=ABC234');
+    render(<Home />);
+    expect((await screen.findByRole('link', { name: 'Back to the room' })).getAttribute('href')).toBe('/room#ABC234');
+    expect(screen.queryByRole('button', { name: /^Solitaire/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Judgement/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Judgement' });
+    expect(within(sheet).getByRole('link', { name: /Play this next/ }).getAttribute('href')).toBe('/create?t=judgement&room=ABC234');
+    expect(within(sheet).queryByRole('link', { name: /on this phone/ })).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
+  it('game of the week holds from Monday to Sunday, moves on, and skips a game that is off', () => {
+    const monday = Date.UTC(2026, 11, 21);
+    const now = gameOfTheWeek([], monday)!;
+    expect(gameOfTheWeek([], monday + 7 * 86_400_000 - 1)).toBe(now);
+    expect(gameOfTheWeek([], monday - 1)).not.toBe(now);
+    expect(gameOfTheWeek([now], monday)).not.toBe(now);
+    expect(POPULAR).not.toContain(now);
+  });
+
+  it('every game has a share image (pnpm og)', () => {
+    for (const id of Object.keys(CATALOG)) expect(existsSync(`public/og/${id}.png`), id).toBe(true);
   });
 });

@@ -282,6 +282,61 @@ const hearts: HowToPlay = {
   },
 };
 
+const germanWhist: HowToPlay = {
+  summary: 'Two players. Win 13 tricks to build the best hand you can, then play that hand: only the last 13 tricks count.',
+  goal: 'Win the most tricks in the second half.',
+  onScreen: [
+    'The strip shows the trump suit, and how many cards are left to win or the score of the second half.',
+    'The turned-up card is what this trick is played for.',
+  ],
+  onYourTurn: [
+    'Drag one card onto the Middle. The other player answers with one card.',
+    'First half: play any card you like, you don’t have to follow suit. The winner takes the turned-up card; the loser takes the next card from the stock, unseen.',
+    'Second half (the stock is gone): follow the suit led if you can. If you can’t, play anything.',
+    'The highest card of the suit led wins, unless someone played a trump: then the highest trump wins. The winner leads next.',
+  ],
+  winning: ['The first 13 tricks score nothing: they only win you cards.', 'The last 13 tricks count. Whoever wins more of them wins the game.'],
+  appChecks: 'The app deals, sets trump, hands out the cards you win, makes you follow suit in the second half and counts the tricks.',
+  glossary: [
+    ['Trick', 'One card from each player. The best one wins both.'],
+    ['Trump', 'The suit of the first card turned up. It beats every other suit, all game.'],
+    ['Stock', 'The 26 cards left after the deal.'],
+  ],
+  tips: ['A low card turned up? Lose the trick on purpose: the unseen card may be better.', 'Save high trumps for the second half.'],
+  variations: [],
+  zones: {
+    draw: { name: 'Stock', purpose: 'The loser of the trick takes the next card from here, unseen.', hideWhenEmpty: true },
+    up: { name: 'Prize', purpose: 'The winner of this trick takes this card.', hideWhenEmpty: true },
+    hand: { name: 'hand', purpose: 'Your cards. Only you can see them.' },
+    trick: { name: 'Middle', purpose: 'The trick being played. Drag one card here on your turn.', putVerb: 'Play' },
+    won: { name: 'tricks taken', purpose: 'Cards from the tricks you took, face down.' },
+  },
+};
+
+const golf: HowToPlay = {
+  summary: 'Six face-down cards each, in two rows of three. Swap them one at a time for better ones. The lowest total wins.',
+  goal: 'Have the fewest points when all the cards are turned up.',
+  onScreen: [
+    'Your six cards are at the bottom; everyone else’s are above. Nobody knows a face-down card, not even its owner.',
+    'The number beside each name is what their face-up cards add up to.',
+    'Points: K = 0, 2 = −2, A = 1, 3 to 10 as shown, J and Q = 10.',
+  ],
+  onYourTurn: [
+    'To start, everyone turns up any two of their cards.',
+    'Then, on your turn, take the top card of the stock (unseen until you take it) or of the discard pile.',
+    'Tap the card of yours it replaces, face up or face down. That one goes on the discard pile, and your new card stays face up. You must replace a card every time.',
+  ],
+  winning: [
+    'Two cards of the same rank, one above the other, cancel out: that column is worth 0.',
+    'When someone has all six cards face up, everyone else gets one last turn. Then every card is turned up.',
+    'The lowest total wins; ties share it.',
+  ],
+  appChecks: 'The app deals, keeps face-down cards hidden, adds up the points, gives the last turns and shuffles a new stock if it runs out.',
+  tips: ['Two 2s in a column score 0, not −4: keep them in different columns.', 'Ahead? Turn up your last card quickly, before the others catch up.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 const spades: HowToPlay = {
   summary: 'Four players in two teams, partners sitting opposite. Bid your tricks together, then make them. Spades are always trump.',
   goal: 'Your team reaches the target (500 by default) first by making its bids.',
@@ -784,6 +839,8 @@ export const HELP = {
   judgement,
   hearts,
   spades,
+  germanWhist,
+  golf,
   solitaire,
   lastCard,
   lastCardStack,

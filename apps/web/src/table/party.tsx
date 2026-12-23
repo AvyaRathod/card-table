@@ -4,6 +4,7 @@
  * Each keeps the existing markup and classes (fb-*, thumb), so screens look the same; only what at least two screens use is here.
  */
 import type { GameDef, SeatId } from '@cardtable/schema';
+import { backdrop } from './backdrop';
 import { type ReactNode, useState } from 'react';
 import { RulesSheet } from './Rules';
 
@@ -141,8 +142,8 @@ export function LeaveButton() {
         </svg>
       </button>
       {ask && (
-        <div className="overlay leave-overlay" onClick={() => setAsk(false)}>
-          <div className="overlay-box leave-box" role="dialog" aria-modal="true" aria-label="Leave the game?" onClick={(e) => e.stopPropagation()}>
+        <div className="overlay leave-overlay" {...backdrop(() => setAsk(false))}>
+          <div className="overlay-box leave-box" role="dialog" aria-modal="true" aria-label="Leave the game?">
             <h2>Leave the game?</h2>
             <p>You go back to all games. Others keep playing, and you can rejoin with the room code.</p>
             <div className="over-buttons">

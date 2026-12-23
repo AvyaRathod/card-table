@@ -13,6 +13,9 @@ export interface SeatRecord {
 export const db = new Dexie('cardtable') as Dexie & { seats: EntityTable<SeatRecord, 'code'> };
 db.version(1).stores({ seats: 'code' });
 
+/** Shown when the browser won't keep the seat (private mode, full or damaged storage): a room can't work without it. */
+export const NO_STORAGE = 'This browser is not letting Card Table save your seat. Turn off private browsing or free some space, then try again.';
+
 export const getSeat = (code: string) => db.seats.get(code);
 export const saveSeat = (rec: SeatRecord) => db.seats.put(rec);
 export const forgetSeat = (code: string) => db.seats.delete(code);

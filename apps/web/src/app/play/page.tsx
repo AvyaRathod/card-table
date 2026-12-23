@@ -3,6 +3,7 @@ import { engine } from '@cardtable/engine';
 import type { GameDef, Seat } from '@cardtable/schema';
 import { type GameId, findGame, linkOptions, resolveGame } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
+import { track } from '../../analytics';
 import { PlaySetup } from '../../lobby/PlaySetup';
 import { getPrefs } from '../../profile';
 import { InProcessTransport } from '../../net/inProcess';
@@ -96,7 +97,11 @@ export default function Play() {
       <main className="home" data-skin={skinOf(setupFor)}>
         <PlaySetup
           game={setupFor}
-          onStart={(def, names) => (!hasSave || confirm('Start a new game? Your saved game will be lost.')) && start(setupFor, def, names)}
+          onStart={(def, names) => {
+            if (hasSave && !confirm('Start a new game? Your saved game will be lost.')) return;
+            track('local_game_started', { game_id: setupFor, player_count: names.length, replaced_saved_game: hasSave });
+            start(setupFor, def, names);
+          }}
           {...(hasSave && { onResume: () => resume(setupFor) })}
         />
       </main>
