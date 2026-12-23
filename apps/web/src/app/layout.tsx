@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { InviteToast } from '../nearby/InviteToast';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
+import './refresh.css';
 
 export const metadata: Metadata = {
   title: 'Card Table',

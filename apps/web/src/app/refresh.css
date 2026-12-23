@@ -1,0 +1,98 @@
+/*
+ * Visual refresh ("Table Night"). Loaded after globals.css and changes how screens LOOK only:
+ * spacing, radius, depth, type and press feedback. No markup, class names or behaviour are touched here,
+ * so every game, the lobby, the loading state, game-over and the profile chip keep working as before.
+ */
+
+:root {
+  --rf-radius-lg: 22px;
+  --rf-radius: 16px;
+  --rf-radius-sm: 12px;
+  --rf-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+  --rf-shadow-press: 0 2px 6px rgba(0, 0, 0, 0.2);
+  --rf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rf-gold-glow: 0 0 0 1px rgba(255, 213, 79, 0.35), 0 10px 26px rgba(255, 213, 79, 0.18);
+}
+
+/* Type: a little tighter headlines, calmer body copy. */
+h1 { font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+h2 { letter-spacing: -0.01em; }
+body { line-height: 1.45; }
+
+/* Buttons: taller touch targets, one radius, a visible press. */
+.btn, .primary, .secondary, .bt-pri, .bt-sec, .thumb > .btn {
+  border-radius: var(--rf-radius-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: transform 0.14s var(--rf-ease), box-shadow 0.14s var(--rf-ease), background-color 0.14s;
+}
+.btn:not(:disabled):active, .primary:not(:disabled):active, .secondary:active, .bt-pri:active, .bt-sec:active {
+  transform: scale(0.975);
+  box-shadow: var(--rf-shadow-press);
+}
+.primary, .bt-pri, .thumb > .btn.primary {
+  box-shadow: var(--rf-gold-glow);
+}
+.secondary, .bt-sec {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+@media (hover: hover) {
+  .primary:not(:disabled):hover, .bt-pri:hover { filter: brightness(1.05); }
+  .secondary:hover, .bt-sec:hover { background: var(--panel-2); }
+}
+
+/* Chips: a clear selected state and a steadier row. */
+.chip, .bt-chip {
+  min-height: 40px;
+  letter-spacing: 0.01em;
+  transition: background-color 0.14s, color 0.14s, transform 0.14s var(--rf-ease);
+}
+.chip:not(:disabled):active, .bt-chip:active { transform: scale(0.96); }
+
+/* Game tiles and cards: lift off the table, the art stays the focus. */
+.bt-tile, .game-card {
+  border-radius: var(--rf-radius);
+  box-shadow: var(--rf-shadow);
+  transition: transform 0.16s var(--rf-ease), box-shadow 0.16s var(--rf-ease);
+}
+.bt-tile:active, .game-card:active { transform: scale(0.975); box-shadow: var(--rf-shadow-press); }
+@media (hover: hover) {
+  .bt-tile:hover, .game-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.26); }
+}
+.bt-meta { padding: 12px 14px 14px; gap: 2px; }
+.bt-meta strong { font-size: 16px; }
+
+/* Setup and room forms: each group reads as one card, with breathing room. */
+.home .form fieldset, .setup fieldset {
+  border-radius: var(--rf-radius-lg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+.home .form fieldset > legend { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.home .form input:not([type='checkbox']):not([type='radio']),
+.home .form select {
+  border-radius: var(--rf-radius-sm);
+}
+
+/* Sheets and dialogs: softer, deeper edges. */
+.sheet { border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3); }
+.over-box {
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.over-box h2 { letter-spacing: -0.02em; }
+
+/* The table's action bar: the one thing to press on your turn stands out most. */
+.thumb { gap: 8px; padding: 6px 2px 8px; }
+.thumb > .btn { min-height: 50px; font-size: 16px; }
+.thumb > .btn.primary { flex-basis: 160px; }
+
+/* Home and setup headers: a clear top bar and a calm page rhythm. */
+.landing-head { padding: 2px 0 6px; }
+.bt-sec-title { font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .primary, .secondary, .chip, .bt-chip, .bt-tile, .game-card, .bt-pri, .bt-sec {
+    transition: none;
+  }
+  .bt-tile:hover, .game-card:hover, .bt-tile:active, .game-card:active { transform: none; }
+}
