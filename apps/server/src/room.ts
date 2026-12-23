@@ -595,7 +595,8 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.transaction(async (txn) => {
       for (const [k, v] of Object.entries(puts)) await (v === undefined ? txn.delete(k) : txn.put(k, v));
     });
-    const timerMoved = deadline(rs, null).key !== deadline(this.rs, null).key; // e.g. a challenge window opened or closed
+    const secs = this.meta!.turnSeconds;
+    const timerMoved = deadline(rs, secs).key !== deadline(this.rs, secs).key; // e.g. a challenge window opened or closed
     this.state = s;
     this.rs = rs;
     if (puts.meta) this.meta = puts.meta as Meta;

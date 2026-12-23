@@ -8,8 +8,9 @@ export type Rank = z.infer<typeof Rank>;
 export const Suit = z.enum(['S', 'H', 'D', 'C']);
 export type Suit = z.infer<typeof Suit>;
 
-const CARD_ID = /^(?:(A|[2-9]|10|J|Q|K)([SHDC])|JK|[PA](?:0|[1-9]\d*)|[otpr](?:\d|S|R|D)|W4?)#(0|[1-9]\d*)$/;
+const CARD_ID = /^(?:(A|[2-9]|10|J|Q|K)([SHDC])|JK|[PA](?:0|[1-9]\d*)|[otpr](?:\d|S|R|D)|W4?|L[a-z0-9]+)#(0|[1-9]\d*)$/;
 const TEXT_ID = /^([PA])(0|[1-9]\d*)#/;
+const LAND_ID = /^L/;
 const COLOUR_ID = /^(?:([otpr])(\d|S|R|D)|(W4?))#/;
 
 /** Colour-deck symbols (deck base `colour`): numbers 0–9 and the action cards. */
@@ -29,7 +30,8 @@ const COLOUR_SYM = { S: 'skip', R: 'reverse', D: 'draw2' } as const;
  * `JK#<n>` for jokers (n = 0-based joker index across the whole deck),
  * `P<n>#0` / `A<n>#0` for text cards (deck base `text`): prompt / answer n of the def's pack,
  * `<colour><symbol>#<copy>` for colour cards (deck base `colour`): colour t/r/o/p, symbol 0–9, S(kip), R(everse), D(raw two),
- * and `W#<n>` / `W4#<n>` for the colourless Wild / Wild Draw Four.
+ * `W#<n>` / `W4#<n>` for the colourless Wild / Wild Draw Four,
+ * and `L<code>#<copy>` for Land Grab cards (deck base `land`; codes and faces in ./land).
  */
 export const CardId = z.string().regex(CARD_ID, 'bad CardId');
 export type CardId = z.infer<typeof CardId>;
@@ -45,10 +47,10 @@ export interface Card {
 export const formatCardId = (rank: Rank | 'JK', suit: Suit | null, copy: number): CardId =>
   rank === 'JK' ? `JK#${copy}` : `${rank}${suit}#${copy}`;
 
-/** Parse a CardId into its face; throws on a malformed id or a text card (see parseTextCard). */
+/** Parse a CardId into its face; throws on a malformed id, a text card (see parseTextCard) or a Land Grab card (see landFace). */
 export function parseCardId(id: CardId): Card {
   const m = CARD_ID.exec(id);
-  if (!m || TEXT_ID.test(id)) throw new Error(`bad CardId: ${id}`);
+  if (!m || TEXT_ID.test(id) || LAND_ID.test(id)) throw new Error(`bad CardId: ${id}`);
   const k = COLOUR_ID.exec(id);
   if (k)
     return k[3]

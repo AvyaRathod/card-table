@@ -243,3 +243,9 @@ export function FinalStandings({ snap, viewer }: { snap: Snapshot; viewer: SeatI
     </div>
   );
 }
+
+/** The room's turn timer. The screen isn't told its length, so the bar starts full when the turn does. */
+export function TurnClock({ deadline }: { deadline: number }) {
+  const [seconds] = useState(() => Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
+  return <Countdown deadline={deadline} seconds={seconds} label={(n) => `${n}s left`} />;
+}

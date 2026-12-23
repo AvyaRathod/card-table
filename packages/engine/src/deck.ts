@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { type CardId, type DeckDef, type Rng, Rank, Suit, formatCardId } from '@cardtable/schema';
+import { type CardId, type DeckDef, type Rng, LAND_DECKS, Rank, Suit, formatCardId } from '@cardtable/schema';
 
 // Global in browsers, Workers and Node 19+; declared here because the base tsconfig has no DOM/Node libs.
 declare const crypto: { getRandomValues(a: Uint32Array): Uint32Array };
@@ -16,6 +16,7 @@ export function buildDeck(deck: DeckDef, players = 0): CardId[] {
       ...[0, 1].flatMap((c) => ['t', 'r', 'o', 'p'].flatMap((k) => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'S', 'R', 'D'].map((s) => `${k}${s}#${c}`))),
       ...[0, 1, 2, 3].flatMap((n) => [`W#${n}`, `W4#${n}`]),
     ];
+  if (deck.base === 'land') return LAND_DECKS[deck.edition].flatMap(([code, n]) => Array.from({ length: n }, (_, i) => `${code}#${i}`));
   if (deck.base === 'text') return [...Array.from({ length: deck.answers }, (_, i) => `A${i}#0`), ...deck.prompts.map((_, i) => `P${i}#0`)];
   const ranks = Rank.options.filter((r) => !deck.removeRanks?.includes(r));
   const ids: CardId[] = [];

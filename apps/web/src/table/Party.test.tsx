@@ -2,11 +2,15 @@ import { engine, seededRng } from '@cardtable/engine';
 import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
-import { golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
+import { FourInARow, FourStandings } from './FourInARow';
+import { LandGrab } from './LandGrab';
+import { SeaBattle, SeaBattleResult } from './SeaBattle';
+import { WhoIsIt } from './WhoIsIt';
 import { WhistStandings, WhistStrip } from './Whist';
 import { Forehead, ForeheadStandings } from './Forehead';
 import { HotSeat, HotSeatStandings } from './HotSeat';
@@ -502,6 +506,86 @@ describe('Golf screen', () => {
     cleanup();
     render(<GolfStandings snap={over as typeof snap} viewer="s1" />);
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Asha: K♠ 2♥ A♦ K♦ 3♣ 4♣ 6', 'You: 9♠ 8♠ 7♠ 6♠ 5♠ 4♠ 39']);
+  });
+});
+
+describe('board games', () => {
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+  const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Four in a Row: only the turn player can drop; a line wins the game', () => {
+    const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi…')).toBeTruthy();
+    expect((button('Column 1: empty') as HTMLButtonElement).disabled).toBe(true);
+    for (const [s, col] of [['s1', 1], ['s2', 2], ['s1', 1], ['s2', 2], ['s1', 1], ['s2', 2], ['s1', 1]] as const) (ui(s), press(new RegExp(`^Column ${col}:`)));
+    const snap = ui('s1');
+    expect(screen.getByText('You got four in a row and won the game!')).toBeTruthy();
+    expect(button(/^Column 1: You, You, You, You from the bottom$/)).toBeTruthy();
+    cleanup();
+    render(<FourStandings snap={snap} viewer="s2" />);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ravi 1', 'You 0']);
+  });
+
+  it('Sea Battle: starts from a legal fleet, aims before it fires, and never shows the other fleet', () => {
+    const { ui } = game(seaBattleDef(), ['Ravi', 'Asha'], SeaBattle);
+    ui('s1');
+    expect(document.querySelectorAll('.sb-cell.ship')).toHaveLength(17);
+    press('Ready');
+    ui('s1');
+    expect(screen.getByText('Your ships are set. Waiting for Asha to place theirs…')).toBeTruthy();
+    const snap = (ui('s2'), press('Ready'), ui('s1'));
+    expect(Object.keys(snap.rules!.fleets!)).toEqual(['s1']);
+    expect(screen.getByRole('group', { name: 'Asha’s sea' }).querySelectorAll('.ship')).toHaveLength(0);
+    expect((button('Pick a square') as HTMLButtonElement).disabled).toBe(true);
+    press('B7');
+    press('Fire at B7');
+    ui('s2');
+    expect(screen.getByText(/^Ravi fired at B7: (hit|miss)\.$/)).toBeTruthy();
+    expect(screen.getByText('Your turn: pick a square on Ravi’s sea.')).toBeTruthy();
+    cleanup();
+    expect(render(<SeaBattleResult snap={snap} viewer="s1" />).container.textContent).toBe(''); // only once it's over
+  });
+
+  it('Who Is It?: a listed question turns faces down, your own goes to the other player, naming asks first', () => {
+    const { ui } = game(whoIsItDef(), ['Ravi', 'Asha'], WhoIsIt);
+    ui('s1');
+    press('Do they wear glasses?');
+    ui('s1');
+    expect(document.querySelectorAll('.who-card.down').length).toBeGreaterThan(0);
+    expect(screen.getByText(/^You: Do they wear glasses\?/)).toBeTruthy();
+    ui('s2');
+    fireEvent.change(screen.getByLabelText('Your own yes/no question'), { target: { value: 'Would they sing karaoke?' } });
+    press('Ask');
+    ui('s1');
+    expect(screen.getByText('Would they sing karaoke?')).toBeTruthy();
+    press('No');
+    const face = ui('s2').rules!.boards!.s2!.face;
+    ui('s1');
+    press('I know! Name them');
+    const name = document.querySelectorAll('.who-card span')[face]!.textContent!;
+    press(new RegExp(`^${name}`));
+    press(`Yes, it’s ${name}`);
+    ui('s2');
+    expect(screen.getByText(`Ravi said ${name}: right! Ravi wins the game.`)).toBeTruthy();
+  });
+
+  it('Land Grab: tap a card, choose, end the turn; nobody else’s hand is on your phone', () => {
+    const { ui } = game(landGrab, ['Ravi', 'Asha', 'Meera'], LandGrab);
+    const snap = ui('s2');
+    expect(Object.keys(snap.rules!.hands!)).toEqual(['s2']);
+    expect(screen.getByText('Ravi’s turn: 3 plays left.')).toBeTruthy();
+    for (const b of screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')) expect(b.disabled).toBe(true);
+    ui('s1');
+    const hand = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')];
+    expect(hand).toHaveLength(7);
+    const bankable = hand.find((b) => !/street|Counts as|worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('svg')!.getAttribute('aria-label')!))!;
+    fireEvent.click(bankable);
+    press(/^Bank it/);
+    expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(1);
+    expect(screen.getByText('Your turn: tap a card. 2 plays left.')).toBeTruthy();
+    press(/^End turn/);
+    expect(ui('s1').rules!.land!.turn).toBe('s2');
   });
 });
 
