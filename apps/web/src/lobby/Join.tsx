@@ -1,5 +1,6 @@
 'use client';
 import { type FormEvent, useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { setName as saveName, useProfile } from '../profile';
 import { normalizeCode } from './api';
 import { getSeat, saveSeat } from './db';
@@ -31,6 +32,7 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
     const prev = await getSeat(code);
     // Already seated here (e.g. reopened the link): keep the token, rejoin the same seat.
     await saveSeat(prev?.token ? prev : { code, name: name.trim() });
+    posthog.capture('room_join_requested', { rejoining: !!prev?.token, compact_form: compact });
     onJoin(code);
   };
 
