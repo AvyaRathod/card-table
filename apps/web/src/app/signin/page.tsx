@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { SignIn } from '../../auth/SignIn';
-import { isSignedIn, takeSessionFromUrl } from '../../auth/auth';
+import { NewPassword, SignIn } from '../../auth/SignIn';
+import { isSignedIn, linkError, takeSessionFromUrl } from '../../auth/auth';
 import { identifySession } from '../../analytics';
 import { me } from '../../lobby/api';
 import { sync } from '../../progress';
@@ -19,6 +19,7 @@ const nextPath = () => {
 export default function SignInPage() {
   const [refused, setRefused] = useState<string>();
   const [ready, setReady] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const route = useCallback(async () => {
     const user = await me();
@@ -30,8 +31,10 @@ export default function SignInPage() {
   }, []);
 
   useEffect(() => {
-    takeSessionFromUrl();
-    if (isSignedIn()) void route();
+    const problem = linkError();
+    if (problem) setRefused(`${problem}. Ask for a new link.`);
+    if (takeSessionFromUrl() === 'recovery') setResetting(true);
+    else if (isSignedIn()) void route();
     else setReady(true);
   }, [route]);
 
@@ -40,6 +43,7 @@ export default function SignInPage() {
       <a href="/" className="back-link">
         ← All games
       </a>
+      {resetting && <NewPassword onDone={() => void route()} />}
       {ready && <SignIn onSignedIn={() => void route()} refused={refused} />}
     </main>
   );

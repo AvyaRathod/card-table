@@ -18,8 +18,11 @@ export const analyticsOn = () => !!process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
 export function initAnalytics() {
   const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
   if (!token || typeof window === 'undefined') return;
+  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
   posthog.init(token, {
-    api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+    // Through our own server (apps/server posthogProxy): blockers stop PostHog's address, and those crashes went unseen.
+    api_host: host && `${SERVER_URL}/ct`,
+    ui_host: host?.replace('.i.posthog.com', '.posthog.com'),
     defaults: '2026-08-30',
     capture_exceptions: true,
     person_profiles: 'always',

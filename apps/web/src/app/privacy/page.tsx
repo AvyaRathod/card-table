@@ -1,0 +1,58 @@
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Privacy | Card Table', description: 'What Card Table keeps, where, and for how long.' };
+
+/** `/privacy`: what the code really stores. Keep it in step with consent.ts, analytics.ts, progress.ts and room.ts. */
+export default function PrivacyPage() {
+  return (
+    <div className="bt">
+      <main className="home bt-home game-page">
+        <a href="/" className="back-link">
+          ← All games
+        </a>
+        <h1>Privacy</h1>
+        <p>You can play without an account. This page says what Card Table keeps, and where.</p>
+
+        <h2>On your phone</h2>
+        <ul>
+          <li>Your name, a random device id, your settings, saved games and the rooms you joined.</li>
+          <li>Your sign-in, if you have an account.</li>
+          <li>Your XP while signed out, only if you allowed “Experience” in the cookie choice. You can change that in your profile, under Cookies.</li>
+        </ul>
+        <p>Clearing this site’s data in your browser removes all of it.</p>
+
+        <h2>When you play online</h2>
+        <ul>
+          <li>The room keeps the players’ names and every move, so you can reconnect. Other players see your name.</li>
+          <li>A room is deleted 30 days after the last person leaves it.</li>
+          <li>
+            People on the same network can see your name in “nearby players”, so they can invite you. We group people by a scrambled form of the network address, not
+            the address itself. You can turn this off in your profile.
+          </li>
+        </ul>
+
+        <h2>If you make an account</h2>
+        <ul>
+          <li>We keep your email, your display name, the games you finished, your XP and your friends.</li>
+          <li>Friends see your name, your XP and how often you played and won. They never see your email.</li>
+        </ul>
+
+        <h2>Analytics and crash reports</h2>
+        <p>
+          We use PostHog to see which games are played and to find crashes. It records the pages and buttons you use, your browser and device type, your country, and
+          the random device id, and recognises you when you come back. If you sign in, this is linked to your account and email. These reports are sent through our
+          own address.
+        </p>
+
+        <h2>Who runs it for us</h2>
+        <ul>
+          <li>Cloudflare: the website and game rooms.</li>
+          <li>Supabase: accounts, results and friends.</li>
+          <li>PostHog: analytics and crash reports.</li>
+          <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
+        </ul>
+        <p>We don’t show ads.</p>
+      </main>
+    </div>
+  );
+}

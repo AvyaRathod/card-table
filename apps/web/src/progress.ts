@@ -21,12 +21,16 @@ type Stored = {
   accountXp?: number;
   /** Keys of games already counted on this device, so a reload of a finished game doesn't count it twice. */
   seen: string[];
+  /** When this device first saw each recent game being played (by game key, ms). */
+  started?: Record<string, number>;
 };
 
 const KEY = 'cardtable.progress';
 const EVENT = 'cardtable:progress';
 /** shortcut: a guest's record keeps its last 1000 games (and their XP); sign-in empties it. */
 const MAX_PENDING = 1000;
+/** A game that ends without a winner (the host ended it, or it never has one) earns XP only if it lasted this long. */
+export const MIN_PLAY_MS = 2 * 60_000;
 
 /**
  * Signed out without the cookie banner's "experience" choice: XP is not kept on this phone, only for this visit.
@@ -39,7 +43,7 @@ function read(): Stored {
   if (!kept()) return visit ?? { pending: [], seen: [] };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return { pending: s?.pending ?? [], accountXp: s?.accountXp, seen: s?.seen ?? [] };
+    return { pending: s?.pending ?? [], accountXp: s?.accountXp, seen: s?.seen ?? [], started: s?.started };
   } catch {
     return { pending: [], seen: [] };
   }
@@ -98,6 +102,17 @@ export function recordGame(key: string, gameId: string, outcome: Outcome): GameR
   return result;
 }
 
+/** The deck commitment is unique per game; a game without one falls back to its definition and last event. */
+const gameKey = (snap: Snapshot) => snap.deckHash ?? `${snap.def.id}:${snap.seq}`;
+
+/** Remembers when a game was first seen being played here, so ending it straight away earns nothing. */
+export function noteStarted(snap: Snapshot) {
+  const s = read();
+  const key = gameKey(snap);
+  if (s.started?.[key]) return;
+  write({ ...s, started: Object.fromEntries([...Object.entries(s.started ?? {}), [key, Date.now()]].slice(-20)) });
+}
+
 /**
  * A finished game as seat `me` played it: a win if the rules name `me` among the winners (`won` overrides, for games
  * that decide it on screen, like Solitaire), not counted for a seat that doesn't play (a host who only runs it).
@@ -107,9 +122,9 @@ export function recordFinished(snap: Snapshot, me: string, won?: boolean): GameR
   const game = gameOfDef(snap.def.id);
   if (!seat?.plays || !game) return null;
   const winners = snap.rules?.winners ?? [];
-  // The deck commitment is unique per game; a game without one falls back to its definition and last event.
-  const key = `${snap.deckHash ?? `${snap.def.id}:${snap.seq}`}:${me}`;
-  return recordGame(key, game.id, { won: won ?? (winners.length ? winners.includes(me) : null), players: snap.seats.filter((s) => s.plays).length });
+  const startedAt = read().started?.[gameKey(snap)];
+  if (won === undefined && !winners.length && startedAt && Date.now() - startedAt < MIN_PLAY_MS) return null;
+  return recordGame(`${gameKey(snap)}:${me}`, game.id, { won: won ?? (winners.length ? winners.includes(me) : null), players: snap.seats.filter((s) => s.plays).length });
 }
 
 let syncing: Promise<void> | null = null;

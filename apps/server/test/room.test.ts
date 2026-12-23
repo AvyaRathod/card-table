@@ -5,6 +5,7 @@ import { SELF, createExecutionContext, env, evictDurableObject, runDurableObject
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { engine } from '../src/engine';
+import { ROOM_TTL_MS } from '../src/room';
 import { BASE, type Client, type Msg, act, alarm, bump, connect, createRoom, expireTurn, head, lobby, lobbyWhere, started } from './helpers';
 
 /** Independent rule (not the engine's): a face is visible to `viewer` if face up, in an `all` zone, or in their own `owner` zone. */
@@ -58,14 +59,18 @@ describe('worker', () => {
     expect(await post({ game: 'mafia', options: { mafia: 2, police: 0, doctor: 0 } })).toMatchObject({ status: 201 });
   });
 
-  it('rejects a bad request or timer, sends CORS, 404s unknown rooms', async () => {
+  it('rejects a bad request or timer, sends CORS', async () => {
     const bad = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ def: { schema: 1 } }) });
     expect(bad.status).toBe(400);
     expect(bad.headers.get('Access-Control-Allow-Origin')).toBe('*');
     const badTimer = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'rummy-13', turnSeconds: 1 }) });
     expect(badTimer.status).toBe(400);
-    const ws = await SELF.fetch(`${BASE}/rooms/ZZZZZZ/ws`, { headers: { Upgrade: 'websocket' } });
-    expect(ws.status).toBe(404);
+  });
+
+  it('a code with no room says so and closes for good, so the phone stops retrying', async () => {
+    const c = await connect('ZZZZZZ');
+    expect(await c.next('error')).toMatchObject({ code: 'room-not-found' });
+    expect(await c.closed).toBe(4000);
   });
 
   it('checks Origin on the WebSocket upgrade unless ALLOWED_ORIGIN is *', async () => {
@@ -433,5 +438,107 @@ describe('resume', () => {
     if (st.kind !== 'started' || ended.kind !== 'ended') throw new Error('bad events');
     expect(verifyDeck(st.deckHash, ended.deckOrder, ended.salt)).toBe(true);
     expect(ended.deckOrder).toEqual((before as GameState).commit!.deckOrder);
+  });
+});
+
+describe('next game with the same people', () => {
+  const next = async (code: string, body: unknown) => {
+    const res = await SELF.fetch(`${BASE}/rooms/${code}/next`, { method: 'POST', body: JSON.stringify(body) });
+    return { status: res.status, ...((await res.json()) as { ok?: boolean; error?: string }) };
+  };
+
+  it('only the host, and only between games', async () => {
+    const { code, gm, gmWelcome, pWelcome } = await started();
+    expect(await next(code, {})).toMatchObject({ status: 400 });
+    expect(await next(code, { gmToken: pWelcome.seatToken })).toMatchObject({ status: 403 });
+    expect(await next(code, { gmToken: 'nope' })).toMatchObject({ status: 403 });
+    expect(await next(code, { gmToken: gmWelcome.seatToken })).toMatchObject({ status: 409 });
+    expect(await next('ZZZZZZ', { gmToken: gmWelcome.seatToken })).toMatchObject({ status: 404 });
+    gm.send(act('end', { type: 'end' }));
+    await gm.until('ended');
+    expect(await next(code, { gmToken: gmWelcome.seatToken, game: 'chess' })).toMatchObject({ status: 400 });
+    expect(await next(code, { gmToken: gmWelcome.seatToken })).toMatchObject({ status: 200, ok: true });
+  });
+
+  it('everyone keeps their seat, nothing of the old game stays, a latecomer can join, and the new game deals fresh', async () => {
+    const { code, gm, p, gmWelcome, pWelcome, stub, started: first } = await started();
+    for (let i = 0; i < 60; i++) p.send(bump(`x${i}`)); // past a saved snapshot
+    for (let i = 0; i < 60; i++) await p.next('event');
+    gm.send(act('end', { type: 'end' }));
+    await p.until('ended');
+    expect(await next(code, { gmToken: gmWelcome.seatToken })).toMatchObject({ ok: true });
+    expect(await p.next('reset')).toEqual({ type: 'reset', game: 2 });
+    expect((await lobbyWhere(gm, (m) => m.seats.length === 2)).game?.name).toBe(rummy.name);
+    const left = await runInDurableObject(stub, async (_, s) => [...(await s.storage.list()).keys()]);
+    expect(left.filter((k) => /^(ev|snap|req):|^(head|rules|drawing|turnAt|votes)$/.test(k))).toEqual([]);
+
+    const late = await connect(code, '10.0.0.9');
+    late.send({ type: 'hello', roomCode: code, name: 'Late', lastSeq: 0 });
+    const { pending } = await lobbyWhere(gm, (m) => m.pending.length === 1);
+    gm.send(act('in', { type: 'approveJoin', joinId: pending[0]!.joinId }));
+    expect(await late.next('welcome')).toMatchObject({ seat: 's3', game: 2 });
+
+    gm.inbox.length = p.inbox.length = 0;
+    gm.send(act('go2', { type: 'start' }));
+    const again = (await p.next('event')).event;
+    expect(again).toMatchObject({ kind: 'started', seq: 1 });
+    expect(again).not.toMatchObject({ deckHash: (first as { deckHash: string }).deckHash });
+
+    // A phone that slept through the switch holds a seq of the old game: it must start over, not get the new game's tail.
+    const slept = await connect(code, '10.0.0.2');
+    slept.send({ type: 'hello', roomCode: code, seatToken: pWelcome.seatToken, lastSeq: 3 });
+    expect(await slept.next('reset')).toEqual({ type: 'reset', game: 2 });
+    expect((await slept.next('welcome')).snapshot).not.toBeNull();
+    // One that already knows this game just catches up.
+    const awake = await connect(code, '10.0.0.2');
+    awake.send({ type: 'hello', roomCode: code, seatToken: pWelcome.seatToken, lastSeq: 3, game: 2 });
+    expect(await awake.next('welcome')).toMatchObject({ snapshot: null, game: 2 });
+    expect((await awake.next('event')).event.seq).toBe(4);
+  });
+
+  it('switches to another game, and survives a restart of the room', async () => {
+    const { code, gm, gmWelcome, stub } = await started();
+    gm.send(act('end', { type: 'end' }));
+    await gm.until('ended');
+    expect(await next(code, { gmToken: gmWelcome.seatToken, game: 'bluff', turnSeconds: 30 })).toMatchObject({ ok: true });
+    expect((await lobbyWhere(gm, (m) => m.game?.name === 'Bluff')).seats).toHaveLength(2);
+    await evictDurableObject(stub);
+    expect(await runInDurableObject(stub, (room) => [room.state, room.meta!.def.name, room.meta!.turnSeconds, room.meta!.closed])).toEqual([null, 'Bluff', 30, false]);
+  });
+
+  it('a host gone after the end never re-arms a takeover the finished game would refuse', async () => {
+    const { gm, p, stub } = await started();
+    gm.send(act('s', { type: 'setSuccessor', seat: 's2' }));
+    await lobbyWhere(p, (m) => m.successor === 's2');
+    gm.send(act('end', { type: 'end' }));
+    await p.until('ended');
+    gm.close();
+    await lobbyWhere(p, (m) => m.seats[0]?.connected === false);
+    expect(await alarm(stub)).toBeNull();
+  });
+});
+
+describe('abandoned rooms', () => {
+  it('deleted a month after the last phone leaves; anyone coming back keeps it', async () => {
+    const { code, gm, p, gmWelcome, stub } = await started();
+    expect(await alarm(stub)).toBeNull(); // someone is here
+    gm.close();
+    p.close();
+    await expect.poll(() => alarm(stub)).toBeGreaterThan(Date.now() + ROOM_TTL_MS - 60_000);
+
+    const back = await connect(code);
+    back.send({ type: 'hello', roomCode: code, seatToken: gmWelcome.seatToken, lastSeq: 0 });
+    await back.next('welcome');
+    expect(await alarm(stub)).toBeNull();
+    back.close();
+    await expect.poll(() => alarm(stub)).not.toBeNull();
+
+    await runDurableObjectAlarm(stub); // early: nothing is deleted
+    expect(await runInDurableObject(stub, (room) => !!room.meta)).toBe(true);
+    await runInDurableObject(stub, (room) => void (room.emptyAt = Date.now() - ROOM_TTL_MS));
+    await runDurableObjectAlarm(stub);
+    expect(await runInDurableObject(stub, async (_, s) => (await s.storage.list()).size)).toBe(0);
+    const gone = await connect(code);
+    expect(await gone.next('error')).toMatchObject({ code: 'room-not-found' });
   });
 });

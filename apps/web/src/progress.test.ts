@@ -1,7 +1,7 @@
 import { XP, xpFor } from '@cardtable/templates';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@cardtable/schema';
-import { type Award, onAward, recordFinished, recordGame, sync, totalXp } from './progress';
+import { type Award, MIN_PLAY_MS, noteStarted, onAward, recordFinished, recordGame, sync, totalXp } from './progress';
 
 const signIn = () => localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600 }));
 const pending = () => JSON.parse(localStorage.getItem('cardtable.progress') ?? '{}').pending ?? [];
@@ -44,6 +44,19 @@ describe('progress on this device', () => {
     const host = snap({ deckHash: 'h' });
     host.seats[0]!.plays = false;
     expect(recordFinished(host, 's1')).toBeNull();
+  });
+
+  it('ending a game straight away earns nothing, unless someone won it; played long enough, it counts', () => {
+    vi.useFakeTimers();
+    const quit = snap({ deckHash: 'quit', rules: undefined });
+    noteStarted(quit);
+    noteStarted(snap({ deckHash: 'won' }));
+    expect(recordFinished(quit, 's1')).toBeNull();
+    expect(recordFinished(snap({ deckHash: 'won' }), 's2')).toMatchObject({ won: true });
+    vi.advanceTimersByTime(MIN_PLAY_MS);
+    noteStarted(quit); // seen again after a reload: the first time stands
+    expect(recordFinished(quit, 's1')).toMatchObject({ won: null });
+    vi.useRealTimers();
   });
 
   it('signed in: waiting games go to the account, which then gives the total; a failed send keeps them for later', async () => {

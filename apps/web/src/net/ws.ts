@@ -40,6 +40,8 @@ export class WsTransport implements Transport {
   private token?: string;
   /** Seq of the last event applied on top of a snapshot we hold; null = no game state yet. */
   private lastSeq: number | null = null;
+  /** Which of the room's games `lastSeq` counts in; undefined = its first. */
+  private game?: number;
   private resyncing = false;
   /** Unconfirmed intents; `sent` = written to the current socket after its welcome. */
   private outbox: { m: Out; sent: boolean }[] = [];
@@ -105,7 +107,7 @@ export class WsTransport implements Transport {
     for (const o of this.outbox) o.sent = false;
     ws.onopen = () => {
       const hello: ClientMsg = this.token
-        ? { type: 'hello', roomCode: this.opts.code, seatToken: this.token, lastSeq: this.lastSeq ?? 0 }
+        ? { type: 'hello', roomCode: this.opts.code, seatToken: this.token, lastSeq: this.lastSeq ?? 0, ...(this.game && { game: this.game }) }
         : { type: 'hello', roomCode: this.opts.code, name: this.opts.name ?? 'Player', lastSeq: 0 };
       ws.send(JSON.stringify(hello));
     };
@@ -143,12 +145,21 @@ export class WsTransport implements Transport {
         this.opts.onToken?.(msg.seatToken);
         this.attempt = 0;
         this.resyncing = false;
+        this.game = msg.game;
         if (msg.snapshot) this.lastSeq = msg.snapshot.seq;
         this.setStatus('open');
         this.emit(msg);
         this.flushHeld();
         for (const o of this.outbox) o.sent = this.raw(o.m);
         return;
+      case 'reset':
+        // The old game is gone, and so is anything we still wanted to do in it.
+        this.game = msg.game;
+        this.lastSeq = null;
+        this.resyncing = false;
+        this.outbox = [];
+        this.held = [];
+        return this.emit(msg);
       case 'snapshot':
         this.lastSeq = msg.snapshot.seq;
         this.resyncing = false;

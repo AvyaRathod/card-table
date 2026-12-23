@@ -42,6 +42,8 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
       const keep = msg.seat === r.seat && !msg.snapshot;
       return { ...r, seat: msg.seat, role: msg.role, snapshot: keep ? r.snapshot : msg.snapshot, log: msg.seat === r.seat ? r.log : [], turnAt: msg.turnAt ?? r.turnAt, error: null, fatal: null };
     }
+    case 'reset':
+      return { ...r, snapshot: null, pending: [], log: [], turnAt: null, error: null, info: null, drawing: null };
     case 'snapshot':
       return { ...r, snapshot: msg.snapshot, turnAt: msg.turnAt ?? r.turnAt };
     case 'event': {
@@ -61,7 +63,8 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
       return { ...r, drawing: { turn: msg.turn, ops: same ? [...r.drawing!.ops, ...msg.ops] : msg.ops } };
     }
     case 'lobby':
-      return { ...r, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game } };
+      // The seat list has the last word on who is host: the role can move without a new welcome.
+      return { ...r, role: msg.seats.find((s) => s.id === r.seat)?.role ?? r.role, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game } };
   }
 }
 

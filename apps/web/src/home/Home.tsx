@@ -1,5 +1,4 @@
 'use client';
-import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -10,16 +9,14 @@ import { getContent, refreshContent } from '../lobby/content';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
 import { isSignedIn } from '../auth/auth';
-import { reopenConsent } from '../consent/consent';
+import { consentPending, onConsent, reopenConsent } from '../consent/consent';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { useXp } from '../progress';
 import { XpBar } from '../xp/XpBar';
 import { signInHere } from '../xp/XpAward';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
-import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, skinOf } from './catalog';
-
-const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player` : `${d.players.min}–${d.players.max} players`);
+import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, gameOfTheWeek, playersText, skinOf } from './catalog';
 
 /** A game's illustration (public/games/<id>.svg), on its home card and in its sheet. */
 export function GameArt({ id }: { id: GameId }) {
@@ -148,8 +145,8 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
   );
 }
 
-/** A game picked on the home page: what it is, the rules, and the two ways to play it. */
-export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () => void }) {
+/** A game picked on the home page: what it is, the rules, and the two ways to play it. `room`: picking that room's next game. */
+export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: string | null; onClose: () => void }) {
   const [rules, setRules] = useState(false);
   // A game with variations has one home card; the variation is picked here (and remembered); the links carry it.
   const [variant, setVariant] = useState(() => lastVariant(game) || (game.variants[0]?.id ?? ''));
@@ -180,16 +177,16 @@ export function GameSheet({ game, onClose }: { game: Game<GameId>; onClose: () =
       </div>
       {game.variants.length > 0 && <VariantPicker game={game} value={variant} onChange={setVariant} />}
       <div className="play-choices">
-        {game.local && (
+        {game.local && !room && (
           <a href={setupLink('/play', game, options)} className="choice" onClick={pick}>
             <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
             <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
           </a>
         )}
         {multi && game.online && (
-          <a href={setupLink('/create', game, options)} className="choice primary-choice" onClick={pick}>
-            <strong>Play online with friends</strong>
-            <span>Everyone on their own phone. Invite with a link, QR or code.</span>
+          <a href={`${setupLink('/create', game, options)}${room ? `&room=${room}` : ''}`} className="choice primary-choice" onClick={pick}>
+            <strong>{room ? 'Play this next' : 'Play online with friends'}</strong>
+            <span>{room ? `Everyone in room ${room} stays. No new code needed.` : 'Everyone on their own phone. Invite with a link, QR or code.'}</span>
           </a>
         )}
       </div>
@@ -472,6 +469,9 @@ export function Home() {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<Category | 'All'>('All');
   const [sub, setSub] = useState('All');
+  // `/?room=CODE`: the host is picking the next game for people already in a room.
+  const [room, setRoom] = useState<string | null>(null);
+  useEffect(() => setRoom(normalizeCode(new URLSearchParams(location.search).get('room') ?? '')), []);
   const players = typeof prefs?.players === 'number' ? prefs.players : null;
   const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
   const [systemDark, setSystemDark] = useState(false);
@@ -484,8 +484,15 @@ export function Home() {
     return () => m.removeEventListener('change', on);
   }, []);
   const dark = theme ? theme === 'dark' : systemDark;
+  // The cookie banner covers the bottom of the screen: one question at a time.
+  const [cookiesOpen, setCookiesOpen] = useState(true);
+  useEffect(() => {
+    const read = () => setCookiesOpen(consentPending());
+    read();
+    return onConsent(read);
+  }, []);
   // Asked once on a first visit; skipping counts as answered.
-  const askName = !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
+  const askName = !cookiesOpen && !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   const open = (g: Game<GameId>) => (setSheet(null), setGame(g), setPref('lastGame', g.id));
@@ -493,13 +500,16 @@ export function Home() {
 
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const off = prefs?.offGames ?? [];
-  const forGroup = ALL_GAMES.filter((g) => !off.includes(g.id) && (players === null || fits(g, players)));
+  const available = ALL_GAMES.filter((g) => !off.includes(g.id) && (!room || g.online));
+  const forGroup = available.filter((g) => (players === null || fits(g, players)));
   const q = query.trim().toLowerCase();
   const shown = forGroup.filter(
     (g) => (cat === 'All' || CATALOG[g.id].cat === cat) && (sub === 'All' || CATALOG[g.id].sub === sub) && (!q || g.name.toLowerCase().includes(q) || CATALOG[g.id].cat.toLowerCase().includes(q)),
   );
   const subs = cat === 'All' ? [] : ['All', ...new Set(ALL_GAMES.filter((g) => CATALOG[g.id].cat === cat).map((g) => CATALOG[g.id].sub))];
   const popular = cat === 'All' && sub === 'All' && !q ? POPULAR.map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
+  // Once prefs are read (in the browser): the page is built once, the week moves on.
+  const week = prefs && cat === 'All' && !q ? shown.find((g) => g.id === gameOfTheWeek(off)) : undefined;
 
   return (
     <div className="bt" data-theme={theme}>
@@ -523,6 +533,14 @@ export function Home() {
             <span>{profile?.name || 'Add your name'}</span>
           </button>
         </header>
+        {room ? (
+          <section className="bt-ticket" aria-label="Next game">
+            <p>Pick the next game for room {room}. Everyone there stays at the table.</p>
+            <a className="bt-scanbtn bt-toroom" href={`/room#${room}`}>
+              Back to the room
+            </a>
+          </section>
+        ) : (
         <section className="bt-ticket" aria-label="Join a game">
           <p>Already have a code? Enter it to join.</p>
           <Join compact onJoin={(c) => router.push(`/room#${c}`)} />
@@ -530,6 +548,7 @@ export function Home() {
             Scan QR to join
           </button>
         </section>
+        )}
         <input className="bt-search" type="search" placeholder="Search games…" aria-label="Search games" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="bt-chips" role="group" aria-label="Filters">
           <button type="button" className="bt-chip pick" onClick={() => setSheet('pick')}>
@@ -565,6 +584,19 @@ export function Home() {
           </div>
         ) : (
           <>
+            {week && (
+              <button type="button" className="bt-week" onClick={() => open(week)} aria-label={`Game of the week: ${week.name}`}>
+                <span className={`bt-art k${tileHue(week.id)}`}>
+                  <GameArt id={week.id} />
+                </span>
+                <span className="bt-meta">
+                  <em>Game of the week</em>
+                  <strong>{week.name}</strong>
+                  <span>{playersText(week.def)}</span>
+                  <small>{week.pitch}</small>
+                </span>
+              </button>
+            )}
             {popular.length > 0 && (
               <>
                 <h2 className="bt-sec-title">Popular right now</h2>
@@ -585,11 +617,27 @@ export function Home() {
             </ul>
           </>
         )}
-        {game && <GameSheet game={game} onClose={() => setGame(null)} />}
+        <footer className="bt-foot">
+          <nav aria-label="More">
+            {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
+            <a href="/privacy">Privacy</a>
+          </nav>
+          <details>
+            <summary>How to play every game</summary>
+            <ul>
+              {ALL_GAMES.map((g) => (
+                <li key={g.id}>
+                  <a href={`/games/${g.id}`}>{g.name}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </footer>
+        {game && <GameSheet game={game} room={room} onClose={() => setGame(null)} />}
         {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
         {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
         {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPref('players', n), setSheet(null))} />}
-        {sheet === 'pick' && <PickSheet games={ALL_GAMES} players={players} onPlay={open} onClose={() => setSheet(null)} />}
+        {sheet === 'pick' && <PickSheet games={available} players={players} onPlay={open} onClose={() => setSheet(null)} />}
         {sheet === 'scan' && <Scanner onCode={onCode} onClose={() => setSheet(null)} />}
       </main>
     </div>

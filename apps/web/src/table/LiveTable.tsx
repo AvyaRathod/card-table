@@ -1,13 +1,13 @@
 'use client';
 import type { GameIntent, Snapshot } from '@cardtable/schema';
-import { Suspense, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { FinalStandings } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
 import { Confetti } from './Confetti';
-import { recordFinished } from '../progress';
+import { noteStarted, recordFinished } from '../progress';
 
 type Room = ReturnType<typeof useRoom>;
 
@@ -35,8 +35,11 @@ export function newRoundIntents(snap: Snapshot): GameIntent[] {
 }
 const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.length;
 
-/** Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu. */
-export function LiveTable({ room, online = false, local }: { room: Room; online?: boolean; local?: LocalControls }) {
+/**
+ * Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu.
+ * Online, `again` restarts the game with everyone still here and `pickHref` is where the host picks another one.
+ */
+export function LiveTable({ room, online = false, local, again, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; pickHref?: string }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   const message = error ?? info;
@@ -49,8 +52,9 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
   // XP: count the game once when it ends. On a shared phone (pass-and-play, CPU seats) the device's player is the first seat.
   const ended = snap?.phase === 'ended';
   useEffect(() => {
+    if (!ended && snap) noteStarted(snap);
     if (ended && snap && seat) recordFinished(snap, local ? 's1' : seat);
-  }, [ended]); // once, when the game ends
+  }, [ended, snap?.deckHash]); // once when a game starts, once when it ends
   if (!snap || !seat) return null;
   const gm = snap.seats.find((s) => s.id === seat)?.role === 'gm';
   const gmSeat = snap.seats.find((s) => s.role === 'gm');
@@ -58,6 +62,9 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
   // The game's own screen and game-over panel, if it registered them (games/registry.tsx); else the card table.
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
+  const afterGame = snap.phase === 'ended' && (
+    <AfterGame local={local} {...(gm && { again, pickHref })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+  );
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
   return (
@@ -87,9 +94,10 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
         online={connected}
         turnSound={online ? 'mine' : 'any'}
         hostMenu={hostMenu}
+        afterGame={afterGame}
       />
       )}
-      {/* A finished Bluff game shows its standings (with Back to home) inside the Table instead. */}
+      {/* A finished Bluff game shows its standings (with these buttons) inside the Table instead. */}
       {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         // One boundary for the whole panel: the game's own scorecard loads lazily, so the panel appears in one piece
         // (box, scorecard and confetti together) instead of growing once the scorecard arrives.
@@ -111,22 +119,51 @@ export function LiveTable({ room, online = false, local }: { room: Room; online?
                 ) : (
                   <p>Waiting for the host to resume.</p>
                 ))}
-              {snap.phase === 'ended' && (
-                <div className="over-buttons">
-                  {local && (
-                    <button type="button" className="btn primary-btn" onClick={local.restart}>
-                      Play again
-                    </button>
-                  )}
-                  <a className={`btn${local ? '' : ' primary-btn'}`} href="/">
-                    Back to home
-                  </a>
-                </div>
-              )}
+              {afterGame}
             </div>
           </div>
         </Suspense>
       )}
+    </>
+  );
+}
+
+/** What to do once a game is over: play again, pick another game (online: the host decides, the others wait), or leave. */
+function AfterGame({ local, again, pickHref, waitingFor }: { local?: LocalControls; again?: () => Promise<void>; pickHref?: string; waitingFor?: { name: string; here: boolean } }): ReactNode {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onAgain =
+    local?.restart ??
+    (again &&
+      (() => {
+        setBusy(true);
+        setError(null);
+        // On success the room sends everyone to the lobby, which takes this panel away.
+        again().catch((e: Error) => (setError(e.message), setBusy(false)));
+      }));
+  return (
+    <>
+      {waitingFor && (
+        <p className="over-wait" role="status">
+          {waitingFor.here ? `Stay here: ${waitingFor.name} can start another game.` : `${waitingFor.name} has left the table.`}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="over-buttons">
+        {onAgain && (
+          <button type="button" className="btn primary-btn" disabled={busy} onClick={onAgain}>
+            {busy ? 'One moment…' : 'Play again'}
+          </button>
+        )}
+        {pickHref && (
+          <a className="btn" href={pickHref}>
+            Another game
+          </a>
+        )}
+        <a className={`btn${onAgain || waitingFor?.here ? '' : ' primary-btn'}`} href="/">
+          Back to home
+        </a>
+      </div>
     </>
   );
 }

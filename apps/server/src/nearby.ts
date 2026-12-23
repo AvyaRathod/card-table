@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { NearbyClientMsg, type NearbyPerson, type NearbyServerMsg } from '@cardtable/schema';
+import { reportError } from './errors';
 import type { Env } from './index';
 
 export const TARGET_GAP_MS = 10_000; // one invite per target per 10s
@@ -31,6 +32,15 @@ export class Nearby extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    try {
+      this.message(ws, raw);
+    } catch (err) {
+      this.ctx.waitUntil(reportError(this.env, err, { where: 'nearby.message' }));
+      throw err;
+    }
+  }
+
+  private message(ws: WebSocket, raw: string | ArrayBuffer) {
     let parsed;
     try {
       parsed = NearbyClientMsg.safeParse(JSON.parse(raw as string));

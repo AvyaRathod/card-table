@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SignIn } from './SignIn';
+import { NewPassword, SignIn } from './SignIn';
+import { takeSessionFromUrl } from './auth';
 
 const reply = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 const fill = (email: string, password: string) => {
@@ -53,6 +54,29 @@ describe('sign-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     fill('p@example.com', 'longenough');
     await submit('Create account');
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('forgot password: emails a link; the link signs in and sets the new password', async () => {
+    const fetch = vi.fn((_url: string, _init?: RequestInit) => reply(200, {}));
+    vi.stubGlobal('fetch', fetch);
+    render(<SignIn onSignedIn={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'p@example.com' } });
+    await submit('Reset password');
+    expect(fetch.mock.calls[0]![0]).toMatch(/\/auth\/v1\/recover\?redirect_to=.*signin$/);
+    expect(screen.getByRole('status').textContent).toContain('If p@example.com has an account');
+    cleanup();
+
+    window.location.hash = '#access_token=tok&refresh_token=r&expires_in=3600&type=recovery';
+    expect(takeSessionFromUrl()).toBe('recovery');
+    expect(window.location.hash).toBe('');
+    const done = vi.fn();
+    render(<NewPassword onDone={done} />);
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'longenough' } });
+    await submit('Choose a new password');
+    expect(fetch).toHaveBeenLastCalledWith('https://x.supabase.co/auth/v1/user', expect.objectContaining({ method: 'PUT', body: '{"password":"longenough"}', headers: expect.objectContaining({ Authorization: 'Bearer tok' }) }));
     expect(done).toHaveBeenCalledOnce();
   });
 });

@@ -56,6 +56,8 @@ export interface TableProps {
   online?: Record<SeatId, boolean>;
   /** Host-only menu, shown in the guide bar next to Rules. */
   hostMenu?: ReactNode;
+  /** Buttons for a finished game (play again, home), shown under the standings. */
+  afterGame?: ReactNode;
   /** Show the first-game tour (default true). */
   coach?: boolean;
   /** Chime on a new turn: yours only (online, default), anyone's (pass-and-play), or never. */
@@ -78,7 +80,7 @@ const TOAST_MS = 2000;
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
 /** The table screen (R5–R8): a "what to do now" line, opponents, shared piles, your cards, and a named-action bar. */
-export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, coach = true, turnSound = 'mine' }: TableProps) {
+export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, coach = true, turnSound = 'mine' }: TableProps) {
   const [focus, setFocus] = useState<Focus>(null);
   /** Bluff: cards dropped on the pile while leading a round, waiting for the rank they are claimed as. */
   const [claimFor, setClaimFor] = useState<Selection | null>(null);
@@ -836,7 +838,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
-      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} />}
+      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
         <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
       )}
@@ -938,7 +940,7 @@ function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Ra
 }
 
 /** Play-to-last games (Bluff), at the end: everyone in finishing order, the player left holding cards marked as the loser. */
-function Standings({ order, last, name, onClose }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void }) {
+function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void; afterGame?: ReactNode }) {
   return (
     <div className="overlay standings-backdrop">
       {order.length > 0 && <Confetti />}
@@ -958,10 +960,8 @@ function Standings({ order, last, name, onClose }: { order: SeatId[]; last: Seat
           <button type="button" className="btn" onClick={onClose}>
             See the table
           </button>
-          <a className="btn primary-btn" href="/">
-            Back to home
-          </a>
         </div>
+        {afterGame}
       </div>
     </div>
   );

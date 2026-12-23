@@ -54,6 +54,47 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** An optional whole number of seconds up to an hour; undefined = invalid. */
+const seconds = (v: unknown, min: number, dflt: number | null) =>
+  v === undefined || v === null ? dflt : Number.isInteger(v) && (v as number) >= min && (v as number) <= 3600 ? (v as number) : undefined;
+
+/**
+ * {game, options?, turnSeconds?} → the definition to play. The server builds it from the game registry: a client can only
+ * start a registered game that is switched on, with valid options.
+ */
+async function gameSetup(body: Record<string, unknown> | null, db: () => Sql): Promise<{ ok: true; def: GameDef; turnSeconds: number | null } | { ok: false; status: number; error: string }> {
+  const fail = (status: number, error: string) => ({ ok: false as const, status, error });
+  if (typeof body?.game !== 'string') return fail(400, 'missing game');
+  const turnSeconds = seconds(body.turnSeconds, 5, null); // null = no turn timer
+  if (turnSeconds === undefined) return fail(400, 'turnSeconds must be 5-3600');
+  const gameId = findGame(body.game)?.game.id;
+  // Games with text in the database are built from it (and carry their pack's text).
+  const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId) : undefined;
+  const r = resolveGame(body.game, body.options, 'online', content);
+  if (!r.ok) return fail(400, r.error);
+  if (await gameIsOff(db(), r.game.id)) return fail(403, 'this game is switched off');
+  if (!r.sharedAnswers || r.sharedAnswers === 'pack') return { ok: true, def: r.def, turnSeconds };
+  // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
+  const withShared = GameDef.safeParse(withCustomAnswers(r.def, r.sharedAnswers, content?.[SHARED_PACK]?.answers ?? []));
+  return withShared.success ? { ok: true, def: withShared.data, turnSeconds } : fail(400, 'not enough shared answer cards');
+}
+
+/**
+ * PostHog through our own address (`/ct/*`), because ad blockers stop its own and would hide those visitors' errors.
+ * https://posthog.com/docs/advanced/proxy/cloudflare: scripts come from the assets host, everything else goes to the API.
+ */
+async function posthogProxy(req: Request, url: URL, host: string): Promise<Response> {
+  const to = new URL(host);
+  const path = url.pathname.slice('/ct'.length);
+  if (/^\/(static|array)\//.test(path)) to.hostname = to.hostname.replace('.i.posthog.com', '-assets.i.posthog.com');
+  to.pathname = path;
+  to.search = url.search;
+  const headers = new Headers(req.headers);
+  for (const h of ['Cookie', 'Authorization', 'Host']) headers.delete(h);
+  headers.set('X-Forwarded-For', req.headers.get('CF-Connecting-IP') ?? '');
+  return fetch(to, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? null : await req.arrayBuffer(), redirect: 'manual' });
+}
+
 async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> {
   const cors = {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
@@ -65,38 +106,35 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
+  if (url.pathname.startsWith('/ct/') && env.POSTHOG_HOST) return posthogProxy(req, url, env.POSTHOG_HOST);
+
   // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
-  // The server builds the definition from the game registry: a client can only start a registered game, with valid options.
   if (req.method === 'POST' && url.pathname === '/rooms') {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (typeof body?.game !== 'string') return json({ error: 'missing game' }, 400);
-    const gameId = findGame(body.game)?.game.id;
-    // Games with text in the database are built from it (and carry their pack's text).
-    const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId) : undefined;
-    const r = resolveGame(body.game, body.options, 'online', content);
-    if (!r.ok) return json({ error: r.error }, 400);
-    if (await gameIsOff(db(), r.game.id)) return json({ error: 'this game is switched off' }, 403);
-    let def: GameDef = r.def;
-    // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
-    if (r.sharedAnswers && r.sharedAnswers !== 'pack') {
-      const texts = content?.[SHARED_PACK]?.answers ?? [];
-      const withShared = GameDef.safeParse(withCustomAnswers(def, r.sharedAnswers, texts));
-      if (!withShared.success) return json({ error: 'not enough shared answer cards' }, 400);
-      def = withShared.data;
-    }
+    const setup = await gameSetup(body, db);
+    if (!setup.ok) return json({ error: setup.error }, setup.status);
     const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
     const plays = body?.plays !== false;
-    const secs = (v: unknown, min: number, dflt: number | null) =>
-      v === undefined || v === null ? dflt : Number.isInteger(v) && (v as number) >= min && (v as number) <= 3600 ? (v as number) : undefined;
-    const turnSeconds = secs(body?.turnSeconds, 5, null); // null = no turn timer
-    const gmTimeoutSeconds = secs(body?.gmTimeoutSeconds, 0, 60);
-    if (turnSeconds === undefined || gmTimeoutSeconds === undefined) return json({ error: 'turnSeconds must be 5-3600, gmTimeoutSeconds 0-3600' }, 400);
+    const gmTimeoutSeconds = seconds(body?.gmTimeoutSeconds, 0, 60);
+    if (gmTimeoutSeconds === undefined) return json({ error: 'gmTimeoutSeconds must be 0-3600' }, 400);
     for (let i = 0; i < 5; i++) {
       const code = newCode();
-      const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, def, name, plays, turnSeconds, gmTimeoutSeconds!);
+      const gmToken = await env.ROOM.get(env.ROOM.idFromName(code)).create(code, setup.def, name, plays, setup.turnSeconds, gmTimeoutSeconds!);
       if (gmToken) return json({ code, gmToken }, 201);
     }
     return json({ error: 'could not allocate a room code' }, 503);
+  }
+
+  // POST /rooms/CODE/next {gmToken, game?, options?, turnSeconds?} → {ok}: the host's next game with the same people, back
+  // in the lobby. Without `game`, the same game again.
+  const next = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/next$/.exec(url.pathname);
+  if (req.method === 'POST' && next) {
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (typeof body?.gmToken !== 'string' || !body.gmToken) return json({ error: 'missing gmToken' }, 400);
+    const setup = body.game === undefined ? undefined : await gameSetup(body, db);
+    if (setup && !setup.ok) return json({ error: setup.error }, setup.status);
+    const r = await env.ROOM.get(env.ROOM.idFromName(next[1]!)).nextGame(body.gmToken, setup && { def: setup.def, turnSeconds: setup.turnSeconds });
+    return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status);
   }
 
   // GET /games (public) → {off}: the games switched off in /admin. Short cache: a switch shows within a minute.

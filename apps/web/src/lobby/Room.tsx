@@ -11,7 +11,7 @@ import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { hueOf, initials } from '../table/model';
 import { skinOf } from '../home/catalog';
-import { joinLink } from './api';
+import { joinLink, nextGame } from './api';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
 const FATAL_TEXT: Record<string, string> = {
@@ -95,7 +95,7 @@ export function Room({ code, connect = (o) => new WsTransport(o) }: { code: stri
   if (room.snapshot)
     return (
       <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-        <LiveTable room={room} online />
+        <LiveTable room={room} online again={async () => nextGame(code, (await getSeat(code))?.token ?? '')} pickHref={`/?room=${code}`} />
       </main>
     );
   return <Lobby code={code} room={room} game={rec.game} />;
@@ -109,6 +109,12 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
   const id = named?.id ?? game;
   const known = id ? (knownDef(id) ?? undefined) : undefined;
   const gameName = named?.name ?? known?.name;
+  // For the host it sits on the Start bar, always in view: "needs 3-8 players" at the page's end went unseen.
+  const error = room.error && (
+    <p className="toast" role="alert">
+      {room.error[0]!.toUpperCase() + room.error.slice(1)}
+    </p>
+  );
   return (
     <main className="home lobby" data-skin={skinOf(id ? findGame(id)?.game.id : null)}>
       <a href="/" className="back-link">
@@ -120,6 +126,11 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
         </div>
       )}
       {gameName && <h1 className="lobby-game">{gameName}</h1>}
+      {gm && (
+        <p className="lobby-change">
+          <a href={`/?room=${code}`}>Play a different game</a>
+        </p>
+      )}
       <p className="room-code" aria-label="Room code">
         {code}
       </p>
@@ -192,6 +203,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
       {gm && seats.length > 1 && <Successor room={room} />}
       {gm ? (
         <div className="start-bar">
+          {error}
           <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
             Start game
           </button>
@@ -206,11 +218,7 @@ function Lobby({ code, room, game }: { code: string; room: ReturnType<typeof use
           Waiting for the host to start…
         </p>
       )}
-      {room.error && (
-        <p className="toast" role="alert">
-          {room.error}
-        </p>
-      )}
+      {!gm && error}
     </main>
   );
 }

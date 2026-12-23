@@ -25,6 +25,13 @@ export async function createRoom(
   return { code: body.code, gmToken: body.gmToken };
 }
 
+/** POST /rooms/CODE/next: the host takes everyone back to the lobby, for the same game again or (`next`) another one. */
+export async function nextGame(code: string, gmToken: string, next: { game?: string; options?: unknown; turnSeconds?: number } = {}, server = SERVER_URL): Promise<void> {
+  const res = await fetch(`${server}/rooms/${code}/next`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gmToken, ...next }) }).catch(() => null);
+  if (!res) throw new Error('Could not reach the server.');
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `server error ${res.status}`);
+}
+
 /** Link a friend opens to join. Hash, not a path segment: the static export can't serve dynamic routes. */
 export const joinLink = (code: string, origin = location.origin) => `${origin}/join#${code}`;
 

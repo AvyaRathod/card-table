@@ -22,6 +22,7 @@ export const ClientMsg = z.discriminatedUnion('type', [
   /**
    * First message on every connection. With `seatToken` = rejoin that seat and resume after `lastSeq`
    * (0 = need a full snapshot). Without it = ask to join; `name` is shown to the GM in the lobby.
+   * `game` = which of the room's games `lastSeq` counts in (see `reset`); absent = the first.
    */
   z.strictObject({
     type: z.literal('hello'),
@@ -29,6 +30,7 @@ export const ClientMsg = z.discriminatedUnion('type', [
     seatToken: z.string().min(1).optional(),
     name: z.string().min(1).optional(),
     lastSeq: z.number().int().nonnegative(),
+    game: z.number().int().positive().optional(),
   }),
   /** `reqId` is unique per seat; the room applies a given reqId at most once (retries are safe). */
   z.strictObject({ type: z.literal('intent'), reqId: z.string().min(1), intent: Intent }),
@@ -57,7 +59,11 @@ export const ServerMsg = z.discriminatedUnion('type', [
     seatToken: z.string().min(1),
     snapshot: Snapshot.nullable(),
     turnAt: z.number().nullable().optional(),
+    /** Number of the room's current game; absent = the first. */
+    game: z.number().int().positive().optional(),
   }),
+  /** The room went back to its lobby for game number `game`, seats kept: drop the old game (state, seq, unsent intents). */
+  z.strictObject({ type: z.literal('reset'), game: z.number().int().positive() }),
   /**
    * One committed event, in seq order. `reqId` is set only on the copy sent to the seat whose intent caused it.
    * `turnAt` (also on welcome and snapshot): server ms when the running clock (turn timer or a rules deadline) runs

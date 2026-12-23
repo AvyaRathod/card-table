@@ -1,11 +1,14 @@
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Create } from '../lobby/Create';
 import { Join } from '../lobby/Join';
 import { PlaySetup } from '../lobby/PlaySetup';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { OrientationPrompt } from '../table/Orientation';
+import { existsSync } from 'node:fs';
+import { CATALOG, POPULAR, gameOfTheWeek } from './catalog';
+import { setConsent } from '../consent/consent';
 import { Home } from './Home';
 
 const push = vi.hoisted(() => vi.fn());
@@ -121,7 +124,11 @@ describe('home flow', () => {
   });
 
   it('first visit asks for the name once; skipping is remembered', async () => {
+    localStorage.removeItem('cardtable.consent');
     const { unmount } = render(<Home />);
+    await screen.findByRole('button', { name: 'Your profile' });
+    expect(screen.queryByRole('dialog')).toBeNull(); // the cookie banner is up: it goes first
+    act(() => setConsent({ experience: false }));
     const sheet = await screen.findByRole('dialog', { name: 'What should we call you?' });
     expect(sheet.textContent).toContain('Saved on this device only');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Skip for now' }));
@@ -172,7 +179,7 @@ describe('home flow', () => {
     setPref('askedName', true);
     render(<Home />);
     expect(await screen.findByRole('button', { name: 'Join as Asha' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Judgement/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Judgement/ }));
     const sheet = screen.getByRole('dialog', { name: 'Judgement' });
     expect(within(sheet).getByRole('link', { name: /Play on this phone/ }).getAttribute('href')).toBe('/play?t=judgement');
     expect(within(sheet).getByRole('link', { name: /Play online with friends/ }).getAttribute('href')).toBe('/create?t=judgement');
@@ -188,5 +195,31 @@ describe('home flow', () => {
     const sheet = screen.getByRole('dialog', { name: /Solitaire/ });
     expect(within(sheet).getByRole('link', { name: /Play now/ })).toBeTruthy();
     expect(within(sheet).queryByRole('link', { name: /online/ })).toBeNull();
+  });
+
+  it('the host picking the next game for a room: online games only, links carry the room, no pass-and-play', async () => {
+    setPref('askedName', true);
+    history.replaceState(null, '', '/?room=ABC234');
+    render(<Home />);
+    expect((await screen.findByRole('link', { name: 'Back to the room' })).getAttribute('href')).toBe('/room#ABC234');
+    expect(screen.queryByRole('button', { name: /^Solitaire/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Judgement/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Judgement' });
+    expect(within(sheet).getByRole('link', { name: /Play this next/ }).getAttribute('href')).toBe('/create?t=judgement&room=ABC234');
+    expect(within(sheet).queryByRole('link', { name: /on this phone/ })).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
+  it('game of the week holds from Monday to Sunday, moves on, and skips a game that is off', () => {
+    const monday = Date.UTC(2026, 11, 21);
+    const now = gameOfTheWeek([], monday)!;
+    expect(gameOfTheWeek([], monday + 7 * 86_400_000 - 1)).toBe(now);
+    expect(gameOfTheWeek([], monday - 1)).not.toBe(now);
+    expect(gameOfTheWeek([now], monday)).not.toBe(now);
+    expect(POPULAR).not.toContain(now);
+  });
+
+  it('every game has a share image (pnpm og)', () => {
+    for (const id of Object.keys(CATALOG)) expect(existsSync(`public/og/${id}.png`), id).toBe(true);
   });
 });

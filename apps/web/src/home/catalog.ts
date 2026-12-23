@@ -1,4 +1,7 @@
+import type { GameDef } from '@cardtable/schema';
 import type { GameId } from '@cardtable/templates';
+
+export const playersText = (d: GameDef) => (d.players.min === d.players.max ? `${d.players.min} player${d.players.min === 1 ? '' : 's'}` : `${d.players.min}–${d.players.max} players`);
 
 /**
  * How the home page files each game: its category chip, the subcategory row under it, a vibe and a length for
@@ -40,6 +43,17 @@ export const CATALOG: Record<GameId, Entry> = {
 
 /** "Popular right now", in this order. */
 export const POPULAR: readonly GameId[] = ['mafia', 'teen-patti', 'never-have-i-ever', 'charades', 'truth-or-dare', 'two-truths'];
+
+const WEEK = 7 * 86_400_000;
+/**
+ * Game of the week: one that is easy to miss (not in Popular, not solo), the same for everyone from Monday to Sunday
+ * (UTC). A game in `off` gives way to the next one.
+ */
+export function gameOfTheWeek(off: readonly string[], now = Date.now()): GameId | null {
+  const pool = (Object.keys(CATALOG) as GameId[]).filter((id) => id !== 'klondike' && !POPULAR.includes(id));
+  const start = Math.floor((now - 4 * 86_400_000) / WEEK) % pool.length; // 5 January 1970 was a Monday
+  return [...pool.slice(start), ...pool.slice(0, start)].find((id) => !off.includes(id)) ?? null;
+}
 
 /**
  * A game's look on its sheet, setup, lobby and game screens. Card games keep the felt; the others get their
