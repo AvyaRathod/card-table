@@ -63,8 +63,9 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
       return { ...r, drawing: { turn: msg.turn, ops: same ? [...r.drawing!.ops, ...msg.ops] : msg.ops } };
     }
     case 'lobby':
-      // The seat list has the last word on who is host: the role can move without a new welcome.
-      return { ...r, role: msg.seats.find((s) => s.id === r.seat)?.role ?? r.role, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game } };
+      // The seat list has the last word on who is host: the role can move without a new welcome. In the lobby it is also the
+      // only answer to what was sent there (removing someone), and a refusal ("needs 3-8 players") is out of date by now.
+      return { ...r, ...(!r.snapshot && { pending: [], error: null }), role: msg.seats.find((s) => s.id === r.seat)?.role ?? r.role, lobby: { seats: msg.seats, pending: msg.pending, successor: msg.successor, votes: msg.votes, game: msg.game, night: msg.night } };
   }
 }
 

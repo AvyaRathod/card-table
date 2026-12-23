@@ -121,7 +121,7 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
           <div className="hs-now">
             <small>{last ? 'Call out:' : 'Tap Next number to start'}</small>
             <output className="hs-number" aria-live="assertive">
-              {last ?? '–'}
+              {last}
             </output>
             <small>{called.length} of {balls} called</small>
           </div>

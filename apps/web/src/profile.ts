@@ -33,6 +33,8 @@ export type Prefs = {
   nearbyNoted?: boolean;
   /** Home page: light or dark (unset = follow the phone). */
   theme?: 'light' | 'dark';
+  /** The online room this phone was last seated in, so the home page can lead back to it. */
+  lastRoom?: { code: string; at: number };
   /** Home page group-size filter; null = all games. */
   players?: number | null;
   [k: string]: unknown;

@@ -105,6 +105,8 @@ export const RoomIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('denyJoin'), joinId: z.string().min(1) }),
   /** GM names who takes over automatically if the GM stays disconnected past `gmTimeoutSeconds` (null clears it). */
   z.strictObject({ type: z.literal('setSuccessor'), seat: SeatId.nullable() }),
+  /** Game night: no more games; everyone sees the final leaderboard. Only between games. */
+  z.strictObject({ type: z.literal('endNight') }),
 ]);
 export type RoomIntent = z.infer<typeof RoomIntent>;
 

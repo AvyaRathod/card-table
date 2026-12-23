@@ -365,7 +365,7 @@ body:has(.play), body:has(.home) {
   background: var(--felt-2); color: var(--ink); width: 100%; max-width: 640px; max-height: 88dvh; overflow-y: auto;
   border-radius: 18px 18px 0 0; padding: 0 18px calc(20px + var(--safe-b));
 }
-.sheet-head { position: sticky; top: 0; background: var(--felt-2); display: flex; align-items: center; gap: 8px; padding: 14px 0 8px; }
+.sheet-head { position: sticky; top: 0; z-index: 2; background: var(--felt-2); display: flex; align-items: center; gap: 8px; padding: 14px 0 8px; }
 .sheet-head h2 { margin: 0; flex: 1; font-size: 20px; }
 .rules-body h3 { font-size: 16px; margin: 16px 0 6px; color: var(--accent); }
 .rules-body p, .rules-body li, .rules-body dd { font-size: 16px; line-height: 1.45; }
@@ -931,6 +931,7 @@ body:has(.play), body:has(.home) {
 .thumb .bets { justify-content: center; }
 .thumb .bets .btn { min-height: 44px; }
 .table:not(.seated) > .thumb { position: sticky; bottom: 0; z-index: 14; padding-bottom: calc(6px + var(--safe-b)); }
+.table:has(> .hs-host) > .thumb { background: linear-gradient(transparent, var(--felt-edge) 14px); padding-top: 14px; }
 /* Popups you answer: at the bottom, by your thumb. */
 .challenge-backdrop { align-items: flex-end; padding: 16px 16px calc(16px + var(--safe-b)); }
 .rank-pop, .kt-pop { top: auto; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); }
@@ -1731,8 +1732,8 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .guest-xp { display: grid; gap: 10px; background: var(--panel); border-radius: 12px; padding: 12px; }
 .guest-xp small { text-align: center; }
 /* Above the game-over panel (z 30) and the toasts. */
-.xp-award-backdrop { z-index: 40; }
-.xp-award { display: grid; gap: 12px; width: min(380px, calc(100vw - 32px)); }
+.xp-award-backdrop { z-index: 40; background: rgba(0, 0, 0, 0.65); }
+.xp-award { background: var(--felt-3); display: grid; gap: 12px; width: min(380px, calc(100vw - 32px)); }
 .xp-award p { margin: 0; }
 .xp-award-gain { font-size: 34px; font-weight: 700; color: var(--accent); }
 .xp-award .over-buttons { justify-content: center; }
@@ -1809,7 +1810,89 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .over-buttons { flex-wrap: wrap; }
 .over-buttons > .btn { flex-basis: 40%; }
 .over-wait { margin: 14px 0 0; }
-.lobby-change { margin: 0 0 6px; text-align: center; }
 .start-bar .toast { margin: 0 0 10px; }
 .start-bar .primary { width: 100%; }
-.lobby-change a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); }
+
+/* ===== Touch: what is on top is what moves, and every tap answers ===== */
+/* A sheet or dialog is open: the page behind it stays put (it used to scroll under the finger). */
+html:has(.sheet-backdrop, .overlay, .bt-scan) { overflow: hidden; }
+.sheet, .over-box, .host-panel, .overlay-box { overscroll-behavior: contain; }
+/* A double tap is two taps, not a zoom. */
+button, a, summary, label, select, input { touch-action: manipulation; }
+.btn, .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-week, .bt-night, .bt-back-room { transition: transform 0.12s, filter 0.12s; user-select: none; -webkit-user-select: none; }
+:is(.btn, .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-week, .bt-night, .bt-back-room):active:not(:disabled) { transform: scale(0.97); filter: brightness(0.92); }
+@media (hover: hover) { :is(.btn, .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-week, .bt-night, .bt-back-room, .bt-tile):hover:not(:disabled) { filter: brightness(1.08); } }
+@media (prefers-reduced-motion: reduce) { .btn, .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-week, .bt-night, .bt-back-room { transition: none; } }
+
+/* ===== Layers (z-index), bottom to top: table 0-14 · host menu, notes 20-38 · sheets 40 · drag, rotate 45 · invite 50 ·
+   scanner 50 · leave check, Solitaire bar 60 · cookies 62. A sheet or dialog has its own buttons at the bottom, so the
+   cookie banner waits until it closes instead of covering them. ===== */
+.cookie-banner { z-index: 62; }
+body:has(.sheet-backdrop, .overlay, .bt-scan, .sol-win) .cookie-banner { display: none; }
+/* Room to scroll whatever the banner covers (Ask to join, for someone opening an invite) above it. */
+body:has(.cookie-banner) { padding-bottom: 300px; }
+
+/* ===== Home: game night, and the way back to your room ===== */
+.bt-night, .bt-back-room { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; margin-bottom: 14px; padding: 14px 16px; border-radius: 18px; text-decoration: none; color: var(--b-tx); background: var(--b-card); border: 1px solid var(--b-bd); }
+.bt-night { background: #4b2e6b; border-color: transparent; color: #f7f2ff; }
+.bt-night > span:first-child { display: grid; gap: 4px; }
+.bt-night strong { font: 700 20px/1.15 var(--b-font); letter-spacing: -0.02em; }
+.bt-night small { font-size: 14px; line-height: 1.35; color: #d9cdef; }
+.bt-go { flex: none; padding: 10px 14px; border-radius: 999px; background: var(--b-lime); color: var(--b-onlime); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.bt-night:focus-visible, .bt-back-room:focus-visible { outline: 3px solid var(--b-ink); outline-offset: 2px; }
+
+/* ===== Game night: setup steps, lobby, leaderboard ===== */
+.night-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; color: var(--muted); }
+.night-steps strong { color: var(--ink); }
+.lobby-kicker { margin: 12px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.lobby-hint { margin: 6px auto 0; max-width: 34ch; text-align: center; color: var(--muted); }
+.lobby-change { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.lobby-change a.btn { color: var(--ink); }
+.start-bar { z-index: 5; margin: 0 calc(-1 * max(16px, var(--safe-l))); padding-left: max(16px, var(--safe-l)); padding-right: max(16px, var(--safe-r)); background: linear-gradient(transparent, var(--felt-edge) 16px); }
+.start-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.start-two .btn { min-height: 52px; border-radius: 14px; font-size: 17px; }
+.start-need { margin: 0 0 8px; text-align: center; font-size: 14px; color: var(--ink); }
+.night-end { width: 100%; margin: 8px 0 16px; }
+.night-scores { margin: 16px 0; padding: 12px; border-radius: 18px; background: var(--panel); text-align: left; }
+.night-scores h3 { margin: 0 0 8px; font-size: 16px; }
+.night-scores ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.night-scores li { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 6px 12px 6px 10px; border-radius: 12px; background: var(--panel-2); }
+.night-scores li.me { outline: 2px solid var(--accent); outline-offset: -2px; }
+.night-scores li strong { flex: none; font-variant-numeric: tabular-nums; }
+.night-place { flex: none; width: 1.6em; text-align: center; font-weight: 800; color: var(--accent); }
+.night-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.night-over { position: relative; min-height: 100dvh; text-align: center; overflow-x: clip; }
+.night-over h1 { margin: 12px 0 18px; font: 700 32px/1.12 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.night-games { text-align: left; }
+.night-games ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.night-games li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel); }
+.night-games li span { color: var(--muted); }
+.banner.vote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.banner.vote > span { flex-basis: 100%; }
+.banner.vote select { flex: 1; background: rgba(255, 255, 255, 0.5); }
+.banner.vote .btn { background: var(--accent-ink); color: var(--accent); }
+
+/* ===== Upright phone with 5+ players: names, cards and bids each get their own place (crowdSpots in table/model.ts) ===== */
+@media (max-width: 600px) and (orientation: portrait) {
+  .seated .crowd .opponent { left: calc(var(--cx) * 100%); top: calc(var(--row) * 84px); transform: translateX(-50%); width: 96px; min-width: 0; max-width: 96px; }
+  .seated .crowd .opp-name { max-width: 92px; }
+  .seated .crowd .tag { padding: 0 4px; }
+  .crowd .opp-fan { left: calc(50% + 9px); }
+  .crowd .opponent.at-right .opp-fan { left: auto; right: calc(50% + 9px); }
+  .seated .stage:has(.crowd) .table-area { inset: 90px 88px 10px; }
+}
+
+/* On its side there is no height for two rows but plenty of width: everyone in one row, in turn order. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .seated .crowd .opponent { left: calc(var(--slot) * 100%); top: 0; transform: translateX(-50%); width: 92px; min-width: 0; max-width: 92px; }
+  .seated .crowd .tag { padding: 0 3px; }
+  .crowd .opponent .opp-fan, .crowd .opponent.at-right .opp-fan { left: calc(50% + 7px); right: auto; }
+  .crowd .opponent.at-right .opp-count { left: auto; right: -6px; }
+}
+
+/* ===== Small-looking buttons at the table still take a full finger: the tap area reaches past the paint ===== */
+.seated .btn.icon-btn, .fb .btn.icon-btn, .seated .guide-buttons .btn, .seated .hand-tools .btn, .seated .my-counters .btn { position: relative; }
+:is(.seated, .fb) .btn.icon-btn::before, .seated .guide-buttons .btn::before { content: ''; position: absolute; inset: -5px -3px; }
+.seated .hand-tools .btn::before, .seated .my-counters .btn::before { content: ''; position: absolute; inset: -8px -2px -6px; }
+.play:has(> .table.seated) > .seats .chip { min-height: 36px; }
+.link, .linkish.inline { padding: 12px 0; margin: -12px 0; }

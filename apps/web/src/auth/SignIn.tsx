@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { track } from '../analytics';
 import { requestReset, setPassword as savePassword, signIn, signUp } from './auth';
 
 /**
@@ -26,19 +27,24 @@ export function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refuse
     try {
       if (forgot) {
         await requestReset(email.trim());
+        track('password_reset_requested');
         setMode('in');
         setMsg({ ok: true, text: `If ${email.trim()} has an account, a link to set a new password is on its way.` });
         return;
       }
       if (!up) await signIn(email.trim(), password);
       else if (!(await signUp(email.trim(), password))) {
+        track('user_signed_up', { email_confirmation_required: true });
         setMsg({ ok: true, text: `Almost there: open the link we sent to ${email.trim()}, then sign in.` });
         setMode('in');
         return;
       }
+      if (up) track('user_signed_up', { email_confirmation_required: false });
+      else track('user_signed_in');
       setPassword('');
       onSignedIn();
     } catch (err) {
+      track('auth_failed', { mode });
       setMsg({ ok: false, text: (err as Error).message });
     } finally {
       setBusy(false);

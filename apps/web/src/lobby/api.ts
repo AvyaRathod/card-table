@@ -25,6 +25,15 @@ export async function createRoom(
   return { code: body.code, gmToken: body.gmToken };
 }
 
+/** POST /rooms for a game night: a room with no game yet; the host picks each one with `nextGame`. */
+export async function createNight(name: string, server = SERVER_URL): Promise<{ code: string; gmToken: string }> {
+  const res = await fetch(`${server}/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ night: true, name }) }).catch(() => null);
+  if (!res) throw new Error('Could not reach the server.');
+  const body = (await res.json().catch(() => ({}))) as { code?: string; gmToken?: string; error?: string };
+  if (!res.ok || !body.code || !body.gmToken) throw new Error(body.error ?? `server error ${res.status}`);
+  return { code: body.code, gmToken: body.gmToken };
+}
+
 /** POST /rooms/CODE/next: the host takes everyone back to the lobby, for the same game again or (`next`) another one. */
 export async function nextGame(code: string, gmToken: string, next: { game?: string; options?: unknown; turnSeconds?: number } = {}, server = SERVER_URL): Promise<void> {
   const res = await fetch(`${server}/rooms/${code}/next`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gmToken, ...next }) }).catch(() => null);

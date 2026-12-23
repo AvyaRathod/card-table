@@ -214,7 +214,7 @@ export class WsTransport implements Transport {
 
   /** Intents whose success the room answers with no event (start answers with its setup events). */
   private lobbyAcked({ intent: i }: Out) {
-    return i.type === 'setSuccessor' || i.type === 'approveJoin' || i.type === 'denyJoin' || (i.type === 'remove' && this.lastSeq === null);
+    return i.type === 'setSuccessor' || i.type === 'approveJoin' || i.type === 'denyJoin' || i.type === 'endNight' || ((i.type === 'remove' || i.type === 'handover') && this.lastSeq === null);
   }
 
   /** Pass on held own events that the state we hold now includes; the reducer treats them as reqId-only acks. */

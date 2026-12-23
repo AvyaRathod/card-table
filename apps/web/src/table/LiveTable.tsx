@@ -1,6 +1,7 @@
 'use client';
-import type { GameIntent, Snapshot } from '@cardtable/schema';
-import { type ReactNode, Suspense, useEffect, useState } from 'react';
+import type { GameIntent, Night, SeatId, Snapshot } from '@cardtable/schema';
+import { gameOfDef } from '@cardtable/templates';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { FinalStandings } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
@@ -8,6 +9,8 @@ import { Table } from './Table';
 import type { useRoom } from './useRoom';
 import { Confetti } from './Confetti';
 import { noteStarted, recordFinished } from '../progress';
+import { track } from '../analytics';
+import { NightScores } from '../lobby/Night';
 
 type Room = ReturnType<typeof useRoom>;
 
@@ -37,9 +40,10 @@ const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.len
 
 /**
  * Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu.
- * Online, `again` restarts the game with everyone still here and `pickHref` is where the host picks another one.
+ * Online, `again` restarts the game with everyone still here, `random` moves on to a random one and `pickHref` is where
+ * the host picks another.
  */
-export function LiveTable({ room, online = false, local, again, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; pickHref?: string }) {
+export function LiveTable({ room, online = false, local, again, random, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pickHref?: string }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   const message = error ?? info;
@@ -52,7 +56,9 @@ export function LiveTable({ room, online = false, local, again, pickHref }: { ro
   // XP: count the game once when it ends. On a shared phone (pass-and-play, CPU seats) the device's player is the first seat.
   const ended = snap?.phase === 'ended';
   useEffect(() => {
-    if (!ended && snap) noteStarted(snap);
+    // Once per game, from one phone: the host's.
+    if (!ended && snap && noteStarted(snap) && online && snap.seats.find((s) => s.id === seat)?.role === 'gm')
+      track('online_game_started', { game_id: gameOfDef(snap.def.id)?.id ?? 'custom', seat_count: snap.seats.length, night: !!lobby?.night, games_before: lobby?.night?.games.length ?? 0 });
     if (ended && snap && seat) recordFinished(snap, local ? 's1' : seat);
   }, [ended, snap?.deckHash]); // once when a game starts, once when it ends
   if (!snap || !seat) return null;
@@ -63,7 +69,7 @@ export function LiveTable({ room, online = false, local, again, pickHref }: { ro
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const afterGame = snap.phase === 'ended' && (
-    <AfterGame local={local} {...(gm && { again, pickHref })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+    <AfterGame local={local} {...(gm && { again, random, pickHref, waiting: lobby?.pending.map((p) => p.name) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
   );
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
@@ -79,7 +85,7 @@ export function LiveTable({ room, online = false, local, again, pickHref }: { ro
           <span className="sending">Sending…</span>
         </div>
       )}
-      {gmOffline && snap.phase !== 'ended' && <Vote room={room} gmName={gmSeat!.name} />}
+      {gmOffline && <HostAway room={room} name={gmSeat!.name} />}
       {toast && (
         <div className="toast float" role={toast === error ? 'alert' : 'status'}>
           {toast === error ? plainReason(toast, snap, seat) : toast}
@@ -129,23 +135,45 @@ export function LiveTable({ room, online = false, local, again, pickHref }: { ro
 }
 
 /** What to do once a game is over: play again, pick another game (online: the host decides, the others wait), or leave. */
-function AfterGame({ local, again, pickHref, waitingFor }: { local?: LocalControls; again?: () => Promise<void>; pickHref?: string; waitingFor?: { name: string; here: boolean } }): ReactNode {
+type AfterGameProps = {
+  local?: LocalControls;
+  again?: () => Promise<void>;
+  random?: () => Promise<void>;
+  pickHref?: string;
+  waitingFor?: { name: string; here: boolean };
+  /** Host: names of people asking to join; they can come in once the next game is up. */
+  waiting?: string[];
+  /** Game night: the wins so far, and the host's way to finish it. */
+  night?: Night;
+  me?: SeatId;
+  endNight?: () => void;
+};
+function AfterGame({ local, again, random, pickHref, waitingFor, waiting, night, me, endNight }: AfterGameProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const onAgain =
-    local?.restart ??
-    (again &&
-      (() => {
-        setBusy(true);
-        setError(null);
-        // On success the room sends everyone to the lobby, which takes this panel away.
-        again().catch((e: Error) => (setError(e.message), setBusy(false)));
-      }));
+  const go = (move: () => Promise<void>) => () => {
+    setBusy(true);
+    setError(null);
+    // On success the room sends everyone to the lobby, which takes this panel away.
+    move().catch((e: Error) => (setError(e.message), setBusy(false)));
+  };
+  const onAgain = local?.restart ?? (again && go(again));
+  const end = endNight && night && (() => {
+    if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
+    endNight();
+    track('game_night_ended', { games: night.games.length, players: night.scores.length });
+  });
   return (
     <>
-      {waitingFor && (
+      {night && <NightScores night={night} me={me} />}
+      {waitingFor?.here && (
         <p className="over-wait" role="status">
-          {waitingFor.here ? `Stay here: ${waitingFor.name} can start another game.` : `${waitingFor.name} has left the table.`}
+          Stay here: {waitingFor.name} can start another game.
+        </p>
+      )}
+      {!!waiting?.length && (
+        <p className="over-wait" role="status">
+          {waiting.join(', ')} {waiting.length === 1 ? 'is' : 'are'} waiting to join. Let them in once the next game is up.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -160,9 +188,20 @@ function AfterGame({ local, again, pickHref, waitingFor }: { local?: LocalContro
             Another game
           </a>
         )}
+        {random && (
+          <button type="button" className="btn" disabled={busy} onClick={go(random)}>
+            🎲 Random game
+          </button>
+        )}
+        {end ? (
+          <button type="button" className="btn" disabled={busy} onClick={end}>
+            End game night
+          </button>
+        ) : (
         <a className={`btn${onAgain || waitingFor?.here ? '' : ' primary-btn'}`} href="/">
           Back to home
         </a>
+        )}
       </div>
     </>
   );
@@ -172,8 +211,22 @@ function AfterGame({ local, again, pickHref, waitingFor }: { local?: LocalContro
 function HostMenu({ room, online }: { room: Room; online: boolean }) {
   const snap = room.snapshot!;
   const { send, seat } = room;
+  const menu = useRef<HTMLDetailsElement>(null);
+  // A tap anywhere else, or Escape, puts the menu away: it covers the players at the top of the table.
+  useEffect(() => {
+    const away = (e: Event) => {
+      const el = menu.current;
+      if (el?.open && (e instanceof KeyboardEvent ? e.key === 'Escape' : !el.contains(e.target as Node))) el.open = false;
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', away);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', away);
+    };
+  }, []);
   return (
-    <details className="host">
+    <details className="host" ref={menu}>
       <summary className="btn icon-btn" aria-label="Host menu" title="Host menu">
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -247,15 +300,29 @@ export function Successor({ room }: { room: Room }) {
   );
 }
 
-/** Non-GM while the GM seat is disconnected: vote a new GM (`handover` from a non-GM is a vote). */
-function Vote({ room, gmName }: { room: Room; gmName: string }) {
-  const seats = (room.snapshot?.seats ?? []).filter((s) => s.role !== 'gm');
+/** The room takes votes once the host has been gone this long (its gmTimeoutSeconds default). */
+const HOST_BACK_MS = 60_000;
+
+/** The host's phone is offline: say so, and after a minute let the others vote for a new host (`handover` from a non-GM is a vote). */
+export function HostAway({ room, name }: { room: Room; name: string }) {
+  const seats = (room.snapshot?.seats ?? room.lobby?.seats ?? []).filter((s) => s.role !== 'gm');
   const [pick, setPick] = useState(room.seat ?? '');
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setGone(true), HOST_BACK_MS);
+    return () => clearTimeout(t);
+  }, []);
   const votes = room.lobby?.votes ?? {};
+  if (!gone)
+    return (
+      <div className="banner" role="status">
+        {name} (host) lost connection. Waiting for them to come back…
+      </div>
+    );
   return (
-    <div className="banner vote" role="region" aria-label="Vote for new GM">
-      {gmName} (GM) is offline — vote for a new GM:{' '}
-      <select aria-label="Candidate" value={pick} onChange={(e) => setPick(e.target.value)}>
+    <div className="banner vote" role="region" aria-label="Vote for a new host">
+      <span>{name} (host) is still away. Vote for a new host:</span>{' '}
+      <select aria-label="New host" value={pick} onChange={(e) => setPick(e.target.value)}>
         {seats.map((s) => (
           <option key={s.id} value={s.id}>
             {s.id === room.seat ? 'Me' : s.name}

@@ -3,7 +3,7 @@ import { engine } from '@cardtable/engine';
 import type { GameDef, Seat } from '@cardtable/schema';
 import { type GameId, findGame, linkOptions, resolveGame } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
-import posthog from 'posthog-js';
+import { track } from '../../analytics';
 import { PlaySetup } from '../../lobby/PlaySetup';
 import { getPrefs } from '../../profile';
 import { InProcessTransport } from '../../net/inProcess';
@@ -99,7 +99,7 @@ export default function Play() {
           game={setupFor}
           onStart={(def, names) => {
             if (hasSave && !confirm('Start a new game? Your saved game will be lost.')) return;
-            posthog.capture('local_game_started', { game_id: setupFor, player_count: names.length, replaced_saved_game: hasSave });
+            track('local_game_started', { game_id: setupFor, player_count: names.length, replaced_saved_game: hasSave });
             start(setupFor, def, names);
           }}
           {...(hasSave && { onResume: () => resume(setupFor) })}

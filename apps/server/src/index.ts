@@ -109,9 +109,10 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (url.pathname.startsWith('/ct/') && env.POSTHOG_HOST) return posthogProxy(req, url, env.POSTHOG_HOST);
 
   // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
+  // {night: true} instead of a game: a game night. The host picks each game in the room (/rooms/CODE/next).
   if (req.method === 'POST' && url.pathname === '/rooms') {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-    const setup = await gameSetup(body, db);
+    const setup = body?.night === true ? { ok: true as const, def: null, turnSeconds: null } : await gameSetup(body, db);
     if (!setup.ok) return json({ error: setup.error }, setup.status);
     const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 40) : 'GM';
     const plays = body?.plays !== false;

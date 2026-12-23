@@ -45,6 +45,17 @@ export type ClientMsg = z.infer<typeof ClientMsg>;
 export const LobbySeat = Seat.extend({ connected: z.boolean() });
 export type LobbySeat = z.infer<typeof LobbySeat>;
 
+/**
+ * A game night: one room, many games. `games` = the finished ones, oldest first (`winners` = seats; empty = nobody won);
+ * `scores` = everyone who played, most wins first. `ended` = the host closed the night: show the final leaderboard.
+ */
+export const Night = z.strictObject({
+  games: z.array(z.strictObject({ name: z.string(), winners: z.array(SeatId) })),
+  scores: z.array(z.strictObject({ seat: SeatId, name: z.string(), wins: z.number().int(), played: z.number().int() })),
+  ended: z.boolean(),
+});
+export type Night = z.infer<typeof Night>;
+
 /** Why the room refused a connection or message. */
 export const ErrorCode = z.enum(['room-not-found', 'room-closed', 'bad-token', 'denied', 'rate-limited', 'bad-message']);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -83,8 +94,10 @@ export const ServerMsg = z.discriminatedUnion('type', [
     successor: SeatId.nullable().optional(),
     /** Open GM-handover votes: candidate seat → number of votes. */
     votes: z.record(z.string(), z.number().int()).optional(),
-    /** The game being played (from the room's GameDef), so joiners know what they joined. */
+    /** The game being played (from the room's GameDef), so joiners know what they joined; absent = the host hasn't picked one. */
     game: z.strictObject({ id: z.string().optional(), name: z.string() }).optional(),
+    /** Only in a game night room. */
+    night: Night.optional(),
   }),
   z.strictObject({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
   /** Draw & Guess: drawing steps for turn `turn`; `reset` = the whole drawing so far (on connect), else to append. */

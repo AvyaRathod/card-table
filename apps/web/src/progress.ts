@@ -33,29 +33,23 @@ const MAX_PENDING = 1000;
 export const MIN_PLAY_MS = 2 * 60_000;
 
 /**
- * Signed out without the cookie banner's "experience" choice: XP is not kept on this phone, only for this visit.
+ * Signed out without the cookie banner's "experience" choice: XP is not kept on this phone, only for this visit
+ * (sessionStorage: it survives a reload, so a finished game is not counted twice, and goes when the tab closes).
  * Signed in, results stay here only until the account has them.
  */
-let visit: Stored | null = null;
-const kept = () => isSignedIn() || experienceAllowed();
+const store = () => (isSignedIn() || experienceAllowed() ? localStorage : sessionStorage);
 
 function read(): Stored {
-  if (!kept()) return visit ?? { pending: [], seen: [] };
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
+    const s = JSON.parse(store().getItem(KEY) ?? 'null') as Stored | null;
     return { pending: s?.pending ?? [], accountXp: s?.accountXp, seen: s?.seen ?? [], started: s?.started };
   } catch {
     return { pending: [], seen: [] };
   }
 }
 function write(s: Stored) {
-  if (!kept()) {
-    visit = s;
-    window.dispatchEvent(new Event(EVENT));
-    return;
-  }
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    store().setItem(KEY, JSON.stringify(s));
   } catch {
     // Storage full or blocked: this game's XP is not kept.
   }
@@ -66,16 +60,15 @@ function write(s: Stored) {
 if (typeof window !== 'undefined')
   onConsent((e) => {
     if (isSignedIn() || (e as CustomEvent).detail === 'open') return;
-    if (experienceAllowed() && visit) {
-      const v = visit;
-      visit = null;
-      write(v);
-    } else if (!experienceAllowed()) {
-      try {
-        localStorage.removeItem(KEY);
-      } catch {}
-      window.dispatchEvent(new Event(EVENT));
-    }
+    try {
+      const visit = sessionStorage.getItem(KEY);
+      if (!experienceAllowed()) localStorage.removeItem(KEY);
+      else if (visit) {
+        localStorage.setItem(KEY, visit);
+        sessionStorage.removeItem(KEY);
+      }
+    } catch {}
+    window.dispatchEvent(new Event(EVENT));
   });
 
 /** XP to show: the account's (when signed in) plus every game still waiting here. */
@@ -90,13 +83,13 @@ const AWARD = 'cardtable:award';
  * Counts a finished game once (by `key`), shows the end-of-game XP award, and sends it to the account when signed in.
  * Returns null if this game was already counted on this device.
  */
-export function recordGame(key: string, gameId: string, outcome: Outcome): GameResult | null {
+export function recordGame(key: string, gameId: string, outcome: Outcome, startedAt?: number): GameResult | null {
   const s = read();
   if (s.seen.includes(key)) return null;
   const result: GameResult = { id: newId(), gameId, ...outcome, playedAt: new Date().toISOString(), xp: xpFor(outcome) };
   const before = totalXp(s);
   write({ ...s, pending: [...s.pending, result].slice(-MAX_PENDING), seen: [...s.seen, key].slice(-50) });
-  track('game_finished', { game_id: gameId, won: outcome.won, players: outcome.players, xp: result.xp, signed_in: isSignedIn() });
+  track('game_finished', { game_id: gameId, won: outcome.won, players: outcome.players, xp: result.xp, signed_in: isSignedIn(), minutes: startedAt ? Math.round((Date.now() - startedAt) / 60_000) : null });
   window.dispatchEvent(new CustomEvent<Award>(AWARD, { detail: { result, before, after: before + result.xp } }));
   void sync();
   return result;
@@ -105,12 +98,13 @@ export function recordGame(key: string, gameId: string, outcome: Outcome): GameR
 /** The deck commitment is unique per game; a game without one falls back to its definition and last event. */
 const gameKey = (snap: Snapshot) => snap.deckHash ?? `${snap.def.id}:${snap.seq}`;
 
-/** Remembers when a game was first seen being played here, so ending it straight away earns nothing. */
-export function noteStarted(snap: Snapshot) {
+/** Remembers when a game was first seen being played here, so ending it straight away earns nothing. True the first time. */
+export function noteStarted(snap: Snapshot): boolean {
   const s = read();
   const key = gameKey(snap);
-  if (s.started?.[key]) return;
+  if (s.started?.[key]) return false;
   write({ ...s, started: Object.fromEntries([...Object.entries(s.started ?? {}), [key, Date.now()]].slice(-20)) });
+  return true;
 }
 
 /**
@@ -124,7 +118,7 @@ export function recordFinished(snap: Snapshot, me: string, won?: boolean): GameR
   const winners = snap.rules?.winners ?? [];
   const startedAt = read().started?.[gameKey(snap)];
   if (won === undefined && !winners.length && startedAt && Date.now() - startedAt < MIN_PLAY_MS) return null;
-  return recordGame(`${gameKey(snap)}:${me}`, game.id, { won: won ?? (winners.length ? winners.includes(me) : null), players: snap.seats.filter((s) => s.plays).length });
+  return recordGame(`${gameKey(snap)}:${me}`, game.id, { won: won ?? (winners.length ? winners.includes(me) : null), players: snap.seats.filter((s) => s.plays).length }, startedAt);
 }
 
 let syncing: Promise<void> | null = null;

@@ -1,6 +1,7 @@
 'use client';
 // Multi-round games (rules.rounds / rules.history, any pattern): round summary, score sheet, Scores sheet, final standings.
 // Bid / Won columns show only in exact-bid games (Judgement), whose results carry them.
+import { backdrop } from './backdrop';
 import { NEXT_ROUND_SECONDS } from '@cardtable/rules';
 import { type RedactedEvent, type RulesIntent, type RulesView, type SeatId, type Snapshot, counterKey } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -197,8 +198,8 @@ export function ScoreSheet({ snap, viewer }: { snap: Snapshot; viewer: SeatId })
 export function Scoreboard({ snap, viewer, onClose }: { snap: Snapshot; viewer: SeatId; onClose: () => void }) {
   const done = snap.rules?.history?.length ?? 0;
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="overlay-box jd-board" role="dialog" aria-label="Scores" onClick={(e) => e.stopPropagation()}>
+    <div className="overlay" {...backdrop(onClose)}>
+      <div className="overlay-box jd-board" role="dialog" aria-label="Scores">
         <h2>
           {snap.rules?.hearts
             ? `Scores after ${done} round${done === 1 ? '' : 's'} · game ends at −${snap.rules.hearts.target}`

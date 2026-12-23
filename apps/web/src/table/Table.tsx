@@ -26,6 +26,7 @@ import {
   rankName,
   sameZone,
   seatName,
+  crowdSpots,
   seatSpots,
   sortedOrder,
   stillIn,
@@ -91,7 +92,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const [revealDone, setRevealDone] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [tour, setTour] = useState(-1);
+  const [tourStep, setTour] = useState(-1);
+  const tour = snap.phase === 'playing' ? tourStep : -1; // a pause or the end of the game takes over the screen
   const closeRules = useCallback(() => setRulesOpen(false), []);
 
   const players = snap.seats.filter((s) => s.plays);
@@ -147,6 +149,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
   // Seats around the table: you at the bottom, the others left → top → right in turn order.
   const spots = seatSpots(opponents.length);
+  const crowd = opponents.length > 3 ? crowdSpots(opponents.length) : null;
   /** Unit vector from the table's centre toward a seat (you = straight down): where its cards come from and land. */
   const dirOf = (s: SeatId | null | undefined): { x: number; y: number } | null => {
     if (!s) return null;
@@ -640,7 +643,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {opponents.length > 0 && (
         <section className="area opponents-area" aria-label="Other players">
           <h2 className="area-title">Other players</h2>
-          <div className="opponents">
+          <div className={`opponents${crowd ? ' crowd' : ''}`}>
             {opponents.map((s, i) => {
               const held = eachZones.reduce((n, z) => n + cardsOf({ zone: z.id, seat: s.id }).length, 0);
               const handCount = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
@@ -650,7 +653,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                 <div
                   key={s.id}
                   className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}${at.x > 0.75 ? ' at-right' : at.x < 0.25 ? ' at-left' : ''}`}
-                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ['--hue' as string]: hueOf(s.name) }}
+                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ...(crowd && { ['--cx' as string]: crowd[i]!.x, ['--row' as string]: crowd[i]!.row, ['--slot' as string]: (i + 0.5) / crowd.length }), ['--hue' as string]: hueOf(s.name) }}
                 >
                   <div className="seat-row">
                     <span className="avatar" aria-hidden="true">

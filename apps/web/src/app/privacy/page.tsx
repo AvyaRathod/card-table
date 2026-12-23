@@ -39,8 +39,9 @@ export default function PrivacyPage() {
 
         <h2>Analytics and crash reports</h2>
         <p>
-          We use PostHog to see which games are played and to find crashes. It records the pages and buttons you use, your browser and device type, your country, and
-          the random device id, and recognises you when you come back. If you sign in, this is linked to your account and email. These reports are sent through our
+          We use PostHog to see which games are played and to find crashes. It records the pages you open, what you do there (for example, that you started a game or
+          tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back. Names, room codes, what you
+          type and the words on your screen are hidden before anything is sent. That includes screen recordings, if we turn them on. If you sign in, this is linked to your account and email. These reports are sent through our
           own address.
         </p>
 

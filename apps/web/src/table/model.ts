@@ -424,6 +424,21 @@ export function seatSpots(k: number): { x: number; y: number }[] {
   return Array.from({ length: k }, (_, i) => at((Math.PI * i) / (k - 1)));
 }
 
+/**
+ * The same seats on an upright phone with 4+ others, where the arc would stack names on top of each other: up to four
+ * across the top, the rest down the two sides. x is 0–1 across, row counts down from the top. Same order as seatSpots.
+ */
+export function crowdSpots(k: number): { x: number; row: number }[] {
+  const side = Math.ceil((k - 4) / 2) || 1;
+  const top = k - 2 * side;
+  const first = top > 2 ? 1 : 0.5;
+  return Array.from({ length: k }, (_, i) => {
+    if (i < side) return { x: 0, row: first + side - 1 - i };
+    if (i >= side + top) return { x: 1, row: first + i - side - top };
+    return { x: 0.5 + (i - side - (top - 1) / 2) / 3, row: 0 };
+  });
+}
+
 /** A small stable hash (FNV-1a), so every phone draws the same card at the same tilt. */
 export function hashOf(s: string): number {
   let h = 2166136261;

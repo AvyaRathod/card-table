@@ -6,6 +6,8 @@ import { normalizeCode } from '../lobby/api';
 import { Join } from '../lobby/Join';
 import { refreshOffGames } from '../lobby/api';
 import { getContent, refreshContent } from '../lobby/content';
+import { useSeatHeld } from '../lobby/useSeatHeld';
+import { type Events, track } from '../analytics';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
 import { isSignedIn } from '../auth/auth';
@@ -14,6 +16,7 @@ import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '..
 import { useXp } from '../progress';
 import { XpBar } from '../xp/XpBar';
 import { signInHere } from '../xp/XpAward';
+import { backdrop } from '../table/backdrop';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
 import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, gameOfTheWeek, playersText, skinOf } from './catalog';
@@ -39,8 +42,8 @@ function Sheet({ label, onClose, children, className = '', skin }: { label: stri
     return () => removeEventListener('keydown', key);
   }, [onClose]);
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+    <div className="sheet-backdrop" {...backdrop(onClose)}>
+      <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label}>
         {children}
       </div>
     </div>
@@ -455,6 +458,8 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
 }
 
 type Theme = 'light' | 'dark';
+/** How long the home page offers the way back to the room this phone was last in. */
+const LAST_ROOM_MS = 6 * 3_600_000;
 
 /** Landing page: name and join ticket, search, group size, Pick for us, categories, Popular, then every game. */
 export function Home() {
@@ -472,7 +477,13 @@ export function Home() {
   // `/?room=CODE`: the host is picking the next game for people already in a room.
   const [room, setRoom] = useState<string | null>(null);
   useEffect(() => setRoom(normalizeCode(new URLSearchParams(location.search).get('room') ?? '')), []);
-  const players = typeof prefs?.players === 'number' ? prefs.players : null;
+  const seated = useSeatHeld(room);
+  // For a room, the group is who is at its table, unless the host asks to see other sizes.
+  const [roomPlayers, setRoomPlayers] = useState<number | null>();
+  const here = seated?.filter((s) => s.plays).length ?? 0;
+  const players = room ? (roomPlayers === undefined ? (here > 1 ? here : null) : roomPlayers) : typeof prefs?.players === 'number' ? prefs.players : null;
+  const setPlayers = (n: number | null) => (room ? setRoomPlayers(n) : setPref('players', n));
+  const lastRoom = !room && prefs?.lastRoom && Date.now() - prefs.lastRoom.at < LAST_ROOM_MS ? prefs.lastRoom.code : null;
   const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -495,7 +506,12 @@ export function Home() {
   const askName = !cookiesOpen && !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
-  const open = (g: Game<GameId>) => (setSheet(null), setGame(g), setPref('lastGame', g.id));
+  const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {
+    setSheet(null);
+    setGame(g);
+    setPref('lastGame', g.id);
+    track('game_opened', { game_id: g.id, from, for_room: !!room });
+  };
   const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
 
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
@@ -549,12 +565,29 @@ export function Home() {
           </button>
         </section>
         )}
+        {lastRoom && (
+          <a className="bt-back-room" href={`/room#${lastRoom}`}>
+            <span>
+              You were in room <strong>{lastRoom}</strong>
+            </span>
+            <span className="bt-go">Go back ›</span>
+          </a>
+        )}
+        {!room && (
+          <a className="bt-night" href="/night">
+            <span>
+              <strong>Game night</strong>
+              <small>Make a room first, then play game after game with the same friends. We count the wins.</small>
+            </span>
+            <span className="bt-go">Start ›</span>
+          </a>
+        )}
         <input className="bt-search" type="search" placeholder="Search games…" aria-label="Search games" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="bt-chips" role="group" aria-label="Filters">
           <button type="button" className="bt-chip pick" onClick={() => setSheet('pick')}>
             🎲 Pick for us
           </button>
-          <button type="button" className={`bt-chip${players === null ? ' sel' : ''}`} aria-pressed={players === null} onClick={() => setPref('players', null)}>
+          <button type="button" className={`bt-chip${players === null ? ' sel' : ''}`} aria-pressed={players === null} onClick={() => setPlayers(null)}>
             All games
           </button>
           <button type="button" className={`bt-chip${players !== null ? ' sel' : ''}`} onClick={() => setSheet('count')}>
@@ -585,7 +618,7 @@ export function Home() {
         ) : (
           <>
             {week && (
-              <button type="button" className="bt-week" onClick={() => open(week)} aria-label={`Game of the week: ${week.name}`}>
+              <button type="button" className="bt-week" onClick={() => open('week')(week)} aria-label={`Game of the week: ${week.name}`}>
                 <span className={`bt-art k${tileHue(week.id)}`}>
                   <GameArt id={week.id} />
                 </span>
@@ -602,7 +635,7 @@ export function Home() {
                 <h2 className="bt-sec-title">Popular right now</h2>
                 <div className="bt-pop">
                   {popular.map((g) => (
-                    <Tile key={g.id} g={g} last={false} onPick={open} />
+                    <Tile key={g.id} g={g} last={false} onPick={open('popular')} />
                   ))}
                 </div>
                 <h2 className="bt-sec-title">All games</h2>
@@ -611,7 +644,7 @@ export function Home() {
             <ul className="bt-grid">
               {shown.map((g) => (
                 <li key={g.id}>
-                  <Tile g={g} last={last === g.id} onPick={open} />
+                  <Tile g={g} last={last === g.id} onPick={open('list')} />
                 </li>
               ))}
             </ul>
@@ -636,8 +669,8 @@ export function Home() {
         {game && <GameSheet game={game} room={room} onClose={() => setGame(null)} />}
         {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
         {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
-        {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPref('players', n), setSheet(null))} />}
-        {sheet === 'pick' && <PickSheet games={available} players={players} onPlay={open} onClose={() => setSheet(null)} />}
+        {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPlayers(n), setSheet(null))} />}
+        {sheet === 'pick' && <PickSheet games={available} players={players} onPlay={open('pick')} onClose={() => setSheet(null)} />}
         {sheet === 'scan' && <Scanner onCode={onCode} onClose={() => setSheet(null)} />}
       </main>
     </div>

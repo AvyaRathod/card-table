@@ -1,4 +1,4 @@
-import posthog from 'posthog-js';
+import posthog, { type CaptureResult, type Properties } from 'posthog-js';
 import { SERVER_URL } from './net/ws';
 import { getProfile } from './profile';
 
@@ -25,6 +25,11 @@ export function initAnalytics() {
     ui_host: host?.replace('.i.posthog.com', '.posthog.com'),
     defaults: '2026-08-30',
     capture_exceptions: true,
+    // What people tap here is friends' names and party-game answers: record that a button was used, never its words.
+    mask_all_text: true,
+    mask_all_element_attributes: true,
+    session_recording: { maskAllInputs: true, maskTextSelector: '*' },
+    before_send: hideRoomCodes,
     person_profiles: 'always',
     // Our API calls carry this visitor's PostHog id, so server errors land on them (apps/server/src/errors.ts).
     tracing_headers: [new URL(SERVER_URL).hostname],
@@ -34,6 +39,20 @@ export function initAnalytics() {
   posthog.register({ device_id: deviceId, installed_app: installed });
   posthog.setPersonProperties({ device_id: deviceId, installed_app: installed }, { first_device_id: deviceId });
   identifySession();
+}
+
+/** A room code lets anyone ask to join, so none leaves in a page address (`?room=CODE`, `?next=/room#CODE`). PostHog drops `#…` itself. */
+export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
+  const clean = (v: unknown): unknown =>
+    typeof v === 'string'
+      ? v.replace(/([?&](?:room|next)=)[^&#\s"]*/g, '$1hidden')
+      : Array.isArray(v)
+        ? v.map(clean)
+        : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
+          : v;
+  if (!e || e.event === '$snapshot') return e; // replays are big, and already masked
+  return { ...e, properties: clean(e.properties) as Properties, ...(e.$set && { $set: clean(e.$set) as Properties }), ...(e.$set_once && { $set_once: clean(e.$set_once) as Properties }) };
 }
 
 /** The Supabase user id in the saved session's access token (read, not verified: only for linking analytics). */
@@ -63,7 +82,42 @@ export function resetAnalytics() {
   posthog.register({ device_id: getProfile().id });
 }
 
+/**
+ * Every product event and what it carries: the one list of what we measure. No names, emails, room codes or answers.
+ * The path they follow: home → game_opened → room_created / game_night_started → invite_link_shared →
+ * room_join_requested → room_joined → online_game_started → game_finished → next_game_picked → game_night_ended.
+ */
+export type Events = {
+  // Choosing a game
+  game_opened: { game_id: string; from: 'list' | 'popular' | 'week' | 'pick' | 'game_page'; for_room: boolean };
+  rules_viewed: { game_id: string };
+  // Rooms (the host's phone, unless it says otherwise)
+  room_created: { game_id: string; host_plays: boolean; has_turn_timer: boolean; from_game_page: boolean };
+  room_create_failed: { game_id: string | null; night: boolean };
+  invite_link_shared: { method: 'copy' | 'share' };
+  nearby_invite_sent: Record<string, never>;
+  room_join_requested: { rejoining: boolean; compact_form: boolean }; // the joiner's phone
+  join_request_decided: { decision: 'approved' | 'denied'; game_id: string | null };
+  room_joined: { game_id: string | null; night: boolean }; // the joiner's phone, once let in
+  room_refused: { reason: string }; // the joiner's phone: wrong code, denied, closed…
+  // Games
+  online_game_started: { game_id: string; seat_count: number; night: boolean; games_before: number };
+  local_game_started: { game_id: string; player_count: number; replaced_saved_game: boolean };
+  game_finished: { game_id: string; won: boolean | null; players: number; xp: number; signed_in: boolean; minutes: number | null }; // every player's phone
+  next_game_picked: { how: 'again' | 'chosen' | 'random'; game_id: string | null };
+  // Game night (the host's phone)
+  game_night_started: Record<string, never>;
+  game_night_ended: { games: number; players: number };
+  // Account and app
+  user_signed_in: Record<string, never>;
+  user_signed_up: { email_confirmation_required: boolean };
+  auth_failed: { mode: 'in' | 'up' | 'forgot' };
+  password_reset_requested: Record<string, never>;
+  install_prompt_responded: { response: 'dismissed' | 'show_steps' | 'accepted' | 'declined'; platform: 'ios' | 'chromium' };
+  cookie_choice: { experience: boolean };
+};
+
 /** A product event (no-op when analytics is off). */
-export function track(event: string, props?: Record<string, unknown>) {
+export function track<E extends keyof Events>(event: E, ...[props]: Record<string, never> extends Events[E] ? [] : [Events[E]]) {
   if (analyticsOn()) posthog.capture(event, props);
 }

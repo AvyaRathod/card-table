@@ -2,6 +2,7 @@
 import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
+import { track } from '../analytics';
 import { getPrefs, getProfile, setName as saveName, setPref, usePrefs } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
@@ -9,6 +10,7 @@ import { startingInput } from './config';
 import { cardsApi, createRoom, nextGame, refreshOffGames } from './api';
 import { refreshContent, useContent } from './content';
 import { getSeat, saveSeat } from './db';
+import { useSeatHeld } from './useSeatHeld';
 
 /**
  * GM: pick a template (or arrive with `game` picked on the home page), its options, your name, play or deal only →
@@ -21,6 +23,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   const online = ALL_GAMES.filter((g) => g.online && !off.includes(g.id));
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const content = useContent();
+  useSeatHeld(room);
   const asked = game === undefined ? null : findGame(game);
   const [id, setId] = useState<GameId>(asked?.game.id ?? online[0]!.id);
   const [name, setName] = useState('');
@@ -63,13 +66,16 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
       setPref('create', { ...getPrefs().create, [id]: { options: input, timer, plays } });
       if (room) {
         await nextGame(room, (await getSeat(room))?.token ?? '', { game: id, options: setup.options, ...clock });
+        track('next_game_picked', { how: 'chosen', game_id: id });
         return onCreated(room);
       }
       saveName(name);
       const { code, gmToken } = await createRoom(id, setup.options, name.trim(), plays, clock);
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
+      track('room_created', { game_id: id, host_plays: plays, has_turn_timer: !!clock.turnSeconds, from_game_page: game !== undefined });
       onCreated(code);
     } catch (err) {
+      track('room_create_failed', { game_id: id, night: false });
       setError(`Could not ${room ? 'change the game' : 'create the room'}: ${(err as Error).message}`);
       setBusy(false);
     }

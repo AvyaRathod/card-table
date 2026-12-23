@@ -55,3 +55,4 @@ export {
 export { type RuleIntent, type RulesState, teamOf, trickWinner } from './eval';
 export { minDeadwood, teenPattiScore } from './forms';
 export { Amount, CardOrder, Cond, Effect, Rule, TurnDef } from '@cardtable/schema';
+export { playsToLast } from './eval';

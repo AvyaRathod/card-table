@@ -28,6 +28,7 @@ describe('cookie banner', () => {
     recordGame('g1', 'hearts', win);
     expect(totalXp()).toBeGreaterThan(0);
     expect(localStorage.getItem('cardtable.progress')).toBeNull();
+    expect(sessionStorage.getItem('cardtable.progress')).toContain('g1'); // survives a reload: the same game is not counted again
 
     act(() => reopenConsent());
     fireEvent.click(screen.getByRole('checkbox')); // shows the current choice (off); turn it on

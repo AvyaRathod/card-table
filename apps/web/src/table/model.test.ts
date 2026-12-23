@@ -1,7 +1,7 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
-import { FAN_SHOW, can, describe, fanArc, fanRows, initials, seatSpots, sortedOrder, toPick, tossOf } from './model';
+import { FAN_SHOW, can, crowdSpots, describe, fanArc, fanRows, initials, seatSpots, sortedOrder, toPick, tossOf } from './model';
 
 group('fanRows', () => {
   const W = 350; // hand width on a 390px phone
@@ -37,6 +37,20 @@ group('held hand and seats', () => {
     }
     expect(fanArc(1, 800, 60).angles).toEqual([0]);
   });
+  it('crowdSpots: 4 to 11 others never share a place, in turn order left → top → right', () => {
+    for (let k = 4; k <= 11; k++) {
+      const at = crowdSpots(k);
+      expect(at).toHaveLength(k);
+      expect(at[0]!.x).toBe(0);
+      expect(at[k - 1]!.x).toBe(1);
+      for (const [i, p] of at.entries()) {
+        expect(p.x).toBeGreaterThanOrEqual(-0.001);
+        expect(p.x).toBeLessThanOrEqual(1.001);
+        for (const q of at.slice(i + 1)) expect(Math.abs(p.x - q.x) > 0.33 || Math.abs(p.row - q.row) >= 1).toBe(true);
+      }
+    }
+  });
+
   it('seatSpots: one player opposite you; three at left, top, right', () => {
     expect(seatSpots(1)[0]!.x).toBeCloseTo(0.5);
     expect(seatSpots(1)[0]!.y).toBeCloseTo(0);

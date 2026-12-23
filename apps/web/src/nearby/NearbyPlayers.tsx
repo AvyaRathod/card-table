@@ -1,4 +1,5 @@
 'use client';
+import { track } from '../analytics';
 import { getProfile, setPref, usePrefs } from '../profile';
 import { hueOf, initials } from '../table/model';
 import type { InviteState, NearbyClient } from './client';
@@ -36,7 +37,7 @@ export function NearbyPlayers({ code, gameName, from, client }: { code: string; 
                 <span className="nearby-name">{p.name}</span>
                 {s && <span className={`nearby-state ${s}`}>{label(s, p.name)}</span>}
                 {s !== 'joining' && (
-                  <button type="button" className="btn small" onClick={() => c.invite(p.id, code, gameName, from || getProfile().name || 'The host')}>
+                  <button type="button" className="btn small" onClick={() => (track('nearby_invite_sent'), c.invite(p.id, code, gameName, from || getProfile().name || 'The host'))}>
                     {s ? 'Invite again' : 'Invite'}
                   </button>
                 )}
