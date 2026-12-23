@@ -137,15 +137,31 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod .tod-options .fb-answer { min-height: 54px; padding: 12px 14px; border-radius: 16px; font-size: 15px; font-weight: 700; }
 .tod .tod-options .fb-answer.picked { background: #d5f25b; }
 
-/* ===== Truth or Dare, matched to the mockup (second pass) ===== */
-/* Question banner: a lime card with an ink edge. Span dividers from the shared card styles are removed. */
+/* ===== Truth or Dare, final pass: green Truth, red Dare, one shape language across banner, answer blocks and options ===== */
+.tod { --truth-c: #7ee0a1; --dare-c: #ff6b5b; }
+/* The question banner takes its colour from the answer: green for truth, red for dare. */
 .tod .tod-prompt, .tod .tod-prompt.dare {
-  background: #d5f25b; color: #17302b; border: 0; border-radius: 22px; padding: 18px; gap: 8px; min-height: 0;
-  box-shadow: 0 6px 0 rgba(23, 48, 43, 0.9); font: 700 22px/1.2 var(--b-font); letter-spacing: -0.01em;
+  background: var(--truth-c); color: #0b1f1a; border: 0; border-radius: 22px; padding: 18px; gap: 8px; min-height: 0;
+  box-shadow: 0 6px 0 rgba(23, 48, 43, 0.9); font: 700 22px/1.25 var(--b-font); letter-spacing: -0.01em;
 }
+.tod .tod-prompt.dare { background: var(--dare-c); }
 .tod .tod-prompt span, .tod .tod-prompt span + span { display: block; margin: 0; padding: 0; border: 0; }
-.tod .tod-prompt small { display: block; font: 800 12px/1 var(--b-font); letter-spacing: 0.12em; text-transform: uppercase; color: #17302b; opacity: 1; }
-/* Options: separate white cards with real gaps; the chosen one is lime with an ink ring. */
+.tod .tod-prompt small { display: block; font: 800 12px/1 var(--b-font); letter-spacing: 0.12em; text-transform: uppercase; color: #0b1f1a; opacity: 1; }
+/* Truth and Dare: two large blocks, the same radius and ink edge as the banner. */
+.tod .thumb .btn.tod-truth, .tod .thumb .btn.tod-dare {
+  flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 88px; padding: 14px 16px;
+  border-radius: 22px; font: 800 28px/1 var(--b-font); letter-spacing: -0.01em; text-align: left; border: 0; box-shadow: 0 6px 0 rgba(23, 48, 43, 0.9);
+}
+.tod .thumb .btn.tod-truth { background: var(--truth-c); color: #0b1f1a; }
+.tod .thumb .btn.tod-dare { background: var(--dare-c); color: #0b1f1a; }
+.tod .thumb .btn.tod-truth::before, .tod .thumb .btn.tod-dare::before { font: 800 12px/1 var(--b-font); letter-spacing: 0.12em; text-transform: uppercase; }
+.tod .thumb .btn.tod-truth::before { content: 'Answer honestly'; }
+.tod .thumb .btn.tod-dare::before { content: 'Do it, on camera'; }
+/* Action buttons: white rounded buttons with a thin edge; the main action is ink. */
+.tod .thumb .btn { min-height: 56px; border-radius: 16px; font: 800 17px/1 var(--b-font); background: #ffffff; color: #17302b; border: 0; box-shadow: inset 0 0 0 1px rgba(23, 48, 43, 0.14); }
+.tod .thumb .btn.primary-btn { background: #17302b; color: #ffffff; box-shadow: none; }
+.tod .thumb .btn:disabled { opacity: 0.45; }
+/* The picking options: separate white cards with real gaps; the chosen one is lime with an ink ring. */
 .tod .tod-options { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; background: none; border: 0; border-radius: 0; overflow: visible; }
 .tod .tod-options li { display: block; border: 0; background: none; }
 .tod .tod-options li::before { content: none; }
@@ -154,4 +170,4 @@ body:has(main[data-skin='party']):has(.tod) {
   box-shadow: inset 0 0 0 1px rgba(23, 48, 43, 0.14), 0 2px 0 rgba(23, 48, 43, 0.08); font: 600 15px/1.3 var(--b-font); text-align: left; transform: none;
 }
 .tod .tod-options .fb-answer span, .tod .tod-options .fb-answer span + span { display: block; margin: 0; padding: 0; border: 0; }
-.tod .tod-options .fb-answer.picked { background: #d5f25b; box-shadow: 0 0 0 2px #17302b; transform: none; }
+.tod .tod-options .fb-answer.picked { background: #7ee0a1; box-shadow: 0 0 0 2px #17302b; transform: none; }

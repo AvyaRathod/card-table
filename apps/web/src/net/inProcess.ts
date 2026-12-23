@@ -12,8 +12,8 @@ const UNDO_MAX = 200;
 /** Test mode only: what a CPU seat plays next, or null for nothing (see apps/web/src/testBots). */
 export type BotPicker = (def: GameDef, state: GameState, rs: RulesState | null, seat: SeatId, rng: Rng, memory: Set<string>) => GameIntent | RulesIntent | null;
 /** Pause before each CPU move, so the table can be followed. */
-const BOT_DELAY_MIN_MS = 900;
-const BOT_DELAY_MAX_MS = 2400;
+const BOT_DELAY_MIN_MS = 2500;
+const BOT_DELAY_MAX_MS = 4000;
 
 /** Rules output to fold into a commit, as in apps/server's Room.commit: `flag` = a Warn on the first event, `out` = a rules step already taken. */
 type Step = { start?: true; flag?: { ruleIds: string[]; messages: string[] }; out?: RulesOut; action?: RulesAction };
@@ -139,6 +139,9 @@ export class InProcessTransport implements Transport {
     const pick = this.picker;
     if (!pick || this.state.phase !== 'playing') return;
     const before = this.state.seq;
+    // A question the phone's owner must answer (asking, or the answer being performed) is theirs: CPU seats wait for it.
+    const spin = this.rs?.spin;
+    if (spin && (spin.step === 'pick' || spin.step === 'perform') && spin.asker === this.screen) return;
     for (const s of this.state.seats) {
       if (!s.plays || s.id === this.screen) continue;
       const intent = pick(this.state.def, this.state, this.rs, s.id, this.rng, this.botMemory);
