@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CardId, ColourRank, Rank, Suit } from './cards';
+import { LAND_COLOUR_IDS } from './land';
 
 // Rule-block vocabulary v1: docs/rule-library/README.md "Vocabulary decision". Evaluated by packages/rules.
 // Lives here (not in packages/rules) because rules depends on schema; defining it there would be a cycle.
@@ -201,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -350,6 +351,26 @@ export const TurnDef = z.union([
      * Fixed zone: deck (only shuffled: the cards live in the rules state).
      */
     z.strictObject({ pattern: z.literal('golf') }),
+    /**
+     * Four in a Row (2 players): drop a disc in one of 7 columns, 6 high; four in a line wins the round, first to `wins`
+     * the game. Fixed zone: deck (unused: a game needs one).
+     */
+    z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
+    /**
+     * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
+     * ship you still have afloat. Fixed zone: deck (unused).
+     */
+    z.strictObject({ pattern: z.literal('battle'), salvo: z.boolean() }),
+    /**
+     * Who Is It? (2 players): each has a secret face out of the same 24; ask yes/no questions or name it. A wrong name
+     * loses the round. First to `wins`. Fixed zone: deck (its shuffle picks the faces).
+     */
+    z.strictObject({ pattern: z.literal('who'), wins: z.number().int().min(1).max(5) }),
+    /**
+     * Land Grab (2–5 players, deck base `land`): bank money, lay streets, play actions; three full sets of different
+     * colours win. The deck's edition is the game's. Fixed zone: deck (only shuffled: the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('land') }),
     z.strictObject({ pattern: z.literal('trivia'), rounds: z.number().int().min(1).max(50), seconds: z.number().int().min(5).max(120) }),
     z.strictObject({ pattern: z.literal('twotruths'), seconds: z.number().int().min(60).max(900) }),
     z.strictObject({ pattern: z.literal('hotseat'), rounds: z.number().int().min(1).max(10) }),
@@ -387,6 +408,13 @@ export type HousiePrize = z.infer<typeof HousiePrize>;
 export const NPAT_ANSWER_MAX = 40;
 /** Longest typed text a `write` intent carries per box (a Two Truths and a Lie statement). */
 export const WRITE_MAX = 120;
+
+/** battle pattern: where a ship's first square is, and whether it runs down (else across). */
+export const BattleShip = z.strictObject({ at: z.number().int().min(0).max(99), down: z.boolean() });
+export type BattleShip = z.infer<typeof BattleShip>;
+const LandMove = z.enum(['bank', 'play', 'move', 'end', 'discard', 'give', 'ok', 'no', 'pay', 'share']);
+export const LandWant = z.enum(['money', 'streets', 'actions']);
+export type LandWant = z.infer<typeof LandWant>;
 
 export const RulesIntent = z.discriminatedUnion('type', [
   /** After an 8 (or any `chooseSuit` effect): the suit the next play must match. */
@@ -444,6 +472,36 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   /** golf pattern: `flip` a face-down card at the start; `draw` from the stock or `take` the discard, then `place` it. `slot` = the card in your grid (flip, place). */
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  /** four pattern: drop your disc in column `col`. */
+  z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  /** battle pattern: your five ships, longest first. Secret. */
+  z.strictObject({ type: z.literal('fleet'), ships: z.array(BattleShip).length(5) }),
+  /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
+  z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)).min(1).max(5) }),
+  /**
+   * who pattern: `trait` asks a listed question, `ask` your own (typed in `text`, or said out loud); the other player's
+   * `yes`/`no` answers either. `guess` names face `n`, `flip` turns face `n` down or up on your own board (secret).
+   */
+  z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess', 'flip']), n: z.number().int().min(0).max(23).optional(), text: z.string().trim().max(WRITE_MAX).optional() }),
+  /**
+   * land pattern. On your turn: `bank` or `play` `card`, `move` a wild to `colour`, `end`; `discard` `cards` down to 7;
+   * `give` a card for an IOU. Hit by an action (or by the No Way! that answers yours, from `seat`): `ok`, `no` (play a
+   * No Way!), `pay` with `cards`, or `share`: keep `card`, the rest go to the seats in `picks` (card → seat).
+   * A play names what its card needs: `colour`, `seat`, `take` (their card), `give` (yours), `want`, `cards` (Double
+   * Ups), `picks` (seat → card, for a raid).
+   */
+  z.strictObject({
+    type: z.literal('land'),
+    act: LandMove,
+    card: CardId.optional(),
+    cards: z.array(CardId).max(120).optional(),
+    colour: z.enum(LAND_COLOUR_IDS).optional(),
+    seat: seat.optional(),
+    take: CardId.optional(),
+    give: CardId.optional(),
+    want: LandWant.optional(),
+    picks: z.record(z.string(), z.string()).optional(),
+  }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -476,6 +534,10 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
+  z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
+  z.strictObject({ type: z.literal('land'), act: LandMove }),
   /** An answer shows only that it happened. (A mafia `target` has no public action at all.) */
   z.strictObject({ type: z.literal('answer') }),
   /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
@@ -535,6 +597,11 @@ export const RULES_ACTIONS: ActionMeta = {
   place: { show: as, log: false },
   autoStep: { show: as, log: false },
   golf: { show: as, log: false },
+  drop: { show: as, log: false },
+  fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
+  fire: { show: as, log: false },
+  who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
+  land: { show: ({ act }) => ({ type: 'land', act }), log: false }, // the view tells the rest
 };
 
 /** A rules intent as everyone may see it; undefined = no public action and no actor. */
@@ -574,6 +641,24 @@ export function perSeat<T extends z.ZodType>(schema: T): T {
   visibility.add(schema, { visibility: 'seat' });
   return schema;
 }
+
+/** land pattern: one colour set in front of a player; `builds` = its Floor, Tower or Kiosk. */
+export const LandSet = z.strictObject({ colour: z.enum(LAND_COLOUR_IDS), cards: z.array(CardId), builds: z.array(CardId), full: z.boolean() });
+export type LandSet = z.infer<typeof LandSet>;
+/** land pattern: an action waiting for `wait`'s answer. `card` = the action card; `blocked` = a No Way! stands against it. */
+export const LandAsk = z.strictObject({
+  seat,
+  by: seat,
+  wait: seat,
+  blocked: z.boolean(),
+  card: CardId,
+  kind: z.enum(['pay', 'take', 'swap', 'shareBank', 'shareStreets', 'hand', 'banks', 'iou']),
+  due: z.number().int().positive().optional(),
+  cards: z.array(CardId).optional(),
+  give: CardId.optional(),
+  want: LandWant.optional(),
+});
+export type LandAsk = z.infer<typeof LandAsk>;
 
 /** The public part of the rules state (packages/rules RulesState), carried by `rules` events and Snapshot.rules. */
 export const RulesView = z.strictObject({
@@ -667,6 +752,85 @@ export const RulesView = z.strictObject({
       closer: seat.nullable(),
       left: z.array(seat),
       last: z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId, out: CardId }).nullable(),
+    })
+    .optional(),
+  /**
+   * four pattern, all public. `cells` = 42 squares from the top left, whose disc is in each. `step` reveal: the round is
+   * over (`line` = the winning squares, null = a draw) until someone moves on. `last` = the latest disc.
+   */
+  four: z
+    .strictObject({
+      step: z.enum(['play', 'reveal', 'over']),
+      target: z.number().int().positive(),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      starter: seat,
+      turns: z.number().int().nonnegative(),
+      cells: z.array(seat.nullable()).length(42),
+      last: z.number().int().nullable(),
+      line: z.array(z.number().int()).nullable(),
+      wins: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * battle pattern. `seas` = each player's own sea as the other sees it: the shots at it, its sunk ships, how many are
+   * afloat, and the whole `fleet` only once the game is over. `ready` = whose ships are placed; `shots` = how many the
+   * turn player fires now; `last` = the latest salvo.
+   */
+  battle: z
+    .strictObject({
+      step: z.enum(['place', 'fire', 'over']),
+      salvo: z.boolean(),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      ready: z.array(seat),
+      shots: z.number().int().nonnegative(),
+      seas: z.record(seat, z.strictObject({ shots: z.array(z.strictObject({ cell: z.number().int(), hit: z.boolean() })), sunk: z.array(BattleShip.extend({ ship: z.number().int() })), afloat: z.number().int(), fleet: z.array(BattleShip).optional() })),
+      last: z.strictObject({ seat, cells: z.array(z.number().int()), hits: z.number().int(), sunk: z.array(z.number().int()) }).nullable(),
+    })
+    .optional(),
+  /**
+   * who pattern. `ask` = the open question of the player's own (null text = said out loud); `log` = this round's
+   * questions and answers (`trait` = a listed one); `left` = faces each player still has up. `last` = how the round
+   * ended, with both secret faces.
+   */
+  who: z
+    .strictObject({
+      step: z.enum(['ask', 'answer', 'reveal', 'over']),
+      target: z.number().int().positive(),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      starter: seat,
+      turns: z.number().int().nonnegative(),
+      ask: z.strictObject({ seat, trait: z.number().int().optional(), text: z.string().nullable() }).nullable(),
+      log: z.array(z.strictObject({ seat, trait: z.number().int().nullable(), text: z.string().nullable(), yes: z.boolean() })),
+      left: z.record(seat, z.number().int().nonnegative()),
+      wins: z.record(seat, z.number().int().nonnegative()),
+      last: z.strictObject({ winner: seat, by: seat, guess: z.number().int(), faces: z.record(seat, z.number().int()) }).nullable(),
+    })
+    .optional(),
+  /**
+   * land pattern. `tables` = what is in front of each player, and how many cards they hold (their own hand: `hands`).
+   * `plays` = cards the turn player may still play. `asks` = the actions waiting for an answer: `wait` answers next
+   * (the target `seat`, or `by` when a No Way! stands against them); `due` = money asked, `cards` = what would be taken.
+   * `gift` = an action or wild given for an IOU, which `seat` must use now. `owes` = IOUs out. `news` = the latest moves.
+   */
+  land: z
+    .strictObject({
+      step: z.enum(['deal', 'settle', 'play', 'respond', 'gift', 'discard', 'over']),
+      edition: z.enum(['classic', 'cutthroat']),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      plays: z.number().int().nonnegative(),
+      tables: z.record(seat, z.strictObject({ hand: z.number().int().nonnegative(), bank: z.array(CardId), sets: z.array(LandSet) })),
+      stock: z.number().int().nonnegative(),
+      discard: CardId.nullable(),
+      asks: z.array(LandAsk),
+      gift: z.strictObject({ seat, from: seat, card: CardId }).nullable(),
+      owes: z.array(z.strictObject({ from: seat, to: seat })),
+      news: z.array(z.strictObject({ n: z.number().int(), seat, what: z.enum(['street', 'bank', 'play', 'paid', 'took', 'swapped', 'shared', 'no', 'stands', 'iou', 'gave', 'nothing', 'late']), card: CardId.optional(), to: seat.optional(), amount: z.number().int().optional() })),
     })
     .optional(),
   /**
@@ -917,6 +1081,12 @@ export const RulesView = z.strictObject({
   words: perSeat(z.record(seat, CardId).optional()),
   /** Hearts: the 3 cards each player was passed this round, for that player. */
   received: perSeat(z.record(seat, z.array(CardId)).optional()),
+  /** battle pattern: your own five ships, longest first. */
+  fleets: perSeat(z.record(seat, z.array(BattleShip)).optional()),
+  /** who pattern: your secret face, and the faces you have turned down. */
+  boards: perSeat(z.record(seat, z.strictObject({ face: z.number().int(), down: z.array(z.number().int()) })).optional()),
+  /** land pattern: the cards in your own hand. */
+  hands: perSeat(z.record(seat, z.array(CardId)).optional()),
   /** mlt pattern: your own vote this round (whom you picked). */
   ballots: perSeat(z.record(seat, seat).optional()),
   tickets: perSeat(z.record(seat, z.strictObject({ ticket: HousieTicket.nullable(), marks: z.array(z.number().int()), called: z.array(z.number().int()).optional() })).optional()),

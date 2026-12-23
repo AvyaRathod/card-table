@@ -1,0 +1,148 @@
+# Four in a Row, Sea Battle, Who Is It?, Land Grab and Land Grab: Cut Throat
+
+Rules, decks and decisions for the five games asked for on 2026-12-23. Written before the code.
+Game rules can be reused; brand names, card names, card text and art cannot. So the games play like the ones people know, under our own names, words and pictures.
+
+| Asked for | In the app | Why the name |
+|---|---|---|
+| 4 in a row | **Four in a Row** | Generic name |
+| Battleships | **Sea Battle** | "Battleship" is a Hasbro trademark |
+| Who is it | **Who Is It?** | Not the brand's name; our own 24 characters |
+| Monopoly Deal | **Land Grab** | "Monopoly" is a Hasbro trademark; our own streets, card names and faces |
+| Monopoly Deal: Cut Throat | **Land Grab: Cut Throat** | Hasbro sells this edition as "No Mercy"; shops call its cards "cutthroat action cards" |
+
+## 1. Four in a Row (2 players, pattern `four`)
+
+- Board: 7 columns × 6 rows. Players take turns dropping one disc into a column; it falls to the lowest free space.
+- Four of your discs in a line (across, down or diagonal) wins the round. A full board with no line is a draw and scores nobody.
+- Whoever did not start the last round starts the next. First to the chosen number of wins (1–5, default 2) wins the game.
+- Turn timer runs out: the turn passes.
+
+## 2. Sea Battle (2 players, pattern `battle`)
+
+- Each player has a 10 × 10 sea and five ships: lengths 5, 4, 3, 3, 2. Ships go across or down, may touch, and may not overlap or leave the board.
+- Both place their fleets at the same time, in secret. No clock on placing.
+- **Classic:** one shot a turn. **Salvo:** as many shots as you have ships afloat, all at once.
+- Every shot is answered hit or miss by the app. A ship hit on every square is sunk, and is shown.
+- First to sink all five ships wins. Then both fleets are shown.
+- Turn timer runs out: the turn passes.
+
+## 3. Who Is It? (2 players, pattern `who`)
+
+- The same 24 faces for both players. Each gets one secret face; the two are never the same.
+- On your turn, either ask one yes/no question or name the face. Naming uses the turn.
+- A question is tapped from a list ("Do they wear glasses?"), typed, or said out loud. The other player always answers it, Yes or No, and you turn faces down yourself. The app does not check the answer.
+- Right name: you win the round. Wrong name: the other player does.
+- First to the chosen number of wins (1–5, default 1).
+- Both players see how many faces the other still has up, never which.
+
+## 4. Land Grab (2–5 players, pattern `land`, edition `classic`)
+
+**Goal:** three full sets of different colours, on your own turn.
+
+**Turn:** draw 2 (5 if your hand is empty). Play up to 3 cards. End with at most 7 cards in hand; discard the rest.
+
+A card can be played three ways: a street in front of you; money, or any action card, into your bank (an action card in the bank is only money from then on); or an action card for what it says.
+
+**Paying:** only with cards on the table, never from the hand. The payer picks. No change. Bank cards go to the other player's bank, streets to their streets. Someone with nothing on the table pays nothing. "Any colour" wilds are worth 0 and can't be used to pay.
+
+**Wilds:** move between their colours on your own turn, free. A set of only "any colour" wilds is not a full set and earns no rent.
+
+**No Way!** cancels an action aimed at you, for you only. It can be answered with another No Way!, and so on.
+
+**Decisions the source rules leave open**
+- The app always asks the target, even when they hold no No Way!, so silence gives nothing away.
+- A Floor or Tower on a set that stops being full goes to its owner's bank.
+- Extra cards of a colour start a second set of it. Only different colours count towards the three.
+- The empty draw pile is replaced by the shuffled discard pile.
+- A full third set gained on someone else's turn wins at the start of your own turn, if you still have it.
+
+### Colours (both editions)
+
+| Set | Colour | Streets | To fill | Worth | Rent for 1, 2, 3, 4 |
+|---|---|---|---|---|---|
+| Old Town | clay | Cobbler Lane, Lantern Row | 2 | 1 | 1, 2 |
+| Harbour | sky | Gull Wharf, Rope Walk, Tide Street | 3 | 1 | 1, 2, 3 |
+| Garden Quarter | pink | Peony Walk, Orchard Close, Rosewater Lane | 3 | 2 | 1, 2, 4 |
+| Market | orange | Saffron Street, Spice Yard, Tangerine Court | 3 | 2 | 1, 3, 5 |
+| Theatre Row | red | Curtain Road, Encore Street, Velvet Row | 3 | 3 | 2, 3, 6 |
+| Sunside | yellow | Marigold Avenue, Honey Hill, Daybreak Drive | 3 | 3 | 2, 4, 6 |
+| Parkside | green | Fern Hill, Willow Crescent, Banyan Avenue | 3 | 4 | 2, 4, 7 |
+| Skyline | blue | Cloud Plaza, Summit Tower | 2 | 4 | 3, 8 |
+| Tram Lines | slate | North, South, East and West Line | 4 | 2 | 1, 2, 3, 4 |
+| City Works | mint | Wind Farm, Reservoir | 2 | 2 | 1, 2 |
+
+### Deck: 106 cards
+
+Counts match the published 106-card deck (110 less 4 rules cards).
+
+| Cards | Count | Worth |
+|---|---|---|
+| Money | 20 | 1 ×6, 2 ×5, 3 ×3, 4 ×3, 5 ×2, 10 ×1 |
+| Streets | 28 | see above |
+| Two-colour wilds | 9 | clay/sky 1 (1), sky/tram 1 (4), pink/orange 2 (2), red/yellow 2 (3), green/blue 1 (4), green/tram 1 (4), tram/works 1 (2) |
+| Any-colour wilds | 2 | 0 |
+| Rent, two colours: everyone pays | 10 | 1 (2 for each pair: clay/sky, pink/orange, red/yellow, green/blue, tram/works) |
+| Rent, any colour: one player pays | 3 | 3 |
+| **Fresh Cards**: draw 2 | 10 | 1 |
+| **Takeover**: take a full set, with its buildings | 2 | 5 |
+| **Snatch**: take one street, not from a full set | 3 | 3 |
+| **Swap**: trade one street each, not from full sets | 3 | 3 |
+| **No Way!**: cancel an action against you | 3 | 4 |
+| **Pay Up**: one player pays you 5 | 3 | 3 |
+| **My Treat Day**: everyone pays you 2 | 3 | 2 |
+| **Double Up**: played with a rent card, doubles it (uses a play) | 2 | 1 |
+| **Floor**: rent +3 on a full set (not trams or works) | 3 | 3 |
+| **Tower**: rent +4 on a set with a Floor | 2 | 4 |
+
+## 5. Land Grab: Cut Throat (2–5 players, pattern `land`, edition `cutthroat`)
+
+As Land Grab, except:
+
+- **IOUs.** Each player has three. If you can't pay in full, give everything you can and one IOU. On your next turn, before anything else, each IOU costs one card from your hand, and each uses one of your 3 plays. Whoever gets the card uses it at once: money to the bank, a street to their streets, an action card played or banked. With all three IOUs out, you owe nothing more. (An IOU given during your own turn is settled in that same turn, if you still have cards and plays.)
+- **Kiosk** replaces Floor and Tower: rent +5 on any colour, full set or not, one per set. It moves with the last street of its set.
+- **Rent** in any colour is paid by everyone. **Double Rent** is a card of its own.
+- **No Way!** on your own turn uses a play.
+- Three full sets win at once, on anybody's turn.
+
+### Deck: 115 cards
+
+Counts match the published deck (120 less 5 reference cards). The published split of its 18 money cards and the worth of its action cards were not findable, so those numbers are ours.
+
+| Cards | Count | Worth |
+|---|---|---|
+| Money | 18 | 1 ×3, 2 ×3, 3 ×3, 4 ×3, 5 ×3, 10 ×2, 15 ×1 |
+| Streets, two-colour wilds, any-colour wilds | 28 + 9 + 2 | as Land Grab |
+| Rent, two colours / Double Rent, two colours | 5 + 5 | 1 / 2 |
+| Rent, any colour / Double Rent, any colour | 3 + 3 | 3 / 4 |
+| **Takeover**: take a full set | 3 | 5 |
+| **Call It In**: take an IOU from one player | 3 | 3 |
+| **Encore**: last card of your turn; take another turn | 3 | 1 |
+| **Bank Raid**: take one card from every bank | 3 | 4 |
+| **No Way!** | 5 | 4 |
+| **Street Raid**: take one street from every player | 3 | 5 |
+| **Full Hand**: draw until you hold 7 | 4 | 1 |
+| **Eviction**: one player keeps one street and gives the rest to others | 2 | 5 |
+| **Kiosk** | 3 | 3 |
+| **Clean Sweep**: take every street of one colour, wilds that fit it too | 3 | 5 |
+| **Audit**: one player keeps one bank card and gives the rest to others | 2 | 4 |
+| **Shakedown**: take all the money, streets or actions from one hand | 3 | 3 |
+| **Bank Swap**: trade banks with one player | 2 | 3 |
+| **Big Bill**: one player pays you 10 | 3 | 4 |
+
+## Card design
+
+Each kind reads at arm's length on a phone, in colour and in words (never colour alone).
+
+- **Street:** a coloured awning along the top with the set's name, a row of houses in the set's colour, the street name, and the rent ladder.
+- **Wild:** two awnings, one per colour; "any colour" has all ten stripes.
+- **Money:** a coin with its number, cream background, one tint per value.
+- **Rent:** a key tag in the card's colours, with who pays.
+- **Action:** a dark card with one icon, the name, and what it does in one line.
+- The worth is in a gold coin in the top left corner on every card.
+
+## Sources for the rules
+
+- Land Grab: the publisher's rules leaflet for the original (deck list on its last panel).
+- Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
+- Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).

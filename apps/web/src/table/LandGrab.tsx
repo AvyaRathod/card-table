@@ -1,0 +1,442 @@
+'use client';
+import { type CardId, LAND_COLOURS, type LandAsk, type LandSet, type RulesView, type SeatId, isAnyWild, landFace } from '@cardtable/schema';
+import { LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } from '@cardtable/rules';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { ResultProps, ScreenProps } from '../games/registry';
+import { LAND_INK, LandCard } from './LandCard';
+import { type Draft, type LandIntent, type Option, bankTotal, cardLabel, cardName, nextStep } from './landPlays';
+import { seatName } from './model';
+import { ActionDock, PartyTop, Standings, StatusLine } from './party';
+import { TurnClock } from './Rounds';
+
+type Land = NonNullable<RulesView['land']>;
+type Table = Land['tables'][string];
+type Send = (i: Omit<LandIntent, 'type'>) => void;
+
+const fullColours = (t: Table) => new Set(t.sets.filter((s) => s.full).map((s) => s.colour)).size;
+const paint = (s: Pick<LandSet, 'colour'>) => ({ background: LAND_INK[s.colour][0], color: LAND_INK[s.colour][1] });
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Holds a No Way! they may use now (Cut Throat: on your own turn it costs a play). */
+const canBlock = (g: Land, me: SeatId, hand: readonly CardId[]) => hand.some((c) => c.startsWith('Lno#')) && !(g.edition === 'cutthroat' && g.turn === me && !g.plays);
+
+/** One set on the table: its colour, how full, its buildings and the rent it earns. */
+function SetTile({ s }: { s: LandSet }) {
+  const size = LAND_COLOURS[s.colour].rents.length;
+  return (
+    <li className={`lg-set${s.full ? ' full' : ''}`} style={paint(s)} title={s.cards.map(cardName).join(', ')}>
+      <strong>{LAND_COLOURS[s.colour].set}</strong>
+      <span className="lg-pips" aria-hidden="true">
+        {Array.from({ length: size }, (_, i) => (
+          <i key={i} className={i < s.cards.length ? 'on' : ''} />
+        ))}
+      </span>
+      <span>{s.full ? 'Full set' : `${s.cards.length} of ${size}`}</span>
+      {s.builds.length > 0 && <span>+ {s.builds.map(cardName).join(', ')}</span>}
+      <small>Rent {landRent([s], s.colour)}</small>
+    </li>
+  );
+}
+
+const Sets = ({ t, empty }: { t: Table; empty: string }) => (t.sets.length ? <ul className="lg-sets">{t.sets.map((s, i) => <SetTile key={i} s={s} />)}</ul> : <p className="lg-empty">{empty}</p>);
+
+/** Another player: the line you always see, and their table when tapped. */
+function Rival({ g, s, name, open, onOpen }: { g: Land; s: SeatId; name: string; open: boolean; onOpen: () => void }) {
+  const t = g.tables[s]!;
+  const owed = g.owes.filter((o) => o.from === s).length;
+  return (
+    <li className={`lg-rival${g.turn === s ? ' turn' : ''}`}>
+      <button type="button" className="lg-line" aria-expanded={open} onClick={onOpen}>
+        <strong>{name}</strong>
+        <span>{plural(t.hand, 'card')}</span>
+        <span>Bank {bankTotal(t.bank)}</span>
+        <span className="lg-mini" aria-label={`${fullColours(t)} full of ${LAND_SETS}`}>
+          {t.sets.map((x, i) => (
+            <i key={i} className={x.full ? 'full' : ''} style={{ background: LAND_INK[x.colour][0] }}>
+              {x.full ? '★' : x.cards.length}
+            </i>
+          ))}
+        </span>
+        {owed > 0 && <span className="badge">{plural(owed, 'IOU')}</span>}
+      </button>
+      {open && (
+        <div className="lg-open">
+          <Sets t={t} empty="No streets yet." />
+          <p>Bank: {t.bank.length ? t.bank.map((c) => (landFace(c).kind === 'money' ? landValue(c) : `${cardName(c)} (${landValue(c)})`)).join(', ') : 'empty'}</p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A question or choice. A long table can push it off the screen, so each new one scrolls into view. */
+function Panel({ label, hot, children }: { label: string; hot?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  // `void`: newer browsers return a promise here, and React would call it as the effect's clean-up.
+  useEffect(() => void ref.current?.scrollIntoView?.({ block: 'nearest' }), [label]);
+  return (
+    <section ref={ref} className={`lg-panel${hot ? ' hot' : ''}`} aria-label={label} role={hot ? 'alertdialog' : undefined}>
+      {children}
+    </section>
+  );
+}
+
+/** Pick one of a few things: the panel every choice goes through. */
+function Choices({ ask, options, onPick, onBack, backLabel = 'Back' }: { ask: string; options: readonly Option[]; onPick: (o: Option) => void; onBack?: () => void; backLabel?: string }) {
+  return (
+    <Panel label={ask}>
+      <p className="lg-ask">{ask}</p>
+      <div className="lg-options">
+        {options.map((o) => (
+          <button key={o.key} type="button" className="lg-option" style={o.colour ? paint({ colour: o.colour }) : undefined} onClick={() => onPick(o)}>
+            <strong>{o.label}</strong>
+            {o.note && <small>{o.note}</small>}
+          </button>
+        ))}
+      </div>
+      {onBack && (
+        <button type="button" className="btn small" onClick={onBack}>
+          {backLabel}
+        </button>
+      )}
+    </Panel>
+  );
+}
+
+/** One card chosen from the hand (or handed over for an IOU): bank it or play it, one choice at a time. */
+function PlayCard({ g, me, hand, card, name, send, onClose }: { g: Land; me: SeatId; hand: readonly CardId[]; card: CardId; name: (s: SeatId) => string; send: Send; onClose?: () => void }) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const f = landFace(card);
+  const step = nextStep(g, me, hand, card, draft ?? {}, name);
+  const play = (d: Draft) => send({ act: 'play', card, ...d });
+  /** Take the choice; when it was the last one, play the card. */
+  const choose = (d: Draft) => ('ready' in nextStep(g, me, hand, card, d, name) ? play(d) : setDraft(d));
+  if (draft && 'options' in step) return <Choices ask={step.ask} options={step.options} onPick={(o) => choose(o.draft)} onBack={() => setDraft(null)} />;
+  const street = f.kind === 'street' || f.kind === 'wild';
+  const why = 'why' in step ? step.why : null;
+  return (
+    <Panel label={f.name}>
+      <p className="lg-ask">{f.name}</p>
+      <p className="lg-text">{why ?? f.text}</p>
+      <div className="lg-act">
+        {f.kind !== 'money' && !why && (
+          <button type="button" className="btn primary-btn" onClick={() => choose({})}>
+            {street ? 'Put it down' : 'Play it'}
+          </button>
+        )}
+        {!street && (
+          <button type="button" className={`btn${f.kind === 'money' ? ' primary-btn' : ''}`} onClick={() => send({ act: 'bank', card })}>
+            Bank it: +{f.value}
+          </button>
+        )}
+        {onClose && (
+          <button type="button" className="btn" onClick={onClose}>
+            Not now
+          </button>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/** What the action aimed at you does, in words. */
+function story(a: LandAsk, by: string, g: Land): string {
+  const card = cardName(a.card);
+  const got = (ids: readonly CardId[]) => ids.map((c) => cardLabel(c, g.tables[a.seat]!.sets.find((s) => s.cards.includes(c))?.colour)).join(', ');
+  switch (a.kind) {
+    case 'pay':
+      return `${by} played ${card}: you owe ${a.due}.`;
+    case 'take':
+      return `${by} played ${card}, to take your ${got(a.cards!)}.`;
+    case 'swap':
+      return `${by} played ${card}: your ${got(a.cards!)} for their ${cardName(a.give!)}.`;
+    case 'hand':
+      return `${by} played ${card}, to take all the ${a.want} in your hand.`;
+    case 'banks':
+      return `${by} played ${card}, to trade their bank (${bankTotal(g.tables[a.by]!.bank)}) for yours (${bankTotal(g.tables[a.seat]!.bank)}).`;
+    case 'iou':
+      return `${by} played ${card}, to take one of your IOUs.`;
+    case 'shareBank':
+      return `${by} played ${card}: keep one card from your bank and give away the rest.`;
+    case 'shareStreets':
+      return `${by} played ${card}: keep one street and give away the rest.`;
+  }
+}
+
+/** Paying: the cheapest cards that cover it are already picked. */
+function Pay({ g, a, send, block }: { g: Land; a: LandAsk; send: Send; block: ReactNode }) {
+  const t = g.tables[a.seat]!;
+  const [picked, setPicked] = useState<CardId[]>(() => landPayment(t, a.due!));
+  const cards = [...t.bank.map((c) => ({ c, colour: undefined })), ...t.sets.flatMap((s) => [...s.builds.map((c) => ({ c, colour: undefined })), ...s.cards.map((c) => ({ c, colour: s.colour }))])].filter((x) => landValue(x.c) > 0);
+  const total = bankTotal(picked);
+  const all = picked.length === cards.length;
+  const short = total < a.due!;
+  return (
+    <>
+      <div className="lg-options" role="group" aria-label="Pay with">
+        {cards.map(({ c, colour }) => (
+          <button key={c} type="button" className={`lg-option${picked.includes(c) ? ' picked' : ''}`} aria-pressed={picked.includes(c)} style={colour ? paint({ colour }) : undefined} onClick={() => setPicked(picked.includes(c) ? picked.filter((x) => x !== c) : [...picked, c])}>
+            <strong>{cardLabel(c, colour)}</strong>
+            <small>worth {landValue(c)}</small>
+          </button>
+        ))}
+      </div>
+      <div className="lg-act">
+        <button type="button" className="btn primary-btn" disabled={short && !all} onClick={() => send({ act: 'pay', cards: picked })}>
+          {short && all ? (g.edition === 'cutthroat' ? `Pay ${total} and an IOU` : `Pay all you have: ${total}`) : short ? `${total} of ${a.due}` : `Pay ${total}`}
+        </button>
+        {block}
+      </div>
+    </>
+  );
+}
+
+/** Audit or Eviction: who gets each card; exactly one stays. */
+function Share({ g, a, name, send, block }: { g: Land; a: LandAsk; name: (s: SeatId) => string; send: Send; block: ReactNode }) {
+  const t = g.tables[a.seat]!;
+  const cards = a.kind === 'shareBank' ? t.bank.map((c) => ({ c, colour: undefined })) : t.sets.flatMap((s) => s.cards.map((c) => ({ c, colour: s.colour })));
+  const foes = g.order.filter((s) => s !== a.seat);
+  const best = [...cards].sort((x, y) => landValue(y.c) - landValue(x.c))[0]!.c;
+  const [keep, setKeep] = useState<CardId>(best);
+  const [to, setTo] = useState<Record<string, SeatId>>(() => Object.fromEntries(cards.map(({ c }, i) => [c, foes[i % foes.length]!])));
+  return (
+    <>
+      <ul className="lg-share">
+        {cards.map(({ c, colour }) => (
+          <li key={c}>
+            <span className="lg-tag" style={colour ? paint({ colour }) : undefined}>
+              {cardLabel(c, colour)}
+            </span>
+            <span role="group" aria-label={`${cardLabel(c, colour)} goes to`}>
+              <button type="button" className={`btn small${keep === c ? ' primary-btn' : ''}`} aria-pressed={keep === c} onClick={() => setKeep(c)}>
+                Keep
+              </button>
+              {foes.map((s) => (
+                <button key={s} type="button" className={`btn small${keep !== c && to[c] === s ? ' primary-btn' : ''}`} aria-pressed={keep !== c && to[c] === s} disabled={keep === c} onClick={() => setTo({ ...to, [c]: s })}>
+                  {name(s)}
+                </button>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="lg-act">
+        <button type="button" className="btn primary-btn" onClick={() => send({ act: 'share', card: keep, picks: Object.fromEntries(cards.filter(({ c }) => c !== keep).map(({ c }) => [c, to[c]!])) })}>
+          Give them away
+        </button>
+        {block}
+      </div>
+    </>
+  );
+}
+
+/** Something waits for your answer: an action aimed at you, or the No Way! against yours. */
+function Answer({ g, a, me, hand, name, send }: { g: Land; a: LandAsk; me: SeatId; hand: readonly CardId[]; name: (s: SeatId) => string; send: Send }) {
+  const block = canBlock(g, me, hand) && (
+    <button type="button" className="btn lg-no" onClick={() => send({ act: 'no', seat: a.seat })}>
+      No Way!
+    </button>
+  );
+  const say = a.blocked ? `${name(a.seat)} said No Way! to your ${cardName(a.card)}.` : story(a, name(a.by), g);
+  return (
+    <Panel label={say} hot>
+      <p className="lg-ask">{say}</p>
+      {!a.blocked && a.kind === 'pay' ? <Pay g={g} a={a} send={send} block={block} />
+      : !a.blocked && (a.kind === 'shareBank' || a.kind === 'shareStreets') ? <Share g={g} a={a} name={name} send={send} block={block} />
+      : (
+        <div className="lg-act">
+          <button type="button" className="btn primary-btn" onClick={() => send({ act: 'ok', seat: a.seat })}>
+            {a.blocked ? 'Let it go' : 'OK'}
+          </button>
+          {block}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** One line of what happened. */
+function newsText(n: Land['news'][number], name: (s: SeatId) => string, me: SeatId): string {
+  const who = name(n.seat);
+  const to = n.to ? (n.to === me ? 'you' : name(n.to)) : '';
+  const card = n.card ? cardLabel(n.card) : '';
+  switch (n.what) {
+    case 'street': return `${who} put down ${card}`;
+    case 'bank': return `${who} banked ${card}`;
+    case 'play': return `${who} played ${card}${to ? ` on ${to}` : ''}`;
+    case 'paid': return `${who} paid ${to} ${n.amount}`;
+    case 'took': return n.card ? `${who} took ${card}${n.amount! > 1 ? ` and ${n.amount! - 1} more` : ''} from ${to}` : `${who} took ${plural(n.amount!, 'card')} from ${to}`;
+    case 'swapped': return `${who} traded ${n.card ? 'streets' : 'banks'} with ${to}`;
+    case 'shared': return `${who} gave away ${plural(n.amount!, 'card')}`;
+    case 'no': return `${who} said No Way! to ${to}`;
+    case 'stands': return `${n.to ? name(n.to) : ''}: ${card} was blocked`;
+    case 'iou': return `${who} gave ${to} an IOU`;
+    case 'gave': return `${who} settled an IOU: ${card} to ${to}`;
+    case 'nothing': return `${who} had nothing to pay ${to}`;
+    case 'late': return `Time ran out for ${who}`;
+  }
+}
+
+/** Your wild streets, and where each could go: free, on your own turn. */
+function Wilds({ t, send }: { t: Table; send: Send }) {
+  const [card, setCard] = useState<CardId | null>(null);
+  const wilds = t.sets.flatMap((s) => s.cards.filter((c) => landFace(c).kind === 'wild').map((c) => ({ c, colour: s.colour })));
+  const now = wilds.find((w) => w.c === card);
+  const f = now && landFace(now.c);
+  if (now && f?.kind === 'wild')
+    return (
+      <Choices
+        ask={`Move the wild from ${LAND_COLOURS[now.colour].set} to…`}
+        options={f.colours.filter((c) => c !== now.colour).map((c) => ({ key: c, label: LAND_COLOURS[c].set, colour: c, draft: { colour: c } }))}
+        onPick={(o) => (send({ act: 'move', card: now.c, colour: o.colour! }), setCard(null))}
+        onBack={() => setCard(null)}
+      />
+    );
+  return wilds.length ? (
+    <p className="lg-wilds">
+      Move a wild (free):{' '}
+      {wilds.map((w) => (
+        <button key={w.c} type="button" className="btn small" style={paint(w)} onClick={() => setCard(w.c)}>
+          {isAnyWild(w.c) ? 'Any' : 'Wild'}: {LAND_COLOURS[w.colour].set}
+        </button>
+      ))}
+    </p>
+  ) : null;
+}
+
+/** Land Grab (land pattern): everyone's table, your hand, and one panel that asks for each choice in turn. */
+export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: ScreenProps) {
+  const [open, setOpen] = useState<SeatId | null>(null);
+  const [sel, setSel] = useState<CardId | null>(null);
+  const [out, setOut] = useState<CardId[]>([]);
+  const g = snap.rules?.land;
+  if (!g) return null;
+  const send: Send = (i) => {
+    setSel(null);
+    setOut([]);
+    sendRules?.({ type: 'land', ...i });
+  };
+  const name = (s: SeatId) => seatName(snap, viewer, s);
+  const live = snap.phase === 'playing';
+  const mine = g.tables[viewer];
+  const hand = snap.rules?.hands?.[viewer] ?? [];
+  const myTurn = live && g.turn === viewer;
+  const asks = live ? g.asks.filter((a) => a.wait === viewer) : [];
+  const gift = live && g.step === 'gift' && g.gift?.seat === viewer ? g.gift : null;
+  const settling = myTurn && g.step === 'settle';
+  const playing = myTurn && g.step === 'play';
+  const discarding = myTurn && g.step === 'discard';
+  const extra = hand.length - LAND_HAND;
+  const debt = g.owes.find((o) => o.from === viewer);
+  const chosen = sel && hand.includes(sel) ? sel : null;
+  const waiting = [...new Set(g.asks.map((a) => a.wait))].filter((s) => s !== viewer).map(name).join(', ');
+
+  const status =
+    g.step === 'over' ? 'Game over'
+    : g.step === 'deal' ? 'Dealing…'
+    : asks.length ? 'Your answer:'
+    : gift ? `${name(gift.from)} gave you ${cardName(gift.card)} for an IOU. Use it now.`
+    : g.step === 'respond' ? `Waiting for ${waiting}…`
+    : g.step === 'gift' ? `${name(g.gift!.seat)} is using the card they were given…`
+    : settling ? `You owe ${name(debt!.to)} a card. Tap one from your hand to give.`
+    : discarding ? `Too many cards: tap ${extra - out.length || 'no'} more to discard.`
+    : playing && g.plays ? `Your turn: tap a card. ${plural(g.plays, 'play')} left.`
+    : playing ? 'That was your last play. Move a wild, or end your turn.'
+    : `${name(g.turn!)}’s turn: ${plural(g.plays, 'play')} left.`;
+
+  const tap = (c: CardId) => {
+    if (discarding) return setOut(out.includes(c) ? out.filter((x) => x !== c) : [...out, c].slice(-extra));
+    setSel(sel === c ? null : c);
+  };
+  const canTap = settling || discarding || (playing && g.plays > 0);
+
+  return (
+    <div className="table fb land">
+      <PartyTop def={snap.def} hostMenu={hostMenu}>
+        <p className="gf-key">
+          {LAND_SETS} full sets win · Stock {g.stock}
+        </p>
+      </PartyTop>
+      {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
+      <ul className="lg-rivals" aria-label="Other players">
+        {g.order.filter((s) => s !== viewer).map((s) => (
+          <Rival key={s} g={g} s={s} name={name(s)} open={open === s} onOpen={() => setOpen(open === s ? null : s)} />
+        ))}
+      </ul>
+      <ul className="lg-news" aria-label="Latest moves" aria-live="polite">
+        {g.news.slice(-3).map((n) => (
+          <li key={n.n}>{newsText(n, name, viewer)}</li>
+        ))}
+      </ul>
+      {mine && (
+        <section className={`lg-mine${myTurn ? ' turn' : ''}`} aria-label="Your table">
+          <p className="lg-line">
+            <strong>Your table</strong>
+            <span>Bank {bankTotal(mine.bank)}</span>
+            <span>
+              {fullColours(mine)} of {LAND_SETS} full sets
+            </span>
+            {debt && <span className="badge">{plural(g.owes.filter((o) => o.from === viewer).length, 'IOU')}</span>}
+          </p>
+          <Sets t={mine} empty="Put streets down to start your sets." />
+        </section>
+      )}
+      <StatusLine>{status}</StatusLine>
+      {asks[0] && <Answer key={`${asks[0].card}:${asks[0].seat}:${asks[0].blocked}`} g={g} a={asks[0]} me={viewer} hand={hand} name={name} send={send} />}
+      {gift && <PlayCard key={gift.card} g={g} me={viewer} hand={hand} card={gift.card} name={name} send={send} />}
+      {playing && chosen && g.plays > 0 && <PlayCard key={chosen} g={g} me={viewer} hand={hand} card={chosen} name={name} send={send} onClose={() => setSel(null)} />}
+      {settling && chosen && (
+        <Panel label="Settle an IOU">
+          <div className="lg-act">
+            <button type="button" className="btn primary-btn" onClick={() => send({ act: 'give', card: chosen })}>
+              Give {cardLabel(chosen)} to {name(debt!.to)}
+            </button>
+          </div>
+        </Panel>
+      )}
+      {(playing || settling) && !chosen && mine && <Wilds t={mine} send={send} />}
+      {mine && (
+        <ul className="lg-hand" aria-label="Your hand">
+          {hand.map((c) => (
+            <li key={c}>
+              <button type="button" className={`lg-card${chosen === c || out.includes(c) ? ' picked' : ''}`} disabled={!canTap} aria-pressed={chosen === c || out.includes(c)} onClick={() => tap(c)}>
+                <LandCard id={c} />
+              </button>
+            </li>
+          ))}
+          {!hand.length && <li className="lg-empty">Your hand is empty. You draw 5 at your next turn.</li>}
+        </ul>
+      )}
+      {playing && !chosen && (
+        <ActionDock>
+          <button type="button" className={`btn${g.plays ? '' : ' primary-btn'}`} onClick={() => send({ act: 'end' })}>
+            End turn{g.plays === LAND_PLAYS ? ' without playing' : ''}
+          </button>
+        </ActionDock>
+      )}
+      {discarding && (
+        <ActionDock>
+          <button type="button" className="btn primary-btn" disabled={out.length !== extra} onClick={() => send({ act: 'discard', cards: out })}>
+            Discard {extra}
+          </button>
+        </ActionDock>
+      )}
+    </div>
+  );
+}
+
+/** Game over: full sets first, then streets. */
+export function LandStandings({ snap, viewer }: ResultProps) {
+  const g = snap.rules?.land;
+  if (g?.step !== 'over') return null;
+  const winner = snap.rules!.winners[0];
+  const rows = g.order
+    .map((s) => [s, fullColours(g.tables[s]!), g.tables[s]!.sets.filter((x) => x.full).map((x) => LAND_COLOURS[x.colour].set).join(', ')] as const)
+    .sort((a, b) => Number(b[0] === winner) - Number(a[0] === winner) || b[1] - a[1])
+    .map(([s, n, sets]) => [s, `${seatName(snap, viewer, s)}${sets ? `: ${sets}` : ''}`, n] as const);
+  return (
+    <>
+      <p>Full sets:</p>
+      <Standings rows={rows} ranked />
+    </>
+  );
+}

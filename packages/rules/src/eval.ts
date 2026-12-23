@@ -1,5 +1,6 @@
 import {
   type Amount,
+  type BattleShip,
   type Card,
   type CardId,
   type Cond,
@@ -7,6 +8,7 @@ import {
   type GameDef,
   type GameIntent,
   type GameState,
+  type LandColour,
   type MafiaRole,
   type PlayerRef,
   type Rank,
@@ -21,6 +23,9 @@ import {
 } from '@cardtable/schema';
 import { cardValue, colourOf, face, list, matchesFilter, ruleRank, strength, wildTest } from './cards';
 import { compareScores, minDeadwood, teenPattiScore } from './forms';
+
+/** land pattern: a street or building in front of a player, and the colour it counts as. */
+export type LandPlaced = { card: CardId; colour: LandColour };
 
 /** Rules-side game state the engine doesn't keep (GameState is frozen). Plain JSON; persist it beside the game. */
 export interface RulesState {
@@ -73,6 +78,29 @@ export interface RulesState {
   whist?: NonNullable<RulesView['whist']>;
   /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
   golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
+  /** four pattern. All public (RulesView.four). */
+  four?: NonNullable<RulesView['four']>;
+  /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */
+  battle?: Omit<NonNullable<RulesView['battle']>, 'seas' | 'ready' | 'shots'> & { fleets: Record<SeatId, BattleShip[]>; fired: Record<SeatId, number[]> };
+  /** who pattern. `faces` = the secret faces, `down` = the faces each player has turned down (each their own: RulesView.boards). `deals` = shuffles used. */
+  who?: Omit<NonNullable<RulesView['who']>, 'left'> & { faces: Record<SeatId, number>; down: Record<SeatId, number[]>; dealing: boolean };
+  /**
+   * land pattern. Every card lives here: `hands` (each their own: RulesView.hands), banks, streets and buildings with the
+   * colour they count as, the stock (`draw`) and discard `pile` (top last). `spare` = the order of the next new stock.
+   * `ending`: the turn ends once nothing is pending; `again` = the same player follows. `tick` = moves made (the clock's key).
+   */
+  land?: Omit<NonNullable<RulesView['land']>, 'tables' | 'stock' | 'discard'> & {
+    hands: Record<SeatId, CardId[]>;
+    banks: Record<SeatId, CardId[]>;
+    streets: Record<SeatId, LandPlaced[]>;
+    builds: Record<SeatId, LandPlaced[]>;
+    draw: CardId[];
+    pile: CardId[];
+    spare: CardId[];
+    ending: boolean;
+    again: boolean;
+    tick: number;
+  };
   /**
    * judge pattern. `subs` (who submitted which cards) and `votes` (who voted for which group) are private: viewOf
    * only shows who is done, until `last` names the round's winners.

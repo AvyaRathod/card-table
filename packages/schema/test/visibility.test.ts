@@ -7,7 +7,7 @@ const unwrap = (s: z.core.$ZodType): z.core.$ZodType => (s instanceof z.ZodOptio
 
 describe('RulesView visibility', () => {
   it('declares Mafia secrets and Housie tickets per seat', () => {
-    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'choices', 'drafts', 'lies', 'received', 'secret', 'tickets', 'words']);
+    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'boards', 'choices', 'drafts', 'fleets', 'hands', 'lies', 'received', 'secret', 'tickets', 'words']);
   });
 
   it('every top-level seat-keyed record is declared per seat (a new one cannot be forgotten)', () => {
@@ -25,10 +25,10 @@ describe('RulesView visibility', () => {
   });
 
   it('protects a newly declared private field with no other change', () => {
-    const Extended = z.strictObject({ ...RulesView.shape, hands: perSeat(z.record(z.string(), z.array(z.string())).optional()) });
+    const Extended = z.strictObject({ ...RulesView.shape, peeks: perSeat(z.record(z.string(), z.array(z.string())).optional()) });
     const keys = perSeatKeys(Extended.shape);
-    expect(keys).toContain('hands');
-    const out = redactRulesView({ hands: { s1: ['AS'], s2: ['KD'] }, round: 1 }, 's1', keys);
-    expect(out).toEqual({ hands: { s1: ['AS'] }, round: 1 });
+    expect(keys).toContain('peeks');
+    const out = redactRulesView({ peeks: { s1: ['AS'], s2: ['KD'] }, round: 1 }, 's1', keys);
+    expect(out).toEqual({ peeks: { s1: ['AS'] }, round: 1 });
   });
 });

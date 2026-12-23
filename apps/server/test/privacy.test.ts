@@ -1,5 +1,5 @@
 import type { RulesView, ServerMsg } from '@cardtable/schema';
-import { charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
+import { landGrab, landGrabCutThroat, seaBattleDef, whoIsItDef, charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
 import { describe, expect, it } from 'vitest';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import type { Room } from '../src/room';
@@ -17,7 +17,7 @@ const views = (msgs: ServerMsg[]): RulesView[] =>
 function assertOwnOnly(c: Client, seat: string): number {
   let own = 0;
   for (const v of views(c.all))
-    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.lies, v.received]) {
+    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.lies, v.received, v.fleets, v.boards, v.hands]) {
       if (!rec) continue;
       expect(Object.keys(rec).filter((s) => s !== seat), `${seat} received another seat's private entry`).toEqual([]);
       if (rec[seat]) own++;
@@ -297,5 +297,64 @@ describe('intent routing', () => {
     expect(await r.gm.next('error')).toMatchObject({ code: 'bad-message' });
     r.gm.send(act('s', { type: 'spin' }));
     expect(await r.gm.answer('s')).toMatchObject({ type: 'reject', reason: 'this game has no rules' });
+  });
+});
+
+describe('board and property games through the room', () => {
+  it('Sea Battle: ships reach only their owner, placing them names nobody, and a reconnect keeps them', async () => {
+    const r = await started(1, { def: seaBattleDef() });
+    const [gm, p] = [r.gm, ...r.players] as [Client, Client];
+    const ships = [0, 10, 20, 30, 40].map((at) => ({ at, down: false }));
+    gm.send(act('f1', { type: 'fleet', ships }));
+    await gm.answer('f1');
+    const placed = await p.until('rules');
+    expect([placed.actor, placed.kind === 'rules' && placed.action]).toEqual([null, undefined]);
+    p.send(act('f2', { type: 'fleet', ships: ships.map((s) => ({ ...s, at: s.at + 5 })) }));
+    await p.answer('f2');
+    gm.send(act('s', { type: 'fire', cells: [5] }));
+    await gm.answer('s');
+    await rulesWhere(p, (v) => v.battle?.last?.hits === 1);
+    p.send({ type: 'resync', fromSeq: 0 });
+    const back = (await p.next('snapshot')).snapshot.rules!;
+    expect(back.fleets!.s2![0]).toEqual({ at: 5, down: false });
+    [gm, p].forEach((c, i) => expect(assertOwnOnly(c, `s${i + 1}`)).toBeGreaterThan(0));
+    expect(JSON.stringify(views(p.all).map((v) => v.battle))).not.toContain('"fleet"');
+  });
+
+  it('Who Is It?: each phone gets only its own face, and nobody hears which faces you turn down', async () => {
+    const r = await started(1, { def: whoIsItDef() });
+    const [gm, p] = [r.gm, ...r.players] as [Client, Client];
+    const mine = await rulesWhere(gm, (v) => v.who?.turn === 's1');
+    gm.send(act('d', { type: 'who', act: 'flip', n: 7 }));
+    await gm.answer('d');
+    for (;;) {
+      const e = await p.until('rules');
+      if (e.kind !== 'rules' || e.view.who?.left.s1 !== 23) continue;
+      expect([e.actor, e.action]).toEqual([null, undefined]);
+      break;
+    }
+    p.send({ type: 'resync', fromSeq: 0 });
+    const back = (await p.next('snapshot')).snapshot.rules!;
+    expect(back.boards!.s2!.face).not.toBe(mine.boards!.s1!.face);
+    [gm, p].forEach((c, i) => expect(assertOwnOnly(c, `s${i + 1}`)).toBeGreaterThan(0));
+    expect(JSON.stringify(views(p.all).map((v) => v.who))).not.toContain('faces');
+  });
+
+  it('Land Grab: no phone is ever sent a card from another hand or the stock; a reconnect gets its own hand', async () => {
+    for (const def of [landGrab, landGrabCutThroat]) {
+      const r = await started(2, { def });
+      const all = [r.gm, ...r.players];
+      await rulesWhere(all[2]!, (v) => v.land?.turn === 's1');
+      const g = (await runInDurableObject(r.stub, (room: Room) => room.rs!.land))!;
+      all[1]!.send({ type: 'resync', fromSeq: 0 });
+      expect((await all[1]!.next('snapshot')).snapshot.rules!.hands).toEqual({ s2: g.hands.s2 });
+      all.forEach((c, i) => {
+        const seat = `s${i + 1}`;
+        expect(assertOwnOnly(c, seat)).toBeGreaterThan(0);
+        const seen = JSON.stringify(c.all);
+        const hidden = [...Object.entries(g.hands).flatMap(([s, h]) => (s === seat ? [] : h)), ...g.draw];
+        expect(hidden.filter((id) => seen.includes(`"${id}"`))).toEqual([]);
+      });
+    }
   });
 });

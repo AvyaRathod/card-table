@@ -8,10 +8,15 @@ import { pickCpuIntent } from './cpu';
 /**
  * Plays every game with CPU seats only: the phone's seat is a spectator, so every playing seat is a CPU, and each CPU
  * move goes through the same path as a player's. The clock runs for STEPS bot turns per game. A crash fails the test;
- * a game that stops early (host-only steps, which only the phone's seat can take) is reported in the summary, not failed.
+ * a game that stops early (host-only steps, which only the phone's seat can take) is reported in the summary, not failed,
+ * except the games in FINISH: bots alone must bring those to the end (or to a round's scores, where the host taps on).
+ * Spades is left out: random bids may never reach its target score.
  */
 const STEPS = 400;
 const STEP_MS = 1000;
+const FINISH = new Set<string>(['german-whist', 'hearts', 'judgement', 'golf', 'four-in-a-row', 'sea-battle', 'who-is-it', 'land-grab', 'land-grab-cut-throat']);
+/** Random play can be long: this is far past any game seen, so only a stall reaches it. */
+const FINISH_STEPS = 5000;
 
 type Row = { game: string; cpuEvents: number; rejects: number; phase: string; turn: string | null };
 const rows: Row[] = [];
@@ -43,14 +48,18 @@ describe('CPU seats play every game', () => {
           if (m.type === 'reject') row.rejects++;
         });
         transport.enableBots(pickCpuIntent);
-        vi.advanceTimersByTime(STEPS * STEP_MS);
+        vi.advanceTimersByTime((FINISH.has(game.id) ? FINISH_STEPS : STEPS) * STEP_MS);
+        let rules: string | undefined;
         transport.onMessage((m: ServerMsg) => {
           if (m.type === 'snapshot') {
+            rules = m.snapshot.rules?.phase;
             row.phase = m.snapshot.phase;
             row.turn = m.snapshot.turn;
           }
         });
         transport.send({ type: 'resync', fromSeq: 0 });
+        expect(row.rejects).toBe(0);
+        if (FINISH.has(game.id)) expect(row.phase === 'ended' || rules === 'summary', `bots stopped: ${row.phase}, ${rules}, turn ${row.turn}`).toBe(true);
       } finally {
         transport.close();
       }

@@ -419,3 +419,24 @@ export function SolitaireOptions({ value, onChange }: OptionsProps<OptionsOf<'kl
     />
   );
 }
+
+const Wins = ({ value, onChange }: { value: number; onChange: (wins: number) => void }) => (
+  <Stepper label="Play to" about="Rounds to win the game." noun="wins" value={value} min={1} max={5} onChange={onChange} />
+);
+export const FourOptions = ({ value, onChange }: OptionsProps<OptionsOf<'four-in-a-row'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
+export const WhoIsItOptions = ({ value, onChange }: OptionsProps<OptionsOf<'who-is-it'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
+
+export function SeaBattleOptions({ value, onChange }: OptionsProps<OptionsOf<'sea-battle'>>) {
+  return (
+    <Modes
+      legend="Shots"
+      name="sea-battle-shots"
+      value={value.salvo ? 'salvo' : 'classic'}
+      onChange={(m) => onChange({ salvo: m === 'salvo' })}
+      modes={[
+        ['classic', 'Classic', 'One shot a turn.'],
+        ['salvo', 'Salvo', 'One shot for each ship you have afloat. Faster.'],
+      ]}
+    />
+  );
+}
