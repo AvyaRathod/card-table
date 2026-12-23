@@ -44,6 +44,8 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
   const spinner = useRef<HTMLDivElement>(null);
   const drag = useRef<{ last: number; acc: number; travelled: number; base: number; samples: Sample[] } | null>(null);
   const [mode, setMode] = useState<'idle' | 'drag' | 'settle'>('idle');
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(settling.current), []);
   // Rotation and which spin it shows; results stay hidden until the bottle stops.
   const [rot, setRot] = useState(() => t?.angle ?? 0);
   const [landed, setLanded] = useState(t?.spins ?? 0);
@@ -78,13 +80,14 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
   };
   const onDown = (e: RPointer<HTMLDivElement>) => {
     if (!canSpin) return;
+    clearTimeout(settling.current);
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { last: angleAt(e), acc: 0, travelled: 0, base: rot, samples: [{ a: 0, t: performance.now() }] };
     setMode('drag');
   };
   const onMove = (e: RPointer<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || !canSpin) return; // the host may spin while a finger is still on the bottle
     const a = angleAt(e);
     const delta = turnDelta(d.last, a);
     d.last = a;
@@ -96,12 +99,13 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
   const settle = (base: number) => {
     setMode('settle');
     setRot(base);
-    setTimeout(() => setMode('idle'), 420);
+    settling.current = setTimeout(() => setMode('idle'), 420);
   };
   const onUp = () => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
+    if (!canSpin) return setMode('idle');
     if (releaseAction(releaseSpeed(d.samples, performance.now()), d.travelled) === 'spin') {
       setMode('idle');
       send({ type: 'spin' });
@@ -110,7 +114,8 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
   const onCancel = () => {
     const d = drag.current;
     drag.current = null;
-    if (d) settle(d.base);
+    if (d && canSpin) settle(d.base);
+    else setMode('idle');
   };
   const is = (s: SeatId | null) => (s === viewer ? 'are' : 'is');
 
@@ -141,13 +146,13 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
                 </span>
                 <span className="tod-name">{p.id === viewer ? 'You' : p.name}</span>
                 {role && <span className="badge">{role === 'asks' ? 'Asks' : 'Answers'}</span>}
-                {!!t.passes[p.id] && <small className="tod-passes" aria-label={`${t.passes[p.id]} passes`}>{t.passes[p.id]}</small>}
+                {!!t.passes[p.id] && <small className="tod-passes">{t.passes[p.id]}<span className="sr-only"> pass{t.passes[p.id]! > 1 ? 'es' : ''}</span></small>}
               </div>
             );
           })}
           <div
             ref={spinner}
-            className={`tod-spinner ${mode}${canSpin ? ' ready' : ''}`}
+            className={`tod-spinner${canSpin ? ` ready ${mode}` : ''}`}
             style={{ transform: `rotate(${rot}deg)` }}
             onPointerDown={onDown}
             onPointerMove={onMove}

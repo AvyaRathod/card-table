@@ -1,101 +1,4 @@
-/*
- * Visual refresh ("Table Night"). Loaded after globals.css and changes how screens LOOK only:
- * spacing, radius, depth, type and press feedback. No markup, class names or behaviour are touched here,
- * so every game, the lobby, the loading state, game-over and the profile chip keep working as before.
- */
-
-:root {
-  --rf-radius-lg: 22px;
-  --rf-radius: 16px;
-  --rf-radius-sm: 12px;
-  --rf-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
-  --rf-shadow-press: 0 2px 6px rgba(0, 0, 0, 0.2);
-  --rf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --rf-gold-glow: 0 0 0 1px rgba(255, 213, 79, 0.35), 0 10px 26px rgba(255, 213, 79, 0.18);
-}
-
-/* Type: a little tighter headlines, calmer body copy. */
-h1 { font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-h2 { letter-spacing: -0.01em; }
-body { line-height: 1.45; }
-
-/* Buttons: taller touch targets, one radius, a visible press. */
-.btn, .primary, .secondary, .bt-pri, .bt-sec, .thumb > .btn {
-  border-radius: var(--rf-radius-sm);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  transition: transform 0.14s var(--rf-ease), box-shadow 0.14s var(--rf-ease), background-color 0.14s;
-}
-.btn:not(:disabled):active, .primary:not(:disabled):active, .secondary:active, .bt-pri:active, .bt-sec:active {
-  transform: scale(0.975);
-  box-shadow: var(--rf-shadow-press);
-}
-.primary, .bt-pri, .thumb > .btn.primary {
-  box-shadow: var(--rf-gold-glow);
-}
-.secondary, .bt-sec {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
-}
-@media (hover: hover) {
-  .primary:not(:disabled):hover, .bt-pri:hover { filter: brightness(1.05); }
-  .secondary:hover, .bt-sec:hover { background: var(--panel-2); }
-}
-
-/* Chips: a clear selected state and a steadier row. */
-.chip, .bt-chip {
-  min-height: 40px;
-  letter-spacing: 0.01em;
-  transition: background-color 0.14s, color 0.14s, transform 0.14s var(--rf-ease);
-}
-.chip:not(:disabled):active, .bt-chip:active { transform: scale(0.96); }
-
-/* Game tiles and cards: lift off the table, the art stays the focus. */
-.bt-tile, .game-card {
-  border-radius: var(--rf-radius);
-  box-shadow: var(--rf-shadow);
-  transition: transform 0.16s var(--rf-ease), box-shadow 0.16s var(--rf-ease);
-}
-.bt-tile:active, .game-card:active { transform: scale(0.975); box-shadow: var(--rf-shadow-press); }
-@media (hover: hover) {
-  .bt-tile:hover, .game-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.26); }
-}
-.bt-meta { padding: 12px 14px 14px; gap: 2px; }
-.bt-meta strong { font-size: 16px; }
-
-/* Setup and room forms: each group reads as one card, with breathing room. */
-.home .form fieldset, .setup fieldset {
-  border-radius: var(--rf-radius-lg);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
-}
-.home .form fieldset > legend { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.home .form input:not([type='checkbox']):not([type='radio']),
-.home .form select {
-  border-radius: var(--rf-radius-sm);
-}
-
-/* Sheets and dialogs: softer, deeper edges. */
-.sheet { border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3); }
-.over-box {
-  border-radius: 26px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-}
-.over-box h2 { letter-spacing: -0.02em; }
-
-/* The table's action bar: the one thing to press on your turn stands out most. */
-.thumb { gap: 8px; padding: 6px 2px 8px; }
-.thumb > .btn { min-height: 50px; font-size: 16px; }
-.thumb > .btn.primary { flex-basis: 160px; }
-
-/* Home and setup headers: a clear top bar and a calm page rhythm. */
-.landing-head { padding: 2px 0 6px; }
-.bt-sec-title { font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; font-size: 12px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .btn, .primary, .secondary, .chip, .bt-chip, .bt-tile, .game-card, .bt-pri, .bt-sec {
-    transition: none;
-  }
-  .bt-tile:hover, .game-card:hover, .bt-tile:active, .game-card:active { transform: none; }
-}
+/* Truth or Dare's look. Loaded after globals.css; every rule is scoped to that screen (`.tod`). */
 
 /* ===== Truth or Dare, redesigned: cream and ink like the home screen, a flick-to-spin bottle, a calmer question list. ===== */
 /* Scoped to this screen only: the other party games keep their own felt. */
@@ -117,8 +20,7 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod-circle::after { content: ''; position: absolute; inset: 22px; border-radius: 50%; border: 2px dashed rgba(255, 236, 200, 0.28); pointer-events: none; }
 .tod-key b.base { color: #c2410c; }
 /* The bottle: it follows the finger while held, springs back on a slow drag, and spins for a flick or tap. */
-.tod-spinner { touch-action: none; }
-.tod-spinner.ready { cursor: grab; }
+.tod-spinner.ready { touch-action: none; cursor: grab; }
 .tod-spinner.drag { transition: none; cursor: grabbing; }
 .tod-spinner.settle { transition-duration: 0.4s; }
 /* While someone picks a question the bottle has done its job, so it steps aside. */
@@ -237,7 +139,7 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod .tod-options .fb-answer { transition: background-color 0.18s ease, box-shadow 0.18s ease; }
 @keyframes tod-opt-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .tod-circle, .tod .tod-prompt, .tod .tod-options li { animation: none; transition: none; }
+  .tod-circle, .tod .tod-prompt, .tod .tod-prompt.dare, .tod .tod-options li { animation: none; transition: none; }
 }
 
 /* ===== Truth or Dare: matched banners and custom icons ===== */
@@ -259,4 +161,24 @@ body:has(main[data-skin='party']):has(.tod) {
   width: 22px; height: 22px; min-width: 22px; padding: 0; border: 0; border-radius: 50%;
   background: #17302b; color: #ffffff; font: 900 11px/22px var(--b-font); text-align: center; white-space: nowrap;
   box-shadow: 0 0 0 2px #fbf8f0, 0 2px 5px rgba(23, 48, 43, 0.3);
+}
+
+/* ===== Truth or Dare: small screens and overlaps ===== */
+/* The dock floats over the list, so a button that can't be pressed yet stays solid. */
+.tod .thumb .btn:disabled, .tod .thumb .btn.primary-btn:disabled { opacity: 1; background: #cdd5cc; color: #5a6a65; }
+/* The bubble sits on the avatar: the seat around it is wider. */
+.tod .tod-seat .tod-passes { right: calc(50% - 30px); }
+@media (orientation: portrait) {
+  /* Room for the bottom seat's Asks/Answers label, which hangs below the table. */
+  .tod .tod-status { margin-top: 22px; }
+}
+/* Two buttons share a row on any phone, so they don't cover the table or the options. */
+.tod .thumb .btn { flex: 1 1 0; min-width: 0; }
+.tod .thumb .btn.tod-truth::before, .tod .thumb .btn.tod-dare::before { font-size: 11px; letter-spacing: 0.04em; }
+@media (max-width: 359px) { .tod .thumb .btn.tod-truth, .tod .thumb .btn.tod-dare { padding: 12px; } }
+@media (orientation: landscape) {
+  .tod .thumb .btn { flex: none; }
+  .tod .thumb { padding-bottom: 10px; }
+  .tod .thumb .btn.tod-truth, .tod .thumb .btn.tod-dare { min-height: 76px; }
+  .tod .thumb .btn.tod-truth::after, .tod .thumb .btn.tod-dare::after { width: 30px; height: 30px; }
 }
