@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SERVER_URL), // the Worker serves the site and the API from one address
   title: 'Card Table: play card and party games online with friends',
   description,
-  openGraph: { siteName: 'Card Table', type: 'website', title: 'Card Table', description, images: [{ url: '/og/default.png', width: 1200, height: 630 }] },
+  openGraph: { siteName: 'Card Table', type: 'website', title: 'Card Table', description, images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
