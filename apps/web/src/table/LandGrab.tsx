@@ -71,7 +71,8 @@ function Rival({ g, s, name, open, onOpen }: { g: Land; s: SeatId; name: string;
 /** A question or choice. A long table can push it off the screen, so each new one scrolls into view. */
 function Panel({ label, hot, children }: { label: string; hot?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => ref.current?.scrollIntoView?.({ block: 'nearest' }), [label]);
+  // `void`: newer browsers return a promise here, and React would call it as the effect's clean-up.
+  useEffect(() => void ref.current?.scrollIntoView?.({ block: 'nearest' }), [label]);
   return (
     <section ref={ref} className={`lg-panel${hot ? ' hot' : ''}`} aria-label={label} role={hot ? 'alertdialog' : undefined}>
       {children}

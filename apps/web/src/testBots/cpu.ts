@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, landPayment, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, landPayment, patternOf, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -11,7 +11,7 @@ import { CPU_WORDS } from './words';
  *
  * To act like a person rather than a loop, a CPU makes each kind of move once per round: `memory` remembers the
  * (seat, round view, move kind) it has already played, so a choice like a Mafia target is made once, not flipped
- * every turn. Optional moves (flags) are skipped most of the time. Games with no rules engine (free play) get the turn
+ * every turn. Card games are the exception: there, each turn is a new choice. Optional moves (flags) are skipped most of the time. Games with no rules engine (free play) get the turn
  * passed on. Nothing here decides the game; the engine does.
  */
 
@@ -21,6 +21,9 @@ const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
 const MAX_TRIES = 600;
 /** Chance a CPU bothers to flag an answer when it could. */
 const FLAG_CHANCE = 0.3;
+
+const CARD_PATTERNS = new Set<string>(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick']);
+const TURN_MOVES = new Set(['move', 'claim', 'bid', 'pass']);
 
 const rand = (n: number) => Math.floor(Math.random() * n);
 const shuffled = <T>(xs: readonly T[]): T[] => {
@@ -64,8 +67,10 @@ export function pickCpuIntent(
   if (!allowed.length) return null;
   const types = new Set<string>(allowed.map((a) => a.type));
   const want = (t: string) => types.has('any') || types.has(t);
+  /** In a card game every turn is a new decision: one card per trick, one bid per time round the table. */
+  const cardTurn = state.turn === seat && CARD_PATTERNS.has(patternOf(def).pattern);
   /** This seat has not yet made a move of this kind in this round. */
-  const fresh = (kind: string) => !memory.has(`${seat}|${roundKey(rs)}|${kind}`);
+  const fresh = (kind: string) => (cardTurn && TURN_MOVES.has(kind)) || !memory.has(`${seat}|${roundKey(rs)}|${kind}`);
   const hand = shuffled(handOf(state, seat));
   const table = shuffled(Object.values(state.zones).flatMap((z) => z.cards.map((c) => c.id)));
   const others = state.seats.filter((s) => s.id !== seat && s.plays).map((s) => s.id);

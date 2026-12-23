@@ -571,6 +571,7 @@ describe('board games', () => {
   });
 
   it('Land Grab: tap a card, choose, end the turn; nobody else’s hand is on your phone', () => {
+    Element.prototype.scrollIntoView = (() => Promise.resolve()) as never; // as the newest browsers do
     const { ui } = game(landGrab, ['Ravi', 'Asha', 'Meera'], LandGrab);
     const snap = ui('s2');
     expect(Object.keys(snap.rules!.hands!)).toEqual(['s2']);
@@ -586,6 +587,7 @@ describe('board games', () => {
     expect(screen.getByText('Your turn: tap a card. 2 plays left.')).toBeTruthy();
     press(/^End turn/);
     expect(ui('s1').rules!.land!.turn).toBe('s2');
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 });
 
