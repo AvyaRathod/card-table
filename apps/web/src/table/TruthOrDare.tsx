@@ -122,7 +122,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
     : '';
 
   return (
-    <div className={`table tod${options.length ? ' picking' : ''}`}>
+    <div className={`table tod${options.length ? ' picking' : ''}`} data-step={step}>
       <PartyTop def={def} hostMenu={hostMenu} className="tod-top">
         <span className="tod-key">
           <b>Neck</b> asks · <b className="base">Base</b> answers
@@ -141,7 +141,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
                 </span>
                 <span className="tod-name">{p.id === viewer ? 'You' : p.name}</span>
                 {role && <span className="badge">{role === 'asks' ? 'Asks' : 'Answers'}</span>}
-                {!!t.passes[p.id] && <small className="tod-passes">{t.passes[p.id]} pass{t.passes[p.id]! > 1 ? 'es' : ''}</small>}
+                {!!t.passes[p.id] && <small className="tod-passes" aria-label={`${t.passes[p.id]} passes`}>{t.passes[p.id]}</small>}
               </div>
             );
           })}

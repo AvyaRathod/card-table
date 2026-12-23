@@ -183,3 +183,49 @@ body:has(main[data-skin='party']):has(.tod) {
 
 /* Seat names on the wooden table: on a small cream pill so they read against the grain. */
 .tod .tod-name { background: rgba(255, 250, 240, 0.94); color: #17302b; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+
+/* ===== Truth or Dare, readable pass: bold text, overlays instead of a text strip, a picking sheet, mobile sizes ===== */
+/* Banners: heavy dark text on green (truth) or red (dare). */
+.tod .tod-prompt, .tod .tod-prompt * { font-weight: 800; color: #0b1f1a; text-shadow: none; }
+.tod .tod-prompt p, .tod .tod-prompt > span { font-size: 21px; line-height: 1.25; }
+.tod .tod-prompt small { font-size: 13px; letter-spacing: 0.12em; }
+/* Answer blocks: heavy labels, angel for truth and devil for dare beside the word. */
+.tod .thumb .btn.tod-truth, .tod .thumb .btn.tod-dare { position: relative; font-weight: 900; }
+.tod .thumb .btn.tod-truth::before, .tod .thumb .btn.tod-dare::before { font-weight: 900; font-size: 12px; }
+.tod .thumb .btn.tod-truth::after, .tod .thumb .btn.tod-dare::after { position: absolute; right: 14px; bottom: 12px; font-size: 30px; line-height: 1; }
+.tod .thumb .btn.tod-truth::after { content: '\1F607'; }
+.tod .thumb .btn.tod-dare::after { content: '\1F608'; }
+/* Spin and the other primary actions: heavy text. */
+.tod .thumb .btn.primary-btn { font-weight: 900; }
+/* Neck and base key: a little more colour and weight, still calm. */
+.tod .tod-key { font: 800 15px/1.2 var(--b-font); color: #17302b; }
+.tod .tod-key b { color: #1f7a4d; font-weight: 900; }
+.tod .tod-key b.base { color: #b93a2e; }
+/* Pass counts: a white number on a dark pill, so it reads on the wood. */
+.tod .tod-passes { display: block; margin: 2px auto 0; width: max-content; min-width: 22px; padding: 2px 8px; border-radius: 999px; background: #17302b; color: #ffffff; font: 900 13px/1.2 var(--b-font); text-align: center; }
+/* Portrait: the status and the question banner overlay the middle of the table, like a modal. */
+@media (orientation: portrait) {
+  .tod .tod-stage { position: relative; justify-content: center; }
+  .tod .tod-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(78%, 330px); max-height: 80%; overflow: hidden; pointer-events: none; z-index: 6; }
+  .tod .tod-panel .tod-status, .tod .tod-panel .tod-prompt { pointer-events: auto; }
+  .tod .tod-status { background: rgba(255, 250, 240, 0.95); color: #17302b; border-radius: 20px; padding: 12px 16px; text-align: center; font: 900 19px/1.2 var(--b-font); box-shadow: 0 8px 22px rgba(40, 22, 8, 0.28); }
+  .tod .tod-prompt { box-shadow: 0 10px 26px rgba(40, 22, 8, 0.32), 0 6px 0 rgba(23, 48, 43, 0.9); }
+}
+/* Picking: the table shrinks smoothly to the top, the question sheet rises from the bottom, names and passes are hidden. */
+.tod.picking .tod-circle { transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tod.picking .tod-seat .avatar { transition: width 0.45s, height 0.45s, font-size 0.45s; }
+.tod.picking .tod-name, .tod.picking .tod-passes { display: none; }
+@media (orientation: portrait) {
+  .tod.picking .tod-stage { justify-content: flex-start; }
+  .tod.picking .tod-circle { margin-top: 8px; width: min(100%, 168px); }
+  .tod.picking .tod-panel { position: absolute; left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; max-height: 74%; overflow-y: auto; pointer-events: auto; background: #ffffff; border-radius: 26px 26px 0 0; padding: 12px 16px 14px; box-shadow: 0 -12px 30px rgba(40, 22, 8, 0.28); animation: tod-sheet-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .tod.picking .tod-status { background: none; box-shadow: none; padding: 0; text-align: left; font: 900 22px/1.15 var(--b-font); color: #17302b; margin-bottom: 12px; }
+}
+@keyframes tod-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tod.picking .tod-panel { animation: none; } .tod.picking .tod-circle, .tod.picking .tod-seat .avatar { transition: none; } }
+/* While the bottle is free to spin, the hint sits under the table and never covers the bottle. */
+@media (orientation: portrait) {
+  .tod[data-step='spin'] .tod-panel, .tod[data-step='spinning'] .tod-panel { position: static; transform: none; width: auto; max-height: none; overflow: visible; pointer-events: auto; }
+  .tod[data-step='spin'] .tod-stage, .tod[data-step='spinning'] .tod-stage { justify-content: flex-start; }
+  .tod[data-step='spin'] .tod-status, .tod[data-step='spinning'] .tod-status { background: none; box-shadow: none; padding: 0; text-align: center; font: 800 20px/1.2 var(--b-font); color: #17302b; }
+}
