@@ -206,3 +206,36 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod .tod-passes { display: block; margin: 2px auto 0; width: max-content; min-width: 22px; padding: 2px 8px; border-radius: 999px; background: #17302b; color: #ffffff; font: 900 13px/1.2 var(--b-font); text-align: center; }
 /* Picking: names and passes are hidden so the options read clearly. */
 .tod.picking .tod-name, .tod.picking .tod-passes { display: none; }
+
+/* ===== Truth or Dare, motion pass: the table scales (no layout jumps), the banner has room, options reveal in turn ===== */
+/* Easing: a strong ease-out, so motion starts quickly and settles softly. Only transform and opacity animate. */
+.tod-circle { transform-origin: 50% 0; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (orientation: portrait) {
+  /* Picking: the same table, scaled to about half and pulled up so the list gets the room. */
+  .tod.picking .tod-circle { width: min(100%, 52dvh); transform: scale(0.55); margin-bottom: calc(min(100%, 52dvh) * -0.45); }
+  .tod.picking .tod-seat .avatar { width: 64px; height: 64px; font-size: 22px; }
+}
+/* The question banner: space above it, a clear label pill, and a gentle rise when it appears. */
+.tod .tod-prompt, .tod .tod-prompt.dare {
+  margin: 22px 0 6px; padding: 16px 18px 18px; border-radius: 24px; gap: 10px;
+  box-shadow: 0 12px 28px rgba(23, 48, 43, 0.16);
+  animation: tod-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tod .tod-prompt small {
+  display: inline-flex; align-items: center; width: fit-content; padding: 6px 10px; border-radius: 999px;
+  background: #0b1f1a; color: #ffffff !important; font: 800 11px/1 var(--b-font); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.tod .tod-prompt p, .tod .tod-prompt > span { font: 700 20px/1.3 var(--b-font); }
+@keyframes tod-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* The options: each card rises and fades in, one after another. */
+.tod .tod-options li { animation: tod-opt-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms + 90ms); }
+.tod .tod-options li:nth-child(1) { --i: 0; }
+.tod .tod-options li:nth-child(2) { --i: 1; }
+.tod .tod-options li:nth-child(3) { --i: 2; }
+.tod .tod-options li:nth-child(4) { --i: 3; }
+.tod .tod-options li:nth-child(5) { --i: 4; }
+.tod .tod-options .fb-answer { transition: background-color 0.18s ease, box-shadow 0.18s ease; }
+@keyframes tod-opt-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tod-circle, .tod .tod-prompt, .tod .tod-options li { animation: none; transition: none; }
+}
