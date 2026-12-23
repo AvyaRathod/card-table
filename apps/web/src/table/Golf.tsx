@@ -1,12 +1,12 @@
 'use client';
 import type { CardId, SeatId } from '@cardtable/schema';
 import { GOLF_FLIPS, golfPairs, golfScore } from '@cardtable/rules';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
 import { PartyTop, Standings, StatusLine } from './party';
-import { Countdown } from './Rounds';
+import { TurnClock } from './Rounds';
 
 const HIDDEN = { hidden: true } as const;
 
@@ -24,12 +24,6 @@ function GolfCard({ id, label, onTap, className = '' }: { id: CardId | null; lab
       {face}
     </span>
   );
-}
-
-/** The room's turn timer. The screen isn't told its length, so the bar starts full when the turn does. */
-function TurnClock({ deadline }: { deadline: number }) {
-  const [seconds] = useState(() => Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
-  return <Countdown deadline={deadline} seconds={seconds} label={(n) => `${n}s left`} />;
 }
 
 /**

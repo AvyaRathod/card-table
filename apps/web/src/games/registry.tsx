@@ -23,6 +23,9 @@ import {
   NameplaceOptions,
   MostLikelyToOptions,
   SolitaireOptions,
+  FourOptions,
+  SeaBattleOptions,
+  WhoIsItOptions,
   type OptionsProps,
   PackPicker,
   fillBlankBlocked,
@@ -136,6 +139,35 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
       const g = snap.rules?.golf;
       return (g?.step === 'flip' ? g.order.find((s) => g.grids[s]!.filter(Boolean).length < GOLF_FLIPS) : g?.turn) ?? null;
     },
+  }),
+  'land-grab': ui(gameById('land-grab'), {
+    art: { text: ['That’s 8 rent, please.', 'No Way!'] },
+    Screen: load(() => import('../table/LandGrab').then((m) => m.LandGrab)),
+    Result: load(() => import('../table/LandGrab').then((m) => m.LandStandings)),
+  }),
+  'land-grab-cut-throat': ui(gameById('land-grab-cut-throat'), {
+    art: { text: ['Your whole bank, please.', 'You owe me one.'] },
+    Screen: load(() => import('../table/LandGrab').then((m) => m.LandGrab)),
+    Result: load(() => import('../table/LandGrab').then((m) => m.LandStandings)),
+  }),
+  'four-in-a-row': ui(gameById('four-in-a-row'), {
+    art: { text: ['Three in a row…', '…four!'] },
+    Options: FourOptions,
+    Screen: load(() => import('../table/FourInARow').then((m) => m.FourInARow)),
+    Result: load(() => import('../table/FourInARow').then((m) => m.FourStandings)),
+    handoff: (snap) => snap.rules?.four?.turn ?? null,
+  }),
+  'sea-battle': ui(gameById('sea-battle'), {
+    art: { text: ['B7?', 'Hit!'] },
+    Options: SeaBattleOptions,
+    Screen: load(() => import('../table/SeaBattle').then((m) => m.SeaBattle)),
+    Result: load(() => import('../table/SeaBattle').then((m) => m.SeaBattleResult)),
+  }),
+  'who-is-it': ui(gameById('who-is-it'), {
+    art: { text: ['Do they wear glasses?', 'Is it Asha?'] },
+    Options: WhoIsItOptions,
+    Screen: load(() => import('../table/WhoIsIt').then((m) => m.WhoIsIt)),
+    Result: load(() => import('../table/WhoIsIt').then((m) => m.WhoStandings)),
   }),
   [LAST_CARD]: ui(gameById(LAST_CARD), { art: { cards: ['t5', 'r5', 'W4'] }, Options: LastCardOptions }),
   'fill-blank': ui(gameById('fill-blank'), {

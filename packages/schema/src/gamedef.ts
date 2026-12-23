@@ -143,7 +143,10 @@ const TextDeck = z.strictObject({
  */
 const ColourDeck = z.strictObject({ base: z.literal('colour') });
 
-export const DeckDef = z.discriminatedUnion('base', [Standard52, TextDeck, ColourDeck]);
+/** The Land Grab decks (./land): 106 cards, or 115 for Cut Throat. */
+const LandDeck = z.strictObject({ base: z.literal('land'), edition: z.enum(['classic', 'cutthroat']) });
+
+export const DeckDef = z.discriminatedUnion('base', [Standard52, TextDeck, ColourDeck, LandDeck]);
 export type DeckDef = z.infer<typeof DeckDef>;
 
 /** A whole game, version 1 (PRD "Game definition format"). Cross-references are checked in superRefine. */

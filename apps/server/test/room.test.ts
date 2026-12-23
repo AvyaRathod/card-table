@@ -695,3 +695,22 @@ describe('Golf through the room', () => {
     }
   });
 });
+
+describe('the turn timer in Sea Battle', () => {
+  it('starts when both fleets are placed, though the first shot belongs to the player already on turn', async () => {
+    const { gm, p, stub } = await lobby(1, { game: 'sea-battle', turnSeconds: 30 });
+    gm.send(act('go', { type: 'start' }));
+    await gm.answer('go');
+    const ships = [0, 10, 20, 30, 40].map((at) => ({ at, down: false }));
+    const turnAt = () => runInDurableObject(stub, (room) => room.turnAt);
+    gm.send(act('f1', { type: 'fleet', ships }));
+    await gm.answer('f1');
+    expect(await turnAt()).toBeUndefined();
+    p.send(act('f2', { type: 'fleet', ships }));
+    await p.answer('f2');
+    expect(await turnAt()).toBeGreaterThan(Date.now());
+    await expireTurn(stub);
+    await runDurableObjectAlarm(stub);
+    expect(await runInDurableObject(stub, (room) => room.rs!.battle!.turn)).toBe('s2');
+  });
+});

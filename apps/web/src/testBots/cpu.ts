@@ -1,6 +1,8 @@
 import { engine } from '@cardtable/engine';
-import { type RulesState, allowedIntents, applyRulesIntent, checkIntent, viewOf } from '@cardtable/rules';
-import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, parseTextCard, zoneKey } from '@cardtable/schema';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, landPayment, patternOf, viewOf } from '@cardtable/rules';
+import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
+import { randomFleet } from '../table/SeaBattle';
+import { type Draft, nextStep } from '../table/landPlays';
 import { CPU_WORDS } from './words';
 
 /**
@@ -9,7 +11,7 @@ import { CPU_WORDS } from './words';
  *
  * To act like a person rather than a loop, a CPU makes each kind of move once per round: `memory` remembers the
  * (seat, round view, move kind) it has already played, so a choice like a Mafia target is made once, not flipped
- * every turn. Optional moves (flags) are skipped most of the time. Games with no rules engine (free play) get the turn
+ * every turn. Card games are the exception: there, each turn is a new choice. Optional moves (flags) are skipped most of the time. Games with no rules engine (free play) get the turn
  * passed on. Nothing here decides the game; the engine does.
  */
 
@@ -19,6 +21,9 @@ const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
 const MAX_TRIES = 600;
 /** Chance a CPU bothers to flag an answer when it could. */
 const FLAG_CHANCE = 0.3;
+
+const CARD_PATTERNS = new Set<string>(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick']);
+const TURN_MOVES = new Set(['move', 'claim', 'bid', 'pass']);
 
 const rand = (n: number) => Math.floor(Math.random() * n);
 const shuffled = <T>(xs: readonly T[]): T[] => {
@@ -62,8 +67,10 @@ export function pickCpuIntent(
   if (!allowed.length) return null;
   const types = new Set<string>(allowed.map((a) => a.type));
   const want = (t: string) => types.has('any') || types.has(t);
+  /** In a card game every turn is a new decision: one card per trick, one bid per time round the table. */
+  const cardTurn = state.turn === seat && CARD_PATTERNS.has(patternOf(def).pattern);
   /** This seat has not yet made a move of this kind in this round. */
-  const fresh = (kind: string) => !memory.has(`${seat}|${roundKey(rs)}|${kind}`);
+  const fresh = (kind: string) => (cardTurn && TURN_MOVES.has(kind)) || !memory.has(`${seat}|${roundKey(rs)}|${kind}`);
   const hand = shuffled(handOf(state, seat));
   const table = shuffled(Object.values(state.zones).flatMap((z) => z.cards.map((c) => c.id)));
   const others = state.seats.filter((s) => s.id !== seat && s.plays).map((s) => s.id);
@@ -98,6 +105,15 @@ export function pickCpuIntent(
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
   }
+  if (want('drop')) for (let col = 0; col < FOUR_COLS; col++) options.push({ type: 'drop', col });
+  if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
+  if (want('fire')) {
+    const { order, fired, salvo } = rs.battle!;
+    const open = shuffled(Array.from({ length: 100 }, (_, i) => i).filter((c) => !fired[order.find((s) => s !== seat)!]!.includes(c)));
+    for (let n = salvo ? 5 : 1; n; n--) options.push({ type: 'fire', cells: open.slice(0, n) });
+  }
+  if (want('who')) options.push(...whoMoves(rs, seat));
+  if (want('land')) return landMove(def, state, rs, seat);
   if (want('mark')) for (let n = 1; n <= 90; n++) options.push({ type: 'mark', n });
   if (want('flag') && fresh('flag') && Math.random() < FLAG_CHANCE) for (const s of others) for (let item = 0; item < 8; item++) options.push({ type: 'flag', seat: s, item });
   for (const a of allowed)
@@ -127,6 +143,56 @@ export function pickCpuIntent(
     if (res.ok && JSON.stringify(res.rs) !== before) return remember(memory, seat, rs, r.type, r);
   }
   return null;
+}
+
+/** Who Is It?: answer truthfully, turn down the faces ruled out, ask something new; name a face once no question helps. */
+function whoMoves(rs: RulesState, seat: SeatId): RulesIntent[] {
+  const w = rs.who!;
+  if (w.step === 'answer' && w.ask!.seat !== seat) {
+    const yes = w.ask!.trait === undefined ? rand(2) === 1 : WHO_TRAITS[w.ask!.trait]!.is(WHO_FACES[w.faces[seat]!]!);
+    return [{ type: 'who', act: yes ? 'yes' : 'no' }];
+  }
+  const up = WHO_FACES.flatMap((_, n) => (w.down[seat]!.includes(n) ? [] : [n]));
+  const out = up.filter((n) => w.log.some((q) => q.seat === seat && q.trait !== null && WHO_TRAITS[q.trait]!.is(WHO_FACES[n]!) !== q.yes));
+  if (out.length) return out.map((n) => ({ type: 'who', act: 'flip', n }));
+  if (w.step !== 'ask' || w.turn !== seat) return [];
+  const useful = WHO_TRAITS.flatMap((t, n) => (up.some((i) => t.is(WHO_FACES[i]!)) && up.some((i) => !t.is(WHO_FACES[i]!)) ? [n] : []));
+  if (useful.length) return useful.map((n) => ({ type: 'who', act: 'trait', n }));
+  // One face left, or none after a wrong answer from the other player.
+  return (up.length ? up : WHO_FACES.map((_, n) => n)).map((n) => ({ type: 'who', act: 'guess', n }));
+}
+
+/** Land Grab: streets first, then anything playable, else the bank; answers the plain way, with a No Way! now and then. */
+function landMove(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): RulesIntent | null {
+  const { land: g, hands } = viewOf(rs);
+  const hand = hands![seat]!;
+  const tries: Omit<Extract<RulesIntent, { type: 'land' }>, 'type'>[] = [];
+  const a = g!.asks.find((x) => x.wait === seat);
+  if (a) {
+    if (rand(2)) tries.push({ act: 'no', seat: a.seat });
+    const others = g!.order.filter((s) => s !== seat);
+    const cards = a.kind === 'shareBank' ? g!.tables[seat]!.bank : g!.tables[seat]!.sets.flatMap((s) => s.cards);
+    if (a.kind === 'pay' && !a.blocked) tries.push({ act: 'pay', cards: landPayment(g!.tables[seat]!, a.due!) });
+    tries.push({ act: 'ok', seat: a.seat }, { act: 'share', card: cards[0]!, picks: Object.fromEntries(cards.slice(1).map((c) => [c, others[rand(others.length)]!])) });
+  } else if (g!.step === 'discard') tries.push({ act: 'discard', cards: shuffled(hand).slice(0, hand.length - 7) });
+  else {
+    const isStreet = (c: CardId) => ['street', 'wild'].includes(landFace(c).kind);
+    const pool = g!.gift?.seat === seat ? [g!.gift.card] : shuffled(hand).sort((x, y) => Number(isStreet(y)) - Number(isStreet(x)));
+    if (g!.step === 'settle') tries.push({ act: 'give', card: pool[0]! });
+    for (const card of pool) {
+      let draft: Draft = {};
+      for (;;) {
+        const s = nextStep(g!, seat, hand, card, draft, String);
+        if ('options' in s) draft = s.options[rand(s.options.length)]!.draft;
+        else {
+          if ('ready' in s) tries.push({ act: 'play', card, ...draft });
+          break;
+        }
+      }
+    }
+    tries.push(...pool.map((card) => ({ act: 'bank' as const, card })), { act: 'end' });
+  }
+  return tries.map((t): RulesIntent => ({ type: 'land', ...t })).find((t) => applyRulesIntent(def, state, rs, seat, t).ok) ?? null;
 }
 
 /** The round a CPU's choices belong to: the round number, the phase, and a game's own step (e.g. Mafia's night or day). */

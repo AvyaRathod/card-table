@@ -7,7 +7,7 @@ export const playersText = (d: GameDef) => (d.players.min === d.players.max ? `$
  * How the home page files each game: its category chip, the subcategory row under it, a vibe and a length for
  * "Pick for us", and the "Popular right now" row. Keyed by every GameId, so a new game must be filed here to compile.
  */
-export const CATEGORIES = ['Party & Conversation', 'Guess, Act & Create', 'Bluff & Lies', 'Cards', 'Quiz & Luck'] as const;
+export const CATEGORIES = ['Party & Conversation', 'Guess, Act & Create', 'Bluff & Lies', 'Cards', 'Quiz & Luck', 'Board Games'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Vibe = 'Chill' | 'Competitive' | 'Silly';
 export type Length = 'Quick' | 'Medium' | 'Long';
@@ -22,6 +22,11 @@ export const CATALOG: Record<GameId, Entry> = {
   spades: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   'german-whist': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Medium' },
   golf: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
+  'land-grab': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
+  'land-grab-cut-throat': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
+  'four-in-a-row': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Quick' },
+  'sea-battle': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
+  'who-is-it': { cat: 'Board Games', sub: 'Two players', vibe: 'Chill', length: 'Quick' },
   'last-card-colour': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
   klondike: { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Chill', length: 'Quick' },
   bluff: { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Medium' },
@@ -62,5 +67,5 @@ export function gameOfTheWeek(off: readonly string[], now = Date.now()): GameId 
  * category's colours, and Mafia its own night.
  */
 export type Skin = 'cards' | 'night' | 'party' | 'guess' | 'bluff' | 'quiz';
-const SKIN_OF: Record<Category, Skin> = { Cards: 'cards', 'Party & Conversation': 'party', 'Guess, Act & Create': 'guess', 'Bluff & Lies': 'bluff', 'Quiz & Luck': 'quiz' };
+const SKIN_OF: Record<Category, Skin> = { Cards: 'cards', 'Party & Conversation': 'party', 'Guess, Act & Create': 'guess', 'Bluff & Lies': 'bluff', 'Quiz & Luck': 'quiz', 'Board Games': 'quiz' };
 export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'mafia' ? 'night' : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);

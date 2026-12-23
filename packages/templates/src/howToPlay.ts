@@ -337,6 +337,93 @@ const golf: HowToPlay = {
   zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
 };
 
+const deckZone: HowToPlay['zones'] = { deck: { name: 'Deck', purpose: 'Used by the app. Nothing to do here.' } };
+
+const four: HowToPlay = {
+  summary: 'Two players take turns dropping discs into a board of 7 columns. Get four of yours in a line.',
+  goal: 'Line up four of your discs: across, up and down, or diagonally.',
+  onScreen: ['The board is 7 across and 6 high. Your colour is shown beside your name.', 'The number beside each name is the rounds they have won.', 'The latest disc has a ring round it.'],
+  onYourTurn: ['Tap a column. Your disc falls to the lowest free space in it.', 'A full column takes no more discs.'],
+  winning: ['Four in a line wins the round. A full board with no line is a draw, and nobody scores.', 'Whoever did not start the last round starts the next. First to the chosen number of rounds wins.'],
+  appChecks: 'The app drops the discs, finds the line, and keeps score. If the room has a turn timer and it runs out, the turn passes.',
+  tips: ['The middle column is part of the most lines.', 'Before you drop, look at the space just above: that is what you give the other player.'],
+  variations: [],
+  zones: deckZone,
+};
+
+const seaBattle: HowToPlay = {
+  summary: 'Two players hide five ships each, then take turns firing at squares they can’t see.',
+  goal: 'Sink all five of the other player’s ships first.',
+  onScreen: ['Their sea is the big board: tap it to fire. Your own sea is below, with your ships.', 'A burst is a hit; a dot is a miss. A sunk ship is shown whole.', 'The list of ships crosses out the ones that are sunk.'],
+  onYourTurn: [
+    'First, place your ships: tap one, then tap the sea. Turn swings it round, and Shuffle places all five for you. Tap Ready when done.',
+    'Then take turns: tap a square on their sea, and tap Fire.',
+    'In Salvo, you fire one shot for each ship you still have afloat, all at once.',
+  ],
+  winning: ['A ship sinks when every square of it is hit.', 'The first to sink all five wins. Then both seas are shown.'],
+  appChecks: 'The app keeps your ships off the other phone, answers every shot, and says when a ship sinks.',
+  tips: ['After a hit, try the squares next to it.', 'The smallest ship is 2 long, so you never need to try two squares side by side when searching.'],
+  variations: [],
+  zones: deckZone,
+};
+
+const whoIsIt: HowToPlay = {
+  summary: 'You each have a secret face out of the same 24. Ask yes or no questions until you know who the other player has.',
+  goal: 'Name the other player’s face before they name yours.',
+  onScreen: ['Your secret face is at the top. Only you can see it.', 'The 24 faces are your board. Faces turned down are ones you have ruled out.', 'You can see how many faces the other player has left, but not which.'],
+  onYourTurn: [
+    'Ask one question: tap one from the list, type your own, or ask out loud. The other player taps Yes or No.',
+    'Then tap the faces it rules out to turn them down. Tap again to turn one back up.',
+    'Sure? Tap “Name them”, then the face. That uses your turn.',
+  ],
+  winning: ['Name the right face and you win the round.', 'Name the wrong face and the other player wins it.'],
+  appChecks: 'The app picks the faces and keeps them secret. The other player answers every question, so answer truthfully: the app does not check.',
+  tips: ['Ask what about half of your remaining faces share.', 'If the other player is down to one or two faces, a guess may be worth the risk.'],
+  variations: [],
+  zones: deckZone,
+};
+
+const landGrab: HowToPlay = {
+  summary: 'Collect streets, charge rent, and take what you need from the others. Three full sets win. 2 to 5 players.',
+  goal: 'Have three full sets of streets, each a different colour, on your turn.',
+  onScreen: [
+    'At the top is everyone else: cards in hand, money in the bank, and their sets. Tap a player to see their table.',
+    'Below is your own table, then your hand. Only you see your hand.',
+    'The gold coin on a card is what it is worth when you pay.',
+  ],
+  onYourTurn: [
+    'You draw 2 cards (5 if your hand is empty). Then play up to 3. Tap a card to see what you can do with it.',
+    'Streets go in front of you. Wild streets count as one of their colours, and you can move them on your turn for free.',
+    'Money and action cards can go in your bank. An action card in the bank is only money from then on.',
+    'Or play an action card for what it says: charge rent, take a street, and so on.',
+    'Tap End turn when you are done. You can keep 7 cards; discard the rest.',
+  ],
+  winning: ['The first player to have three full sets of different colours on their turn wins.', 'Each street shows how many its set needs.'],
+  appChecks: 'The app deals, counts the rent, moves the cards, and asks you whenever a card is aimed at you.',
+  glossary: [
+    ['Paying', 'You pay from your table, never your hand. You choose the cards. There is no change. With nothing on the table, you pay nothing.'],
+    ['No Way!', 'Cancels an action aimed at you. They can answer it with a No Way! of their own.'],
+    ['Floor and Tower', 'Buildings for a full set. They raise its rent, and go if the set is taken.'],
+  ],
+  tips: ['Keep some money in the bank, or you will pay with your streets.', 'Save a No Way! for when you have two full sets.'],
+  variations: [],
+  zones: deckZone,
+};
+
+const landGrabCutThroat: HowToPlay = {
+  ...landGrab,
+  summary: 'Land Grab with meaner cards. Whole banks and colours change hands, and if you can’t pay, you owe. 2 to 5 players.',
+  goal: 'Be the first with three full sets of streets, each a different colour. It counts on anyone’s turn.',
+  winning: ['The first player with three full sets of different colours wins at once, even on someone else’s turn.', 'Each street shows how many its set needs.'],
+  glossary: [
+    ['Paying', 'You pay from your table, never your hand. You choose the cards. There is no change.'],
+    ['IOU', 'If you can’t pay in full, you give what you can and one IOU. At the start of your next turn, each IOU costs you a card from your hand and one of your 3 plays. Whoever gets the card uses it at once. You have three IOUs.'],
+    ['No Way!', 'Cancels an action aimed at you. On your own turn it uses one of your 3 plays.'],
+    ['Kiosk', 'A building for any of your colours, full set or not. Rent goes up by 5.'],
+  ],
+  tips: ['A big bank is a target. Spread your cards.', 'Pay an IOU with a card that is no use to the other player.'],
+};
+
 const spades: HowToPlay = {
   summary: 'Four players in two teams, partners sitting opposite. Bid your tricks together, then make them. Spades are always trump.',
   goal: 'Your team reaches the target (500 by default) first by making its bids.',
@@ -841,6 +928,11 @@ export const HELP = {
   spades,
   germanWhist,
   golf,
+  four,
+  seaBattle,
+  whoIsIt,
+  landGrab,
+  landGrabCutThroat,
   solitaire,
   lastCard,
   lastCardStack,

@@ -354,6 +354,27 @@ export const golf: GameDef = {
   counters: [],
 };
 
+/** A game whose packages/rules pattern holds everything itself: the one zone is there because a game needs one (and to be shuffled). */
+const ownTable = (id: string, name: string, players: GameDef['players'], turn: GameDef['turn'], deck: GameDef['deck'] = { base: 'standard52', copies: 1, jokers: 0 }): GameDef => ({
+  schema: 1,
+  id,
+  name,
+  players,
+  deck,
+  zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+  setup: [],
+  turns: { order: 'clockwise', enforce: true },
+  turn,
+  counters: [],
+});
+const TWO = { min: 2, max: 2 };
+/** Rules, decks and names of these five: docs/board-and-property-games.md. */
+export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in a Row', TWO, { pattern: 'four', wins });
+export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
+export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
+export const landGrab = ownTable('land-grab', 'Land Grab', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'classic' });
+export const landGrabCutThroat = ownTable('land-grab-cut-throat', 'Land Grab: Cut Throat', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'cutthroat' });
+
 /**
  * Last Card: shed your hand on a standard deck (docs/rule-library/games/09-uno-style.md). 8 = wild, choose the suit;
  * 2 = next player draws 2 and misses a turn; J = skip; Q = reverse. Two decks so 2–8 can play. First empty hand wins.
