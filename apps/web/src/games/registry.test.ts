@@ -11,5 +11,5 @@ it('every registered game has a web entry; party and solo games bring their own 
 });
 
 it('every game has its home-card illustration in public/games', () => {
-  for (const g of ALL_GAMES) expect(existsSync(`${__dirname}/../../public/games/${g.id}.svg`), g.id).toBe(true);
+  for (const g of ALL_GAMES) expect(existsSync(`${__dirname}/../../public/games/${g.id}.webp`), g.id).toBe(true);
 });
