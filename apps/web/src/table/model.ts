@@ -465,3 +465,15 @@ export const initials = (name: string) =>
     .map((w) => [...w][0]?.toUpperCase() ?? '')
     .join('') || '?';
 export const hueOf = (name: string) => hashOf(name) % 360;
+
+/** The latest finished trick, from the log: the cards played to `zone` between its last two sweeps. */
+export function lastTrick(log: readonly RedactedEvent[], zone: string): ViewCard[] {
+  let trick: ViewCard[] = [];
+  let next: ViewCard[] = [];
+  for (const e of log) {
+    if (e.kind !== 'moved') continue;
+    if (e.to.zone === zone) next.push(...e.cards);
+    else if (e.from.zone === zone) [trick, next] = [next, []];
+  }
+  return trick;
+}

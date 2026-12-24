@@ -2,7 +2,7 @@
 import type { GameIntent, Night, SeatId, Snapshot } from '@cardtable/schema';
 import { gameOfDef } from '@cardtable/templates';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
-import { FinalStandings } from './Rounds';
+import { FinalStandings, winLine } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
@@ -13,6 +13,9 @@ import { track } from '../analytics';
 import { NightScores } from '../lobby/Night';
 
 type Room = ReturnType<typeof useRoom>;
+
+/** How long the finished table stays in view, under a bar naming the winner, before the game-over panel covers it. */
+export const LOOK_MS = 8000;
 
 /**
  * Host: collect every card back into the deck face down, then run the setup steps again (shuffle, deal, flip).
@@ -61,6 +64,21 @@ export function LiveTable({ room, online = false, local, again, random, pickHref
       track('online_game_started', { game_id: gameOfDef(snap.def.id)?.id ?? 'custom', seat_count: snap.seats.length, night: !!lobby?.night, games_before: lobby?.night?.games.length ?? 0 });
     if (ended && snap && seat) recordFinished(snap, local ? 's1' : seat);
   }, [ended, snap?.deckHash]); // once when a game starts, once when it ends
+  // A game won in front of the player leaves the table in view for a while. One already over on arrival, or ended by the
+  // host, doesn't. Games of set rounds finish on the last round's scores, where the host ends the game or plays on.
+  const [look, setLook] = useState(false);
+  const rv = snap?.rules;
+  const lastRound = !ended && rv?.phase === 'summary' && !!rv.rounds && rv.round >= rv.rounds;
+  const done = lastRound || ended;
+  const looking = look && (lastRound || (ended && !!rv?.winners.length));
+  useEffect(() => {
+    if (snap && !done) setLook(true);
+  }, [!snap, done]);
+  useEffect(() => {
+    if (!looking) return;
+    const t = setTimeout(() => setLook(false), LOOK_MS);
+    return () => clearTimeout(t);
+  }, [looking]);
   if (!snap || !seat) return null;
   const gm = snap.seats.find((s) => s.id === seat)?.role === 'gm';
   const gmSeat = snap.seats.find((s) => s.role === 'gm');
@@ -91,6 +109,14 @@ export function LiveTable({ room, online = false, local, again, random, pickHref
           {toast === error ? plainReason(toast, snap, seat) : toast}
         </div>
       )}
+      {looking && (
+        <div className="banner over-look" role="status">
+          <span>{lastRound ? 'Last round over' : `🏆 ${winLine(snap, seat)}`}</span>
+          <button type="button" className="btn small" onClick={() => setLook(false)}>
+            See results
+          </button>
+        </div>
+      )}
       {Screen ? (
         <Suspense fallback={<div className="loading">Loading…</div>}>
           <Screen snap={snap} viewer={seat} sendRules={sendRules} hostMenu={hostMenu} turnAt={room.turnAt} drawing={room.drawing} sendDraw={room.sendDraw} local={local} />
@@ -101,10 +127,11 @@ export function LiveTable({ room, online = false, local, again, random, pickHref
         turnSound={online ? 'mine' : 'any'}
         hostMenu={hostMenu}
         afterGame={afterGame}
+        looking={looking}
       />
       )}
       {/* A finished Bluff game shows its standings (with these buttons) inside the Table instead. */}
-      {snap.phase !== 'playing' && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
+      {snap.phase !== 'playing' && !looking && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
         // One boundary for the whole panel: the game's own scorecard loads lazily, so the panel appears in one piece
         // (box, scorecard and confetti together) instead of growing once the scorecard arrives.
         <Suspense fallback={null}>

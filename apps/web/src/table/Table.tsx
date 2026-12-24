@@ -33,6 +33,7 @@ import {
   toPick,
   tossOf,
   trickPattern,
+  lastTrick,
   zoneHelp,
   zoneLabel,
 } from './model';
@@ -60,6 +61,8 @@ export interface TableProps {
   hostMenu?: ReactNode;
   /** Buttons for a finished game (play again, home), shown under the standings. */
   afterGame?: ReactNode;
+  /** The game (or its last round) has just ended and the player is still looking at the table: the scores wait. */
+  looking?: boolean;
   /** Show the first-game tour (default true). */
   coach?: boolean;
   /** Chime on a new turn: yours only (online, default), anyone's (pass-and-play), or never. */
@@ -82,7 +85,7 @@ const TOAST_MS = 2000;
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
 /** The table screen (R5–R8): a "what to do now" line, opponents, shared piles, your cards, and a named-action bar. */
-export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, coach = true, turnSound = 'mine' }: TableProps) {
+export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, looking, coach = true, turnSound = 'mine' }: TableProps) {
   const [focus, setFocus] = useState<Focus>(null);
   /** Bluff: cards dropped on the pile while leading a round, waiting for the rank they are claimed as. */
   const [claimFor, setClaimFor] = useState<Selection | null>(null);
@@ -105,7 +108,9 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   const eachZones = def.zones.filter((z) => z.owner === 'each' && z.id !== wonOff);
   const hand = handRef(snap, viewer);
   const hasHand = !!hand;
-  const cardsOf = (ref: ZoneRef): ViewCard[] => snap.zones[zoneKey(ref)]?.cards ?? [];
+  // The last trick is swept as the game ends: it stays on the felt while the player looks.
+  const trickZone = looking && snap.rules ? trickPattern(def) && (trickPattern(def)!.trickZone ?? 'trick') : null;
+  const cardsOf = (ref: ZoneRef): ViewCard[] => (trickZone && ref.zone === trickZone ? lastTrick(log, trickZone) : (snap.zones[zoneKey(ref)]?.cards ?? []));
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const h = hint(snap, viewer, log);
   const rv = snap.rules;
@@ -833,6 +838,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {(auction || bids || hearts || whist) && <HandToast snap={snap} viewer={viewer} log={log} />}
       {rv?.history && (
         <RoundSummary
+          looking={looking}
           snap={snap}
           viewer={viewer}
           log={log}
@@ -845,7 +851,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
-      {over && rv && rv.winners.length > 0 && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} />}
+      {over && rv && rv.winners.length > 0 && !looking && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
         <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
       )}
