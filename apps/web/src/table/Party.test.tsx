@@ -593,7 +593,7 @@ describe('board games', () => {
     fireEvent.click(bankable);
     press(/^Bank it/);
     expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(1);
-    expect(screen.getByText('Your turn: tap a card. 2 plays left.')).toBeTruthy();
+    expect(screen.getByText('Tap a card. 2 plays left.')).toBeTruthy();
     const mat = (who: string) => screen.getByLabelText(`${who}’s table`);
     const [banked] = ui('s2').rules!.land!.tables.s1!.bank;
     expect(mat('Ravi').querySelector('.lg-bank svg')!.getAttribute('aria-label')).toContain(landFace(banked!).name); // open to everyone
