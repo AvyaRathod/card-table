@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameForm } from './GameForm';
 import { VenueForm } from './VenueForm';
 
 afterEach(() => (cleanup(), vi.unstubAllGlobals()));
@@ -48,5 +49,30 @@ describe('the venue form', () => {
     fill();
     expect((await screen.findByRole('alert')).textContent).toMatch(/did not send/);
     expect((screen.getByLabelText('Venue') as HTMLInputElement).value).toBe('Hop House');
+  });
+});
+
+describe('asking for a game', () => {
+  const games = [{ id: 'rummy-13', name: '13-card Rummy' }, { id: 'golf', name: 'Golf' }];
+  const type = (value: string) => fireEvent.change(screen.getByLabelText('Which game?'), { target: { value } });
+
+  it('starts with what was searched for in the app; the name alone is enough', async () => {
+    history.replaceState(null, '', '/about?ask=Carrom#ask');
+    const fetch = vi.fn(async (_u: string, _i: RequestInit) => Response.json({ ok: true }, { status: 201 }));
+    vi.stubGlobal('fetch', fetch);
+    render(<GameForm games={games} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/on the list/)).toBeTruthy();
+    expect(fetch.mock.calls[0]![0]).toMatch(/\/game-requests$/);
+    expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toEqual({ game: 'Carrom', how: '', players: '', email: '', website: '' });
+    history.replaceState(null, '', '/');
+  });
+
+  it('points to a game that is already here', () => {
+    render(<GameForm games={games} />);
+    type('rummy');
+    expect(screen.getByRole('link', { name: 'Play it now' }).getAttribute('href')).toBe('/games/rummy-13');
+    type('car');
+    expect(screen.queryByRole('link', { name: 'Play it now' })).toBeNull();
   });
 });

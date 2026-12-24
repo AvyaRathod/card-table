@@ -1,5 +1,6 @@
-import type { GameId } from '@cardtable/templates';
+import { ALL_GAMES, type GameId } from '@cardtable/templates';
 import type { Metadata } from 'next';
+import { GameForm } from '../../../site/GameForm';
 import { Games } from '../../../site/Games';
 
 const title = 'Card Table: party and card games on everyone’s own phone';
@@ -52,6 +53,13 @@ export default function About() {
         <p>
           <a href="/">See every game</a>
         </p>
+      </section>
+      <section className="band split" id="ask">
+        <div>
+          <h2>Is your game missing?</h2>
+          <p>Tell us what your family or friends play. Card games have different names and rules from one house to the next, so a line on how you play it helps us build the right one.</p>
+        </div>
+        <GameForm games={ALL_GAMES.map(({ id, name }) => ({ id, name }))} />
       </section>
       <section className="band dark split">
         <h2>Free for players, and it stays that way</h2>

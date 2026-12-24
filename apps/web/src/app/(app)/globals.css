@@ -1311,9 +1311,10 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .admin-table th, .admin-table td { padding: 9px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 .admin-table thead th { font-size: 12px; color: var(--muted); }
 .admin-table th:first-child { text-align: left; overflow-wrap: anywhere; }
-.admin-venues { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
-.admin-venues li { padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); overflow-wrap: anywhere; }
-.admin-venues p { margin: 4px 0; white-space: pre-wrap; }
+.admin-inbox { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.admin-inbox li { padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); overflow-wrap: anywhere; }
+.admin-inbox p { margin: 4px 0; white-space: pre-wrap; }
+.admin-inbox div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .admin-tabs { display: flex; gap: 4px; margin: 12px 0; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); }
 .admin-tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-weight: 700; font-size: 15px; cursor: pointer; }
 .admin-tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-ink); }
@@ -1416,6 +1417,7 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
 .bt-meta > span { font-size: 12px; color: var(--b-mu); }
 .bt-meta small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; color: var(--b-mu); margin-top: 4px; line-height: 1.3; }
 .bt-empty { background: var(--b-card); border: 1px dashed var(--b-bd); border-radius: 16px; padding: 22px; text-align: center; }
+.bt-empty a { display: inline-block; margin-top: 14px; }
 
 /* Group size and Pick for us sheets: light cards over the felt sheet style */
 .bt .sheet.bt-sheet { background: var(--b-card); color: var(--b-tx); padding-top: 18px; max-width: 480px; }

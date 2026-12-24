@@ -616,6 +616,9 @@ export function Home() {
           <div className="bt-empty">
             <strong>No games match</strong>
             <p className="bt-mu">Try another search, or change the group size.</p>
+            <a className="bt-sec" href={`/about${q ? `?ask=${encodeURIComponent(query.trim().slice(0, 80))}` : ''}#ask`}>
+              {q ? `Ask us to add “${query.trim().slice(0, 30)}”` : 'Ask us to add a game'}
+            </a>
           </div>
         ) : (
           <>
@@ -656,6 +659,7 @@ export function Home() {
           <nav aria-label="More">
             {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
             <a href="/about">About</a>
+            <a href="/about#ask">Ask for a game</a>
             <a href="/venues">For cafes and bars</a>
             <a href="/privacy">Privacy</a>
           </nav>

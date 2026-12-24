@@ -38,8 +38,11 @@ export default function PrivacyPage() {
           <li>Friends see your name, your XP and how often you played and won. They never see your email.</li>
         </ul>
 
-        <h2>If you run a venue and write to us</h2>
-        <p>We keep what you put in the form (the venue, your name, the area, how to reach you and your note) and use it only to talk to you about game nights. Ask us and we delete it.</p>
+        <h2>If you write to us</h2>
+        <ul>
+          <li>Venues: we keep what you put in the form (the venue, your name, the area, how to reach you and your note) and use it only to talk to you about game nights.</li>
+          <li>Asking for a game: we keep the game, what you say about it and, if you give it, your email, only to tell you about that game.</li>
+        </ul>
 
         <h2>Analytics and crash reports</h2>
         <p>
@@ -52,7 +55,7 @@ export default function PrivacyPage() {
         <h2>Who runs it for us</h2>
         <ul>
           <li>Cloudflare: the website and game rooms.</li>
-          <li>Supabase: accounts, results, friends and venue enquiries.</li>
+          <li>Supabase: accounts, results, friends and what you send in our forms.</li>
           <li>PostHog: analytics and crash reports.</li>
           <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
         </ul>

@@ -43,11 +43,11 @@ export function initAnalytics() {
   identifySession();
 }
 
-/** A room code lets anyone ask to join, so none leaves in a page address (`?room=CODE`, `?next=/room#CODE`). PostHog drops `#…` itself. */
+/** A room code lets anyone ask to join, so none leaves in a page address (`?room=CODE`, `?next=/room#CODE`), nor what someone typed (`?ask=`). PostHog drops `#…` itself. */
 export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
   const clean = (v: unknown): unknown =>
     typeof v === 'string'
-      ? v.replace(/([?&](?:room|next)=)[^&#\s"]*/g, '$1hidden')
+      ? v.replace(/([?&](?:room|next|ask)=)[^&#\s"]*/g, '$1hidden')
       : Array.isArray(v)
         ? v.map(clean)
         : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
@@ -112,6 +112,7 @@ export type Events = {
   game_night_ended: { games: number; players: number };
   // Marketing site
   venue_enquiry_sent: Record<string, never>;
+  game_requested: Record<string, never>;
   // Account and app
   user_signed_in: Record<string, never>;
   user_signed_up: { email_confirmation_required: boolean };
