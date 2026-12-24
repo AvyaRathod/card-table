@@ -110,6 +110,8 @@ export type Events = {
   // Game night (the host's phone)
   game_night_started: Record<string, never>;
   game_night_ended: { games: number; players: number };
+  // Marketing site
+  venue_enquiry_sent: Record<string, never>;
   // Account and app
   user_signed_in: Record<string, never>;
   user_signed_up: { email_confirmation_required: boolean };

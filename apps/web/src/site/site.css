@@ -1,0 +1,91 @@
+/* The marketing site only. Game screens have their own styles (app/(app)/globals.css) and never load this file. */
+:root { --lime: #d5f25b; --ink: #17302b; --deep: #10241f; --tint: #e6efd9; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-x: clip; }
+h1, h2, .brand { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+h1 { margin: 0; font-size: clamp(38px, 6vw, 64px); line-height: 1.02; }
+h2 { margin: 0 0 24px; font-size: clamp(27px, 3.6vw, 40px); line-height: 1.08; }
+p { margin: 0 0 14px; max-width: 62ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #2f7d5b; outline-offset: 2px; }
+img { max-width: 100%; height: auto; }
+
+.band { padding-block: clamp(44px, 6vw, 84px); padding-inline: max(20px, calc((100vw - 1160px) / 2)); }
+.lime { background: var(--lime); }
+.tint { background: var(--tint); }
+.dark { background: var(--deep); color: #f2f7ec; }
+.dark a:focus-visible { outline-color: var(--lime); }
+.split { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px 56px; }
+.split h2 { margin: 0; }
+.split h2 + p { margin-top: 14px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.brand { margin: 0; font-size: 22px; text-decoration: none; white-space: nowrap; }
+.top nav { display: flex; align-items: center; gap: 18px; }
+.top nav a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 10px 24px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.button.small { min-height: 44px; padding: 8px 18px; }
+.button:hover { background: #25483f; }
+.button:disabled { opacity: 0.6; cursor: default; }
+.dark .button { background: var(--lime); color: var(--ink); }
+.dark .button:hover { background: #e2f98a; }
+
+.hero { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 32px 48px; min-height: min(620px, 78vh); overflow: clip; }
+.lead { margin: 20px 0 28px; font-size: clamp(18px, 2vw, 21px); line-height: 1.45; max-width: 34ch; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 0; }
+
+/* Three covers fanned like a hand of cards. */
+.fan { position: relative; aspect-ratio: 1 / 0.92; }
+.fan img { position: absolute; width: 78%; border-radius: 22px; box-shadow: 0 0 0 6px #fff, 0 18px 30px rgba(23, 48, 43, 0.28); }
+.fan img:nth-child(1) { left: 0; top: 2%; transform: rotate(-9deg); }
+.fan img:nth-child(2) { right: -6%; top: 24%; transform: rotate(6deg); }
+.fan img:nth-child(3) { left: 4%; bottom: 0; transform: rotate(-3deg); }
+
+/* A printed table card, standing on a table. */
+.tent { position: relative; display: grid; justify-items: center; gap: 22px; padding-bottom: 8px; color: inherit; text-decoration: none; }
+.tent::before { content: ''; position: absolute; left: -12%; right: -12%; bottom: 40px; height: 88px; border-radius: 50%; background: #1f4438; }
+.tent-card { position: relative; display: grid; justify-items: center; gap: 18px; width: min(300px, 82%); padding: 0 24px 22px; border-radius: 18px; background: #fff; color: var(--ink); text-align: center; font-size: 15px; transform: rotate(-2deg); box-shadow: 0 26px 30px -14px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.tent-card strong { justify-self: stretch; margin: 0 -24px; padding: 18px 20px; background: var(--lime); font: 700 25px/1.08 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
+.qr { display: block; width: 100%; max-width: 200px; }
+.qr svg { display: block; width: 100%; height: auto; }
+.tent-note { position: relative; font-size: 15px; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 40px; }
+.steps li { padding-top: 16px; border-top: 4px solid var(--ink); }
+.steps strong { display: block; margin-bottom: 4px; font-size: 20px; line-height: 1.25; }
+
+.covers { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px 20px; }
+.covers a { display: grid; text-decoration: none; }
+.covers img { display: block; width: 100%; margin-bottom: 10px; border-radius: 16px; }
+.covers a:hover strong { text-decoration: underline; }
+.covers span { font-size: 15px; color: #45605a; }
+
+.faq { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; }
+.faq dt { font-size: 19px; font-weight: 700; }
+.faq dd { margin: 4px 0 0; max-width: 52ch; }
+
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; }
+.form label { display: grid; gap: 6px; align-self: start; font-size: 15px; font-weight: 600; }
+.form .wide { grid-column: 1 / -1; }
+.form input, .form textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #6f8a80; border-radius: 12px; background: #fff; color: var(--ink); font: 400 17px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.form textarea { resize: vertical; }
+.form .error { margin: 0; color: #a3161c; font-weight: 600; }
+.form small { font-size: 14px; }
+.trap { position: absolute; left: -9999px; }
+.sent { align-self: center; padding: 24px; border-radius: 16px; background: #fff; font-size: 19px; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; padding-block: 28px; background: var(--deep); color: #f2f7ec; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.foot nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+
+@media (max-width: 760px) {
+  .hero, .split, .steps, .faq { grid-template-columns: 1fr; }
+  .hero { min-height: 0; }
+  .fan { width: min(100%, 420px); justify-self: center; }
+  .covers { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
+}
+@media (max-width: 460px) {
+  .form { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

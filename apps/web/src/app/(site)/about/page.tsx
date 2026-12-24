@@ -1,0 +1,68 @@
+import type { GameId } from '@cardtable/templates';
+import type { Metadata } from 'next';
+import { Games } from '../../../site/Games';
+
+const title = 'Card Table: party and card games on everyone’s own phone';
+const description = 'Pick a game, share a code and play together, each on your own phone. Free, no ads, nothing to install.';
+export const metadata: Metadata = { title, description, alternates: { canonical: '/about' }, openGraph: { title, description, url: '/about' } };
+
+const FAN: GameId[] = ['charades', 'teen-patti', 'mafia'];
+const GAMES: GameId[] = ['bluff', 'mafia', 'charades', 'judgement', 'draw-guess', 'most-likely-to', 'housie', 'who-is-it'];
+
+export default function About() {
+  return (
+    <>
+      <section className="hero lime band">
+        <div>
+          <h1>Nobody brought cards. Play anyway.</h1>
+          <p className="lead">Card games and party games for the people you’re already sitting with. Everyone plays on their own phone.</p>
+          <p className="actions">
+            <a className="button" href="/">
+              Pick a game
+            </a>
+            <span>Free. No app, no account.</span>
+          </p>
+        </div>
+        <div className="fan" aria-hidden="true">
+          {FAN.map((id) => (
+            <img key={id} src={`/games/${id}.webp`} alt="" width={960} height={600} />
+          ))}
+        </div>
+      </section>
+      <section className="band">
+        <h2>At the table in under a minute</h2>
+        <ol className="steps">
+          <li>
+            <strong>Pick a game</strong>
+            Tell it how many you are, or let it roll the dice for you.
+          </li>
+          <li>
+            <strong>Share the code</strong>
+            Friends scan it or open the link. It runs in the browser.
+          </li>
+          <li>
+            <strong>Play</strong>
+            Your cards stay on your phone. The app deals and shows you how to play.
+          </li>
+        </ol>
+      </section>
+      <section className="band tint">
+        <h2>Something for two, something for twenty</h2>
+        <Games ids={GAMES} />
+        <p>
+          <a href="/">See every game</a>
+        </p>
+      </section>
+      <section className="band dark split">
+        <h2>Free for players, and it stays that way</h2>
+        <div>
+          <p>No ads, no coins, no betting. Playing with friends costs nothing.</p>
+          <p>Card Table is meant to be paid for by the places people play in. Run a cafe, a brewery or a bar?</p>
+          <a className="button" href="/venues">
+            See what it does for venues
+          </a>
+        </div>
+      </section>
+    </>
+  );
+}

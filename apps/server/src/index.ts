@@ -8,6 +8,7 @@ import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, e
 import { type Nearby, networkHash } from './nearby';
 import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } from './progress';
 import type { Room } from './room';
+import { addEnquiry, enquiries } from './venues';
 
 export { Cards } from './cards';
 export { Nearby } from './nearby';
@@ -163,6 +164,12 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     return json({ cards: answers.map((text, i) => ({ id: String(i), text })) });
   }
 
+  // POST /venue-enquiries (public) {venue, name, area, contact, note?}: a cafe or bar asks for a game night (/venues). Admins read them.
+  if (req.method === 'POST' && url.pathname === '/venue-enquiries') {
+    const r = await addEnquiry(db(), await req.json().catch(() => null));
+    return r.ok ? json(r, 201) : json({ error: r.error }, r.status);
+  }
+
   // GET /me → {id, email, role}: who the Supabase token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
     const user = await currentUser(req, env, db);
@@ -194,6 +201,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     const admin = user.email;
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
     if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));
+    if (req.method === 'GET' && url.pathname === '/admin/api/venues') return json({ enquiries: await enquiries(db()) });
     const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
     if (req.method === 'PUT' && game) {
       const body = (await req.json().catch(() => null)) as { stage?: unknown } | null;

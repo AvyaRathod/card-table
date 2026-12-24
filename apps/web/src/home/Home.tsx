@@ -655,6 +655,8 @@ export function Home() {
         <footer className="bt-foot">
           <nav aria-label="More">
             {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
+            <a href="/about">About</a>
+            <a href="/venues">For cafes and bars</a>
             <a href="/privacy">Privacy</a>
           </nav>
           <details>

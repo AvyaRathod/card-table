@@ -10,7 +10,7 @@ await sql.begin(async (tx) => {
   await tx`CREATE SCHEMA IF NOT EXISTS test_seed`;
   await tx`CREATE TABLE IF NOT EXISTS test_seed.packs AS TABLE public.content_packs`;
   await tx`CREATE TABLE IF NOT EXISTS test_seed.items AS TABLE public.content_items`;
-  await tx`TRUNCATE public.game_settings, public.game_plays, public.content_items, public.content_packs, public.game_results, public.friendships`;
+  await tx`TRUNCATE public.game_settings, public.game_plays, public.content_items, public.content_packs, public.game_results, public.friendships, public.venue_enquiries`;
   await tx`INSERT INTO public.content_packs SELECT * FROM test_seed.packs`;
   await tx`INSERT INTO public.content_items OVERRIDING SYSTEM VALUE SELECT * FROM test_seed.items`;
   // Sign-ups become players (the auth.users trigger); the admin is promoted the way a real one is.
