@@ -387,7 +387,7 @@ const landGrab: HowToPlay = {
   summary: 'Collect streets, charge rent, and take what you need from the others. Three full sets win. 2 to 5 players.',
   goal: 'Have three full sets of streets, each a different colour, on your turn.',
   onScreen: [
-    'At the top is everyone else’s table: their money pile on the left, their streets beside it. The stars are their full sets. Tap a table to see its cards bigger.',
+    'At the top is everyone else’s table: their money pile on the left, their streets beside it. Tap a table to see its cards bigger.',
     'In the middle are the draw pile and the last card played. Below is your own table, then your hand. Only you see your hand.',
     'The number in a card’s top corner is what it is worth when you pay.',
   ],

@@ -2040,20 +2040,13 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 
 /* ===== Land Grab ===== */
 /* --cw = how wide a card is; everything on a mat follows from it. */
-.land { position: relative; --cw: 46px; }
-.lg-rivals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-/* Two or more others: two to a row, so everyone and your own table fit on a phone. */
-.lg-rivals.many { --cw: 30px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.land { position: relative; --cw: 52px; }
+.lg-rivals { --cw: 46px; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .lg-mat { min-width: 0; padding: 6px 8px 7px; border-radius: 14px; background: var(--panel); cursor: pointer; }
 .lg-mat.turn { background: rgba(255, 213, 79, 0.14); box-shadow: inset 0 0 0 2px var(--accent); }
 .lg-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; margin: 0 0 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
 .lg-line:focus-visible { outline: 3px solid var(--accent); border-radius: 6px; }
 .lg-line strong { min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-.lg-held { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
-.lg-held i { width: 11px; height: 15px; border-radius: 2px; border: 1.5px solid #fffdf6; background: #17302b; box-shadow: 2px -1px 0 -0.5px #fffdf6; }
-.lg-stars { display: inline-flex; margin-left: auto; font-size: 15px; line-height: 1; }
-.lg-stars i { font-style: normal; color: rgba(255, 255, 255, 0.28); }
-.lg-stars i.on { color: var(--accent); }
 .lg-front { display: flex; gap: 8px; }
 /* A stack: every card's top strip shows (26 of the card's 140 units), the last card in full. */
 .lg-stack { --peek: calc(var(--cw) * 0.255); list-style: none; margin: 0; padding: 0; width: var(--cw); }
@@ -2067,7 +2060,9 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 .lg-set { width: var(--cw); }
 .lg-count { margin: 3px 0 0; font-size: 12px; line-height: 1.25; text-align: center; white-space: nowrap; }
 .lg-bank .lg-count { margin-inline: -6px; }
-.lg-rivals .lg-set .lg-count { display: none; }
+.lg-set .lg-count { padding: 1px 2px; border-radius: 5px; white-space: normal; }
+.lg-name, .lg-rent { display: none; }
+.mine-mat .lg-rent, .big .lg-rent, .big .lg-name { display: block; }
 .lg-set.full .lg-stack { border-radius: 5px; box-shadow: 0 0 0 2.5px var(--accent); }
 .lg-empty { margin: 0; font-size: 13px; color: var(--muted); }
 .sheet.land { gap: 12px; }
@@ -2134,13 +2129,12 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 .lc-rent { font-weight: 900; }
 .lc-text { font-size: 9.6px; font-weight: 600; fill: #1c1c1c; }
 @media (min-width: 700px) {
-  .land { --cw: 58px; }
-  .lg-rivals, .lg-rivals.many { --cw: 42px; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
-  .lg-rivals.many { --cw: 34px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .land { --cw: 70px; }
+  .lg-rivals { --cw: 58px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   .lg-mat.big { --cw: 110px; }
   .lg-centre { --cw: 48px; justify-content: center; }
   .lg-news { flex: 0 1 340px; }
 }
 /* A phone on its side: smaller cards, and a question takes the hand's place. */
-@media (max-height: 500px) { .land { --cw: 40px; } .lg-hand { --hw: 72px; } .lg-bottom:has(.lg-panel) .lg-hand { display: none; } }
+@media (max-height: 500px) { .land, .lg-rivals { --cw: 46px; } .lg-hand { --hw: 72px; } .lg-bottom:has(.lg-panel) .lg-hand { display: none; } }
 @media (prefers-reduced-motion: reduce) { .four-hole.last::after { animation: none; } .who-card, .lg-card { transition: none; } }

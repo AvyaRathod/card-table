@@ -4,7 +4,7 @@ import { LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } fr
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { backdrop } from './backdrop';
-import { LAND_INK, LandBack, LandCard, LandSmall } from './LandCard';
+import { LAND_INK, LandBack, LandCard } from './LandCard';
 import { type Draft, type LandIntent, type Option, bankTotal, cardLabel, cardName, nextStep } from './landPlays';
 import { seatName } from './model';
 import { PartyTop, Standings, StatusLine } from './party';
@@ -21,12 +21,12 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** Holds a No Way! they may use now (Cut Throat: on your own turn it costs a play). */
 const canBlock = (g: Land, me: SeatId, hand: readonly CardId[]) => hand.some((c) => c.startsWith('Lno#')) && !(g.edition === 'cutthroat' && g.turn === me && !g.plays);
 
-/** Cards on top of each other, each one's top strip showing; the last lies in front. `big` = the full faces, else simple ones that read when small. */
-const Stack = ({ cards, as, foot, big }: { cards: readonly CardId[]; as?: LandColour; foot?: string; big?: boolean }) => (
+/** Cards on top of each other, each one's top strip showing; the last lies in front. `big` = the popup's copy: cards fly to and from the table's own. */
+const Stack = ({ cards, as, big }: { cards: readonly CardId[]; as?: LandColour; big?: boolean }) => (
   <ul className="lg-stack" style={{ '--n': cards.length } as CSSProperties}>
-    {cards.map((c, i) => (
+    {cards.map((c) => (
       <li key={c} {...(big ? {} : { 'data-card': c })}>
-        {big ? <LandCard id={c} {...(as ? { as } : {})} /> : <LandSmall id={c} {...(as ? { as } : {})} {...(foot && i === cards.length - 1 ? { foot } : {})} />}
+        <LandCard id={c} {...(as ? { as } : {})} />
       </li>
     ))}
   </ul>
@@ -36,18 +36,13 @@ const Stack = ({ cards, as, foot, big }: { cards: readonly CardId[]; as?: LandCo
 function SetStack({ s, big }: { s: LandSet; big?: boolean }) {
   const { set, rents } = LAND_COLOURS[s.colour];
   const wild = (c: CardId) => Number(landFace(c).kind === 'wild');
-  const count = `${s.cards.length}/${rents.length}`;
   return (
-    <li className={`lg-set${s.full ? ' full' : ''}`} aria-label={`${set}: ${s.full ? 'full set' : count}, rent ${landRent([s], s.colour)}`}>
-      <Stack cards={[...s.builds, ...[...s.cards].sort((a, b) => wild(b) - wild(a))]} as={s.colour} foot={s.full ? '★' : count} {...(big ? { big } : {})} />
-      <p className="lg-count">
-        {big && (
-          <>
-            {set} <b>{s.full ? '★ Full' : count}</b>
-            <br />
-          </>
-        )}
-        Rent {landRent([s], s.colour)}
+    <li className={`lg-set${s.full ? ' full' : ''}`}>
+      <Stack cards={[...s.builds, ...[...s.cards].sort((a, b) => wild(b) - wild(a))]} as={s.colour} {...(big ? { big } : {})} />
+      <p className="lg-count" style={paint(s)}>
+        <span className="lg-name">{set} </span>
+        <b>{s.full ? '★ Full' : `${s.cards.length}/${rents.length}`}</b>
+        <span className="lg-rent"> Rent {landRent([s], s.colour)}</span>
       </p>
     </li>
   );
@@ -62,18 +57,9 @@ function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: stri
     <>
       <strong>{name}</strong>
       {mine && !big && g.turn === s && <span className="badge">Your turn</span>}
-      {!mine && (
-        <span className="lg-held" aria-label={plural(t.hand, 'card')}>
-          <i aria-hidden="true" />
-          {t.hand}
-        </span>
-      )}
-      <span className="lg-stars" role="img" aria-label={`${fullColours(t)} of ${LAND_SETS} full sets`}>
-        {Array.from({ length: LAND_SETS }, (_, i) => (
-          <i key={i} className={i < fullColours(t) ? 'on' : ''}>
-            ★
-          </i>
-        ))}
+      {!mine && <span>{plural(t.hand, 'card')}</span>}
+      <span>
+        {fullColours(t)}/{LAND_SETS} sets
       </span>
       {owed > 0 && <span className="badge">{plural(owed, 'IOU')}</span>}
     </>
@@ -440,7 +426,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
         </p>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
-      <ul className={`lg-rivals${g.order.length > 2 ? ' many' : ''}`} aria-label="Other players">
+      <ul className="lg-rivals" aria-label="Other players">
         {g.order.filter((s) => s !== viewer).map((s) => (
           <Mat key={s} g={g} s={s} name={name(s)} onOpen={() => setOpen(s)} />
         ))}
