@@ -7,11 +7,11 @@ const sharp = createRequire(createRequire(import.meta.url).resolve('next'))('sha
 const pub = new URL('../public/', import.meta.url).pathname.replaceAll('%20', ' ');
 mkdirSync(`${pub}og`, { recursive: true });
 
-const art = (id, width) => sharp(readFileSync(`${pub}games/${id}.svg`), { density: 288 }).resize({ width }).toBuffer();
+const art = (id, width) => sharp(readFileSync(`${pub}games/${id}.webp`)).resize({ width }).toBuffer();
 const text = (body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Helvetica, Arial, sans-serif">${body}</svg>`);
 const page = (layers, id) => sharp({ create: { width: 1200, height: 630, channels: 3, background: '#0f1a17' } }).composite(layers).png({ palette: true }).toFile(`${pub}og/${id}.png`);
 
-const ids = readdirSync(`${pub}games`).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4));
+const ids = readdirSync(`${pub}games`).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
 for (const id of ids)
   await page([
     { input: await sharp(await art(id, 1200)).resize(1200, 520).blur(40).toBuffer(), left: 0, top: 0 },

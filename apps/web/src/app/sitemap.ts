@@ -6,5 +6,5 @@ export const dynamic = 'force-static';
 
 // The Worker serves the site and the API from one address, so SERVER_URL is the site's too.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['/', ...ALL_GAMES.map((g) => `/games/${g.id}`), '/privacy'].map((path) => ({ url: `${SERVER_URL}${path}` }));
+  return ['/', '/about', '/venues', ...ALL_GAMES.map((g) => `/games/${g.id}`), '/privacy'].map((path) => ({ url: `${SERVER_URL}${path}` }));
 }

@@ -310,6 +310,48 @@ describe('room', () => {
     expect(screen.getByText(/can start another game/).textContent).toContain(host.name);
   });
 
+  it('a game won in front of you leaves the table in view first: the winner in a bar, the panel 8 seconds later or on tap', async () => {
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'tok' });
+    render(<Room code="ABCDEF" connect={connect} />);
+    await screen.findByText('Connecting…');
+    const over = fixtures.find((f) => f.name === 'Bluff: game over')!.snapshot;
+    const show = (snapshot: typeof over) => transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot });
+    const playing = { ...over, phase: 'playing' as const, rules: { ...over.rules!, phase: 'play' as const, winners: [] } };
+    const panel = () => screen.queryByRole('dialog', { name: 'Standings' });
+    vi.useFakeTimers();
+    try {
+      show(playing);
+      show(over);
+      expect(screen.getByText('🏆 Meera wins!')).toBeTruthy();
+      expect(panel()).toBeNull();
+      act(() => vi.advanceTimersByTime(7900));
+      expect(panel()).toBeNull();
+      act(() => vi.advanceTimersByTime(200));
+      expect(panel()).toBeTruthy();
+      expect(screen.queryByText('🏆 Meera wins!')).toBeNull();
+
+      show(playing); // played again: the next win waits too
+      show(over);
+      expect(panel()).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+      expect(panel()).toBeTruthy();
+
+      show(playing); // set rounds: the look comes before the last round's scores, not again when the host then ends the game
+      show({ ...playing, rules: { ...playing.rules, phase: 'summary', rounds: 2, round: 2 } });
+      expect(screen.getByText('Last round over')).toBeTruthy();
+      act(() => vi.advanceTimersByTime(8000));
+      expect(screen.queryByText('Last round over')).toBeNull();
+      show(over);
+      expect(panel()).toBeTruthy();
+
+      show(playing); // ended by the host, nobody won: nothing to look at
+      show({ ...over, rules: { ...over.rules!, winners: [] } });
+      expect(screen.getByRole('dialog', { name: 'Game over' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('game night: no game yet, a random one, wins so far, and the final leaderboard on every phone', async () => {
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true }));
     vi.stubGlobal('fetch', fetch);

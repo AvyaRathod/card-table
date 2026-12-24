@@ -5,6 +5,7 @@ import { GameArt } from '../home/Home';
 import { type GameSetting, type Stage, type Stats, adminApi } from '../lobby/api';
 import { isSignedIn, signOut } from '../auth/auth';
 import { ContentAdmin } from './ContentAdmin';
+import { Inbox } from './Inbox';
 import { Overview } from './Overview';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -22,7 +23,7 @@ export function Admin() {
   const [settings, setSettings] = useState<Record<string, GameSetting>>({});
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tab, setTab] = useState<'overview' | 'games' | 'content'>('overview');
+  const [tab, setTab] = useState<'overview' | 'games' | 'content' | 'inbox'>('overview');
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -84,9 +85,13 @@ export function Admin() {
           <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => (setTab('content'), setNote(null))}>
             Questions &amp; answers
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => (setTab('inbox'), setNote(null))}>
+            Inbox
+          </button>
         </div>
       )}
       {admin && tab === 'overview' && (stats ? <Overview stats={stats} /> : statsError ? <p role="alert">The counts did not load: {statsError}</p> : <p className="muted">Loading…</p>)}
+      {admin && tab === 'inbox' && <Inbox />}
       {admin && tab === 'content' && (
         <>
           <p className="lead">The packs the question-and-answer games play. Changes reach new games within a minute; games already being played carry on.</p>

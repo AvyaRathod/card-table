@@ -1,7 +1,7 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
-import { FAN_SHOW, can, crowdSpots, describe, fanArc, fanRows, initials, seatSpots, sortedOrder, toPick, tossOf } from './model';
+import { FAN_SHOW, can, crowdSpots, describe, fanArc, fanRows, initials, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
 
 group('fanRows', () => {
   const W = 350; // hand width on a 390px phone
@@ -121,4 +121,12 @@ group('describe (log sentences)', () => {
   ])('%#: %s', (e, text) => {
     expect(describe(e, snap, 's1')).toBe(text);
   });
+});
+
+it('lastTrick: the cards between the last two sweeps, not earlier tricks', () => {
+  const card = (id: string) => ({ id, faceUp: true });
+  const moved = (from: string, to: string, ...cards: string[]) => ({ seq: 1, at: 0, actor: null, kind: 'moved', from: { zone: from }, to: { zone: to }, positions: [], cards: cards.map(card) }) as RedactedEvent;
+  const log = [moved('hand', 'trick', '2S#0'), moved('hand', 'trick', '3S#0'), moved('trick', 'won', '2S#0', '3S#0'), moved('hand', 'trick', 'KH#0'), moved('hand', 'trick', 'AH#0'), moved('trick', 'won', 'KH#0', 'AH#0')];
+  expect(lastTrick(log, 'trick')).toEqual([card('KH#0'), card('AH#0')]);
+  expect(lastTrick([], 'trick')).toEqual([]);
 });

@@ -10,4 +10,4 @@ const nodeResolve = {
   },
 };
 
-export default serwist({ swSrc: 'src/sw.ts', swDest: 'out/sw.js', globIgnores: ['public/og/**'], esbuildOptions: { plugins: [nodeResolve] } });
+export default serwist({ swSrc: 'src/sw.ts', swDest: 'out/sw.js', globIgnores: ['public/og/**', '.next/server/app/{about,venues}.html'], esbuildOptions: { plugins: [nodeResolve] } });

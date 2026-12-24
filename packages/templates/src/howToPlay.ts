@@ -352,15 +352,15 @@ const four: HowToPlay = {
 };
 
 const seaBattle: HowToPlay = {
-  summary: 'Two players hide five ships each, then take turns firing at squares they can’t see.',
+  summary: 'Two players hide five ships each, then fire at squares they can’t see. A hit earns another shot.',
   goal: 'Sink all five of the other player’s ships first.',
-  onScreen: ['Their sea is the big board: tap it to fire. Your own sea is below, with your ships.', 'A burst is a hit; a dot is a miss. A sunk ship is shown whole.', 'The list of ships crosses out the ones that are sunk.'],
+  onScreen: ['Their sea is the big board: tap it to fire. Your own sea is below, with your ships.', 'Fire is a hit; a dot is a miss. A sunk ship is shown whole, and the sea round it is cleared.', 'The list of ships crosses out the ones that are sunk.'],
   onYourTurn: [
-    'First, place your ships: tap one, then tap the sea. Turn swings it round, and Shuffle places all five for you. Tap Ready when done.',
-    'Then take turns: tap a square on their sea, and tap Fire.',
-    'In Salvo, you fire one shot for each ship you still have afloat, all at once.',
+    'First, place your ships: tap one, then tap the sea. Turn swings it round, and Shuffle places all five for you. Ships can’t touch, not even at a corner. Tap Ready when done.',
+    'Then take turns: tap a square on their sea, and tap Fire. Hit a ship and you fire again; miss and it is their turn.',
+    'In Salvo, you fire one shot for each ship you still have afloat, all at once, and then it is always their turn.',
   ],
-  winning: ['A ship sinks when every square of it is hit.', 'The first to sink all five wins. Then both seas are shown.'],
+  winning: ['A ship sinks when every square of it is hit. The squares round it are cleared for you, since no ship can be there.', 'The first to sink all five wins. Then both seas are shown.'],
   appChecks: 'The app keeps your ships off the other phone, answers every shot, and says when a ship sinks.',
   tips: ['After a hit, try the squares next to it.', 'The smallest ship is 2 long, so you never need to try two squares side by side when searching.'],
   variations: [],
@@ -372,12 +372,12 @@ const whoIsIt: HowToPlay = {
   goal: 'Name the other player’s face before they name yours.',
   onScreen: ['Your secret face is at the top. Only you can see it.', 'The 24 faces are your board. Faces turned down are ones you have ruled out.', 'You can see how many faces the other player has left, but not which.'],
   onYourTurn: [
-    'Ask one question. Tap one from the list: the app answers it, and turns down the faces it rules out.',
-    'Or ask your own, typed or out loud. The other player taps Yes or No, and you turn faces down yourself by tapping them.',
+    'Ask one question: tap one from the list, type your own, or ask out loud. The other player taps Yes or No.',
+    'Then tap the faces it rules out to turn them down. Tap again to turn one back up.',
     'Sure? Tap “Name them”, then the face. That uses your turn.',
   ],
   winning: ['Name the right face and you win the round.', 'Name the wrong face and the other player wins it.'],
-  appChecks: 'The app picks the faces, keeps them secret, and answers the listed questions truthfully. Your own questions are answered by the other player.',
+  appChecks: 'The app picks the faces and keeps them secret. The other player answers every question, so answer truthfully: the app does not check.',
   tips: ['Ask what about half of your remaining faces share.', 'If the other player is down to one or two faces, a guess may be worth the risk.'],
   variations: [],
   zones: deckZone,

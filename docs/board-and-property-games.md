@@ -20,10 +20,10 @@ Game rules can be reused; brand names, card names, card text and art cannot. So 
 
 ## 2. Sea Battle (2 players, pattern `battle`)
 
-- Each player has a 10 × 10 sea and five ships: lengths 5, 4, 3, 3, 2. Ships go across or down, may touch, and may not overlap or leave the board.
+- Each player has a 10 × 10 sea and five ships: lengths 5, 4, 3, 3, 2. Ships go across or down, stay on the board, and may not overlap or touch, not even at a corner.
 - Both place their fleets at the same time, in secret. No clock on placing.
-- **Classic:** one shot a turn. **Salvo:** as many shots as you have ships afloat, all at once.
-- Every shot is answered hit or miss by the app. A ship hit on every square is sunk, and is shown.
+- **Classic:** one shot a turn, and a hit fires again. **Salvo:** as many shots as you have ships afloat, all at once; the turn always passes.
+- Every shot is answered hit or miss by the app. A ship hit on every square is sunk, and is shown; the squares round it are cleared, as no ship can be there.
 - First to sink all five ships wins. Then both fleets are shown.
 - Turn timer runs out: the turn passes.
 
@@ -31,7 +31,7 @@ Game rules can be reused; brand names, card names, card text and art cannot. So 
 
 - The same 24 faces for both players. Each gets one secret face; the two are never the same.
 - On your turn, either ask one yes/no question or name the face. Naming uses the turn.
-- **Tapped questions** ("Do they wear glasses?") are answered by the app, and it turns down the faces that no longer fit. **Your own question**, typed or said out loud, is answered Yes or No by the other player, and you turn faces down yourself.
+- A question is tapped from a list ("Do they wear glasses?"), typed, or said out loud. The other player always answers it, Yes or No, and you turn faces down yourself. The app does not check the answer.
 - Right name: you win the round. Wrong name: the other player does.
 - First to the chosen number of wins (1–5, default 1).
 - Both players see how many faces the other still has up, never which.

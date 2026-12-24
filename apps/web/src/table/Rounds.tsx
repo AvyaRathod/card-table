@@ -6,7 +6,7 @@ import { NEXT_ROUND_SECONDS } from '@cardtable/rules';
 import { type RedactedEvent, type RulesIntent, type RulesView, type SeatId, type Snapshot, counterKey } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { nextRoundDeadline, secondsLeft } from './hints';
-import { ordinal, seatName, suitSymbol } from './model';
+import { claimPattern, ordinal, seatName, suitSymbol } from './model';
 
 type History = NonNullable<RulesView['history']>;
 const total = (snap: Snapshot, s: SeatId) => snap.counters[counterKey({ counter: 'score', seat: s })] ?? 0;
@@ -86,13 +86,13 @@ function RoundControls({ snap, gm, log, sendRules }: { snap: Snapshot; gm: boole
  * Teeri: did the bid team make it). Games that deal on at once (Judgement) show it once per round to whoever is
  * watching; GameDef.rounds games hold it on screen for everyone while the rules wait (phase `summary`).
  */
-export function RoundSummary(p: { snap: Snapshot; viewer: SeatId; next?: ReactNode; outcome?: ReactNode; log?: RedactedEvent[]; sendRules?: (i: RulesIntent) => void }) {
+export function RoundSummary(p: { looking?: boolean; snap: Snapshot; viewer: SeatId; next?: ReactNode; outcome?: ReactNode; log?: RedactedEvent[]; sendRules?: (i: RulesIntent) => void }) {
   const { snap, viewer, next, outcome } = p;
   const h: History = snap.rules?.history ?? [];
   const [seen, setSeen] = useState(() => h.length); // only rounds finished while you watch
   const last = h.at(-1);
   const held = snap.rules?.phase === 'summary';
-  if (!last || snap.phase !== 'playing' || (!held && (snap.def.rounds || h.length <= seen))) return null;
+  if (!last || p.looking || snap.phase !== 'playing' || (!held && (snap.def.rounds || h.length <= seen))) return null;
   const gm = snap.seats.find((s) => s.id === viewer)?.role === 'gm';
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const bids = last.results.some((r) => r.bid !== undefined);
@@ -216,6 +216,14 @@ export function Scoreboard({ snap, viewer, onClose }: { snap: Snapshot; viewer: 
   );
 }
 
+/** "Asha wins!" */
+export function winLine(snap: Snapshot, viewer: SeatId): string {
+  const all = snap.rules?.winners ?? [];
+  const winners = claimPattern(snap.def) ? all.slice(0, 1) : all; // Bluff lists every finisher, the winner first
+  if (winners.includes(viewer)) return winners.length > 1 ? 'You share the win!' : 'You win!';
+  return `${winners.map((s) => seatName(snap, viewer, s)).join(' and ')} ${winners.length > 1 ? 'share the win' : 'wins'}!`;
+}
+
 /** Game over: everyone by total (ties share a place), then the whole score sheet. */
 export function FinalStandings({ snap, viewer }: { snap: Snapshot; viewer: SeatId }) {
   const order = [...players(snap)].sort((x, y) => total(snap, y) - total(snap, x));
@@ -224,11 +232,7 @@ export function FinalStandings({ snap, viewer }: { snap: Snapshot; viewer: SeatI
   return (
     <div className="jd-final" aria-label="Final standings">
       <p className="kt-result-you">
-        {winners.includes(viewer)
-          ? winners.length > 1
-            ? 'You share the win!'
-            : 'You win!'
-          : `${winners.map((s) => seatName(snap, viewer, s)).join(' and ')} ${winners.length > 1 ? 'share the win' : 'wins'}!`}
+        {winLine(snap, viewer)}
       </p>
       <ol className="standings-list">
         {order.map((s) => (

@@ -40,6 +40,7 @@ describe('analytics', () => {
     })!;
     expect(JSON.stringify(e)).not.toContain('ABCDEF');
     expect(e.properties).toMatchObject({ $current_url: 'https://x.test/create?t=bluff&room=hidden', n: 1 });
+    expect(hideRoomCodes({ uuid: 'u', event: '$pageview', properties: { $current_url: 'https://x.test/about?ask=my%20game' } })!.properties.$current_url).toBe('https://x.test/about?ask=hidden');
     expect(hideRoomCodes(null)).toBeNull();
   });
 

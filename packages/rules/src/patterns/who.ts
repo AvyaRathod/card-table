@@ -68,20 +68,15 @@ function whoIntent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
     case 'yes':
     case 'no':
       if (w.step !== 'answer' || !w.ask || w.ask.seat === seat) return 'there is nothing to answer';
-      w.log.push({ seat: foe, trait: null, text: w.ask.text, yes: ri.act === 'yes' });
+      w.log.push({ seat: foe, trait: w.ask.trait ?? null, text: w.ask.text, yes: ri.act === 'yes' });
       giveTurn(run, seat);
       return null;
   }
   if (w.step !== 'ask' || w.turn !== seat) return 'wait for your turn';
   switch (ri.act) {
     case 'trait': {
-      const t = WHO_TRAITS[ri.n ?? -1];
-      if (!t) return 'pick a question';
-      const yes = t.is(WHO_FACES[w.faces[foe]!]!);
-      const out = WHO_FACES.flatMap((f, i) => (t.is(f) === yes ? [] : [i]));
-      w.down[seat] = [...new Set([...w.down[seat]!, ...out])];
-      w.log.push({ seat, trait: ri.n!, text: null, yes });
-      giveTurn(run, foe);
+      if (!WHO_TRAITS[ri.n ?? -1]) return 'pick a question';
+      Object.assign(w, { step: 'answer', ask: { seat, trait: ri.n, text: null } });
       return null;
     }
     case 'ask':

@@ -540,20 +540,28 @@ describe('board games', () => {
     expect((button('Pick a square') as HTMLButtonElement).disabled).toBe(true);
     press('B7');
     press('Fire at B7');
-    ui('s2');
-    expect(screen.getByText(/^Ravi fired at B7: (hit|miss)\.$/)).toBeTruthy();
-    expect(screen.getByText('Your turn: pick a square on Ravi’s sea.')).toBeTruthy();
+    const { last } = ui('s2').rules!.battle!;
+    expect(screen.getByText(last!.hits ? 'Ravi fired at B7: hit. They fire again.' : 'Ravi fired at B7: miss.')).toBeTruthy();
+    expect(screen.getByText(last!.hits ? 'Ravi is taking aim…' : 'Your turn: pick a square on Ravi’s sea.')).toBeTruthy();
     cleanup();
     expect(render(<SeaBattleResult snap={snap} viewer="s1" />).container.textContent).toBe(''); // only once it's over
   });
 
-  it('Who Is It?: a listed question turns faces down, your own goes to the other player, naming asks first', () => {
+  it('Who Is It?: the other player answers listed and typed questions, only you turn faces down, naming asks first', () => {
     const { ui } = game(whoIsItDef(), ['Ravi', 'Asha'], WhoIsIt);
     ui('s1');
     press('Do they wear glasses?');
     ui('s1');
-    expect(document.querySelectorAll('.who-card.down').length).toBeGreaterThan(0);
+    expect(screen.getByText('Waiting for Asha to answer…')).toBeTruthy();
+    ui('s2');
+    expect(screen.getByText('Do they wear glasses?')).toBeTruthy();
+    press('Yes');
+    ui('s1');
     expect(screen.getByText(/^You: Do they wear glasses\?/)).toBeTruthy();
+    expect(document.querySelectorAll('.who-card.down')).toHaveLength(0);
+    press('Asha');
+    ui('s1');
+    expect(document.querySelectorAll('.who-card.down')).toHaveLength(1);
     ui('s2');
     fireEvent.change(screen.getByLabelText('Your own yes/no question'), { target: { value: 'Would they sing karaoke?' } });
     press('Ask');
@@ -571,6 +579,7 @@ describe('board games', () => {
   });
 
   it('Land Grab: tap a card, choose, end the turn; nobody else’s hand is on your phone', () => {
+    Element.prototype.scrollIntoView = (() => Promise.resolve()) as never; // as the newest browsers do
     const { ui } = game(landGrab, ['Ravi', 'Asha', 'Meera'], LandGrab);
     const snap = ui('s2');
     expect(Object.keys(snap.rules!.hands!)).toEqual(['s2']);
@@ -586,6 +595,7 @@ describe('board games', () => {
     expect(screen.getByText('Your turn: tap a card. 2 plays left.')).toBeTruthy();
     press(/^End turn/);
     expect(ui('s1').rules!.land!.turn).toBe('s2');
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 });
 

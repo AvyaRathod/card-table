@@ -304,7 +304,7 @@ describe('board and property games through the room', () => {
   it('Sea Battle: ships reach only their owner, placing them names nobody, and a reconnect keeps them', async () => {
     const r = await started(1, { def: seaBattleDef() });
     const [gm, p] = [r.gm, ...r.players] as [Client, Client];
-    const ships = [0, 10, 20, 30, 40].map((at) => ({ at, down: false }));
+    const ships = [0, 20, 40, 60, 80].map((at) => ({ at, down: false }));
     gm.send(act('f1', { type: 'fleet', ships }));
     await gm.answer('f1');
     const placed = await p.until('rules');

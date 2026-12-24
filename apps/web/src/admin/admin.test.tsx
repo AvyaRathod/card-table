@@ -108,3 +108,15 @@ describe('admin', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fresh' }) })));
   });
 });
+
+it('inbox: venues, and the games people ask for with the same one counted together', async () => {
+  const ask = (id: number, game: string, email = '') => ({ id, game, players: '', how: '', email, createdAt: '2026-12-24T10:00:00.000Z' });
+  const venues = [{ id: 1, venue: 'Hop House', name: 'Asha', area: 'Indiranagar', contact: 'asha@example.com', note: 'Tuesdays', createdAt: '2026-12-24T10:00:00.000Z' }];
+  vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/inbox') ? { venues, games: [ask(3, 'Ludo'), ask(2, 'carrom', 'b@example.com'), ask(1, 'Carrom ')] } : url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [] })));
+  render(<Admin />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Inbox' }));
+  expect((await screen.findByText('Hop House')).closest('li')!.textContent).toContain('Asha · asha@example.com');
+  const items = [...screen.getByRole('heading', { name: 'Games people ask for' }).nextElementSibling!.children].map((li) => li.textContent);
+  expect(items[0]).toMatch(/^carrom asked for 2 times.*b@example\.com/);
+  expect(items[1]).toMatch(/^Ludo asked for once/);
+});

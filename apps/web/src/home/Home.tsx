@@ -21,9 +21,9 @@ import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
 import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, gameOfTheWeek, playersText, skinOf } from './catalog';
 
-/** A game's illustration (public/games/<id>.svg), on its home card and in its sheet. */
+/** A game's illustration (public/games/<id>.webp), on its home card and in its sheet. */
 export function GameArt({ id }: { id: GameId }) {
-  return <img className="game-art game-img" src={`/games/${id}.svg`} alt="" width={320} height={200} />;
+  return <img className="game-art game-img" src={`/games/${id}.webp`} alt="" loading="lazy" width={320} height={200} />;
 }
 
 export function Avatar({ name, small }: { name: string; small?: boolean }) {
@@ -616,6 +616,9 @@ export function Home() {
           <div className="bt-empty">
             <strong>No games match</strong>
             <p className="bt-mu">Try another search, or change the group size.</p>
+            <a className="bt-sec" href={`/about${q ? `?ask=${encodeURIComponent(query.trim().slice(0, 80))}` : ''}#ask`}>
+              {q ? `Ask us to add “${query.trim().slice(0, 30)}”` : 'Ask us to add a game'}
+            </a>
           </div>
         ) : (
           <>
@@ -655,6 +658,9 @@ export function Home() {
         <footer className="bt-foot">
           <nav aria-label="More">
             {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
+            <a href="/about">About</a>
+            <a href="/about#ask">Ask for a game</a>
+            <a href="/venues">For cafes and bars</a>
             <a href="/privacy">Privacy</a>
           </nav>
           <details>

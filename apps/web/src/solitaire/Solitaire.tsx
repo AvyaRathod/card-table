@@ -9,21 +9,12 @@ import { recordFinished } from '../progress';
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../games/registry';
 import { CardFace } from '../table/Card';
+import { saveSound, soundOn } from '../table/sound';
 
-const SOUND_KEY = 'cardtable-solitaire-sound';
 const HINT_MS = 3500;
 const STEP_MS = 110;
 const LEVELS = Object.keys(SOLITAIRE_LEVELS) as SolitaireLevel[];
 const STUCK = 'No more moves. Try Undo, or start a new game.';
-
-/** Storage can throw (private mode, blocked site data): sound just stays on. */
-const soundOn = () => {
-  try {
-    return localStorage.getItem(SOUND_KEY) !== '0';
-  } catch {
-    return true;
-  }
-};
 
 // A soft card "tick": a short filtered noise burst.
 let audio: AudioContext | null = null;
@@ -279,9 +270,7 @@ export function Solitaire({ snap, sendRules, local }: ScreenProps) {
   const toggleSound = () => {
     const on = !sound;
     setSound(on);
-    try {
-      localStorage.setItem(SOUND_KEY, on ? '1' : '0');
-    } catch {}
+    saveSound(on);
     if (on) tick();
   };
 
