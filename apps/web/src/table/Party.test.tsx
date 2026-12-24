@@ -2,6 +2,7 @@ import { engine, seededRng } from '@cardtable/engine';
 import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
+import { landFace } from '@cardtable/schema';
 import { fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -593,6 +594,19 @@ describe('board games', () => {
     press(/^Bank it/);
     expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(1);
     expect(screen.getByText('Your turn: tap a card. 2 plays left.')).toBeTruthy();
+    const mat = (who: string) => screen.getByLabelText(`${who}’s table`);
+    const [banked] = ui('s2').rules!.land!.tables.s1!.bank;
+    expect(mat('Ravi').querySelector('.lg-bank svg')!.getAttribute('aria-label')).toContain(landFace(banked!).name); // open to everyone
+    ui('s1');
+    const street = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')].find((b) => /worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('svg')!.getAttribute('aria-label')!));
+    if (street) {
+      const face = street.querySelector('svg')!.getAttribute('aria-label')!;
+      fireEvent.click(street);
+      press('Put it down');
+      ui('s2');
+      expect(mat('Ravi').querySelector('.lg-set svg')!.getAttribute('aria-label')).toBe(face);
+      ui('s1');
+    }
     press(/^End turn/);
     expect(ui('s1').rules!.land!.turn).toBe('s2');
     delete (Element.prototype as Partial<Element>).scrollIntoView;
