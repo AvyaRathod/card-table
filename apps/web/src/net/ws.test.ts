@@ -65,6 +65,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('WsTransport', () => {
+  it('reports a message it cannot read once, without its contents, and keeps going', () => {
+    const onUnreadable = vi.fn();
+    const { got } = make({ onUnreadable });
+    last().open();
+    last().recv(welcome(snap(5)));
+    const before = got.length;
+    for (let i = 0; i < 2; i++) last().onmessage?.({ data: JSON.stringify({ type: 'event', event: { card: 'SECRET' } }) });
+    last().onmessage?.({ data: 'not json' });
+    expect(got.length).toBe(before);
+    expect(onUnreadable).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(onUnreadable.mock.calls)).not.toContain('SECRET');
+    last().recv({ type: 'event', event: turn(6) });
+    expect(got.length).toBe(before + 1);
+  });
+
   it('says hello with the seat token on open and turns open on welcome', () => {
     const { got, statuses, t } = make({ onToken: (tok) => expect(tok).toBe('tok2') });
     expect(last().url).toBe('ws://srv/rooms/ABCDEF/ws');

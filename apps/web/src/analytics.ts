@@ -143,6 +143,11 @@ export type Events = {
   cookie_choice: { experience: boolean };
 };
 
+/** An error we caught ourselves (uncaught ones are captured without this). No-op when analytics is off. */
+export function reportError(error: Error, props?: Properties) {
+  if (analyticsOn()) posthog.captureException(error, props);
+}
+
 /** A product event (no-op when analytics is off). */
 export function track<E extends keyof Events>(event: E, ...[props]: Record<string, never> extends Events[E] ? [] : [Events[E]]) {
   if (analyticsOn()) posthog.capture(event, props);

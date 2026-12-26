@@ -4,7 +4,7 @@ import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
 import { findGame, gameOfDef, knownDef, rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useRef, useState } from 'react';
-import { track } from '../analytics';
+import { reportError, track } from '../analytics';
 import { getPrefs, setPref } from '../profile';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
@@ -26,8 +26,11 @@ const FATAL_TEXT: Record<string, string> = {
   'rate-limited': 'Too many join attempts. Wait a minute and try again.',
 };
 
+/** Dropping a message can freeze the game with no error on screen, so it goes to error tracking. */
+const onUnreadable = (issues: string[]) => reportError(new Error('Unreadable message from the room'), { where: 'ws.message', issues });
+
 /** One online room: connects with the stored seat (or join request), then shows the lobby or the live table. */
-export function Room({ code, connect = (o) => new WsTransport(o) }: { code: string; connect?: (o: WsOptions) => Transport }) {
+export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ...o }) }: { code: string; connect?: (o: WsOptions) => Transport }) {
   const [rec, setRec] = useState<SeatRecord | null | undefined>(undefined);
   const [transport, setTransport] = useState<Transport | null>(null);
   const room = useRoom(transport, engine);

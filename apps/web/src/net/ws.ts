@@ -12,6 +12,8 @@ export interface WsOptions {
   server?: string;
   /** Called with the token from every `welcome`; store it to rejoin after a reload. */
   onToken?: (token: string) => void;
+  /** Called once, for the first message we can't read: where it failed, never what it held (it may carry cards). */
+  onUnreadable?: (issues: string[]) => void;
   /** Injectables for tests. */
   WebSocket?: typeof WebSocket;
   random?: () => number;
@@ -50,6 +52,7 @@ export class WsTransport implements Transport {
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
+  private unreadable = false;
   private WS: typeof WebSocket;
   private random: () => number;
 
@@ -116,7 +119,10 @@ export class WsTransport implements Transport {
       try {
         parsed = ServerMsg.safeParse(JSON.parse(String(e.data)));
       } catch {}
-      if (parsed?.success) this.receive(parsed.data);
+      if (parsed?.success) return this.receive(parsed.data);
+      if (this.unreadable) return;
+      this.unreadable = true;
+      this.opts.onUnreadable?.(parsed?.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.code}`) ?? ['not JSON']);
     };
     ws.onclose = (e) => {
       if (this.ws !== ws) return;

@@ -1,10 +1,10 @@
 import posthog from 'posthog-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideRoomCodes, identifySession, initAnalytics, labelTap, resetAnalytics, track } from './analytics';
+import { hideRoomCodes, identifySession, initAnalytics, labelTap, reportError, resetAnalytics, track } from './analytics';
 
 vi.mock('posthog-js', () => ({
   default: {
-    init: vi.fn(), register: vi.fn(), setPersonProperties: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), get_distinct_id: vi.fn(() => 'anon-1'),
+    init: vi.fn(), register: vi.fn(), setPersonProperties: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), captureException: vi.fn(), get_distinct_id: vi.fn(() => 'anon-1'),
   },
 }));
 // A token whose payload is {"sub":"user-1"} (unsigned: the app only reads it).
@@ -18,6 +18,8 @@ describe('analytics', () => {
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN', '');
     initAnalytics();
     track('game_night_started');
+    reportError(new Error('boom'));
+    expect(posthog.captureException).not.toHaveBeenCalled();
     expect(posthog.init).not.toHaveBeenCalled();
     expect(posthog.capture).not.toHaveBeenCalled();
   });
