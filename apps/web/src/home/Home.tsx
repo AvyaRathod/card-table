@@ -522,7 +522,7 @@ export function Home() {
   const forGroup = available.filter((g) => (players === null || fits(g, players)));
   const q = query.trim().toLowerCase();
   const shown = forGroup.filter(
-    (g) => (cat === 'All' || CATALOG[g.id].cat === cat) && (sub === 'All' || CATALOG[g.id].sub === sub) && (!q || g.name.toLowerCase().includes(q) || CATALOG[g.id].cat.toLowerCase().includes(q)),
+    (g) => (cat === 'All' || CATALOG[g.id].cat === cat) && (sub === 'All' || CATALOG[g.id].sub === sub) && (!q || g.name.toLowerCase().includes(q) || g.id.includes(q) || CATALOG[g.id].cat.toLowerCase().includes(q)),
   );
   const subs = cat === 'All' ? [] : ['All', ...new Set(ALL_GAMES.filter((g) => CATALOG[g.id].cat === cat).map((g) => CATALOG[g.id].sub))];
   const popular = cat === 'All' && sub === 'All' && !q ? POPULAR.map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
@@ -584,7 +584,7 @@ export function Home() {
             <span className="bt-go">Start ›</span>
           </a>
         )}
-        <input className="bt-search" type="search" placeholder="Search games…" aria-label="Search games" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="bt-search" type="search" placeholder="Search games…" aria-label="Search games" autoComplete="off" value={query} onChange={(e) => (setQuery(e.target.value), e.target.scrollIntoView?.({ block: 'start' }))} />
         <div className="bt-chips" role="group" aria-label="Filters">
           <button type="button" className="bt-chip pick" onClick={() => setSheet('pick')}>
             🎲 Pick for us

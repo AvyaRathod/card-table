@@ -129,6 +129,7 @@ function intent(run: Run, seat: SeatId, ri: RulesIntent): string | null {
     case 'answer': {
       if (t.teams && !t.seers.includes(seat)) return 'only the actor and the other team can see the word';
       if (!t.teams && ri.yes && seat === t.guesser) return 'the others tap Got it when you say the word';
+      if (ri.n !== undefined && ri.n !== t.got.length + t.passed.length) return 'that word was already counted';
       const word = t.word!;
       if (ri.yes) {
         t.got = [...t.got, word];

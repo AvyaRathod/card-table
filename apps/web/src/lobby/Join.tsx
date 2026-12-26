@@ -51,7 +51,7 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
           placeholder="Room code"
           required
           value={raw}
-          onChange={(e) => (setRaw(e.target.value), setError(null))}
+          onChange={(e) => (setRaw(e.target.value.replace(/[^a-zA-Z0-9 -]/g, '')), setError(null))}
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}
@@ -62,7 +62,7 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
       {!(compact && known) && (
         <label>
           <span className="label-text">Your name</span>
-          <input required placeholder="Your name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
+          <input required placeholder="Your name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveName(name)} autoComplete="nickname" />
         </label>
       )}
       {error && <p role="alert">{error}</p>}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, PlayerChip, PromptCard, Recap, StatusLine, twoChoices } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, StatusLine, twoChoices } from './party';
 
 /**
  * Would You Rather, on the nhie rules (Never Have I Ever's flow): the asker picks 1 of 5 secret questions; everyone taps
@@ -21,7 +21,6 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
   const asker = t.asker === viewer;
   const options = asker && t.step === 'pick' ? (snap.zones[`hand@${viewer}`]?.cards ?? []).filter(isVisible).map((c) => c.id) : [];
   const answering = t.step === 'answer' && players.includes(viewer) && !t.answered.includes(viewer);
-  const waiting = players.filter((s) => !t.answered.includes(s)).length;
   const choices = (id: CardId) => twoChoices(cardText(def, id));
   const question = (id: CardId) => {
     const [a, b] = choices(id);
@@ -31,10 +30,10 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
   const status =
     t.step === 'pick' ? (asker ? 'Your turn: pick one to ask everyone' : `${name(t.asker!)} is picking a question…`)
     : answering ? 'Which would you rather? Nobody sees until everyone picks.'
-    : `Waiting for ${waiting} more pick${waiting === 1 ? '' : 's'}…`;
+    : `Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`;
 
   return (
-    <div className="table fb nhie">
+    <div className="table fb nhie wyr">
       <PartyTop def={def} hostMenu={hostMenu}>
         <ul className="fb-scores" aria-label="Players">
           {players.map((s) => (

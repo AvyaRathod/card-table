@@ -50,6 +50,13 @@ export function OrientationPrompt({ want }: { want: Want }) {
     } catch {}
   }, [want]);
 
+  // A tip, not a question: it goes by itself, so it never sits on the hand or a button.
+  useEffect(() => {
+    if (want !== 'portrait' || !sideways) return;
+    const t = setTimeout(() => setDismissed('portrait'), 4000);
+    return () => clearTimeout(t);
+  }, [want, sideways]);
+
   const remembered = typeof window !== 'undefined' && !!getPrefs().upright;
   // A lock that worked turns the screen, so `upright` goes false; no need to track whether it did.
   if (want === 'landscape' && upright && dismissed !== 'landscape' && !remembered)
@@ -72,7 +79,7 @@ export function OrientationPrompt({ want }: { want: Want }) {
   if (want === 'portrait' && sideways && dismissed !== 'portrait')
     return (
       <div className="rotate-tip" role="status">
-        <span>Bidding is easier upright</span>
+        <span>Easier with the phone upright</span>
         <button type="button" className="btn small" aria-label="Dismiss tip" onClick={() => setDismissed('portrait')}>
           ✕
         </button>

@@ -158,6 +158,19 @@ export function DrawGuess({ snap, viewer, sendRules, hostMenu, turnAt = null, dr
 
       {t.step === 'draw' && (
         <>
+          <ol className="dg-guesses" aria-label="Guesses">
+            {t.guesses.length === 0 && <li className="hint">No guesses yet.</li>}
+            {t.guesses.map((g, i) => [g, i] as const).reverse().map(([g, i]) => (
+              <li key={i}>
+                <span className="np-who">{name(g.seat)}</span> <span className="np-answer">{g.text}</span>
+                {drawer && (
+                  <button type="button" className="btn small" aria-label={`${g.text} is right`} onClick={() => send({ type: 'pick', group: i })}>
+                    ✓ Right
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
           <Canvas ops={ops} onOp={drawer ? op : undefined} color={color} />
           {drawer && (
             <div className="dg-tools" aria-label="Drawing tools">
@@ -175,19 +188,6 @@ export function DrawGuess({ snap, viewer, sendRules, hostMenu, turnAt = null, dr
               </button>
             </div>
           )}
-          <ol className="dg-guesses" aria-label="Guesses">
-            {t.guesses.length === 0 && <li className="hint">No guesses yet.</li>}
-            {t.guesses.map((g, i) => (
-              <li key={i}>
-                <span className="np-who">{name(g.seat)}</span> <span className="np-answer">{g.text}</span>
-                {drawer && (
-                  <button type="button" className="btn small" aria-label={`${g.text} is right`} onClick={() => send({ type: 'pick', group: i })}>
-                    ✓ Right
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
         </>
       )}
 

@@ -175,7 +175,7 @@ export function Speed({ snap, viewer, sendRules, hostMenu }: ScreenProps) {
       <div className="sp-place" data-spot={`stuck-${i}`} role="img" aria-label={`Stuck pile: ${g.stuck} cards`}>
         {g.stuck > 0 && <CardFace card={HIDDEN} />}
       </div>
-      <span>Stuck · {g.stuck}</span>
+      <span>If stuck · {g.stuck}</span>
     </div>
   );
   const pile = (i: number) => {
@@ -196,7 +196,7 @@ export function Speed({ snap, viewer, sendRules, hostMenu }: ScreenProps) {
   return (
     <div className="table fb speed">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="sp-key">Any suit. A goes on K or 2</p>
+        <p className="sp-key">One higher or lower, any suit. A goes on K or 2</p>
       </PartyTop>
       {g.order.filter((s) => s !== viewer).map((s) => (
         <section key={s} className="sp-them" aria-label={`${name(s)}'s cards`}>

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PlayerVote, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerVote, PromptCard, Recap, Standings, StatusLine } from './party';
 
 /** Votes per player, most first. */
 const counts = (votes: Record<SeatId, SeatId>) => {
@@ -37,7 +37,7 @@ export function MostLikelyTo({ snap, viewer, sendRules, hostMenu }: ScreenProps)
     t.step === 'over' ? 'Game over'
     : t.step === 'reveal' ? (host ? (lastRound ? 'Last round! Tap Finish to see who won.' : 'Tap Next prompt when everyone has seen the votes.') : 'Waiting for the host to move on…')
     : canVote ? 'Tap the player who fits best, then Vote. One vote, and not yourself.'
-    : voted ? `You voted${mine ? ` for ${name(mine)}` : ''}. Waiting for ${left} more vote${left === 1 ? '' : 's'}…`
+    : voted ? `You voted${mine ? ` for ${name(mine)}` : ''}. Waiting for ${waitingOn(players.filter((s) => !t.voted.includes(s)), name)}…`
     : `Waiting for ${left} vote${left === 1 ? '' : 's'}…`;
 
   return (

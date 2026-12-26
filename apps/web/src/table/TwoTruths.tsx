@@ -4,7 +4,7 @@ import { TT_VOTE_SECONDS } from '@cardtable/rules';
 import { useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, PlayerChip, Recap, Standings, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /** How long typing pauses before the statements are saved to the server (so the clock running out keeps them). */
@@ -66,12 +66,12 @@ export function TwoTruths({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
     t.step === 'over' ? 'Game over'
     : t.step === 'write' ? (
       !playing ? `Everyone is writing… ${waitingWrite} still going.`
-      : done ? `Done! Waiting for ${waitingWrite} more… You can still edit until everyone is done.`
+      : done ? `Done! Waiting for ${waitingOn(players.filter((s) => !t.done.includes(s)), name)}… You can still edit until everyone is done.`
       : 'Write two true things about yourself and one lie. Tap Lie next to the made-up one. Nobody sees them yet.')
     : t.step === 'vote' ? (
       subject ? `Everyone is hunting for your lie… ${waitingVote} still voting. Keep a straight face!`
       : !playing ? `Everyone is voting on ${subjectName}’s statements.`
-      : voted ? `Voted. Waiting for ${waitingVote} more…`
+      : voted ? `Voted. Waiting for ${waitingOn(voters.filter((s) => !t.voted.includes(s)), name)}…`
       : `Which one is ${subjectName}’s lie? Tap it, then Vote.`)
     : subject ? 'Tell everyone the story behind your statements, then tap Next.'
     : `${subjectName} explains… then moves on.`;

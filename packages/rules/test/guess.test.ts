@@ -58,6 +58,14 @@ describe('guess the word (guess pattern)', () => {
     expect(t(r).passed).toHaveLength(2);
   });
 
+  it('two taps for the same word score once', () => {
+    const r = room(guessDef(), 3, 1);
+    start(r);
+    expect(r.rule('s2', { type: 'answer', yes: true, n: 0 }).ok).toBe(true);
+    expect(r.rule('s3', { type: 'answer', yes: true, n: 0 })).toMatchObject({ ok: false, reason: 'that word was already counted' });
+    expect(t(r).scores).toEqual({ s1: 1 });
+  });
+
   it('the clock ends the turn: recorded in last, next guesser round the circle; only play is timed', () => {
     const r = room(guessDef(1, 45), 3, 1);
     expect(deadline(r.rs, 30)).toEqual(NO_CLOCK);

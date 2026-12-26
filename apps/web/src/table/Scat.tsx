@@ -180,7 +180,7 @@ export function Scat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
   return (
     <div className="table fb scat" ref={root}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="sc-key">Round {snap.rules!.round} · Aim for 31 in one suit · A 11 · K Q J 10 · three of a kind 30½</p>
+        <p className="sc-key">Round {snap.rules!.round} · Get closest to 31 in one suit (A = 11, K Q J = 10). Three of a kind = 30½. Dots are lives. Draw from either pile.</p>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <ul className="sc-others" aria-label="Other players">

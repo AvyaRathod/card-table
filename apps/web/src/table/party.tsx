@@ -54,14 +54,17 @@ export function PlayerChip({ name, me, lead, out, score, scoreTitle, badge, done
         </>
       )}
       {badge && <span className="badge">{badge}</span>}
-      {done && (
-        <span className="fb-done" aria-label={done}>
+      {done !== undefined && (
+        <span className="fb-done" {...(done ? { 'aria-label': done } : { 'aria-hidden': true, style: { visibility: 'hidden' as const } })}>
           ✓
         </span>
       )}
     </li>
   );
 }
+
+/** Who everyone is waiting on: their names, or a count once that would not fit on a line. */
+export const waitingOn = (seats: readonly SeatId[], name: (s: SeatId) => string) => (seats.length <= 3 ? seats.map(name).join(', ') : `${seats.length} more`);
 
 /** What is happening now, read out to screen readers as it changes. */
 export const StatusLine = ({ className = '', children }: { className?: string; children: ReactNode }) => (
@@ -110,11 +113,16 @@ export function PlayerVote({ players, verb, mine, name, onPick, note }: { player
 
 /** A result list for the game-over box: label and value per row; `ranked` = numbered, best first as given. */
 export function Standings({ rows, ranked }: { rows: readonly (readonly [key: string, label: ReactNode, value: ReactNode])[]; ranked?: boolean }) {
-  const items = rows.map(([key, label, value]) => (
-    <li key={key}>
-      {label} <strong>{value}</strong>
-    </li>
-  ));
+  let place = 1;
+  const items = rows.map(([key, label, value], i) => {
+    // Equal values share a place: 1, 1, 3.
+    if (i > 0 && value !== rows[i - 1]![2]) place = i + 1;
+    return (
+      <li key={key} {...(ranked ? { value: place, className: place === 1 ? 'top' : undefined } : {})}>
+        {label} <strong>{value}</strong>
+      </li>
+    );
+  });
   return ranked ? <ol className="fb-standings">{items}</ol> : <ul className="fb-standings">{items}</ul>;
 }
 

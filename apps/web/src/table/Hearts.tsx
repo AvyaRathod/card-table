@@ -29,7 +29,7 @@ export function HeartsStrip({ snap, viewer, h }: { snap: Snapshot; viewer: SeatI
         Round <strong>{rv.round}</strong>
       </span>
       <span className="kt-item">{passLine(h)}</span>
-      <span className="kt-item kt-muted">Game ends at −{h.target}</span>
+      <span className="kt-item kt-muted">Highest score wins · ends at −{h.target}</span>
       {got && rv.phase !== 'bid' && <span className="kt-item">You got {got.map(cardText).join(' ')}</span>}
     </div>
   );

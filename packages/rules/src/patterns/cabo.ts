@@ -190,7 +190,7 @@ function newRound(run: Run) {
   const c = run.rs.cabo!;
   Object.assign(c, {
     step: 'peek', round: c.round + 1, turn: null, stage: 'start', from: null, taken: null, action: null, ready: [], caller: null, last: null,
-    hands: {}, draw: [], pile: [], drawn: null, known: {}, glimpse: {}, shuffling: 'deal',
+    hands: {}, draw: [], pile: [], drawn: null, known: {}, glimpse: {}, result: null, shuffling: 'deal',
   });
   run.rs.round = c.round;
   emit(run, { type: 'shuffle', zone: { zone: DECK } });

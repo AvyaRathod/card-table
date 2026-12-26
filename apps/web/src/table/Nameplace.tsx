@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PromptCard, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /** How long typing pauses before the answers are saved to the server (so the clock running out keeps them). */
@@ -52,7 +52,7 @@ export function Nameplace({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
     t.step === 'over' ? 'Game over'
     : t.step === 'review' ? (host ? `Tap Flag on any answer that shouldn’t count, then ${lastRound ? 'Finish' : 'Next round'}.` : 'Tap Flag on any answer that shouldn’t count. The host moves on.')
     : !playing ? `Everyone is writing… ${waiting} still going.`
-    : done ? `Done! Waiting for ${waiting} more… You can still change answers until the round ends.`
+    : done ? `Done! Waiting for ${waitingOn(players.filter((s) => !t.done.includes(s)), name)}… You can still change answers until the round ends.`
     : 'Type an answer for each, starting with the letter. Nobody sees them until the round ends.';
 
   const L = t.letter ? text(t.letter) : '…';

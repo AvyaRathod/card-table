@@ -649,7 +649,7 @@ const colourLiar: HowToPlay = {
 
 const fillBlank: HowToPlay = {
   summary: 'A judge reads a prompt with a blank. Everyone else secretly plays the funniest answer card. The judge picks a winner.',
-  goal: 'Be first to the target score (7 by default) by playing the answer the judge likes best.',
+  goal: 'Be first to the target score (7 unless the host picks another) by playing the answer the judge likes best.',
   onScreen: ['The prompt card is in the middle. Your 7 answer cards are at the bottom.', 'Scores and who has played show at the top.'],
   onYourTurn: [
     'Tap an answer card, then Submit. A prompt with two blanks takes two cards, in order.',

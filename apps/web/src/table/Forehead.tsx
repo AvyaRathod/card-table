@@ -118,12 +118,12 @@ export function Forehead({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
           </button>
         )}
         {t.step === 'play' && word && (
-          <button type="button" className="btn primary-btn" onClick={() => send({ type: 'answer', yes: true })}>
+          <button type="button" className="btn primary-btn" onClick={() => send({ type: 'answer', yes: true, n: t.got.length + t.passed.length })}>
             Got it
           </button>
         )}
         {t.step === 'play' && (guessing || word) && players.includes(viewer) && (
-          <button type="button" className="btn" onClick={() => send({ type: 'answer', yes: false })}>
+          <button type="button" className="btn" onClick={() => send({ type: 'answer', yes: false, n: t.got.length + t.passed.length })}>
             {teams && !guessing ? 'Buzz' : 'Pass'}
           </button>
         )}

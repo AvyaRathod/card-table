@@ -9,7 +9,7 @@ import { XpBar } from './XpBar';
 export const signInHere = () => `/signin?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
 
 /**
- * Shown once at the end of every game, over its game-over screen: the XP it earned and the level bar. Signed out, it asks
+ * Shown once at the end of every game, as a strip above its game-over screen (never covering it): the XP it earned and the level bar. Signed out, it asks
  * the player to sign in to keep their progress and play friends. Mounted once for the whole app (app/layout.tsx); it also
  * sends games played while offline once the phone is back online.
  */
@@ -28,8 +28,8 @@ export function XpAward() {
   const up = levelOf(after).level > levelOf(before).level;
   const close = () => setAward(null);
   return (
-    <div className="overlay xp-award-backdrop">
-      <div className="overlay-box xp-award" role="dialog" aria-modal="true" aria-labelledby="xp-award-title">
+    <div className="xp-award-backdrop">
+      <div className="overlay-box xp-award" role="dialog" aria-labelledby="xp-award-title">
         <p className="xp-award-gain" id="xp-award-title">
           +{result.xp} XP
         </p>

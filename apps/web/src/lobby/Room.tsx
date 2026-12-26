@@ -233,12 +233,7 @@ function Lobby({ code, room, game, random }: { code: string; room: ReturnType<ty
           </ul>
         </section>
       )}
-      {gm && <Share code={code} />}
-      {gm && (
-        <section id="nearby-slot">
-          <NearbyPlayers code={code} gameName={gameName ?? (night ? 'a game night' : 'cards')} from={seats.find((s) => s.id === room.seat)?.name} />
-        </section>
-      )}
+      {/* Who is seated comes first: below the QR and Nearby a host never saw it. */}
       <section className="lb-table" aria-label="At the table">
         <h2>At the table · {seats.length}</h2>
         <ul>
@@ -264,6 +259,12 @@ function Lobby({ code, room, game, random }: { code: string; room: ReturnType<ty
           ))}
         </ul>
       </section>
+      {gm && <Share code={code} />}
+      {gm && (
+        <section id="nearby-slot">
+          <NearbyPlayers code={code} gameName={gameName ?? (night ? 'a game night' : 'cards')} from={seats.find((s) => s.id === room.seat)?.name} />
+        </section>
+      )}
       {night && <NightScores night={night} me={room.seat} />}
       {!unpicked && <HowTo known={known} />}
       {gm && seats.length > 1 && <Successor room={room} />}

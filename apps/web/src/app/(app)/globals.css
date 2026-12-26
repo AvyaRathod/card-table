@@ -380,7 +380,8 @@ body:has(.play), body:has(.home) {
 .overlay-box h2 { margin: 0 0 10px; }
 
 /* First-game tour: dim everything, lift the part being explained above the dim. */
-.coach { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; justify-content: center; padding: calc(16px + var(--safe-t)) max(16px, var(--safe-r)) calc(16px + var(--safe-b)) max(16px, var(--safe-l)); }
+.coach { position: fixed; inset: 0; z-index: 32; display: flex; flex-direction: column; justify-content: center; padding: calc(16px + var(--safe-t)) max(16px, var(--safe-r)) calc(16px + var(--safe-b)) max(16px, var(--safe-l)); }
+/* The dimming comes from the lit part's own shadow, so the tour's words are always on top of it. */
 .coach-box { background: var(--felt-2); border: 2px solid var(--accent); border-radius: 16px; padding: 14px 16px; max-width: 420px; margin: 0 auto; width: 100%; }
 .coach-box.at-mine { margin-top: 12px; align-self: center; }
 .coach-box h2 { margin: 0 0 6px; }
@@ -392,7 +393,7 @@ body:has(.play), body:has(.home) {
 .coach:has(.at-guide) { justify-content: flex-end; }
 .table[data-coach='mine'] .mine,
 .table[data-coach='table'] .table-area,
-.table[data-coach='guide'] .guide { position: relative; z-index: 31; box-shadow: 0 0 0 4px var(--accent); border-radius: 14px; background: var(--felt-2); }
+.table[data-coach='guide'] .guide { position: relative; z-index: 31; box-shadow: 0 0 0 4px var(--accent), 0 0 0 100vmax rgba(0, 0, 0, 0.6); border-radius: 14px; background: var(--felt-2); }
 .table.seated[data-coach='table'] .table-area { position: absolute; }
 .guide .host { margin-left: 0; }
 .ab-buttons .btn.action.secondary-action { background: var(--panel-2); color: var(--ink); border-color: var(--line); flex: 0 1 auto; }
@@ -461,6 +462,7 @@ body:has(.play), body:has(.home) {
 .kt-scores { border-collapse: collapse; width: 100%; font-size: 15px; }
 .kt-scores td { padding: 3px 8px 3px 0; border-top: 1px solid var(--line); }
 .kt-scores tr.bid-team td:first-child { font-weight: 800; }
+.kt-scores th { text-align: left; padding: 0 8px 2px 0; }
 .kt-delta { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 @media (orientation: landscape) and (max-height: 560px) {
   .kt-strip { font-size: 12px; padding: 2px 8px; margin-bottom: 4px; gap: 0 8px; }
@@ -534,7 +536,7 @@ body:has(.play), body:has(.home) {
 @media (prefers-reduced-motion: reduce) { .el-card, .el-centre li { transition: none; } }
 
 /* Judgement: round strip, bid chips, bid/won lines, round summary, score sheet. */
-.jd-blind { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 8px; font-weight: 800; }
+.kt-item.jd-blind { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 8px; font-weight: 800; }
 .jd-bid { background: var(--felt-3); border: 2px solid var(--accent); border-radius: 12px; padding: 6px 10px 8px; margin-bottom: 6px; text-align: center; }
 .jd-bid-head { margin: 0 0 6px; font-weight: 800; font-size: 16px; }
 .jd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -604,7 +606,7 @@ body:has(.play), body:has(.home) {
 .rotate h2 { margin: 12px 0 6px; font-size: 22px; }
 .rotate p { margin: 0 0 18px; color: var(--muted); }
 .linkish { background: none; border: 0; color: var(--ink); text-decoration: underline; font: inherit; font-size: 16px; padding: 12px; cursor: pointer; }
-.rotate-tip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--safe-b)); z-index: 35; display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.82); color: #fff; border-radius: 12px; padding: 4px 6px 4px 12px; font-size: 14px; white-space: nowrap; }
+.rotate-tip { position: fixed; left: 50%; transform: translateX(-50%); top: calc(8px + var(--safe-t)); z-index: 35; display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.82); color: #fff; border-radius: 12px; padding: 4px 6px 4px 12px; font-size: 14px; white-space: nowrap; }
 /* Kaali Teeri sideways: up to 8 players and 17-card hands on one 390px-tall screen. */
 @media (orientation: landscape) and (max-height: 560px) {
   /* Round summary / continue prompt: fits 390px tall without scrolling to the buttons. */
@@ -987,6 +989,8 @@ body:has(.play), body:has(.home) {
 .thumb .bets { justify-content: center; }
 .thumb .bets .btn { min-height: 44px; }
 .table:not(.seated) > .thumb { position: sticky; bottom: 0; z-index: 14; padding-bottom: calc(6px + var(--safe-b)); }
+/* Solid behind the buttons: text scrolling under them fades out instead of showing through. */
+.table:not(.seated) > .thumb:not(:empty) { background: linear-gradient(transparent, var(--felt-edge) 14px); padding-top: 14px; }
 .table:has(> .hs-host) > .thumb { background: linear-gradient(transparent, var(--felt-edge) 14px); padding-top: 14px; }
 /* Popups you answer: at the bottom, by your thumb. */
 .challenge-backdrop { align-items: flex-end; padding: 16px 16px calc(16px + var(--safe-b)); }
@@ -997,7 +1001,7 @@ body:has(.play), body:has(.home) {
     position: fixed; z-index: 20; right: max(8px, var(--safe-r)); bottom: calc(8px + var(--safe-b)); width: var(--dock-w);
     flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-end; max-height: calc(100dvh - 56px); overflow-y: auto; padding: 0;
   }
-  .table:not(.seated) > .thumb { position: fixed; padding: 0; }
+  .table:not(.seated) > .thumb:not(:empty) { position: fixed; padding: 0; background: none; }
   .thumb > .btn { flex: none; max-width: none; }
   .thumb .ab-buttons, .thumb .ab-buttons.many { display: flex; flex-direction: column; }
   .thumb .ab-buttons .btn.action { flex: none; min-height: 44px; }
@@ -1139,6 +1143,7 @@ body:has(.play), body:has(.home) {
 .nhie .thumb .nhie-have { background: var(--have); color: #2a1500; border-color: var(--have); }
 .nhie .thumb .nhie-havenot { background: var(--havenot); color: #00213a; border-color: var(--havenot); }
 /* Hot Seat: the two answers stack one above the other, and a long answer wraps inside its button instead of clipping. */
+.wyr > .thumb > .btn:not(.primary-btn) { flex: 1 1 100%; max-width: 420px; height: auto; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 12px 16px; }
 .hotseat > .thumb { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .hotseat > .thumb > .btn { flex: none; width: 100%; max-width: none; height: auto; min-height: 56px; padding: 12px 16px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
 .hotseat .nhie-sides { grid-template-columns: 1fr; }
@@ -1266,13 +1271,13 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .hs-ticket.bingo .hs-row { grid-template-columns: repeat(5, 1fr); }
 .hs-head span { text-align: center; font-weight: 900; font-size: 20px; color: var(--accent, #ffd54a); }
 .hs-cell.free { font-size: 12px; }
-.dg-canvas { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 0 auto; background: #fff; border-radius: 12px; touch-action: none; }
+.dg-canvas { display: block; width: 100%; max-width: min(420px, 46dvh); flex: none; aspect-ratio: 1; margin: 0 auto; background: #fff; border-radius: 12px; touch-action: none; }
 .dg-canvas.drawing { cursor: crosshair; }
 .dg-word { text-align: center; font-size: 26px; font-weight: 800; text-transform: capitalize; }
 .dg-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
 .dg-color { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4); padding: 0; }
 .dg-color.picked { outline: 3px solid var(--accent, #ffd54a); outline-offset: 2px; }
-.dg-guesses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+.dg-guesses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; height: 76px; flex: none; overflow-y: auto; }
 .dg-guesses li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .dg-guess { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
 .fb .thumb .dg-guess .btn { flex: 0 0 auto; padding: 0 20px; }
@@ -1720,7 +1725,7 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .over-box h2 { margin: 0 0 14px; font: 700 30px/1.1 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
 .over-box .fb-standings, .over-box .mafia-win { text-align: left; }
 .over-box .mafia-win { text-align: center; font-size: 19px; }
-.over-box .fb-standings { width: 100%; max-width: none; box-sizing: border-box; margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: st; text-align: left; }
+.over-box .fb-standings { width: 100%; max-width: none; box-sizing: border-box; margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; text-align: left; }
 .over-box .fb-standings strong { float: none; margin-left: auto; }
 .over-box .fb-standings li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .over-box .fb-standings li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); font-size: 16px; text-align: left; }
@@ -1728,9 +1733,9 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .over-box.over-box:has(.jd-final) { width: min(440px, 100%); }
 .over-box .jd-final { width: 100%; text-align: left; }
 .over-box .standings-list { width: 100%; box-sizing: border-box; }
-.over-box ol.fb-standings li::before { counter-increment: st; content: counter(st); font-weight: 800; color: var(--accent); margin-right: 8px; }
-.over-box ol.fb-standings li:first-child { background: var(--accent); color: var(--accent-ink); }
-.over-box ol.fb-standings li:first-child::before { color: inherit; }
+.over-box ol.fb-standings li::before { content: counter(list-item); font-weight: 800; color: var(--accent); margin-right: 8px; }
+.over-box ol.fb-standings li.top { background: var(--accent); color: var(--accent-ink); }
+.over-box ol.fb-standings li.top::before { color: inherit; }
 .over-box > .btn.primary-btn { width: 100%; min-height: 52px; margin-top: 8px; }
 .over-buttons { display: flex; gap: 10px; margin-top: 18px; }
 .over-buttons > .btn { flex: 1; min-height: 54px; border-radius: 16px; font-size: 17px; text-decoration: none; }
@@ -1769,7 +1774,7 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .lb-pending-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .lb-pending h2, .lb-table h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
 .lb-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: bt-pulse 1.2s ease-in-out infinite; }
-.lb-pending ul, .lb-table ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lb-pending ul, .lb-table ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* minmax: a long name is cut short, not the page widened */
 .lb-person { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; border-radius: 16px; background: var(--panel); }
 .lb-person .avatar { width: 40px; height: 40px; font-size: 14px; }
 .lb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -1828,10 +1833,13 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .guest-xp { display: grid; gap: 10px; background: var(--panel); border-radius: 12px; padding: 12px; }
 .guest-xp small { text-align: center; }
 /* Above the game-over panel (z 30) and the toasts. */
-.xp-award-backdrop { z-index: 40; background: rgba(0, 0, 0, 0.65); }
-.xp-award { background: var(--felt-3); display: grid; gap: 12px; width: min(380px, calc(100vw - 32px)); }
+.xp-award-backdrop { position: fixed; top: calc(8px + var(--safe-t)); left: 8px; right: 8px; z-index: 40; display: flex; justify-content: center; pointer-events: none; }
+.xp-award { pointer-events: auto; background: var(--felt-3); display: grid; gap: 6px; width: min(420px, 100%); padding: 10px 14px; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.xp-award .btn { min-height: 40px; }
+body:has(.xp-award) .overlay:has(.over-box) { align-content: end; padding-top: 190px; }
+body:has(.xp-award) .over-box { max-height: calc(100dvh - 206px); }
 .xp-award p { margin: 0; }
-.xp-award-gain { font-size: 34px; font-weight: 700; color: var(--accent); }
+.xp-award-gain { font-size: 22px; font-weight: 700; color: var(--accent); }
 .xp-award .over-buttons { justify-content: center; }
 
 /* /profile */

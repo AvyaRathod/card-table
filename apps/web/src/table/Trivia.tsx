@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /**
@@ -40,7 +40,7 @@ export function Trivia({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scr
     t.step === 'over' ? 'Game over'
     : t.step === 'reveal' ? (host ? `Tap ${lastQuestion ? 'Finish' : 'Next question'} when everyone has seen the answer.` : 'The host moves on…')
     : !playing ? `Everyone is answering… ${waiting} still thinking.`
-    : answered ? `Locked in. Waiting for ${waiting} more…`
+    : answered ? `Locked in. Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`
     : 'Tap your answer. One try, and nobody sees it until everyone is in.';
 
   const now = t.step === 'answer' && t.prompt ? card(t.prompt) : null;

@@ -2,7 +2,7 @@
 import type { MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { hueOf, initials, seatName } from './model';
-import { PartyTop, PlayerChip, Recap, Standings, StatusLine } from './party';
+import { PartyTop, waitingOn, PlayerChip, Recap, Standings, StatusLine } from './party';
 
 const ROLE: Record<MafiaRole, { name: string; plural: string; job: string }> = {
   mafia: { name: 'Mafia', plural: 'Mafia', job: 'Each night, agree with the other mafia on one player to kill. By day, blend in.' },
@@ -62,7 +62,7 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
         : role === 'mafia' ? (me!.team.length ? 'Pick who to kill. The mafia must agree on one.' : 'Pick who to kill.')
         : role === 'police' ? (me!.team.length ? 'Pick who you suspect. The police must agree on one.' : 'Pick who you suspect.')
         : me!.team.length ? 'Pick who to save tonight. The doctors must agree on one.' : 'Pick who to save tonight.'
-    : mine ? `You voted for ${name(mine)}. Waiting for ${m.alive.length - m.voted.length} more vote${m.alive.length - m.voted.length === 1 ? '' : 's'} (you can still change).`
+    : mine ? `You voted for ${name(mine)}. Waiting for ${waitingOn(m.alive.filter((s) => !m.voted.includes(s)), name)} (you can still change).`
     : m.lastVote && !m.lastVote.out ? 'Tie! Vote again until one player has the most votes.'
     : 'Day. Talk it over, then vote who to eliminate.';
 
@@ -135,29 +135,6 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
         </button>
       )}
 
-      {m.lastNight && (
-        <Recap label="Last night">
-          <strong>This morning</strong>
-          <p>
-            {!m.lastNight.attacked ? 'The mafia attacked nobody.'
-            : m.lastNight.saved ? `The mafia attacked ${name(m.lastNight.attacked)}, but a doctor saved them!`
-            : `The mafia killed ${name(m.lastNight.attacked)}${roleOf(m.lastNight.attacked) ? ` (${ROLE[roleOf(m.lastNight.attacked)!].name.toLowerCase()})` : ''}.${m.counts.doctor ? ' The doctor could not save them.' : ''}`}
-          </p>
-          {m.lastNight.policeRight !== null && <p>The police suspected {m.lastNight.policeRight ? 'the right person' : 'the wrong person'}.</p>}
-        </Recap>
-      )}
-      {m.lastVote && (
-        <Recap label="Last vote">
-          <strong>The vote</strong>
-          <p>{m.lastVote.out ? `${name(m.lastVote.out)} was voted out${roleOf(m.lastVote.out) ? `: ${ROLE[roleOf(m.lastVote.out)!].name.toLowerCase()}` : ''}.` : 'A tie: nobody has the most votes. Vote again.'}</p>
-          <small>
-            {Object.entries(m.lastVote.votes)
-              .map(([a, b]) => `${name(a)} → ${name(b)}`)
-              .join(' · ')}
-          </small>
-        </Recap>
-      )}
-
       <StatusLine>{instruction}</StatusLine>
       {choices.length > 0 && (
         <ul className="mf-players" aria-label={verb}>
@@ -177,6 +154,29 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
           })}
         </ul>
       )}
+      {m.lastNight && (
+        <Recap label="Last night">
+          <strong>This morning</strong>
+          <p>
+            {!m.lastNight.attacked ? 'The mafia attacked nobody.'
+            : m.lastNight.saved ? `The mafia attacked ${m.lastNight.attacked === viewer ? 'you' : name(m.lastNight.attacked)}, but a doctor saved ${m.lastNight.attacked === viewer ? 'you' : 'them'}!`
+            : `The mafia killed ${m.lastNight.attacked === viewer ? 'you' : name(m.lastNight.attacked)}${roleOf(m.lastNight.attacked) ? ` (${ROLE[roleOf(m.lastNight.attacked)!].name.toLowerCase()})` : ''}.${m.counts.doctor ? ` The doctor could not save ${m.lastNight.attacked === viewer ? 'you' : 'them'}.` : ''}`}
+          </p>
+          {m.lastNight.policeRight !== null && <p>The police’s suspect {m.lastNight.policeRight ? 'was' : 'was not'} mafia.</p>}
+        </Recap>
+      )}
+      {m.lastVote && (
+        <Recap label="Last vote">
+          <strong>The vote</strong>
+          <p>{m.lastVote.out ? `${name(m.lastVote.out)} ${m.lastVote.out === viewer ? 'were' : 'was'} voted out${roleOf(m.lastVote.out) ? `: ${ROLE[roleOf(m.lastVote.out)!].name.toLowerCase()}` : ''}.` : 'A tie: nobody has the most votes. Vote again.'}</p>
+          <small>
+            {Object.entries(m.lastVote.votes)
+              .map(([a, b]) => `${name(a)} → ${name(b)}`)
+              .join(' · ')}
+          </small>
+        </Recap>
+      )}
+
     </div>
   );
 }

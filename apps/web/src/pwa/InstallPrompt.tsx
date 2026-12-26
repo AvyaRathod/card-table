@@ -33,13 +33,14 @@ export function InstallPrompt() {
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
-    if (installed() || recentlyDismissed()) return;
+    // Someone arriving by an invite link came to join: don't stand between them and the form.
+    if (installed() || recentlyDismissed() || /^\/(join|room)/.test(location.pathname)) return;
     const apple = isIOS();
     setIos(apple);
     let t: ReturnType<typeof setTimeout> | undefined;
     // Never over another sheet (first-visit questions, profile): wait until it closes.
     const show = () => {
-      t = document.querySelector('[role="dialog"]') ? setTimeout(show, DELAY_MS) : undefined;
+      t = document.querySelector('[role="dialog"], .cookie-banner') ? setTimeout(show, DELAY_MS) : undefined;
       if (!t) setOpen(true);
     };
     const check = () => {

@@ -4,7 +4,7 @@ import type { ResultProps, ScreenProps } from '../games/registry';
 import { HOTSEAT_SECONDS } from '@cardtable/rules';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PromptCard, Recap, Standings, StatusLine, twoChoices } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, Standings, StatusLine, twoChoices } from './party';
 import { Countdown } from './Rounds';
 
 /**
@@ -24,18 +24,18 @@ export function HotSeat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Sc
   const mine = snap.rules?.choices?.[viewer];
   const choices = t.prompt ? twoChoices(cardText(def, t.prompt)) : null;
   const hotName = t.seat ? name(t.seat) : '';
-  const waiting = players.filter((s) => !t.answered.includes(s)).length;
-
-  const status =
-    t.step === 'over' ? 'Game over'
-    : t.step === 'reveal' ? (hot ? 'Explain your pick! Then tap Next.' : `${hotName} explains… then moves on.`)
-    : !playing ? `${hotName} is in the hot seat. Everyone is answering…`
-    : mine !== undefined ? `${hot ? 'You picked' : 'You guessed'} “${choices?.[mine ? 0 : 1]}”. Waiting for ${waiting} more…`
-    : hot ? 'You’re in the hot seat! Tap your honest answer. Everyone else is guessing it.'
-    : `What would ${hotName} pick? Tap your guess.`;
 
   const last = t.last;
   const lastChoices = last ? twoChoices(cardText(def, last.prompt)) : null;
+
+  const status =
+    t.step === 'over' ? 'Game over'
+    : t.step === 'reveal' ? last?.pick === null ? `Time ran out before ${hot ? 'you' : hotName} picked.${hot ? ' Tap Next.' : ''}`
+      : (hot ? 'Explain your pick! Then tap Next.' : `${hotName} explains… then moves on.`)
+    : !playing ? `${hotName} is in the hot seat. Everyone is answering…`
+    : mine !== undefined ? `${hot ? 'You picked' : 'You guessed'} “${choices?.[mine ? 0 : 1]}”. Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`
+    : hot ? 'You’re in the hot seat! Tap your honest answer. Everyone else is guessing it.'
+    : `What would ${hotName} pick? Tap your guess.`;
 
   return (
     <div className="table fb nhie hotseat">

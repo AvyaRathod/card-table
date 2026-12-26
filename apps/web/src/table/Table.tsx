@@ -19,6 +19,7 @@ import {
   hueOf,
   initials,
   isColourDeck,
+  COLOURS,
   isVisible,
   liarPattern,
   ordinal,
@@ -209,6 +210,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // Whose turn: a pill that pops in at the top and fades (the current player's chip stays highlighted).
   // Not during a bluff-call window: the turn still sits with the claimer and the popup says what is happening.
   const turnText = snap.turn && snap.phase === 'playing' && rv?.phase !== 'window' && rv?.phase !== 'summary' && !(hearts && rv?.phase === 'bid') && !finished(snap.turn) ? (snap.turn === viewer ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
+  // After a wild the pill sits over the banner naming the colour, so it says the colour too.
+  const wanted = turnText && isColourDeck(def) && rv?.chosenSuit ? ` · ${COLOURS[rv.chosenSuit].name} ${COLOURS[rv.chosenSuit].glyph}` : '';
   useEffect(() => {
     setTurnToast(turnText);
     if (!turnText) return;
@@ -534,7 +537,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {turnToast && (
         // A tap dismisses it at once; it's removed from the DOM after TOAST_MS, so it never blocks taps once faded.
         <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn" onClick={() => setTurnToast(null)}>
-          {turnToast}
+          {turnToast}{wanted}
         </div>
       )}
       <header className="hud">
@@ -612,7 +615,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       )}
       {revealing && (
         <div className="reveal-backdrop" onClick={() => setRevealDone(revealing.seq)}>
-          <div className={`reveal ${revealing.lied ? 'lied' : 'truth'}`} role="alertdialog" aria-label="Bluff call result">
+          <div className={`reveal ${revealing.lied || revealing.taker === viewer ? 'lied' : 'truth'}`} role="alertdialog" aria-label="Bluff call result">
             <p className="reveal-verdict">
               {revealing.lied ? 'Bluff!' : 'Truth!'} {name(revealing.taker)} {revealing.taker === viewer ? 'take' : 'takes'} the pile
             </p>

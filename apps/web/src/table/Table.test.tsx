@@ -322,7 +322,7 @@ describe('Bluff (rules game)', () => {
     const snap = { ...fin.snapshot, rules: { ...fin.snapshot.rules!, phase: 'window' as const, claim: { seat: 's5', rank: '7' as const, count: 1 } } };
     setup(fin, 's1', snap);
     expect(screen.queryByRole('dialog', { name: 'Call bluff?' })).toBeNull();
-    expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Kabir: 1 7/);
+    expect(screen.getByRole('status', { name: 'Bluff call' }).textContent).toMatch(/Kabir: 1 × 7/);
   });
 
   it('at the end: standings 1st…last with the loser marked; the line says where you came', () => {

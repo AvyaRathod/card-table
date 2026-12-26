@@ -370,8 +370,8 @@ describe('Mafia screen', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Suspect ${['Ravi', 'Asha', 'Meera', 'Dev', 'Kim'][Number(maf!.slice(1)) - 1]}`) }));
 
     ui(civ!);
-    expect(screen.getByText(/but a doctor saved them!/)).toBeTruthy();
-    expect(screen.getByText('The police suspected the right person.')).toBeTruthy();
+    expect(screen.getByText(/but a doctor saved you!/)).toBeTruthy();
+    expect(screen.getByText('The police’s suspect was mafia.')).toBeTruthy();
     expect(screen.getByText(/Day\. Talk it over/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Vote out/ })).toHaveLength(4);
   });
@@ -427,7 +427,7 @@ describe('Most Likely To screen', () => {
     expect((screen.getByRole('button', { name: 'Vote' }) as HTMLButtonElement).disabled).toBe(true);
     voteFor('Meera');
     ui('s2');
-    expect(screen.getByText(/You voted for Meera\. Waiting for 2 more votes/)).toBeTruthy();
+    expect(screen.getByText(/You voted for Meera\. Waiting for [A-Z][a-z]+, [A-Z][a-z]+…/)).toBeTruthy();
 
     ui('s3');
     expect(screen.getByLabelText('voted')).toBeTruthy(); // Asha has voted…

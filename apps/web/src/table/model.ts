@@ -224,8 +224,9 @@ const namesIn = (text: string, snap: Snapshot, viewer: SeatId) =>
 const RANK_NAME: Record<Rank, string> = { A: 'Ace', J: 'Jack', Q: 'Queen', K: 'King', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10' };
 /** "King" / "Kings", "7" / "7s". */
 export const rankName = (rank: Rank, n = 1) => `${RANK_NAME[rank]}${n === 1 ? '' : 's'}`;
-/** "3 Kings", "1 Ace". */
-export const claimText = (count: number, rank?: Rank | null) => (rank ? `${count} ${rankName(rank, count)}` : `${count} card${count > 1 ? 's' : ''}`);
+/** "3 Kings", "1 Ace"; number ranks as "1 × 4", since "1 4" reads as fourteen. */
+export const claimText = (count: number, rank?: Rank | null) =>
+  rank ? (/^\d/.test(rankName(rank)) ? `${count} × ${rankName(rank)}` : `${count} ${rankName(rank, count)}`) : `${count} card${count > 1 ? 's' : ''}`;
 
 // ---- actions offered for a selection or a pile (named buttons instead of abstract gestures) ----
 

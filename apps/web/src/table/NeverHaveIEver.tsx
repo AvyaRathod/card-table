@@ -3,7 +3,7 @@ import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, PlayerChip, PromptCard, Recap, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, StatusLine } from './party';
 
 /**
  * Never Have I Ever: whose turn it is and everyone's "I have" count on top; the asker picks 1 of 5 secret options; then
@@ -20,14 +20,13 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
   const asker = t.asker === viewer;
   const options = asker && t.step === 'pick' ? (snap.zones[`hand@${viewer}`]?.cards ?? []).filter(isVisible).map((c) => c.id) : [];
   const answering = t.step === 'answer' && players.includes(viewer) && !t.answered.includes(viewer);
-  const waiting = players.filter((s) => !t.answered.includes(s)).length;
   const send = (i: RulesIntent) => sendRules?.(i);
   const text = (id: CardId) => cardText(def, id);
 
   const status =
     t.step === 'pick' ? (asker ? 'Your turn: pick one to ask everyone' : `${name(t.asker!)} ${t.asker === viewer ? 'are' : 'is'} picking a statement…`)
     : answering ? 'Have you? Answer honestly. Nobody sees until everyone answers.'
-    : `Waiting for ${waiting} more answer${waiting === 1 ? '' : 's'}…`;
+    : `Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`;
 
   return (
     <div className="table fb nhie">
@@ -48,7 +47,7 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
         </ul>
       </PartyTop>
 
-      {t.last && (
+      {t.last && t.step !== 'answer' && (
         <Recap label="Last answers">
           <p className="nhie-last-q">
             <small>{name(t.last.asker)} asked:</small> Never have I ever {text(t.last.prompt)}.

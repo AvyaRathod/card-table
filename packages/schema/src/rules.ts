@@ -499,7 +499,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   /** spin pattern: the asker says the truth/dare was done; next spin. (`pass`: the answerer, or asker, logs a pass.) mlt pattern: the host moves on to the next prompt. guess pattern: the guesser (or host) starts the turn's clock. */
   z.strictObject({ type: z.literal('done') }),
   /** nhie pattern: I have (true) or I have not (false). Secret until everyone has answered. guess pattern: Got it (true) or Pass (false) on the word up now (teams: the other team's false is a buzz). hotseat pattern: the first choice (true) or the second (false): the hot seat's pick, or your prediction of it. Secret. */
-  z.strictObject({ type: z.literal('answer'), yes: z.boolean() }),
+  /** `n` (guess pattern): words already answered this turn, so two taps for one word count once. */
+  z.strictObject({ type: z.literal('answer'), yes: z.boolean(), n: z.number().int().min(0).optional() }),
   /** mafia pattern: at night, your role's pick (kill / suspect / save); by day, your vote to eliminate. mlt pattern: your vote (another player). Secret. */
   z.strictObject({ type: z.literal('target'), seat }),
   /** housie pattern: the host draws the next number. */

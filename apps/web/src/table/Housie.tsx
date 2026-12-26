@@ -173,7 +173,7 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
       {host && !h.over && (
         <ActionDock>
           <button type="button" className="btn primary-btn" disabled={called.length >= balls} onClick={() => send({ type: 'call' })}>
-            Next number
+            {called.length >= balls ? 'All numbers are out: end the game in the host menu' : 'Next number'}
           </button>
         </ActionDock>
       )}

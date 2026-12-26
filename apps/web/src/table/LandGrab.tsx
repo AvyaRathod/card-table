@@ -231,10 +231,10 @@ function story(a: LandAsk, by: string, g: Land): string {
   }
 }
 
-/** Paying: the cheapest cards that cover it are already picked. */
+/** Paying: bank money is picked for you; streets never are, so none leaves the table without a tap. */
 function Pay({ g, a, send, block }: { g: Land; a: LandAsk; send: Send; block: ReactNode }) {
   const t = g.tables[a.seat]!;
-  const [picked, setPicked] = useState<CardId[]>(() => landPayment(t, a.due!));
+  const [picked, setPicked] = useState<CardId[]>(() => landPayment(t, a.due!).filter((c) => t.bank.includes(c)));
   const cards = [...t.bank.map((c) => ({ c, colour: undefined })), ...t.sets.flatMap((s) => [...s.builds.map((c) => ({ c, colour: undefined })), ...s.cards.map((c) => ({ c, colour: s.colour }))])].filter((x) => landValue(x.c) > 0);
   const total = bankTotal(picked);
   const all = picked.length === cards.length;
@@ -252,7 +252,7 @@ function Pay({ g, a, send, block }: { g: Land; a: LandAsk; send: Send; block: Re
       </div>
       <div className="lg-act">
         <button type="button" className="btn primary-btn" disabled={short && !all} onClick={() => send({ act: 'pay', cards: picked })}>
-          {short && all ? (g.edition === 'cutthroat' ? `Pay ${total} and an IOU` : `Pay all you have: ${total}`) : short ? `${total} of ${a.due}` : `Pay ${total}`}
+          {short && all ? (g.edition === 'cutthroat' ? `Pay ${total} and an IOU` : `Pay all you have: ${total}`) : short ? `${total} of ${a.due}` : total > a.due! ? `Pay ${total} for ${a.due} (no change)` : `Pay ${total}`}
         </button>
         {block}
       </div>
@@ -267,7 +267,10 @@ function Share({ g, a, name, send, block }: { g: Land; a: LandAsk; name: (s: Sea
   const foes = g.order.filter((s) => s !== a.seat);
   const best = [...cards].sort((x, y) => landValue(y.c) - landValue(x.c))[0]!.c;
   const [keep, setKeep] = useState<CardId>(best);
-  const [to, setTo] = useState<Record<string, SeatId>>(() => Object.fromEntries(cards.map(({ c }, i) => [c, foes[i % foes.length]!])));
+  // Nobody is picked for you: two taps once gave a whole table away. "Split evenly" is the quick way, asked for.
+  const [to, setTo] = useState<Record<string, SeatId>>(() => (foes.length === 1 ? Object.fromEntries(cards.map(({ c }) => [c, foes[0]!])) : {}));
+  const away = cards.filter(({ c }) => c !== keep);
+  const left = away.filter(({ c }) => !to[c]).length;
   return (
     <>
       <ul className="lg-share">
@@ -290,8 +293,13 @@ function Share({ g, a, name, send, block }: { g: Land; a: LandAsk; name: (s: Sea
         ))}
       </ul>
       <div className="lg-act">
-        <button type="button" className="btn primary-btn" onClick={() => send({ act: 'share', card: keep, picks: Object.fromEntries(cards.filter(({ c }) => c !== keep).map(({ c }) => [c, to[c]!])) })}>
-          Give them away
+        {left > 0 && (
+          <button type="button" className="btn" onClick={() => setTo(Object.fromEntries(cards.map(({ c }, i) => [c, to[c] ?? foes[i % foes.length]!])))}>
+            Split evenly
+          </button>
+        )}
+        <button type="button" className="btn primary-btn" disabled={left > 0} onClick={() => send({ act: 'share', card: keep, picks: Object.fromEntries(away.map(({ c }) => [c, to[c]!])) })}>
+          {left > 0 ? `${left} still to give` : `Give away ${away.length}`}
         </button>
         {block}
       </div>

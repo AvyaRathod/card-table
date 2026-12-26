@@ -15,7 +15,7 @@ export function NearbyPlayers({ code, gameName, from, client }: { code: string; 
   return (
     <section className="nearby" aria-label="Nearby (same network)">
       <h2>Nearby (same network)</h2>
-      {prefs && !prefs.nearbyNoted && (
+      {prefs && !prefs.nearbyNoted && visible && (
         <p className="nearby-note">
           People using Card Table on the same network can see your name. Turn off in profile.{' '}
           <button type="button" className="btn small" onClick={() => setPref('nearbyNoted', true)}>

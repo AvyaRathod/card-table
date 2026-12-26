@@ -139,6 +139,7 @@ describe('cabo', () => {
     ok(go(r, 's1', 'next'));
     expect(r.rs.cabo!.step).toBe('peek');
     expect(r.rs.cabo!.round).toBe(2);
+    expect(viewOf(r.rs).cabo!.result).toBeNull(); // a kept result left every hand face up all next round
     expect(r.rs.cabo!.starter).toBe('s2');
   });
 

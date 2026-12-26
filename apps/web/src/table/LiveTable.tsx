@@ -58,6 +58,15 @@ export function LiveTable({ room, online = false, local, again, random, pickHref
     const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [message]);
+  // A join request mid-game has nowhere else to show: the lobby list is gone until the next game.
+  const asking = lobby?.pending.at(-1)?.name;
+  const playingNow = snap?.phase === 'playing' && snap.seats.find((s) => s.id === seat)?.role === 'gm';
+  useEffect(() => {
+    if (!playingNow || !asking) return;
+    setToast(`${asking} is waiting to join. Let them in once this game ends.`);
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [asking, playingNow]);
   // XP: count the game once when it ends. On a shared phone (pass-and-play, CPU seats) the device's player is the first seat.
   const ended = snap?.phase === 'ended';
   useEffect(() => {
