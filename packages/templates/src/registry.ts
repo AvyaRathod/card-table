@@ -14,6 +14,7 @@ import {
   germanWhist,
   speed,
   golf,
+  tenRush,
   fourDef,
   seaBattleDef,
   whoIsItDef,
@@ -372,6 +373,18 @@ export const GAMES = [
     local: true, // nobody knows a face-down card, so one phone keeps no secrets
     options: z.strictObject({}),
     build: () => golf,
+    version: 1,
+  }),
+  defineGame({
+    id: 'ten-rush',
+    help: HELP.tenRush,
+    name: 'Ten Rush',
+    pitch: 'No turns. Spot pairs that match or make 10. Fastest hands win.',
+    category: 'cards',
+    online: true,
+    local: false, // both play at once, each on their own phone
+    options: z.strictObject({}),
+    build: () => tenRush,
     version: 1,
   }),
   defineGame({

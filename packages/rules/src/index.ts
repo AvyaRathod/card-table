@@ -37,6 +37,7 @@ export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
 export { SPEED_FLIP_SECONDS, SPEED_HAND, SPEED_IDLE_SECONDS, speedFits } from './patterns/speed';
 export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
+export { BEATEN, TEN_COUNT_SECONDS, TEN_DROP_SECONDS, tenPair } from './patterns/ten';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
 export { WHO_FACES, WHO_TRAITS, type WhoFace } from './whoFaces';

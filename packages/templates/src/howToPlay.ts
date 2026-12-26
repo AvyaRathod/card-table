@@ -361,6 +361,30 @@ const golf: HowToPlay = {
 
 const deckZone: HowToPlay['zones'] = { deck: { name: 'Deck', purpose: 'Used by the app. Nothing to do here.' } };
 
+const tenRush: HowToPlay = {
+  summary: 'Two players, half the deck each, no turns. Spot two cards that match or add up to 10, and cover them before the other player does.',
+  goal: 'Be the first to get rid of your whole pile.',
+  onScreen: [
+    'Eight open piles: your four are at the bottom, the other player’s four are above.',
+    'Your face-down pile, with how many cards are left in it. Nobody sees its next card, not even you.',
+  ],
+  onYourTurn: [
+    'There are no turns: both of you play at the same time, as fast as you can.',
+    'Tap two cards, on any of the eight piles, that have the same value (8 and 8, K and K) or add up to 10 (7 and 3, 5 and 5, 9 and A).',
+    'Your next two cards cover them: the first goes on the first card you tapped. Then look for another pair.',
+    'No pairs left? After 3, 2, 1, you each tap a pile for your next card. Both cards land together, and you play on.',
+  ],
+  winning: [
+    'The first player with no cards left wins.',
+    'With one card left, it covers the first card you tap of a pair, and you win.',
+    'If you both run out on the same 3, 2, 1, you share the win.',
+  ],
+  appChecks: 'The app deals, spots when no pairs are left and counts you in. If you both go for the same card, the faster tap gets it. If nobody plays for 20 seconds, it does the 3, 2, 1 as well, and it picks a pile for anyone who doesn’t choose one in 5 seconds.',
+  tips: ['An ace is 1. 10, J, Q and K only match their own kind.', 'Look at the other player’s piles too: they are yours to play on.', 'A wrong pair costs nothing: just tap again.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Split in half to deal.' } },
+};
+
 const four: HowToPlay = {
   summary: 'Two players take turns dropping discs into a board of 7 columns. Get four of yours in a line.',
   goal: 'Line up four of your discs: across, up and down, or diagonally.',
@@ -951,6 +975,7 @@ export const HELP = {
   germanWhist,
   speed,
   golf,
+  tenRush,
   four,
   seaBattle,
   whoIsIt,

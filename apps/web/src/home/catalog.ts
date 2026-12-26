@@ -23,6 +23,7 @@ export const CATALOG: Record<GameId, Entry> = {
   'german-whist': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Medium' },
   speed: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
   golf: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
+  'ten-rush': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
   'land-grab': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
   'land-grab-cut-throat': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
   'four-in-a-row': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Quick' },

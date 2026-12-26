@@ -146,6 +146,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
       return (g?.step === 'flip' ? g.order.find((s) => g.grids[s]!.filter(Boolean).length < GOLF_FLIPS) : g?.turn) ?? null;
     },
   }),
+  'ten-rush': ui(gameById('ten-rush'), {
+    art: { cards: ['7S', '3H'] },
+    ownClock: true,
+    Screen: load(() => import('../table/TenRush').then((m) => m.TenRush)),
+    Result: load(() => import('../table/TenRush').then((m) => m.TenRushStandings)),
+  }),
   'land-grab': ui(gameById('land-grab'), {
     art: { text: ['That’s 8 rent, please.', 'No Way!'] },
     Screen: load(() => import('../table/LandGrab').then((m) => m.LandGrab)),

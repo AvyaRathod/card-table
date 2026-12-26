@@ -386,6 +386,9 @@ const TWO = { min: 2, max: 2 };
 export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in a Row', TWO, { pattern: 'four', wins });
 export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
 export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
+/** Ten Rush: two players race to cover pairs. The packages/rules `ten` pattern deals and holds every card. */
+export const tenRush = ownTable('ten-rush', 'Ten Rush', TWO, { pattern: 'ten' });
+
 export const landGrab = ownTable('land-grab', 'Land Grab', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'classic' });
 export const landGrabCutThroat = ownTable('land-grab-cut-throat', 'Land Grab: Cut Throat', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'cutthroat' });
 
