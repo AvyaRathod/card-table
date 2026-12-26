@@ -39,7 +39,8 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
       // A realistic group to start with: near the game's minimum, not its maximum.
       const people = Math.min(r.def.players.max, Math.max(r.def.players.min, 4));
       setCount(people);
-      setNames([me || 'You', ...shuffled(CPU_NAMES).slice(0, people - 1)]);
+      // Every name, not only the seats shown: adding players later must not repeat one.
+      setNames([me || 'You', ...shuffled(CPU_NAMES.filter((x) => x !== me))]);
       return;
     }
     setCount(r.ok ? clamp(last?.players ?? 0, r.def) : 0);
