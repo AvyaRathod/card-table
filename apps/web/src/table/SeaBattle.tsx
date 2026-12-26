@@ -257,7 +257,7 @@ export function SeaBattle({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
             </span>
           )}
         </p>
-        <h2 className="sb-title">{whose(foe)} sea</h2>
+        <h2 className="sb-title">{whose(foe)} sea · {theirs.afloat} afloat</h2>
         <Target turn={b.turns} need={b.shots} onFire={myTurn && ((cells) => send({ type: 'fire', cells }))} label={`${whose(foe)} sea`} shots={theirs.shots} ships={theirs.fleet ? numbered(theirs.fleet) : theirs.sunk} last={l?.seat === me ? l.cells : []} strike={strikeOn(foe)} />
         <Fleet sunk={theirs.sunk.map((s) => s.ship)} />
         <h2 className="sb-title">{whose(me)} sea</h2>

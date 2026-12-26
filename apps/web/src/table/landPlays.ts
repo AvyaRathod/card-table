@@ -93,7 +93,7 @@ export function nextStep(g: Land, me: SeatId, hand: readonly CardId[], card: Car
       return d.seat ? ready : seats('Who gives their streets away?', (s) => n(s) > 1, 'Nobody has two streets.', (s) => `${n(s)} streets`);
     }
     case 'shakedown':
-      if (!d.seat) return seats('Whose hand?', (s) => g.tables[s]!.hand > 0, 'Everyone’s hand is empty.', (s) => `${g.tables[s]!.hand} cards`);
+      if (!d.seat) return seats('Whose hand? You can’t see it. Next you name a kind and take all of it.', (s) => g.tables[s]!.hand > 0, 'Everyone’s hand is empty.', (s) => `${g.tables[s]!.hand} cards`);
       return d.want ? ready : pick('Take all their…', ([['streets', 'Streets'], ['money', 'Money'], ['actions', 'Actions']] as const).map(([want, label]) => ({ key: want, label, draft: { ...d, want } })), '');
     case 'floor':
     case 'tower':

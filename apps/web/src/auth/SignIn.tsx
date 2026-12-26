@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useDismiss } from '../dismiss';
 import { track } from '../analytics';
 import { requestReset, setPassword as savePassword, signIn, signUp } from './auth';
 
@@ -8,6 +9,12 @@ import { requestReset, setPassword as savePassword, signIn, signUp } from './aut
  * player; admins have no sign-up (they are created in Supabase and promoted there). "Forgot password?" emails a link back
  * here. `onSignedIn` runs once a session exists.
  */
+/** Back from "Create account" or "Reset password" returns to "Sign in", not to the page before. */
+function BackToSignIn({ onBack }: { onBack: () => void }) {
+  useDismiss(onBack);
+  return null;
+}
+
 export function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refused?: string }) {
   const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in');
   const [email, setEmail] = useState('');
@@ -85,6 +92,7 @@ export function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refuse
       <button type="submit" className="btn primary" disabled={busy}>
         {busy ? (up ? 'Creating…' : forgot ? 'Sending…' : 'Signing in…') : forgot ? 'Email me a link' : title}
       </button>
+      {mode !== 'in' && <BackToSignIn onBack={() => go('in')} />}
       {mode === 'in' && (
         <p className="signin-switch">
           <button type="button" className="link" onClick={() => go('forgot')}>

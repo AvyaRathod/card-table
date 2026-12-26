@@ -252,6 +252,22 @@ export function handRef(snap: Snapshot, viewer: SeatId): ZoneRef | null {
 /** The trick turn pattern, if this game uses it. */
 export const trickPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'trick' ? def.turn : null);
 /** The play-and-claim turn pattern (Bluff), if this game uses it. */
+/**
+ * The cards in your hand a trick game will refuse right now: not the suit that was led while you hold it, or (Hearts)
+ * anything but the 2♣ on the very first lead.
+ */
+export function unplayable(snap: Snapshot, viewer: SeatId): Set<CardId> {
+  const r = snap.rules;
+  const trick = trickPattern(snap.def);
+  const hand = handRef(snap, viewer);
+  if (!r || !trick || !hand || snap.turn !== viewer || r.phase === 'bid' || r.phase === 'summary' || r.whist?.stage === 'collect') return new Set();
+  const ids = (snap.zones[`${hand.zone}@${viewer}`]?.cards ?? []).filter(isVisible).map((c) => c.id);
+  const led = snap.zones[trick.trickZone ?? 'trick']?.cards.find(isVisible);
+  const two = !led && r.hearts ? ids.find((id) => cardText(id) === '2♣') : undefined;
+  const suit = led && cardText(led.id).slice(-1);
+  const ok = (id: CardId) => (two ? id === two : cardText(id).slice(-1) === suit);
+  return two || ids.some(ok) ? new Set(ids.filter((id) => !ok(id))) : new Set();
+}
 export const claimPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-and-claim' ? def.turn : null);
 /** Liar's Last Card (play-or-draw with `liar`): cards go down face down; the pattern, if so. */
 export const liarPattern = (def: GameDef) => (typeof def.turn === 'object' && def.turn.pattern === 'play-or-draw' && def.turn.liar ? def.turn : null);
@@ -381,7 +397,7 @@ export function plainReason(reason: string, snap: Snapshot | null, viewer: SeatI
 }
 
 /** Most a fan card may be covered by the next one: its left 45% (the rank/suit corner) always shows. Matches the CSS clamp. */
-export const FAN_SHOW = 0.45;
+export const FAN_SHOW = 0.55;
 
 /**
  * Hand fan rows: the fewest rows in which every card still shows FAN_SHOW of its width, balanced (26 → 9, 9, 8).

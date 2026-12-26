@@ -173,7 +173,7 @@ describe('home flow', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Show it again' }));
     expect(getPrefs().upright).toBe(false);
     fireEvent.click(within(sheet).getByLabelText(/Show me to people on this network/));
-    expect(getPrefs().nearbyVisible).toBe(false);
+    expect(getPrefs().nearbyVisible).toBe(true);
     fireEvent.change(within(sheet).getByLabelText('Your name'), { target: { value: 'Meera' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(getProfile().name).toBe('Meera');
@@ -208,6 +208,8 @@ describe('home flow', () => {
     expect(within(sheet).getByRole('link', { name: /Play online with friends/ }).getAttribute('href')).toBe('/create?t=judgement');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Full rules' }));
     expect(screen.getByRole('dialog', { name: 'How to play Judgement' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(within(sheet).getByRole('link', { name: /Play on this phone/ }));
     expect(getPrefs().lastGame).toBe('judgement');
   });
 

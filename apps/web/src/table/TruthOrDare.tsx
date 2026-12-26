@@ -124,6 +124,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
     : step === 'spinning' ? 'Spinning…'
     : step === 'choose' ? (answerer ? 'Truth or dare?' : `${name(t.answerer)}: truth or dare?`)
     : step === 'pick' ? (asker ? `Pick a ${kind.toLowerCase()} for ${name(t.answerer)}` : `${name(t.asker)} ${is(t.asker)} picking a ${kind.toLowerCase()}…`)
+    : step === 'perform' && answerer ? `Do it! ${name(t.asker)} taps Done when you have.`
     : '';
 
   return (

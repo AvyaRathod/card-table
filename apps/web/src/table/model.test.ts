@@ -2,7 +2,7 @@ import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
 import { addSampleGame } from '../../../../packages/templates/test/sampleGame';
-import { FAN_SHOW, can, crowdSpots, describe, fanArc, fanRows, initials, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
+import { FAN_SHOW, unplayable, can, crowdSpots, describe, fanArc, fanRows, initials, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
 
 addSampleGame(); // its help names the piles
 
@@ -11,7 +11,7 @@ group('fanRows', () => {
   const cw = 64;
   it('keeps small hands on one row', () => {
     expect(fanRows(3, W, cw)).toEqual([3]);
-    expect(fanRows(10, W, cw)).toEqual([10]);
+    expect(fanRows(9, W, cw)).toEqual([9]);
   });
   it('wraps big hands into balanced rows, every corner showing ≥ 28px', () => {
     expect(fanRows(14, W, cw)).toEqual([7, 7]);
@@ -132,4 +132,20 @@ it('lastTrick: the cards between the last two sweeps, not earlier tricks', () =>
   const log = [moved('hand', 'trick', '2S#0'), moved('hand', 'trick', '3S#0'), moved('trick', 'won', '2S#0', '3S#0'), moved('hand', 'trick', 'KH#0'), moved('hand', 'trick', 'AH#0'), moved('trick', 'won', 'KH#0', 'AH#0')];
   expect(lastTrick(log, 'trick')).toEqual([card('KH#0'), card('AH#0')]);
   expect(lastTrick([], 'trick')).toEqual([]);
+});
+
+group('unplayable', () => {
+  const snap = (hand: string[], led: string[], hearts = false) =>
+    ({
+      def: { turn: { pattern: 'trick' }, zones: [{ id: 'hand', owner: 'each' }] },
+      seats: [{ id: 's1', plays: true }],
+      turn: 's1',
+      rules: { phase: 'play', ...(hearts && { hearts: {} }) },
+      zones: { 'hand@s1': { cards: hand.map((id) => ({ id })) }, trick: { cards: led.map((id) => ({ id })) } },
+    }) as unknown as Parameters<typeof unplayable>[0];
+  it('dims the other suits while you hold the led one; the first Hearts lead is the 2♣', () => {
+    expect([...unplayable(snap(['5H#0', '9S#0'], ['2H#0']), 's1')]).toEqual(['9S#0']);
+    expect([...unplayable(snap(['5D#0', '9S#0'], ['2H#0']), 's1')]).toEqual([]);
+    expect([...unplayable(snap(['2C#0', '9S#0'], [], true), 's1')]).toEqual(['9S#0']);
+  });
 });

@@ -92,6 +92,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         </a>
         <p>{room.fatal === 'denied' && room.seat ? 'The host removed you.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
         {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a className="primary" href={`/join#${code}`}>Join room {code}</a>}
+        {(room.fatal === 'room-not-found' || room.fatal === 'room-closed') && <a className="primary" href="/join">Enter another code</a>}
       </main>
     );
   if (!room.seat)

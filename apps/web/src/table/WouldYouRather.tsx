@@ -14,13 +14,16 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
   const t = snap.rules?.nhie;
   const [sel, setSel] = useState<CardId | null>(null);
   useEffect(() => setSel(null), [t?.step, t?.asker]);
+  const [mine, setMine] = useState<boolean | null>(null);
+  useEffect(() => setMine(null), [t?.step, t?.prompt]);
   if (!t) return null;
   const def = snap.def;
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const players = snap.seats.filter((s) => s.plays && s.role !== 'spectator').map((s) => s.id);
   const asker = t.asker === viewer;
   const options = asker && t.step === 'pick' ? (snap.zones[`hand@${viewer}`]?.cards ?? []).filter(isVisible).map((c) => c.id) : [];
-  const answering = t.step === 'answer' && players.includes(viewer) && !t.answered.includes(viewer);
+  const playing = t.step === 'answer' && players.includes(viewer);
+  const answering = playing && !t.answered.includes(viewer);
   const choices = (id: CardId) => twoChoices(cardText(def, id));
   const question = (id: CardId) => {
     const [a, b] = choices(id);
@@ -30,7 +33,7 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
   const status =
     t.step === 'pick' ? (asker ? 'Your turn: pick one to ask everyone' : `${name(t.asker!)} is picking a question…`)
     : answering ? 'Which would you rather? Nobody sees until everyone picks.'
-    : `Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`;
+    : `${playing ? 'Picked (tap the other to change). ' : ''}Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`;
 
   return (
     <div className="table fb nhie wyr">
@@ -82,9 +85,9 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
             Ask everyone
           </button>
         )}
-        {answering &&
+        {playing &&
           choices(t.prompt!).map((c, i) => (
-            <button key={c} type="button" className={`btn ${i ? 'nhie-havenot' : 'nhie-have'}`} onClick={() => sendRules?.({ type: 'answer', yes: i === 0 })}>
+            <button key={c} type="button" className={`btn ${i ? 'nhie-havenot' : 'nhie-have'}${mine === (i === 0) ? ' picked' : ''}`} aria-pressed={mine === (i === 0)} onClick={() => (setMine(i === 0), sendRules?.({ type: 'answer', yes: i === 0 }))}>
               {c}
             </button>
           ))}

@@ -283,7 +283,7 @@ describe('Team Trivia screen', () => {
     expect(choices).toHaveLength(4);
     fireEvent.click(screen.getByRole('button', { name: choices[right]! }));
     ui('s2');
-    expect(screen.getByText('Tap your answer. One try, and nobody sees it until everyone is in.')).toBeTruthy();
+    expect(screen.getByText('Tap your answer. Nobody sees it until everyone is in.')).toBeTruthy();
     choices = [...document.querySelectorAll('.trivia-choice')].map((b) => b.textContent!);
     fireEvent.click(screen.getByRole('button', { name: choices[(right + 1) % 4]! }));
     snap = ui('s1');

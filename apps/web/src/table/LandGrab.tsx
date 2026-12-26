@@ -1,4 +1,5 @@
 'use client';
+import { useDismiss } from '../dismiss';
 import { type CardId, LAND_COLOURS, type LandAsk, type LandColour, type LandSet, type RulesView, type SeatId, isAnyWild, landFace } from '@cardtable/schema';
 import { LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } from '@cardtable/rules';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -102,11 +103,7 @@ function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: stri
 
 /** One player's table with every card readable. */
 function Closer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, [onClose]);
+  useDismiss(onClose);
   return (
     <div className="sheet-backdrop" {...backdrop(onClose)}>
       <div className="sheet land" role="dialog" aria-modal="true" aria-label="Cards on the table">
@@ -415,7 +412,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
     g.step === 'over' ? 'Game over'
     : g.step === 'deal' ? 'Dealing…'
     : gift ? `${name(gift.from)} gave you ${cardName(gift.card)} for an IOU. Use it now.`
-    : g.step === 'respond' ? `Waiting for ${waiting}…`
+    : g.step === 'respond' || (g.asks.length > 0 && waiting) ? `Waiting for ${waiting}…`
     : g.step === 'gift' ? `${name(g.gift!.seat)} is using the card they were given…`
     : settling ? `You owe ${name(debt!.to)} a card. Tap one from your hand to give`
     : discarding ? `Too many cards: tap ${extra - out.length || 'no'} more to discard`
@@ -458,17 +455,22 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
       </div>
       {mine && <Mat g={g} s={viewer} name="Your table" mine onOpen={() => setOpen(viewer)} />}
       <div className="lg-bottom">
+        {mine && (chosen || moving || asks.length > 0 || gift) && (
+          <p className="lg-mine">
+            Your bank {bankTotal(mine.bank)} · {mine.sets.length ? mine.sets.map((x) => `${LAND_COLOURS[x.colour].set} ${x.cards.length}/${LAND_COLOURS[x.colour].rents.length}`).join(', ') : 'no streets'}
+          </p>
+        )}
         {!chosen && !moving && !asks.length && (
           <div className="lg-status">
             <StatusLine>{status}</StatusLine>
-            {(playing || settling) && mine && wildsOf(mine).length > 0 && (
-              <button type="button" className="btn" onClick={() => setMoving(true)}>
-                Move a wild
-              </button>
-            )}
             {playing && (
               <button type="button" className={`btn${g.plays ? '' : ' primary-btn'}`} onClick={() => send({ act: 'end' })}>
                 End turn
+              </button>
+            )}
+            {(playing || settling) && mine && wildsOf(mine).length > 0 && (
+              <button type="button" className="btn" onClick={() => setMoving(true)}>
+                Move a wild
               </button>
             )}
             {discarding && (

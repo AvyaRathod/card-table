@@ -48,7 +48,7 @@ describe('Never Have I Ever (nhie pattern)', () => {
 
     r.rule('s1', { type: 'answer', yes: true });
     r.rule('s2', { type: 'answer', yes: false });
-    expect(r.rule('s2', { type: 'answer', yes: true })).toMatchObject({ ok: false }); // once only
+    expect(r.rule('s2', { type: 'answer', yes: false })).toMatchObject({ ok: true }); // can be changed until all are in
     // Who has answered is public, what is not.
     expect(viewOf(r.rs).nhie).toMatchObject({ answered: ['s1', 's2'], last: null });
     expect(JSON.stringify(viewOf(r.rs))).not.toContain('"s1":true');

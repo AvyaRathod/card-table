@@ -17,7 +17,7 @@ export function useNearby(client: NearbyClient = sharedNearby()) {
   const profile = useProfile();
   const prefs = usePrefs();
   useEffect(() => client.acquire(), [client]);
-  const visible = prefs?.nearbyVisible !== false;
+  const visible = prefs?.nearbyVisible === true;
   useEffect(() => {
     if (profile) client.setMe({ id: profile.id, name: profile.name || 'Guest', visible });
   }, [client, profile?.id, profile?.name, visible]);

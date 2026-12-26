@@ -49,6 +49,7 @@ afterEach(() => {
 });
 
 it('GM list: hello with profile, invite, then "said yes"; toggling visibility re-says hello', () => {
+  setPref('nearbyVisible', true);
   setName('Asha');
   const client = make();
   render(<NearbyPlayers code="ABCDEF" gameName="Bluff" client={client} />);

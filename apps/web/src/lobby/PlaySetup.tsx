@@ -47,6 +47,10 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const n = last?.names ?? p.local?.names ?? [];
     setNames(me ? [me, ...n.slice(1)] : n);
   }, [game]);
+  // Kept as it is typed, so a reload does not lose the names.
+  useEffect(() => {
+    if (count && !TEST_MODE) setPref('local', { game, players: count, names, options: input });
+  }, [count, names]);
   const setup = resolveGame(game, input, playModeFor(game), content);
   // Options that can't be played (e.g. a pack switched off) keep the form, so another can be picked.
   if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;

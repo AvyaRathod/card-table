@@ -123,7 +123,7 @@ const kaaliTeeri: HowToPlay = {
     'Points: 3♠ = 30 · every A, K, Q, J, 10 = 10 · every 5 = 5 · the rest 0. 250 in all.',
     'A partner is revealed the moment they play a called card.',
     'When all cards are played: the bid team made it if it took MORE than the bid (equal is not enough).',
-    'Made it: bid winner scores 2× the bid, each partner 1× the bid, others 0. Missed: bid winner loses the bid, each other player scores the bid.',
+    'Made it: bid winner scores 2× the bid, each partner 1× the bid, others 0. Missed: bid winner loses the bid, partners score nothing, everyone else scores the bid.',
     'The host picks how many rounds to play (5 unless changed). Scores add up; the deal moves one seat on each round. After each round everyone sees the scores, then the next round deals.',
     'After the last round the host ends the game or keeps going for more rounds. Highest total wins.',
   ],

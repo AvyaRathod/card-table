@@ -97,6 +97,7 @@ export function TwoTruths({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
         </ul>
       </PartyTop>
 
+      <p className="tt-key">Spot the lie: 1 point. Fool someone with yours: 1 point for each.</p>
       {(t.step === 'write' || t.step === 'vote') && turnAt !== null && (
         <Countdown deadline={turnAt} seconds={t.step === 'write' ? t.seconds : TT_VOTE_SECONDS} label={(n) => `${n}s left`} />
       )}

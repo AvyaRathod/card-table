@@ -19,7 +19,7 @@ export function triviaRight(id: CardId): number {
 
 function allowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const t = rs.trivia!;
-  if (t.step === 'answer') return t.prompt && turnOrder(state).includes(seat) && t.picks[seat] === undefined ? [{ type: 'pick' }] : [];
+  if (t.step === 'answer') return t.prompt && turnOrder(state).includes(seat) ? [{ type: 'pick' }] : [];
   return t.step === 'reveal' && isGm(state, seat) ? [{ type: 'done' }] : [];
 }
 

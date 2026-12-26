@@ -1,4 +1,5 @@
 'use client';
+import { useDismiss } from '../dismiss';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -29,18 +30,14 @@ export function GameArt({ id }: { id: GameId }) {
 export function Avatar({ name, small }: { name: string; small?: boolean }) {
   return (
     <span className={`avatar${small ? ' small' : ''}`} aria-hidden="true" style={{ ['--hue' as string]: hueOf(name || '?') }}>
-      {initials(name)}
+      {name ? initials(name) : '👤'}
     </span>
   );
 }
 
 /** Bottom sheet: closes on Escape or a tap on the backdrop. */
 function Sheet({ label, onClose, children, className = '', skin }: { label: string; onClose: () => void; children: ReactNode; className?: string; skin?: string }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, [onClose]);
+  useDismiss(onClose);
   return (
     <div className="sheet-backdrop" {...backdrop(onClose)}>
       <div className={`sheet ${className}`} data-skin={skin} role="dialog" aria-modal="true" aria-label={label}>
@@ -125,7 +122,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
               <strong>Show me to people on this network</strong>
               <small>People using Card Table on the same network can see your name.</small>
             </span>
-            <input type="checkbox" checked={prefs?.nearbyVisible !== false} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
+            <input type="checkbox" checked={prefs?.nearbyVisible === true} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
           </label>
         )}
         <p className="device-note">
@@ -418,6 +415,7 @@ type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[
 function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [msg, setMsg] = useState('Point the camera at the QR on the host’s phone.');
+  useDismiss(onClose);
   useEffect(() => {
     const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
     if (!BD || !navigator.mediaDevices?.getUserMedia) {
@@ -511,7 +509,6 @@ export function Home() {
   const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {
     setSheet(null);
     setGame(g);
-    setPref('lastGame', g.id);
     track('game_opened', { game_id: g.id, from, for_room: !!room });
   };
   const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
@@ -544,7 +541,7 @@ export function Home() {
             {dark ? '☀︎' : '☾'}
           </button>
           <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
-            🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : '?'}
+            🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
           </button>
           <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
             <Avatar name={profile?.name ?? ''} small />
@@ -664,7 +661,7 @@ export function Home() {
             <a href="/privacy">Privacy</a>
           </nav>
           <details>
-            <summary>How to play every game</summary>
+            <summary className="bt-more">How to play every game</summary>
             <ul>
               {ALL_GAMES.map((g) => (
                 <li key={g.id}>

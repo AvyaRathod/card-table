@@ -62,9 +62,12 @@ export function AuctionStrip({ snap, viewer, a, log }: { snap: Snapshot; viewer:
         </span>
       )}
       {rv.phase !== 'chooseTrump' && (
+        <>
         <span className="kt-item kt-score" aria-label="Points">
           Bid team <strong>{tp}</strong>/{a.high! + 1} · Others <strong>{all - tp}</strong>
         </span>
+          <span className="kt-item kt-stakes">If made: bidder +{2 * a.high!}, partners +{a.high}. If missed: bidder −{a.high}, others +{a.high}.</span>
+        </>
       )}
     </div>
   );

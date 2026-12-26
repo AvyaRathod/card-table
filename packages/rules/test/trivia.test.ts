@@ -33,7 +33,8 @@ describe('Team Trivia (trivia pattern)', () => {
     pick(r, 's1', right);
     expect(viewOf(r.rs).trivia).toMatchObject({ answered: ['s1'], last: null });
     expect(JSON.stringify(viewOf(r.rs))).not.toContain(`"s1":${right}`);
-    expect(pick(r, 's1', 0)).toMatchObject({ ok: false }); // one pick
+    expect(pick(r, 's1', (right + 1) % 4)).toMatchObject({ ok: true }); // can be changed until all are in
+    pick(r, 's1', right);
     expect(pick(r, 's2', 4)).toMatchObject({ ok: false });
     pick(r, 's2', (right + 1) % 4);
     pick(r, 's3', right);

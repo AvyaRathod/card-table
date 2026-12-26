@@ -17,7 +17,8 @@ function nhieAllowed(state: GameState, rs: RulesState, seat: SeatId): Allowed[] 
   const t = rs.nhie!;
   if (!turnOrder(state).includes(seat)) return [];
   if (t.step === 'pick') return seat === t.asker ? [{ type: 'ask' }] : [];
-  return t.answers[seat] === undefined ? [{ type: 'answer' }] : [];
+  // Until the last one is in, an answer can be changed (a mis-tap).
+  return [{ type: 'answer' }];
 }
 
 /** `seat` asks next: deal them 5 options face down (only their phone sees them). */

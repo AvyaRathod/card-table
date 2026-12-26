@@ -2455,7 +2455,7 @@ button.ss-pic:active { background: #e9dfc0; }
 /* The whole hand in view: cards overlap as much as they must, and only a very big hand scrolls. */
 .lg-hand { --hw: clamp(84px, 23vw, 124px); container-type: inline-size; display: flex; list-style: none; margin: 0 -4px; padding: 12px 4px 4px; overflow-x: auto; overflow-y: hidden; }
 .lg-hand li { flex: none; width: var(--hw); }
-.lg-hand li + li { margin-left: clamp(calc(34px - var(--hw)), calc((100cqw - var(--hw)) / max(1, var(--n) - 1) - var(--hw)), 8px); }
+.lg-hand li + li { margin-left: clamp(calc(44px - var(--hw)), calc((100cqw - var(--hw)) / max(1, var(--n) - 1) - var(--hw)), 8px); }
 .lg-hand li:first-child { margin-left: auto; } .lg-hand li:last-child { margin-right: auto; }
 .lg-hand .lg-empty { width: auto; }
 .lg-card { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: -4px 0 8px rgba(0, 0, 0, 0.35); transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -2519,3 +2519,31 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 .cb-sum { color: var(--accent); font-weight: 700; }
 .cb-result .fb-standings { margin: 6px 0; }
 .btn.cb-cabo { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* The answer you have picked, while it can still be changed. */
+.wyr .btn.picked { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The game sheet's close button stays put while its content scrolls. */
+.sheet .sheet-x, .sheet .bt-x { position: sticky; top: 0; z-index: 2; }
+
+/* Not playable this turn (follow suit, the 2♣ lead). */
+.mine .card.off { filter: brightness(0.55); }
+
+/* What you have down, while a choice panel covers it. */
+.lg-mine { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* Scoring, said on the table. */
+.tt-key { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.kt-stakes { flex-basis: 100%; font-size: 11px; color: var(--muted); }
+/* Golf: card values readable, and a status tag goes under the name instead of cutting it. */
+.golf .gf-key { font-size: 14px; }
+.gf-who { flex-wrap: wrap; }
+/* A status that wraps must not push the board down under your finger. */
+.sea .fb-status { min-height: 2.8em; }
+/* Opens a list. */
+.bt-more { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* Sideways, the picture leaves room for the name and the play buttons. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-sheet .gs-hero { max-height: 90px; overflow: hidden; }
+  .bt-profile { max-width: 40vw; overflow: hidden; }
+}

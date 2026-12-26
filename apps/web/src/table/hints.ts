@@ -1,6 +1,6 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
-import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
+import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol, unplayable } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
 export interface Hint {
@@ -40,6 +40,11 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
     const b = r.bids;
     // Judgement bidding: your bid chips and the others' "bidding…" tag say it.
     if ((b || r.hearts) && r.phase === 'bid') return { ...base, text: '' };
+    if (r.hearts && mine && plays) {
+      const led = snap.zones.trick?.cards.find(isVisible);
+      const forced = !led && unplayable(snap, viewer).size > 0;
+      return { ...base, text: forced ? 'Lead the 2♣: it always starts' : led ? `Play a ${cardText(led.id).slice(-1)} (any if none)` : 'Lead any card (a heart only once one has been played)', glow: ['trick'] };
+    }
     const a = r.auction;
     if (a || b) {
       const who = (s: SeatId | null) => (s ? name(s) : 'Someone');

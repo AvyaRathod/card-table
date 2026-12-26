@@ -9,7 +9,7 @@ import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, Standin
 import { Countdown } from './Rounds';
 
 /**
- * Team Trivia (trivia pattern): the question and its four answers (one tap, final, secret); then the right answer and
+ * Team Trivia (trivia pattern): the question and its four answers (secret, changeable until all are in); then the right answer and
  * who picked what; the host moves on.
  */
 export function Trivia({ snap, viewer, sendRules, hostMenu, turnAt = null }: ScreenProps) {
@@ -40,8 +40,8 @@ export function Trivia({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scr
     t.step === 'over' ? 'Game over'
     : t.step === 'reveal' ? (host ? `Tap ${lastQuestion ? 'Finish' : 'Next question'} when everyone has seen the answer.` : 'The host moves on…')
     : !playing ? `Everyone is answering… ${waiting} still thinking.`
-    : answered ? `Locked in. Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`
-    : 'Tap your answer. One try, and nobody sees it until everyone is in.';
+    : answered ? `Picked (tap another to change). Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`
+    : 'Tap your answer. Nobody sees it until everyone is in.';
 
   const now = t.step === 'answer' && t.prompt ? card(t.prompt) : null;
   const last = t.last;
@@ -96,7 +96,6 @@ export function Trivia({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scr
               key={i}
               type="button"
               className={`btn trivia-choice${mine === i ? ' picked' : ''}`}
-              disabled={answered}
               aria-pressed={mine === i}
               onClick={() => {
                 setMine(i);

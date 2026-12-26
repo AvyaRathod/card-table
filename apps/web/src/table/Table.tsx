@@ -1,6 +1,6 @@
 'use client';
 import { LeaveButton } from './party';
-import { type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
+import { type CardId, type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { CardFace, DeckBack } from './Card';
@@ -19,6 +19,7 @@ import {
   hueOf,
   initials,
   isColourDeck,
+  unplayable,
   COLOURS,
   isVisible,
   liarPattern,
@@ -414,6 +415,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         over={drag?.over === key}
         onCardDown={hand && sameZone(ref, hand) ? (p, e) => onCardDown(ref, p, e) : undefined}
         focused={!!focus?.pile && sameZone(focus.pile, ref)}
+        off={unplayable(snap, viewer)}
         glow={!focus && h.glow.includes(key)}
         mini={opts.mini}
         onZone={() => tapZone(ref, z)}
@@ -1055,6 +1057,8 @@ interface ZoneProps {
   onCardDown?: (pos: number, e: ReactPointerEvent) => void;
   focused: boolean;
   glow: boolean;
+  /** Your cards that can't be played now (shown dimmed; tapping still says why). */
+  off?: Set<CardId>;
   mini?: boolean;
   onZone: () => void;
   onCard: (pos: number) => void;
@@ -1105,7 +1109,7 @@ function Tossed({ cards, toss, zoneKey: zk }: { cards: ViewCard[]; toss: TossPro
   );
 }
 
-function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, mini, onZone, onCard, toss }: ZoneProps) {
+function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, off, mini, onZone, onCard, toss }: ZoneProps) {
   const stack = z.layout === 'stack';
   // Stacks show only the top card; everything else shows every card, bottom → top.
   const shown = stack ? cards.slice(-1).map((c) => ({ c, p: cards.length - 1 })) : cards.map((c, p) => ({ c, p }));
@@ -1131,7 +1135,7 @@ function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target
     <button
       key={isVisible(c) ? c.id : `h${p}`}
       type="button"
-      className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}`}
+      className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}${isVisible(c) && off?.has(c.id) ? ' off' : ''}`}
       aria-pressed={selected.includes(p)}
       onClick={(e) => (e.stopPropagation(), onCard(p))}
       onPointerDown={onCardDown && ((e) => onCardDown(p, e))}
