@@ -78,6 +78,8 @@ export interface RulesState {
   whist?: NonNullable<RulesView['whist']>;
   /** speed pattern. Every card lives here: `hands` by slot (each their own: RulesView.slots), personal piles (`draw`), `stuck` piles, and `under` = all played cards but the two on top. `shuffling` as in golf. */
   speed?: Omit<NonNullable<RulesView['speed']>, 'left' | 'stuck'> & { hands: Record<SeatId, (CardId | null)[]>; draw: Record<SeatId, CardId[]>; stuck: [CardId[], CardId[]]; under: CardId[]; shuffling: 'deal' | 'refill' | null };
+  /** elevens pattern. Every card in play lives here: `hands` (each their own: RulesView.hands), the deck (`draw`, top last) and what each has collected (`won`). */
+  elevens?: Omit<NonNullable<RulesView['elevens']>, 'held' | 'won' | 'stock'> & { hands: Record<SeatId, CardId[]>; draw: CardId[]; won: Record<SeatId, CardId[]> };
   /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
   golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
   /** ten pattern. `piles` = each player's face-down cards (top last), `picks` = the pile each chose for their next card, in the order they chose. */

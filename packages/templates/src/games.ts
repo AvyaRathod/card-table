@@ -191,6 +191,20 @@ export function kaaliTeeriDef({ decks = 1, rounds = 5, partners }: KaaliTeeriOpt
 
 export const kaaliTeeri = kaaliTeeriDef();
 
+/** Elevens: 2–4 players, make 11 with the face-up cards. The packages/rules `elevens` pattern deals and holds every card. */
+export const elevens: GameDef = {
+  schema: 1,
+  id: 'elevens',
+  name: 'Elevens',
+  players: { min: 2, max: 4 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+  setup: [],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'elevens' },
+  counters: [],
+};
+
 /** Judgement setup choices (taash.in plays `taash`, 7 cards, `taash` scoring). */
 export interface JudgementOptions {
   /** `taash`: max → 1, then a blind 1-card round (8 rounds from 7). `down`: max → 1. `downUp`: max → 1 → max. */

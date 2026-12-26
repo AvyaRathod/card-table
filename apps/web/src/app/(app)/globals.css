@@ -477,6 +477,62 @@ body:has(.play), body:has(.home) {
 }
 .game-kaali-teeri .table-area, .game-kaali-teeri .mine { -webkit-user-select: none; user-select: none; }
 
+/* ===== Elevens: everyone's pile, the centre by place, what your card takes, your hand at the thumb ===== */
+.elevens { --big: min(92px, 11dvh); --room: min(100vw, 900px); --gap: 8px; --hw: min(96px, 12dvh, calc((var(--room) - 64px) / 4)); position: relative; gap: 8px; }
+.elevens .fb-top { align-items: center; }
+.elevens .card-svg { display: block; width: 100%; height: auto; }
+.el-key { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+.el-seats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 160px); justify-content: center; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.el-seat { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 4px; border-radius: 12px; background: var(--panel); }
+.el-seat.turn { box-shadow: 0 0 0 2px var(--accent); }
+.el-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 16px; font-weight: 600; }
+.el-pile { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.el-back { flex: none; width: 20px; border-radius: 3px; box-shadow: 2px 2px 0 rgba(255, 255, 255, 0.35); }
+.el-back.none { height: 28px; border: 1px dashed var(--line); box-shadow: none; }
+.el-table { display: grid; gap: 4px; width: min(100%, 560px); align-self: center; }
+.el-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 14px; line-height: 20px; }
+.el-head p { margin: 0; min-width: 0; }
+.el-deck { flex: none; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+/* Places are fixed: a card taken leaves its gap. Two rows are always kept, so your hand stays where it is. */
+.el-centre { --cw: min(calc(var(--big) * 6 / (var(--cols) + 2)), calc((var(--room) - 40px - (var(--cols) - 1) * var(--gap)) / var(--cols))); display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); grid-auto-rows: calc(var(--cw) * 1.4); justify-content: center; align-content: start; gap: var(--gap); min-height: calc(var(--cw) * 2.8 + var(--gap)); list-style: none; margin: 0; padding: 0; }
+.el-centre li { border-radius: 8px; transition: opacity 0.15s; }
+.el-centre .gap { box-shadow: inset 0 0 0 1px var(--line); opacity: 0.5; }
+.el-centre .off { opacity: 0.4; }
+.el-centre .hit { box-shadow: 0 0 0 3px var(--accent); }
+/* Stays at the thumb while a very full centre scrolls behind. */
+.el-bottom { position: sticky; bottom: 0; z-index: 14; display: flex; flex-direction: column; gap: 8px; margin: auto -12px -8px; padding: 8px 12px 0; border-radius: 16px 16px 0 0; background: #0f2a1e; }
+.elevens .fb-status { display: grid; place-content: center; min-height: 40px; font-size: 16px; line-height: 20px; color: var(--ink); }
+.el-ways { display: flex; flex-wrap: wrap; justify-content: center; align-content: end; gap: 8px; min-height: 48px; }
+.el-ways .btn { min-height: 48px; padding: 0 16px; }
+.el-ways .btn:only-child { min-width: min(100%, 280px); }
+.el-hand { display: flex; justify-content: center; gap: 8px; list-style: none; margin: 0; padding: 8px 0 calc(8px + var(--safe-b)); min-height: calc(var(--hw) * 1.4 + 16px + var(--safe-b)); }
+.el-hand li { flex: none; width: var(--hw); }
+.el-card { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; transition: transform 0.15s; }
+.el-card:not(:disabled) { cursor: pointer; }
+.el-card.can { box-shadow: 0 0 0 2px var(--accent); }
+.el-card.locked { opacity: 0.45; }
+.el-card.picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
+.el-card.locked.picked { box-shadow: 0 0 0 2px var(--ink); }
+.el-card.chosen { transform: translateY(-4px); box-shadow: 0 0 0 5px var(--accent); }
+.el-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.el-air { position: absolute; inset: 0; z-index: 30; overflow: clip; pointer-events: none; }
+.el-fly { position: absolute; top: 0; left: 0; width: 96px; transform-origin: 0 0; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.4)); }
+/* A small phone, upright: two rows of the centre and your hand still fit. */
+@media (orientation: portrait) and (max-height: 620px) {
+  .elevens { --big: 10dvh; --hw: 11dvh; }
+  .el-ways, .el-ways .btn { min-height: 44px; }
+  .el-hand { padding: 4px 0; min-height: 0; }
+}
+/* A phone on its side: the table on the left, your cards on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .elevens { --big: 66px; --room: 48vw; --hw: min(72px, calc((var(--room) - 48px) / 4)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 8px 16px; }
+  .elevens > .fb-top, .elevens > .countdown { grid-column: 1 / -1; }
+  .elevens > .el-seats { grid-column: 2; }
+  .elevens > .el-table { grid-column: 1; grid-row: 2 / span 2; }
+  .elevens > .el-bottom { grid-column: 2; margin: 0; border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .el-card, .el-centre li { transition: none; } }
+
 /* Judgement: round strip, bid chips, bid/won lines, round summary, score sheet. */
 .jd-blind { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 8px; font-weight: 800; }
 .jd-bid { background: var(--felt-3); border: 2px solid var(--accent); border-radius: 12px; padding: 6px 10px 8px; margin-bottom: 6px; text-align: center; }

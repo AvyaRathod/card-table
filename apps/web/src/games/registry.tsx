@@ -123,6 +123,11 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     // Ended before the first score: the bid and who won it.
     Result: load(() => import('../table/KaaliTeeri').then((m) => m.AuctionOutcome)),
   }),
+  elevens: ui(gameById('elevens'), {
+    art: { cards: ['4C', '7H', 'JS'] },
+    Screen: load(() => import('../table/Elevens').then((m) => m.Elevens)),
+    Result: load(() => import('../table/Elevens').then((m) => m.ElevensStandings)),
+  }),
   judgement: ui(gameById('judgement'), { art: { cards: ['QC', 'AS', 'KS', '10D'] }, Options: JudgementOptions }),
   hearts: ui(gameById('hearts'), { art: { cards: ['QS', 'AH', '2C'] }, Options: HeartsOptions }),
   spades: ui(gameById('spades'), { art: { cards: ['AS', 'KS', 'QS'] }, Options: SpadesOptions }),

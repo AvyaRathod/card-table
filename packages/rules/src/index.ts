@@ -36,6 +36,7 @@ export { TT_VOTE_SECONDS } from './patterns/twotruths';
 export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
 export { SPEED_FLIP_SECONDS, SPEED_HAND, SPEED_IDLE_SECONDS, speedFits } from './patterns/speed';
+export { elevensLocked, elevensTakes } from './patterns/elevens';
 export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
 export { BEATEN, TEN_COUNT_SECONDS, TEN_DROP_SECONDS, tenPair } from './patterns/ten';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';

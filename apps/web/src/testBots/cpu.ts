@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, landPayment, patternOf, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -104,6 +104,12 @@ export function pickCpuIntent(
   if (want('speed')) {
     const { hands, piles } = rs.speed!;
     for (const card of hands[seat]!) piles.forEach((on, pile) => card && on && options.push({ type: 'speed', card, pile, on: on.card }));
+  }
+  if (want('elevens')) {
+    // The most cards it can take, else any card it may lay down.
+    const { centre, hands } = rs.elevens!;
+    const plays = shuffled(hands[seat]!).flatMap((card) => [[], ...elevensTakes(centre, card)].map((take) => ({ type: 'elevens' as const, card, take })));
+    return plays.sort((a, b) => b.take.length - a.take.length).find((p) => applyRulesIntent(def, state, rs, seat, p).ok) ?? null;
   }
   if (want('golf')) {
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });

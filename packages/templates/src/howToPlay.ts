@@ -203,6 +203,32 @@ const kaaliTeeri: HowToPlay = {
   },
 };
 
+const elevens: HowToPlay = {
+  summary: 'Play a card and make 11 with the face-up cards in the centre. Collect the most cards.',
+  goal: 'Have the most cards collected when the deck and every hand run out.',
+  onScreen: [
+    'The centre holds the face-up cards anyone can take.',
+    'Under each name is a pile with the number of cards they have collected.',
+    'Your hand is at the bottom. Nobody else sees it.',
+  ],
+  onYourTurn: [
+    'Tap a card in your hand. The cards it takes light up in the centre, and the button says what will happen.',
+    'Your card and one or more centre cards must add up to 11: 2 + 9, 3 + 8, 4 + 7, 5 + 6, 10 + A, or 2 + 4 + 5. An ace counts as 1. You collect them all, your own card too.',
+    'If there is more than one way, you choose. If nothing makes 11, your card stays in the centre for others to take.',
+    'A queen takes a queen, and a king takes a king. With no match in the centre you can’t play it, unless you have nothing else left: then one goes down in the centre.',
+    'A jack sweeps every card in the centre.',
+  ],
+  winning: [
+    'Whenever the centre is cleared, up to 4 new cards are turned up from the deck.',
+    'After everyone has played 4 cards, everyone gets 4 more. Near the end it may be fewer, always the same number each.',
+    'When no equal deal is left, the game ends. Cards still in the centre belong to nobody. Most cards wins; ties share it.',
+  ],
+  appChecks: 'The app deals, finds every way to make 11, turns up new cards and counts what each player collects.',
+  tips: ['Save a jack for a full centre.', 'When you must leave a card, leave one that makes no easy 11 for the next player.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 const judgement: HowToPlay = {
   summary: 'Say exactly how many tricks you will win, then win exactly that many. Hands shrink each round; trump rotates.',
   goal: 'Score the most points over all rounds. You only score when you win exactly the number of tricks you bid.',
@@ -969,6 +995,7 @@ export const HELP = {
   rummy,
   bluff,
   kaaliTeeri,
+  elevens,
   judgement,
   hearts,
   spades,
