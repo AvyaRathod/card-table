@@ -2,6 +2,7 @@ import type { RulesState } from '../eval';
 import type { Pattern } from '../machine';
 import { auction } from './auction';
 import { battle } from './battle';
+import { boom } from './boom';
 import { bids } from './bids';
 import { hearts } from './hearts';
 import type { CardName, CardPattern, Clock, PartyDef, PartyName, PartyPattern, TrickContract } from './contract';
@@ -33,7 +34,7 @@ import { ten } from './ten';
 import { trick } from './trick';
 
 /** Every party pattern, by name. A name in PartyName without a pattern here does not compile. */
-const PARTY: { [N in PartyName]: PartyPattern<N> } = { judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike, speed, elevens, golf, ten, four, battle, who, land };
+const PARTY: { [N in PartyName]: PartyPattern<N> } = { judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike, speed, elevens, golf, ten, boom, four, battle, who, land };
 const ALL = Object.values(PARTY);
 
 export const isParty = (p: Pattern): p is PartyDef<PartyName> => Object.hasOwn(PARTY, p.pattern);

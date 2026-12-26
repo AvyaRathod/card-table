@@ -21,7 +21,7 @@ describe('game registry', () => {
   it('has one registration per game, unique ids, and its default definition parses and belongs to it', () => {
     const ids = ALL_GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(['teen-patti', 'rummy-13', 'bluff', 'kaali-teeri', 'elevens', 'judgement', 'hearts', 'spades', 'german-whist', 'speed', 'golf', 'ten-rush', 'land-grab', 'land-grab-cut-throat', 'four-in-a-row', 'sea-battle', 'who-is-it', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'mafia', 'housie', 'klondike']);
+    expect(ids).toEqual(['teen-patti', 'rummy-13', 'bluff', 'kaali-teeri', 'elevens', 'judgement', 'hearts', 'spades', 'go-boom', 'german-whist', 'speed', 'golf', 'ten-rush', 'land-grab', 'land-grab-cut-throat', 'four-in-a-row', 'sea-battle', 'who-is-it', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'mafia', 'housie', 'klondike']);
     for (const g of ALL_GAMES) {
       expect(GameDef.parse(g.def)).toEqual(g.def);
       expect(g.def.id, g.id).toBe(g.id);

@@ -111,6 +111,7 @@ export function pickCpuIntent(
     const plays = shuffled(hands[seat]!).flatMap((card) => [[], ...elevensTakes(centre, card)].map((take) => ({ type: 'elevens' as const, card, take })));
     return plays.sort((a, b) => b.take.length - a.take.length).find((p) => applyRulesIntent(def, state, rs, seat, p).ok) ?? null;
   }
+  if (want('boom')) options.push({ type: 'boom', act: 'draw' }, ...rs.boom!.hands[seat]!.map((card): RulesIntent => ({ type: 'boom', act: 'play', card })));
   if (want('golf')) {
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });

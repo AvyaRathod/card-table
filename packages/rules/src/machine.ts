@@ -62,6 +62,7 @@ export type Pattern =
   | { pattern: 'elevens' }
   | { pattern: 'golf' }
   | { pattern: 'ten' }
+  | { pattern: 'boom' }
   | { pattern: 'four'; wins: number }
   | { pattern: 'battle'; salvo: boolean }
   | { pattern: 'who'; wins: number }
@@ -121,6 +122,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'golf' };
     case 'ten':
       return { pattern: 'ten' };
+    case 'boom':
+      return { pattern: 'boom' };
     case 'four':
       return { pattern: 'four', wins: 'wins' in t ? t.wins : 2 };
     case 'battle':
@@ -183,7 +186,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);

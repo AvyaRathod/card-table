@@ -21,6 +21,7 @@ export const CATALOG: Record<GameId, Entry> = {
   judgement: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   hearts: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   spades: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
+  'go-boom': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
   'german-whist': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Medium' },
   speed: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
   golf: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },

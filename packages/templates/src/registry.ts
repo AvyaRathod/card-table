@@ -11,6 +11,7 @@ import {
   judgementDef,
   heartsDef,
   spadesDef,
+  goBoom,
   germanWhist,
   speed,
   golf,
@@ -350,6 +351,18 @@ export const GAMES = [
     local: true,
     options: z.strictObject({ target: z.union([z.literal(300), z.literal(500)]).default(500) }),
     build: ({ target }) => spadesDef(target),
+    version: 1,
+  }),
+  defineGame({
+    id: 'go-boom',
+    help: HELP.goBoom,
+    name: 'Go Boom',
+    pitch: 'Match the first card. Empty your hand. Boom.',
+    category: 'cards',
+    online: true,
+    local: true, // like the other card games: the phone shows only the hand of the player it was passed to
+    options: z.strictObject({}),
+    build: () => goBoom,
     version: 1,
   }),
   defineGame({

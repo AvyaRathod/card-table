@@ -329,6 +329,23 @@ export function spadesDef(target = 500): GameDef {
 export const spades = spadesDef();
 
 /**
+ * Go Boom: 2–6 players, 10 cards each for two and 7 for more. Match the hand's starting card by suit or number; the first
+ * empty hand wins. The packages/rules `boom` pattern deals and holds every card.
+ */
+export const goBoom: GameDef = {
+  schema: 1,
+  id: 'go-boom',
+  name: 'Go Boom',
+  players: { min: 2, max: 6 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+  setup: [],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'boom' },
+  counters: [],
+};
+
+/**
  * German Whist: 2 players, 13 cards each, the other 26 are the stock with its top card turned up (its suit is trump). The
  * first 13 tricks win cards from the stock and any card may be played; the last 13 count and suit must be followed
  * (packages/rules whist.ts).

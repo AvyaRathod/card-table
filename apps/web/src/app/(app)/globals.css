@@ -2094,6 +2094,64 @@ button.gf-card.tap:active { transform: scale(0.96); }
 }
 @media (prefers-reduced-motion: reduce) { .tr-count { animation: none; } }
 
+/* ===== Go Boom: the other players on top, the card to match in the middle, your hand big at the bottom ===== */
+.go-boom { display: flex; flex-direction: column; gap: 12px; }
+.go-boom ul { list-style: none; margin: 0; padding: 0; }
+.go-boom .fb-top { align-items: center; }
+.go-boom .gf-key { font-size: 14px; }
+.gb-others { display: grid; grid-template-columns: repeat(min(var(--n), 3), minmax(0, 1fr)); gap: 8px; }
+.gb-others li { position: relative; display: grid; padding: 4px 8px; border-radius: 8px; background: var(--panel); font-size: 14px; line-height: 20px; text-align: center; }
+.gb-others li.turn { box-shadow: 0 0 0 2px var(--ink); }
+.gb-others strong, .gb-others span, .gb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-others span { font-size: 12px; line-height: 16px; color: var(--muted); }
+.gb-ghost { position: absolute; left: calc(50% - 20px); top: -4px; width: 40px; opacity: 0; pointer-events: none; }
+/* Over the hand, so a card you play passes above the others. */
+.gb-mid { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; --gbw: 48px; --gbs: 76px; }
+.gb-lead { display: flex; align-items: center; gap: 16px; }
+.gb-pile, .gb-pile button { display: grid; justify-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.gb-pile { width: 64px; }
+.gb-pile svg, .gb-pile .gb-gap { width: 56px; height: auto; }
+.gb-pile button { padding: 4px; border: 0; border-radius: 8px; background: none; color: var(--accent); cursor: pointer; }
+.gb-gap { display: block; aspect-ratio: 60 / 84; border: 2px dashed var(--line); border-radius: 6px; }
+.gb-start { display: flex; align-items: center; gap: 12px; margin: 0; }
+.gb-start > .gb-play, .gb-start > .gb-gap { flex: none; width: var(--gbs); }
+.gb-start figcaption { display: grid; justify-items: start; width: 128px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.gb-start strong { font-size: 18px; line-height: 24px; color: var(--ink); }
+.gb-start .gb-name { max-width: 100%; }
+.gb-play svg { height: auto; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.gb-played { display: flex; justify-content: center; gap: 8px; min-width: var(--gbw); min-height: calc(var(--gbw) * 1.4 + 36px); }
+.gb-played li { display: grid; align-content: start; justify-items: center; width: calc(var(--gbw) + 4px); font-size: 12px; line-height: 16px; color: var(--muted); }
+.gb-played .gb-play { width: var(--gbw); }
+.gb-played .gb-name { max-width: 100%; }
+.gb-best { padding: 0 4px; border-radius: 4px; background: var(--ink); color: var(--felt-3); font-size: 12px; line-height: 16px; font-weight: 700; }
+.gb-won .gb-play { animation: gb-out 0.4s 2.6s forwards; }
+.gb-boom { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; font-size: 88px; line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 4px 0 var(--felt-edge); opacity: 0; pointer-events: none; animation: gb-boom 1.9s 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.gb-say { display: grid; align-content: center; min-height: 48px; text-align: center; }
+.go-boom .fb-status { font-size: 18px; line-height: 24px; }
+.go-boom .gb-you { color: var(--accent); }
+.gb-skip { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+.gb-mine { container-type: inline-size; }
+.gb-mine p { margin: 0 0 16px; font-size: 14px; line-height: 20px; text-align: center; color: var(--muted); }
+/* Each card shows at least its corner; a big hand wraps into rows, each row's corners clear of the next one. */
+.gb-hand { --w: clamp(60px, 18cqw, 88px); --strip: clamp(36px, calc((100cqw - var(--w)) / (var(--n) - 1) - 1px), calc(var(--w) + 8px)); display: flex; flex-wrap: wrap; justify-content: center; row-gap: 12px; }
+.go-boom .gb-hand { margin-right: min(0px, var(--w) - var(--strip)); padding: 0 max(0px, var(--w) - var(--strip)) calc(var(--w) * 0.85) 0; }
+.gb-hand li { width: var(--strip); height: calc(var(--w) * 0.55); }
+.gb-hand li > * { display: block; width: var(--w); height: auto; }
+.gb-hand button { padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; transform: translateY(-8px); }
+.gb-hand.turn li > svg { filter: brightness(0.62); }
+.gb-hand svg { height: auto; }
+.gb-hand li > svg, .gb-hand button { box-shadow: -2px 2px 4px rgba(0, 0, 0, 0.3); border-radius: 8px; }
+.go-boom button.tap { box-shadow: 0 0 0 3px var(--accent), 0 4px 8px rgba(0, 0, 0, 0.4); }
+.go-boom button.tap:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes gb-out { to { opacity: 0; } }
+@keyframes gb-boom { 0% { opacity: 0; transform: scale(0.3); } 14%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes gb-boom-calm { 0%, 99% { opacity: 1; } }
+@media (min-width: 700px) { .gb-others { grid-template-columns: repeat(var(--n), minmax(0, 160px)); justify-content: center; } }
+@media (min-width: 700px) and (min-height: 600px) { .gb-mid { --gbw: 72px; --gbs: 104px; } }
+@media (max-height: 640px) { .go-boom { gap: 8px; } .gb-mid { gap: 8px 24px; --gbw: 44px; --gbs: 64px; } .gb-say { min-height: 44px; } .gb-mine p { margin-bottom: 12px; } }
+@media (max-height: 500px) { .go-boom { gap: 8px; } .gb-mid { --gbs: 60px; } .gb-hand { --w: 60px; } .gb-say { min-height: 24px; } .gb-mine p { display: none; } .gb-mine { padding-top: 8px; } }
+@media (prefers-reduced-motion: reduce) { .gb-won .gb-play { animation: none; } .gb-boom { animation: gb-boom-calm 1.6s; } }
+
 /* ===== Four in a Row ===== */
 .four, .sea, .who, .land { display: flex; flex-direction: column; gap: 10px; }
 .four .fb-status { min-height: 1.4em; font-size: 17px; }

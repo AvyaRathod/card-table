@@ -131,6 +131,11 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
   judgement: ui(gameById('judgement'), { art: { cards: ['QC', 'AS', 'KS', '10D'] }, Options: JudgementOptions }),
   hearts: ui(gameById('hearts'), { art: { cards: ['QS', 'AH', '2C'] }, Options: HeartsOptions }),
   spades: ui(gameById('spades'), { art: { cards: ['AS', 'KS', 'QS'] }, Options: SpadesOptions }),
+  'go-boom': ui(gameById('go-boom'), {
+    art: { cards: ['7H', '7S', 'KH'] },
+    Screen: load(() => import('../table/GoBoom').then((m) => m.GoBoom)),
+    Result: load(() => import('../table/GoBoom').then((m) => m.GoBoomStandings)),
+  }),
   'german-whist': ui(gameById('german-whist'), {
     art: { cards: ['9D', 'QH', 'AS'] },
     Result: load(() => import('../table/Whist').then((m) => m.WhistStandings)),
