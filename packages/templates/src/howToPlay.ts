@@ -383,6 +383,23 @@ const whoIsIt: HowToPlay = {
   zones: deckZone,
 };
 
+const sameSame: HowToPlay = {
+  summary: 'A race for sharp eyes. Your card and the centre card always share exactly one picture. Find it first. 2 to 8 players, all at once.',
+  goal: 'Have the most cards when the centre cards run out.',
+  onScreen: ['The centre card is the same for everyone. Under it (or beside it) is your own card.', 'At the top: how many cards are left, and how many each player has.'],
+  onYourTurn: [
+    'There are no turns. Look for the one picture that is on both cards. It can be a different size and turned another way.',
+    'Tap it, on either card. If you are first, the centre card becomes your new card and counts as one more.',
+    'A new centre card comes up at once, and everyone looks again.',
+    'A wrong tap makes you wait 2 seconds.',
+  ],
+  winning: ['When the last centre card is gone, the player with the most cards wins. Equal cards share the win.'],
+  appChecks: 'The app decides who was first and checks every tap. If nobody finds the picture in 30 seconds, the centre card goes out and a new one comes up.',
+  tips: ['Look at the big pictures first, then the small ones.', 'Go through your own card one picture at a time and look for each in the centre.'],
+  variations: ['Short: play for 20 cards. A few minutes.', 'Full: play for the whole pack of 57 cards.'],
+  zones: deckZone,
+};
+
 const landGrab: HowToPlay = {
   summary: 'Collect streets, charge rent, and take what you need from the others. Three full sets win. 2 to 5 players.',
   goal: 'Have three full sets of streets, each a different colour, on your turn.',
@@ -931,6 +948,7 @@ export const HELP = {
   four,
   seaBattle,
   whoIsIt,
+  sameSame,
   landGrab,
   landGrabCutThroat,
   solitaire,

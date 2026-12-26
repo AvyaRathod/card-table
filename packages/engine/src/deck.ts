@@ -17,6 +17,7 @@ export function buildDeck(deck: DeckDef, players = 0): CardId[] {
       ...[0, 1, 2, 3].flatMap((n) => [`W#${n}`, `W4#${n}`]),
     ];
   if (deck.base === 'land') return LAND_DECKS[deck.edition].flatMap(([code, n]) => Array.from({ length: n }, (_, i) => `${code}#${i}`));
+  if (deck.base === 'same') return Array.from({ length: 57 }, (_, i) => `S${i}#0`);
   if (deck.base === 'text') return [...Array.from({ length: deck.answers }, (_, i) => `A${i}#0`), ...deck.prompts.map((_, i) => `P${i}#0`)];
   const ranks = Rank.options.filter((r) => !deck.removeRanks?.includes(r));
   const ids: CardId[] = [];

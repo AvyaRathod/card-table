@@ -372,6 +372,8 @@ const TWO = { min: 2, max: 2 };
 export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in a Row', TWO, { pattern: 'four', wins });
 export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
 export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
+/** Same Same: `short` plays for 20 centre cards, `full` for every card left after the deal. */
+export const sameSameDef = (length: 'short' | 'full' = 'short'): GameDef => ownTable('same-same', 'Same Same', { min: 2, max: 8 }, { pattern: 'same', cards: length === 'full' ? 57 : 20 }, { base: 'same' });
 export const landGrab = ownTable('land-grab', 'Land Grab', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'classic' });
 export const landGrabCutThroat = ownTable('land-grab-cut-throat', 'Land Grab: Cut Throat', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'cutthroat' });
 

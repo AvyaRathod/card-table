@@ -84,6 +84,8 @@ export interface RulesState {
   battle?: Omit<NonNullable<RulesView['battle']>, 'seas' | 'ready' | 'shots'> & { fleets: Record<SeatId, BattleShip[]>; fired: Record<SeatId, number[]> };
   /** who pattern. `faces` = the secret faces, `down` = the faces each player has turned down (each their own: RulesView.boards). `deals` = shuffles used. */
   who?: Omit<NonNullable<RulesView['who']>, 'left'> & { faces: Record<SeatId, number>; down: Record<SeatId, number[]>; dealing: boolean };
+  /** same pattern. `pile` = the cards to come, next first. `until` = when each player's wait after a wrong tap ends (ms). */
+  same?: Omit<NonNullable<RulesView['same']>, 'left'> & { pile: number[]; until: Record<SeatId, number>; cards: number };
   /**
    * land pattern. Every card lives here: `hands` (each their own: RulesView.hands), banks, streets and buildings with the
    * colour they count as, the stock (`draw`) and discard `pile` (top last). `spare` = the order of the next new stock.
@@ -392,6 +394,8 @@ export interface Run {
   rs: RulesState;
   intents: RuleIntent[];
   log: string[];
+  /** When the intent arrived (ms), for the few rules that need it. Only set for rules intents. */
+  now: number;
   roundOver: boolean;
   /** Set by `endTrick`: who leads next. */
   trickEnded: SeatId | null;

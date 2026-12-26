@@ -58,8 +58,8 @@ export function room(raw: unknown, players: number, seed = 1) {
     drain();
     return v;
   };
-  const rule = (seat: SeatId, ri: RulesIntent) => {
-    const r = applyRulesIntent(def, t.state, t.rs, seat, ri);
+  const rule = (seat: SeatId, ri: RulesIntent, now = 0) => {
+    const r = applyRulesIntent(def, t.state, t.rs, seat, ri, now);
     if (!r.ok) return r;
     take(r);
     drain();

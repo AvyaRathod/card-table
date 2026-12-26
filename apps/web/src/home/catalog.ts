@@ -27,6 +27,7 @@ export const CATALOG: Record<GameId, Entry> = {
   'four-in-a-row': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Quick' },
   'sea-battle': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   'who-is-it': { cat: 'Board Games', sub: 'Two players', vibe: 'Chill', length: 'Quick' },
+  'same-same': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
   'last-card-colour': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
   klondike: { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Chill', length: 'Quick' },
   bluff: { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Medium' },

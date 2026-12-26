@@ -16,6 +16,7 @@ import {
   fourDef,
   seaBattleDef,
   whoIsItDef,
+  sameSameDef,
   landGrab,
   landGrabCutThroat,
   kaaliTeeriDef,
@@ -419,6 +420,18 @@ export const GAMES = [
     local: false, // the faces are secret
     options: z.strictObject({ wins: z.number().int().min(1).max(5).default(1) }),
     build: ({ wins }) => whoIsItDef(wins),
+    version: 1,
+  }),
+  defineGame({
+    id: 'same-same',
+    help: HELP.sameSame,
+    name: 'Same Same',
+    pitch: 'Two cards, one matching picture. Tap it before they do.',
+    category: 'party',
+    online: true,
+    local: false, // everyone taps at once
+    options: z.strictObject({ length: z.enum(['short', 'full']).default('short') }),
+    build: ({ length }) => sameSameDef(length),
     version: 1,
   }),
   defineGame({

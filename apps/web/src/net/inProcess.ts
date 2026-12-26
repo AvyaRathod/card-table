@@ -157,6 +157,7 @@ export class InProcessTransport implements Transport {
       this.kickBots();
       return;
     }
+    if (this.rs?.same) this.kickBots(); // a race: nobody has seen it yet, so they look again
   }
 
   /** Remember the game before a player's change, so Undo can go back to it. */
@@ -172,7 +173,7 @@ export class InProcessTransport implements Transport {
     const ri = RulesIntentSchema.safeParse(msg.intent);
     if (ri.success) {
       if (!this.rs) return reject('this game has no rules');
-      const r = applyRulesIntent(this.state.def, this.state, this.rs, this.viewer, ri.data);
+      const r = applyRulesIntent(this.state.def, this.state, this.rs, this.viewer, ri.data, this.now());
       if (!r.ok) return reject(r.reason);
       this.checkpoint();
       this.commit([], this.viewer, msg.reqId, { out: r, action: actionOf(ri.data) });

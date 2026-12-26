@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'same', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -367,6 +367,12 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('who'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Same Same (2–8 players, deck base `same`): everyone has a card, one more lies in the centre, and any two cards
+     * share one symbol. First to tap it takes the centre card. `cards` = how many centre cards are played for, at most
+     * (57 = all that are left after the deal). Fixed zone: deck (only shuffled: the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('same'), cards: z.number().int().min(1).max(57) }),
+    /**
      * Land Grab (2–5 players, deck base `land`): bank money, lay streets, play actions; three full sets of different
      * colours win. The deck's edition is the game's. Fixed zone: deck (only shuffled: the cards live in the rules state).
      */
@@ -483,6 +489,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
    * `yes`/`no` answers either. `guess` names face `n`, `flip` turns face `n` down or up on your own board (secret).
    */
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess', 'flip']), n: z.number().int().min(0).max(23).optional(), text: z.string().trim().max(WRITE_MAX).optional() }),
+  /** same pattern: "`symbol` is on my card and on centre card `card`". A tap for a card already taken does nothing. */
+  z.strictObject({ type: z.literal('same'), card: z.number().int().min(0).max(56), symbol: z.number().int().min(0).max(56) }),
   /**
    * land pattern. On your turn: `bank` or `play` `card`, `move` a wild to `colour`, `end`; `discard` `cards` down to 7;
    * `give` a card for an IOU. Hit by an action (or by the No Way! that answers yours, from `seat`): `ok`, `no` (play a
@@ -601,6 +609,7 @@ export const RULES_ACTIONS: ActionMeta = {
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
+  same: { show: secret, log: false }, // the view tells who took the card, or who missed
   land: { show: ({ act }) => ({ type: 'land', act }), log: false }, // the view tells the rest
 };
 
@@ -808,6 +817,24 @@ export const RulesView = z.strictObject({
       left: z.record(seat, z.number().int().nonnegative()),
       wins: z.record(seat, z.number().int().nonnegative()),
       last: z.strictObject({ winner: seat, by: seat, guess: z.number().int(), faces: z.record(seat, z.number().int()) }).nullable(),
+    })
+    .optional(),
+  /**
+   * same pattern, all public (cards and symbols are 0–56: see sameSymbols). `centre` = the card up now, the `n`th;
+   * `tops` = each player's card, `won` = how many they hold, `left` = cards still face down. `misses` = wrong taps so
+   * far: one more and that player waits. `last` = how the centre card before went: `seat` null = nobody saw it in time.
+   */
+  same: z
+    .strictObject({
+      step: z.enum(['play', 'over']),
+      order: z.array(seat),
+      n: z.number().int().nonnegative(),
+      centre: z.number().int().nullable(),
+      left: z.number().int().nonnegative(),
+      tops: z.record(seat, z.number().int()),
+      won: z.record(seat, z.number().int().positive()),
+      misses: z.record(seat, z.number().int().nonnegative()),
+      last: z.strictObject({ seat: seat.nullable(), card: z.number().int(), symbol: z.number().int().nullable() }).nullable(),
     })
     .optional(),
   /**
