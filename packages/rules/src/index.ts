@@ -24,6 +24,7 @@ export {
   patternOf,
   startRules,
 } from './machine';
+export { SCAT_REVEAL_SECONDS, scatBest, scatPoints } from './patterns/scat';
 export { HAND_SIZE, JUDGE_SECONDS, RANDO, SUBMIT_SECONDS } from './patterns/judge';
 export { OPTIONS, REDRAWS, spinResult } from './patterns/spin';
 export { mafiaCounts } from './patterns/mafia';

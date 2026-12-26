@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -211,6 +211,13 @@ export const TurnDef = z.union([
   z.discriminatedUnion('pattern', [
     z.strictObject({ pattern: z.literal('free') }),
     z.strictObject({ pattern: z.literal('draw-discard'), drawFrom: z.array(id).min(1).optional(), discardTo: z.array(id).min(1).optional() }),
+    /**
+     * Scat / 31 (standard deck; A 11, K Q J 10): three cards each, only one suit counts, three of a kind is 30½. A turn
+     * takes one card and discards one, or knocks: everyone else gets one more turn. 31 ends the round at once. The lowest
+     * score loses one of `lives`; the last player with a life wins. Fixed zone: deck (only shuffled: the cards live in the
+     * rules state).
+     */
+    z.strictObject({ pattern: z.literal('scat'), lives: z.number().int().min(1).max(5) }),
     /**
      * `liar`: cards go down face down as "it matches"; anyone may call it (challenge window). Caught lying: the card
      * goes back and the player draws 2. Wrong call: the caller draws 2. Uncalled cards turn up and count as played.
@@ -412,6 +419,7 @@ export const WRITE_MAX = 120;
 /** battle pattern: where a ship's first square is, and whether it runs down (else across). */
 export const BattleShip = z.strictObject({ at: z.number().int().min(0).max(99), down: z.boolean() });
 export type BattleShip = z.infer<typeof BattleShip>;
+const ScatAct = z.enum(['draw', 'take', 'discard', 'knock']);
 const LandMove = z.enum(['bank', 'play', 'move', 'end', 'discard', 'give', 'ok', 'no', 'pay', 'share']);
 export const LandWant = z.enum(['money', 'streets', 'actions']);
 export type LandWant = z.infer<typeof LandWant>;
@@ -434,6 +442,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
   /** GM, between rounds (`rounds` games): deal the next round now instead of waiting out the pause. */
   z.strictObject({ type: z.literal('nextRound') }),
+  /** scat pattern: `draw` from the stock or `take` the discard, then `discard` the card `card`; or `knock` instead of taking one. */
+  z.strictObject({ type: z.literal('scat'), act: ScatAct, card: CardId.optional() }),
   /** judge pattern: secretly submit answer cards from your hand, one per blank, in blank order. */
   z.strictObject({ type: z.literal('submit'), cards: z.array(CardId).min(1).max(2) }),
   /** Hearts: the 3 cards you pass this round (all at once, in secret). */
@@ -520,6 +530,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bid'), amount: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('callPartners'), cards: z.array(CardCode).min(1).max(8) }),
   z.strictObject({ type: z.literal('nextRound') }),
+  z.strictObject({ type: z.literal('scat'), act: ScatAct }),
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   z.strictObject({ type: z.literal('endGame') }),
   z.strictObject({ type: z.literal('spin') }),
@@ -576,6 +587,7 @@ export const RULES_ACTIONS: ActionMeta = {
   bid: { show: as, log: true },
   callPartners: { show: as, log: true },
   nextRound: { show: as, log: true },
+  scat: { show: ({ act }) => ({ type: 'scat', act }), log: false }, // the view shows what may be seen
   submit: { show: (ri) => ({ type: 'submit', count: ri.cards.length }), log: true }, // never which cards
   passCards: { show: () => ({ type: 'passCards' }), log: false }, // never which cards
   pick: { show: () => ({ type: 'pick' }), log: false }, // a vote stays secret (twotruths: group = the statement voted the lie; trivia: the answer picked); the result shows in `last`
@@ -709,6 +721,32 @@ export const RulesView = z.strictObject({
    */
   rounds: z.number().int().positive().optional(),
   history: z.array(RoundResult).optional(),
+  /**
+   * scat pattern, public part (your own cards: `hands`). `order` = everyone at the table; those with no `lives` left only
+   * watch, and `out` = the round they went out in. `taken` = where the turn player's extra card came from, until they
+   * discard; `knocker` = who knocked, `left` = who still gets a last turn after the one to play. `last` = the latest card
+   * moved, `n` counting moves: `took` = the card taken from the discard pile (null from the stock: it stays secret),
+   * `out` = the card discarded. `shown` = every hand once the round is over, who had 31 (`won`) and who `lost` a life.
+   */
+  scat: z
+    .strictObject({
+      step: z.enum(['deal', 'play', 'reveal', 'over']),
+      max: z.number().int().positive(),
+      order: z.array(seat),
+      lives: z.record(seat, z.number().int().nonnegative()),
+      out: z.record(seat, z.number().int().positive()),
+      starter: seat,
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      stock: z.number().int().nonnegative(),
+      discard: CardId.nullable(),
+      taken: z.enum(['stock', 'discard']).nullable(),
+      knocker: seat.nullable(),
+      left: z.array(seat),
+      last: z.strictObject({ n: z.number().int(), seat, took: CardId.nullable(), out: CardId.nullable() }).nullable(),
+      shown: z.strictObject({ hands: z.record(seat, z.array(CardId)), won: z.array(seat), lost: z.array(seat) }).nullable(),
+    })
+    .optional(),
   /** Exact-bid games only (trick `bids`): this round's cards per hand, and bids and tricks won by seat. */
   bids: z
     .strictObject({
@@ -1085,7 +1123,7 @@ export const RulesView = z.strictObject({
   fleets: perSeat(z.record(seat, z.array(BattleShip)).optional()),
   /** who pattern: your secret face, and the faces you have turned down. */
   boards: perSeat(z.record(seat, z.strictObject({ face: z.number().int(), down: z.array(z.number().int()) })).optional()),
-  /** land pattern: the cards in your own hand. */
+  /** land and scat patterns: the cards in your own hand. */
   hands: perSeat(z.record(seat, z.array(CardId)).optional()),
   /** mlt pattern: your own vote this round (whom you picked). */
   ballots: perSeat(z.record(seat, seat).optional()),

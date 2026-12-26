@@ -112,6 +112,35 @@ const rummy: HowToPlay = {
   },
 };
 
+const scat: HowToPlay = {
+  summary: 'Three cards each. Get as close to 31 as you can in one suit. The lowest hand each round loses a life. Also called 31.',
+  goal: 'Have the best three cards, and be the last player with a life left.',
+  onScreen: [
+    'Your three cards are at the bottom, with your score. The cards that count have their points under them.',
+    'Points: A = 11, K, Q and J = 10, 2 to 10 as shown. Three of a kind = 30½.',
+    'Everyone else is at the top. The dots are their lives.',
+  ],
+  onYourTurn: [
+    'Take one card: the top of the stock (only you see it) or the top of the discard pile (everyone sees it).',
+    'Then tap one of your four cards to discard it.',
+    'Or knock instead of taking a card. Everyone else gets one last turn, then all cards are shown.',
+  ],
+  winning: [
+    'Only one suit counts. K♥ 7♥ 9♠ is worth 17, not 26.',
+    'Get exactly 31 and the round ends at once, even straight from the deal.',
+    'When the cards are shown, the lowest score loses a life, even if that player knocked. Players tied for lowest all lose one, unless everyone is tied: then nobody does.',
+    'No lives left? You are out, but you can watch. The last player left wins.',
+  ],
+  appChecks: 'The app deals, adds up your score, spots a 31, gives the last turns, takes the lives and shuffles the discard pile into a new stock if it runs out.',
+  glossary: [
+    ['Knock', 'End the round. You take no more turns; everyone else gets one.'],
+    ['Stock', 'The face-down cards not dealt yet.'],
+  ],
+  tips: ['You only have to beat the lowest hand. Knocking early with 21 or more often catches someone.', 'Watch what others take from the discard pile: it tells you their suit.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 const bluff: HowToPlay = {
   summary: 'Get rid of all your cards. Play them face down and say what they are — truth or lie. Get caught lying and you pick up the whole pile. Play goes on until only one player still has cards: that player loses.',
   goal: 'Empty your hand as early as you can (1st, 2nd, 3rd…). Do not be the last player still holding cards.',
@@ -921,6 +950,7 @@ const housie: HowToPlay = {
 export const HELP = {
   teenPatti,
   rummy,
+  scat,
   bluff,
   kaaliTeeri,
   judgement,

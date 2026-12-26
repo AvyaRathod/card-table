@@ -16,6 +16,7 @@ type Entry = { cat: Category; sub: string; vibe: Vibe; length: Length };
 export const CATALOG: Record<GameId, Entry> = {
   'teen-patti': { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Competitive', length: 'Medium' },
   'rummy-13': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Long' },
+  scat: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Medium' },
   'kaali-teeri': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   judgement: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   hearts: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },

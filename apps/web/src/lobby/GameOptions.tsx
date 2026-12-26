@@ -93,6 +93,10 @@ function Stepper({ label, about, value, min, max, onChange, noun }: { label: str
   );
 }
 
+export const ScatOptions = ({ value, onChange }: OptionsProps<OptionsOf<'scat'>>) => (
+  <Stepper label="Lives" about="The lowest hand each round loses one. Last player left wins." noun="lives" value={value.lives} min={1} max={5} onChange={(lives) => onChange({ lives })} />
+);
+
 export function KaaliTeeriOptions({ value, onChange }: OptionsProps<OptionsOf<'kaali-teeri'>>) {
   const set = (p: Partial<OptionsOf<'kaali-teeri'>>) => onChange({ ...value, ...p });
   return (
