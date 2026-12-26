@@ -45,6 +45,7 @@ import type { CardDef, CardName, CardPattern, PlayerMove } from './patterns/cont
 export type Pattern =
   | { pattern: 'free' }
   | { pattern: 'draw-discard'; drawFrom: string[]; discardTo: string[] }
+  | { pattern: 'scat'; lives: number }
   | { pattern: 'play-or-draw'; playTo: string; drawFrom: string; liar: boolean }
   | { pattern: 'play-and-claim'; playTo: string; maxCards: number; sameClaim: boolean; clearTo: string }
   | { pattern: 'trick'; trickZone: string; wonZone: string; firstLead: 'afterDealer' | { holds: string }; auction?: AuctionDef; bids?: BidsDef; hearts?: HeartsDef; whist?: true }
@@ -81,6 +82,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
   switch (t.pattern) {
     case 'draw-discard':
       return { pattern: t.pattern, drawFrom: ('drawFrom' in t && t.drawFrom) || ['draw', 'discard'], discardTo: ('discardTo' in t && t.discardTo) || ['discard'] };
+    case 'scat':
+      return { pattern: 'scat', lives: 'lives' in t ? t.lives : 3 };
     case 'play-or-draw':
       return { pattern: t.pattern, playTo: ('playTo' in t && t.playTo) || 'discard', drawFrom: ('drawFrom' in t && t.drawFrom) || 'draw', liar: 'liar' in t && !!t.liar };
     case 'play-and-claim':
@@ -186,7 +189,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'scat' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);

@@ -8,6 +8,7 @@ import {
   JudgementOptions,
   HeartsOptions,
   SpadesOptions,
+  ScatOptions,
   KaaliTeeriOptions,
   LastCardOptions,
   MafiaRoles,
@@ -116,6 +117,12 @@ const load = <P,>(get: () => Promise<ComponentType<P>>) => lazy(() => get().then
 export const GAME_UI: Record<GameId, RegisteredUi> = {
   'teen-patti': ui(gameById('teen-patti'), { art: { cards: ['AS', 'AH', 'AD'] } }),
   'rummy-13': ui(gameById('rummy-13'), { art: { cards: ['6H', '7H', '8H', '9H'] } }),
+  scat: ui(gameById('scat'), {
+    art: { cards: ['AH', 'KH', '10H'] },
+    Options: ScatOptions,
+    Screen: load(() => import('../table/Scat').then((m) => m.Scat)),
+    Result: load(() => import('../table/Scat').then((m) => m.ScatStandings)),
+  }),
   bluff: ui(gameById('bluff'), { art: { cards: ['', '', 'KS'] } }),
   'kaali-teeri': ui(gameById('kaali-teeri'), {
     art: { cards: ['AH', '3S', 'KD'] },

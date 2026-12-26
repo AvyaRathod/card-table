@@ -412,6 +412,8 @@ const ownTable = (id: string, name: string, players: GameDef['players'], turn: G
   turn,
   counters: [],
 });
+/** Scat (31): 2–9 players, three cards each, the lowest hand loses a life. The packages/rules `scat` pattern deals and holds every card. */
+export const scatDef = (lives = 3): GameDef => ownTable('scat', 'Scat', { min: 2, max: 9 }, { pattern: 'scat', lives });
 const TWO = { min: 2, max: 2 };
 /** Rules, decks and names of these five: docs/board-and-property-games.md. */
 export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in a Row', TWO, { pattern: 'four', wins });

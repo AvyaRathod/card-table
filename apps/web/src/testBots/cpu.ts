@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, scatBest, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -112,6 +112,7 @@ export function pickCpuIntent(
     return plays.sort((a, b) => b.take.length - a.take.length).find((p) => applyRulesIntent(def, state, rs, seat, p).ok) ?? null;
   }
   if (want('boom')) options.push({ type: 'boom', act: 'draw' }, ...rs.boom!.hands[seat]!.map((card): RulesIntent => ({ type: 'boom', act: 'play', card })));
+  if (want('scat')) options.push(scatMove(rs, seat));
   if (want('golf')) {
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
@@ -158,6 +159,16 @@ export function pickCpuIntent(
     if (res.ok && JSON.stringify(res.rs) !== before) return remember(memory, seat, rs, r.type, r);
   }
   return null;
+}
+
+/** Scat: knock on a good hand, take the discard if it helps, else draw; then throw the card that is missed least. */
+function scatMove(rs: RulesState, seat: SeatId): RulesIntent {
+  const g = rs.scat!;
+  const hand = g.hands[seat]!;
+  const now = scatBest(hand);
+  if (g.taken) return { type: 'scat', act: 'discard', card: hand.find((c) => !now.keep.includes(c))! };
+  if (!g.knocker && now.score >= 25) return { type: 'scat', act: 'knock' };
+  return { type: 'scat', act: scatBest([...hand, g.pile.at(-1)!]).score > now.score ? 'take' : 'draw' };
 }
 
 /** Who Is It?: answer truthfully, turn down the faces ruled out, ask something new; name a face once no question helps. */

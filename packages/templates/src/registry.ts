@@ -44,6 +44,7 @@ import {
   NPAT_SECONDS,
   FOREHEAD_SECONDS,
   rummy,
+  scatDef,
   klondikeDef,
   teenPatti,
   truthOrDareDef,
@@ -266,6 +267,18 @@ export const GAMES = [
     options: none,
     build: () => rummy,
     tableHints: 'drawDiscard',
+    version: 1,
+  }),
+  defineGame({
+    id: 'scat',
+    help: HELP.scat,
+    name: 'Scat',
+    pitch: 'Three cards, one suit, as close to 31 as you dare.',
+    category: 'cards',
+    online: true,
+    local: false, // hands are secret, and pass-and-play has no cover between two players' cards
+    options: z.strictObject({ lives: z.number().int().min(1).max(5).default(3) }),
+    build: ({ lives }) => scatDef(lives),
     version: 1,
   }),
   defineGame({
