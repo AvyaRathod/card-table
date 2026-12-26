@@ -78,6 +78,8 @@ export interface RulesState {
   whist?: NonNullable<RulesView['whist']>;
   /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
   golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
+  /** boom pattern. Every card lives here: `hands` (each their own: RulesView.hands) and the draw pile (`draw`, top last). `todo` = who still plays to this hand after `turn`. */
+  boom?: Omit<NonNullable<RulesView['boom']>, 'counts' | 'stock'> & { hands: Record<SeatId, CardId[]>; draw: CardId[]; todo: SeatId[] };
   /** four pattern. All public (RulesView.four). */
   four?: NonNullable<RulesView['four']>;
   /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */

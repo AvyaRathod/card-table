@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'boom', 'four', 'battle', 'who', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -352,6 +352,12 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('golf') }),
     /**
+     * Go Boom (2–6 players, standard deck, ace high): follow the hand's starting card by suit or number, drawing until you
+     * can. The highest card of its suit starts the next hand; the first empty hand wins. Fixed zone: deck (only shuffled:
+     * the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('boom') }),
+    /**
      * Four in a Row (2 players): drop a disc in one of 7 columns, 6 high; four in a line wins the round, first to `wins`
      * the game. Fixed zone: deck (unused: a game needs one).
      */
@@ -472,6 +478,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   /** golf pattern: `flip` a face-down card at the start; `draw` from the stock or `take` the discard, then `place` it. `slot` = the card in your grid (flip, place). */
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  /** boom pattern: `play` this card, or `draw` until one fits (only when none in your hand does). */
+  z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
   /** battle pattern: your five ships, longest first. Secret. */
@@ -534,6 +542,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
@@ -597,6 +606,7 @@ export const RULES_ACTIONS: ActionMeta = {
   place: { show: as, log: false },
   autoStep: { show: as, log: false },
   golf: { show: as, log: false },
+  boom: { show: as, log: false },
   drop: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
@@ -752,6 +762,27 @@ export const RulesView = z.strictObject({
       closer: seat.nullable(),
       left: z.array(seat),
       last: z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId, out: CardId }).nullable(),
+    })
+    .optional(),
+  /**
+   * boom pattern (your own cards: `hands`). `step`: play → won (the finished hand stays in view, `turn` = who starts the
+   * next) → over. `start` = the card to match, `played` = this hand's cards in order, `best` = who has its highest card of
+   * the starting suit (null: that player left), `skipped` = who could not play, `drew` = how many cards each drew this
+   * hand, `counts` = cards held.
+   */
+  boom: z
+    .strictObject({
+      step: z.enum(['play', 'won', 'over']),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      tick: z.number().int().nonnegative(),
+      start: CardId.nullable(),
+      played: z.array(z.strictObject({ seat, card: CardId })),
+      best: seat.nullable(),
+      skipped: z.array(seat),
+      drew: z.record(seat, z.number().int().nonnegative()),
+      counts: z.record(seat, z.number().int().nonnegative()),
+      stock: z.number().int().nonnegative(),
     })
     .optional(),
   /**
@@ -1085,7 +1116,7 @@ export const RulesView = z.strictObject({
   fleets: perSeat(z.record(seat, z.array(BattleShip)).optional()),
   /** who pattern: your secret face, and the faces you have turned down. */
   boards: perSeat(z.record(seat, z.strictObject({ face: z.number().int(), down: z.array(z.number().int()) })).optional()),
-  /** land pattern: the cards in your own hand. */
+  /** land and boom patterns: the cards in your own hand. */
   hands: perSeat(z.record(seat, z.array(CardId)).optional()),
   /** mlt pattern: your own vote this round (whom you picked). */
   ballots: perSeat(z.record(seat, seat).optional()),

@@ -461,6 +461,31 @@ const spades: HowToPlay = {
   },
 };
 
+const goBoom: HowToPlay = {
+  summary: 'Match the card that started the hand, by suit or by number. The first player with no cards left wins.',
+  goal: 'Get rid of all your cards.',
+  onScreen: [
+    'Your cards are at the bottom. The ones you can play now are lit.',
+    'In the middle: the card to match, what everyone has played to this hand, and the draw pile.',
+    '“Highest” marks the best card of the starting suit so far.',
+  ],
+  onYourTurn: [
+    'Starting a hand? Play any card. Everyone else plays one card in turn.',
+    'Your card must have the same suit or the same number as the starting card. Later cards don’t change what to match.',
+    'Nothing fits? Tap the draw pile. You draw until a card fits, then you play it. You can’t draw if you can play.',
+    'If the draw pile is empty and nothing fits, your turn is skipped.',
+  ],
+  winning: [
+    'The highest card of the starting suit wins the hand and starts the next one. Ace is high. A card that matches only by number never wins it.',
+    'The game ends the moment someone plays their last card, even in the middle of a hand. That player wins.',
+    'Winning hands scores nothing: it only lets you choose the next starting card.',
+  ],
+  appChecks: 'The app deals (10 cards each for two players, 7 for three or more), lights up what fits, draws, skips and decides who wins each hand.',
+  tips: ['Start with a suit you hold many of: the others may have to draw.', 'Keep a high card to win a hand and choose the next start.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 // In Klondike, cards from the Waste, Foundations and columns only ever go to a Foundation or a column.
 const build = [1, 2, 3, 4].map((n) => `f${n}`).concat([1, 2, 3, 4, 5, 6, 7].map((n) => `t${n}`));
 const columns = Object.fromEntries(
@@ -926,6 +951,7 @@ export const HELP = {
   judgement,
   hearts,
   spades,
+  goBoom,
   germanWhist,
   golf,
   four,
