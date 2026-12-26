@@ -24,15 +24,15 @@ export function CookieBanner() {
         <span>
           <strong>Necessary</strong> <small>Always on</small>
           <small>
-            Your name, settings, saved games and sign-in, plus analytics that recognise you when you come back, record
-            your screen in this app and report crashes so we can fix them. <a href="/privacy">What we keep</a>
+            Your name, settings, saved games, sign-in and crash reports so we can fix faults.{' '}
+            <a href="/privacy">What we keep</a>
           </small>
         </span>
       </div>
       <label className="cookie-row option">
         <span>
           <strong>Experience</strong>
-          <small>Keep your XP on this phone until you sign in. Off: XP lasts only for this visit.</small>
+          <small>Keep your XP on this phone, and let us see how the app is used: analytics and recordings of your screen in this app. Off: neither.</small>
         </span>
         <input type="checkbox" checked={experience} onChange={(e) => setExperience(e.target.checked)} />
       </label>

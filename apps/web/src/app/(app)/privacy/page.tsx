@@ -18,6 +18,7 @@ export default function PrivacyPage() {
           <li>Your name, a random device id, your settings, saved games and the rooms you joined.</li>
           <li>Your sign-in, if you have an account.</li>
           <li>Your XP while signed out, only if you allowed “Experience” in the cookie choice. You can change that in your profile, under Cookies.</li>
+          <li>If you said no to “Experience”, we send only crash reports: no analytics, no screen recording.</li>
         </ul>
         <p>Clearing this site’s data in your browser removes all of it.</p>
 
@@ -27,8 +28,8 @@ export default function PrivacyPage() {
           <li>We count each game: which one, how many players and rounds, and when. No names.</li>
           <li>A room is deleted 30 days after the last person leaves it.</li>
           <li>
-            People on the same network can see your name in “nearby players”, so they can invite you. We group people by a scrambled form of the network address, not
-            the address itself. You can turn this off in your profile.
+            If you switch it on, people on the same network can see your name in “nearby players”, so they can invite you. We group people by a scrambled form of the network address, not
+            the address itself. It is off until you turn it on.
           </li>
         </ul>
 
@@ -46,7 +47,7 @@ export default function PrivacyPage() {
 
         <h2>Analytics and crash reports</h2>
         <p>
-          We use PostHog to see which games are played, where people get stuck, and to find crashes. It records the pages you open, what you do there (for example,
+          If you allow “Experience”, we use PostHog to see which games are played, where people get stuck, and to find crashes. It records the pages you open, what you do there (for example,
           that you started a game or tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back.
           It also records your screen while you use Card Table: we can replay what was shown and what you tapped, including the names, cards and answers on the
           screen. What you type in a box, such as your password, is hidden in the recording until the game shows it on screen. We never use your camera or microphone

@@ -1,10 +1,11 @@
 import posthog from 'posthog-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideRoomCodes, identifySession, initAnalytics, labelTap, reportError, resetAnalytics, track } from './analytics';
+import { setConsent } from './consent/consent';
+import { crashesOnly, hideRoomCodes, identifySession, initAnalytics, labelTap, reportError, resetAnalytics, track } from './analytics';
 
 vi.mock('posthog-js', () => ({
   default: {
-    init: vi.fn(), register: vi.fn(), setPersonProperties: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), captureException: vi.fn(), get_distinct_id: vi.fn(() => 'anon-1'),
+    init: vi.fn(), set_config: vi.fn(), startSessionRecording: vi.fn(), stopSessionRecording: vi.fn(), register: vi.fn(), setPersonProperties: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), captureException: vi.fn(), get_distinct_id: vi.fn(() => 'anon-1'),
   },
 }));
 // A token whose payload is {"sub":"user-1"} (unsigned: the app only reads it).
@@ -24,8 +25,21 @@ describe('analytics', () => {
     expect(posthog.capture).not.toHaveBeenCalled();
   });
 
+  it('before a yes: crash reports only, nothing kept or recorded; the yes turns it all on', () => {
+    initAnalytics();
+    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ persistence: 'memory', disable_session_recording: true }));
+    expect(posthog.setPersonProperties).not.toHaveBeenCalled();
+    const event = (name: string) => ({ uuid: 'u', event: name, properties: {} });
+    expect(crashesOnly(event('$pageview'))).toBeNull();
+    expect(crashesOnly(event('$exception'))).not.toBeNull();
+    setConsent({ experience: true });
+    expect(posthog.startSessionRecording).toHaveBeenCalled();
+    expect(crashesOnly(event('$pageview'))).not.toBeNull();
+  });
+
   it("anonymous visitors get a person, tagged with this phone's device id", () => {
     localStorage.setItem('cardtable.profile', JSON.stringify({ id: 'device-9', name: '' }));
+    setConsent({ experience: true });
     initAnalytics();
     expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ person_profiles: 'always', capture_exceptions: true, defaults: '2026-08-30' }));
     expect(posthog.register).toHaveBeenCalledWith(expect.objectContaining({ device_id: 'device-9' }));
@@ -33,9 +47,10 @@ describe('analytics', () => {
     expect(posthog.identify).not.toHaveBeenCalled(); // signed out: stays anonymous
   });
 
-  it('screen recordings on; no room code leaves in an address', () => {
+  it('screen recordings on after a yes; no room code leaves in an address', () => {
+    setConsent({ experience: true });
     initAnalytics();
-    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ disable_session_recording: false, before_send: [labelTap, hideRoomCodes] }));
+    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ disable_session_recording: false, before_send: [crashesOnly, labelTap, hideRoomCodes] }));
     const { maskCapturedNetworkRequestFn: hide } = vi.mocked(posthog.init).mock.calls[0]![1]!.session_recording!;
     expect(hide!({ name: 'https://x.test/?room=ABCDEF' } as Parameters<NonNullable<typeof hide>>[0])!.name).toBe('https://x.test/?room=hidden');
     const e = hideRoomCodes({
@@ -60,6 +75,7 @@ describe('analytics', () => {
 
   it('signed in: identified by the Supabase user id; sign-out starts a fresh anonymous id', () => {
     localStorage.setItem('cardtable.session', JSON.stringify({ access_token: token }));
+    setConsent({ experience: true });
     identifySession({ email: 'a@example.com', role: 'player' });
     expect(posthog.identify).toHaveBeenCalledWith('user-1', { email: 'a@example.com', role: 'player' });
     resetAnalytics();

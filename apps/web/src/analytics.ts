@@ -1,19 +1,26 @@
 import posthog, { type CaptureResult, type Properties } from 'posthog-js';
+import { experienceAllowed, onConsent } from './consent/consent';
 import { SERVER_URL } from './net/ws';
 import { getProfile } from './profile';
 
 /**
  * PostHog: product analytics and error tracking. Off when NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN is unset (tests, local dev).
  *
- * Necessary: runs whatever the visitor picks on the cookie banner (consent/consent.ts lists what is optional).
+ * Without the visitor's yes on the cookie banner (consent/consent.ts) only crash reports leave, nothing is kept on the
+ * phone and nothing is recorded.
  *
- * Returning visitors, signed up or not: PostHog keeps an anonymous id for this browser (cookie + localStorage) and, with
+ * With it, returning visitors, signed up or not: PostHog keeps an anonymous id for this browser (cookie + localStorage) and, with
  * person_profiles 'always', a person for it too, carrying the device details it collects on every event (browser, OS,
  * device type, screen size, referrer, first UTM campaign, country from the IP). The app's own device id
  * (profile.ts, also in localStorage) goes on every event and on the person, so the same phone can be recognised even
  * if PostHog's own storage is cleared. Signing in links that anonymous history to the account (identify).
  */
 export const analyticsOn = () => !!process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && typeof window !== 'undefined';
+
+const consented = () => experienceAllowed();
+/** No yes to analytics: crash reports only. */
+export const crashesOnly = (e: CaptureResult | null): CaptureResult | null => (consented() || e?.event === '$exception' ? e : null);
+const storage = () => ({ persistence: consented() ? ('localStorage+cookie' as const) : ('memory' as const), disable_session_recording: !consented() });
 
 /** On every event. */
 const deviceProps = () => ({
@@ -33,17 +40,27 @@ export function initAnalytics() {
     capture_exceptions: true,
     // Screen recordings show the words on screen and taps carry the button's label (the owner's choice; /privacy says so).
     // What people type stays masked: PostHog's default for every input, passwords included.
-    disable_session_recording: false,
+    ...storage(),
     session_recording: { maskCapturedNetworkRequestFn: (r) => ({ ...r, name: r.name && hideCodes(r.name) }) },
-    before_send: [labelTap, hideRoomCodes],
+    before_send: [crashesOnly, labelTap, hideRoomCodes],
     person_profiles: 'always',
     // Our API calls carry this visitor's PostHog id, so server errors land on them (apps/server/src/errors.ts).
     tracing_headers: [new URL(SERVER_URL).hostname],
   });
   const device = deviceProps();
   posthog.register(device);
-  posthog.setPersonProperties(device, { first_device_id: device.device_id });
-  identifySession();
+  const onYes = () => {
+    posthog.setPersonProperties(device, { first_device_id: device.device_id });
+    identifySession();
+  };
+  if (consented()) onYes();
+  onConsent((e) => {
+    if ((e as CustomEvent).detail === 'open') return;
+    posthog.set_config(storage());
+    if (!consented()) return posthog.stopSessionRecording();
+    posthog.startSessionRecording();
+    onYes();
+  });
 }
 
 /**
@@ -92,7 +109,7 @@ function sessionUserId(): string | null {
 
 /** After a sign-in (or on load while signed in): this browser's history joins the account's person in PostHog. */
 export function identifySession(props?: { email?: string; role?: string }) {
-  if (!analyticsOn()) return;
+  if (!analyticsOn() || !consented()) return;
   const id = sessionUserId();
   if (id && (posthog.get_distinct_id() !== id || props)) posthog.identify(id, props);
 }
