@@ -35,6 +35,7 @@ export { HOTSEAT_SECONDS } from './patterns/hotseat';
 export { TT_VOTE_SECONDS } from './patterns/twotruths';
 export { triviaRight } from './patterns/trivia';
 export { GUESS_MAX } from './patterns/draw';
+export { SPEED_FLIP_SECONDS, SPEED_HAND, SPEED_IDLE_SECONDS, speedFits } from './patterns/speed';
 export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';

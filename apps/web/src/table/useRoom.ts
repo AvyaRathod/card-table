@@ -55,6 +55,8 @@ export function roomReducer(engine: Pick<Engine, 'reduce'>, r: RoomView, msg: Ro
     case 'reject':
       // A GM-handover vote short of a majority comes back as a reject, but it counted: info, not an error.
       if (msg.reason.startsWith('vote recorded')) return { ...r, pending: done(msg.reqId), error: null, info: `V${msg.reason.slice(1)}` };
+      // Speed: losing a race is part of the game; its screen gives the card back and says who was first.
+      if (r.snapshot?.rules?.speed && !r.pending.some((p) => p.reqId === msg.reqId)) return r;
       return { ...r, pending: done(msg.reqId), error: msg.reason, info: null };
     case 'error':
       return { ...r, error: msg.message, fatal: FATAL.has(msg.code) ? msg.code : r.fatal };

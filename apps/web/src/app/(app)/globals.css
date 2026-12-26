@@ -1924,6 +1924,50 @@ body:has(.cookie-banner) { padding-bottom: 300px; }
 .play:has(> .table.seated) > .seats .chip { min-height: 36px; }
 .link, .linkish.inline { padding: 12px 0; margin: -12px 0; }
 
+/* ===== Speed: their backs, two piles between the stuck piles, your five cards big at the bottom ===== */
+/* The page never moves under a racing thumb: every row has a fixed height, and slots stay where they are. */
+.speed { --spw: clamp(48px, min(17.5vw, 12dvh), 104px); display: flex; flex: 1; flex-direction: column; gap: 12px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.sp-key { flex: 1; align-self: center; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.sp-them, .sp-me { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.speed strong { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sp-them { padding: 8px 12px; border-radius: 12px; background: var(--panel); }
+.sp-backs { display: flex; min-height: 42px; }
+.sp-backs svg { display: block; width: 30px; height: 42px; }
+.sp-backs svg + svg { margin-left: -20px; }
+.sp-middle { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; }
+/* Four across, so they can be larger than the five in your hand. */
+.sp-pile { --spw: clamp(56px, min(20vw, 13dvh), 112px); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.sp-pile[data-spot] { align-self: center; margin-bottom: 20px; }
+.sp-place { position: relative; width: var(--spw); aspect-ratio: 60 / 84; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--line); }
+.sp-place > svg, .sp-card svg, .sp-under svg { display: block; width: 100%; height: 100%; }
+.sp-under { position: absolute; inset: 0; }
+.sp-card { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.sp-hand .sp-card:not(:disabled), .sp-pile.pick .sp-card { cursor: pointer; box-shadow: 0 0 0 3px var(--accent), 0 4px 12px rgba(0, 0, 0, 0.4); }
+.sp-hand .sp-card:not(:disabled):active { transform: scale(0.96); }
+.sp-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.sp-card.picked { transform: translateY(-10px); }
+.sp-count { position: absolute; z-index: 6; display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 20px; border-radius: 50%; background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 32px; font-weight: 800; animation: sp-beat 0.3s ease-out; }
+@keyframes sp-beat { from { transform: scale(1.4); opacity: 0; } }
+.speed .fb-status { display: grid; place-content: center; min-height: 2.8em; font-size: 17px; line-height: 1.4; }
+.speed .fb-status.go { color: var(--ink); }
+.sp-mine { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.sp-hand { display: flex; justify-content: center; gap: 8px; }
+.sp-back { width: 24px; height: 34px; }
+.sp-back svg { display: block; width: 100%; height: 100%; }
+.sp-me { align-self: center; width: min(100%, calc(var(--spw) * 5 + 32px)); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .speed { --spw: clamp(48px, 17dvh, 84px); gap: 4px; padding-block: 0; }
+  .sp-pile { --spw: clamp(48px, 17dvh, 84px); }
+  .sp-them { padding: 4px 12px; }
+  .sp-backs { min-height: 28px; }
+  .sp-backs svg { width: 20px; height: 28px; }
+  .sp-backs svg + svg { margin-left: -12px; }
+  .speed .fb-status { min-height: 1.5em; }
+  .sp-mine { gap: 4px; padding-bottom: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .sp-count { animation: none; } }
+
 /* ===== Golf: everyone's 3×2 grid, the piles in the middle, your cards big at the bottom ===== */
 .golf { display: flex; flex-direction: column; gap: 10px; }
 /* Always two lines tall, and the last-turn note comes after your cards: they never move under your thumb. */

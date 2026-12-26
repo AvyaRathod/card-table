@@ -58,6 +58,7 @@ export type Pattern =
   | { pattern: 'trivia'; rounds: number; seconds: number }
   | { pattern: 'draw'; rounds: number; seconds: number }
   | { pattern: 'klondike'; draw: 1 | 3 }
+  | { pattern: 'speed' }
   | { pattern: 'golf' }
   | { pattern: 'four'; wins: number }
   | { pattern: 'battle'; salvo: boolean }
@@ -110,6 +111,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'mlt', rounds: 'rounds' in t ? t.rounds : 10 };
     case 'klondike':
       return { pattern: 'klondike', draw: 'draw' in t && t.draw === 3 ? 3 : 1 };
+    case 'speed':
+      return { pattern: 'speed' };
     case 'golf':
       return { pattern: 'golf' };
     case 'four':
@@ -174,7 +177,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'golf' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'golf' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);

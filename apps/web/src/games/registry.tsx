@@ -130,6 +130,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     art: { cards: ['9D', 'QH', 'AS'] },
     Result: load(() => import('../table/Whist').then((m) => m.WhistStandings)),
   }),
+  speed: ui(gameById('speed'), {
+    art: { cards: ['7H', '8S', '9D'] },
+    ownClock: true,
+    Screen: load(() => import('../table/Speed').then((m) => m.Speed)),
+    Result: load(() => import('../table/Speed').then((m) => m.SpeedStandings)),
+  }),
   golf: ui(gameById('golf'), {
     art: { cards: ['KH', '2C', 'KS'] },
     Screen: load(() => import('../table/Golf').then((m) => m.Golf)),

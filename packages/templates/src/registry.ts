@@ -12,6 +12,7 @@ import {
   heartsDef,
   spadesDef,
   germanWhist,
+  speed,
   golf,
   fourDef,
   seaBattleDef,
@@ -347,6 +348,18 @@ export const GAMES = [
     local: true,
     options: z.strictObject({}),
     build: () => germanWhist,
+    version: 1,
+  }),
+  defineGame({
+    id: 'speed',
+    help: HELP.speed,
+    name: 'Speed',
+    pitch: 'No turns. Race to play all your cards first.',
+    category: 'cards',
+    online: true,
+    local: false, // hands are secret, and both play at once
+    options: z.strictObject({}),
+    build: () => speed,
     version: 1,
   }),
   defineGame({

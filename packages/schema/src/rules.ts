@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'golf', 'four', 'battle', 'who', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -345,6 +345,12 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('klondike'), draw: z.union([z.literal(1), z.literal(3)]), winnable: z.boolean().optional() }),
     /**
+     * Speed (2 players, no turns): 20 cards each, 5 of them in hand. Play a card one higher or lower than either centre
+     * card (the ace connects king and 2); the hand refills by itself. When nobody can play, each stuck pile turns up its
+     * next card. First to play all 20 wins. Fixed zone: deck (only shuffled: the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('speed') }),
+    /**
      * Golf (standard deck; K 0, 2 −2, A 1, J Q 10): six face-down cards each, two rows of three. Everyone turns up two;
      * then each turn takes the top of the stock or the discard and puts it in place of one of their cards, face up. Once
      * someone's six are all up, everyone else gets one more turn. Two of a rank in a column count 0; the lowest total wins.
@@ -470,6 +476,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
   /** klondike pattern: make the hinted move (Auto-finish steps through these). */
   z.strictObject({ type: z.literal('autoStep') }),
+  /** speed pattern: play `card` from your hand on centre pile `pile`, on top of `on`: the card you saw there (refused if another one has landed since). */
+  z.strictObject({ type: z.literal('speed'), card: CardId, pile: z.number().int().min(0).max(1), on: CardId }),
   /** golf pattern: `flip` a face-down card at the start; `draw` from the stock or `take` the discard, then `place` it. `slot` = the card in your grid (flip, place). */
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
   /** four pattern: drop your disc in column `col`. */
@@ -533,6 +541,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('place'), from: z.string().min(1).max(8), at: z.number().int().nonnegative().max(60), to: z.string().min(1).max(8).optional() }),
   z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
+  z.strictObject({ type: z.literal('speed'), card: CardId, pile: z.number().int().min(0).max(1), on: CardId }),
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
@@ -596,6 +605,7 @@ export const RULES_ACTIONS: ActionMeta = {
   stock: { show: as, log: false },
   place: { show: as, log: false },
   autoStep: { show: as, log: false },
+  speed: { show: as, log: false },
   golf: { show: as, log: false },
   drop: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
@@ -733,6 +743,22 @@ export const RulesView = z.strictObject({
     .optional(),
   /** German Whist (trick `whist`). `collect`: tricks win cards from the stock; `final`: they count, `won` by seat. */
   whist: z.strictObject({ stage: z.enum(['collect', 'final']), won: z.record(seat, z.number().int().nonnegative()) }).optional(),
+  /**
+   * speed pattern, the public part (your hand: `slots`). `step`: flip (counting down to new cards: nobody can play, or the
+   * game is about to start) → play → over. `n` goes up with every change (the clock restarts). `piles` = the two centre
+   * cards and who played each (null = turned up from a stuck pile). `left` = cards each player still has to play, hand
+   * included; `stuck` = cards in each stuck pile.
+   */
+  speed: z
+    .strictObject({
+      step: z.enum(['flip', 'play', 'over']),
+      order: z.array(seat),
+      n: z.number().int().nonnegative(),
+      piles: z.array(z.strictObject({ card: CardId, by: seat.nullable() }).nullable()).length(2),
+      left: z.record(seat, z.number().int().nonnegative()),
+      stuck: z.number().int().nonnegative(),
+    })
+    .optional(),
   /**
    * golf pattern, all public. `step`: flip (everyone turns up two cards) → play → over (all cards up). `grids` = each
    * player's six cards, top row then bottom (null = face down: nobody knows it, not even its owner). `drawn` = the card
@@ -1087,6 +1113,8 @@ export const RulesView = z.strictObject({
   boards: perSeat(z.record(seat, z.strictObject({ face: z.number().int(), down: z.array(z.number().int()) })).optional()),
   /** land pattern: the cards in your own hand. */
   hands: perSeat(z.record(seat, z.array(CardId)).optional()),
+  /** speed pattern: your own hand by slot (null = empty: your pile ran out). A new card takes the slot of the one played. */
+  slots: perSeat(z.record(seat, z.array(CardId.nullable())).optional()),
   /** mlt pattern: your own vote this round (whom you picked). */
   ballots: perSeat(z.record(seat, seat).optional()),
   tickets: perSeat(z.record(seat, z.strictObject({ ticket: HousieTicket.nullable(), marks: z.array(z.number().int()), called: z.array(z.number().int()).optional() })).optional()),

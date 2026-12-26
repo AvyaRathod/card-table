@@ -340,6 +340,20 @@ export const germanWhist: GameDef = {
   rules: [{ id: 'follow suit', mode: 'block', legal: { any: [{ cmp: [{ count: 'up' }, 'gt', 0] }, { followsSuit: true }] } }],
 };
 
+/** Speed: 2 players at once, no turns, first to play all 20 cards. The packages/rules `speed` pattern deals and holds every card. */
+export const speed: GameDef = {
+  schema: 1,
+  id: 'speed',
+  name: 'Speed',
+  players: { min: 2, max: 2 },
+  deck: { base: 'standard52', copies: 1, jokers: 0 },
+  zones: [{ id: 'deck', owner: 'table', layout: 'stack', visibility: 'none', perms: {} }],
+  setup: [],
+  turns: { order: 'clockwise', enforce: true },
+  turn: { pattern: 'speed' },
+  counters: [],
+};
+
 /** Golf: 2–4 players, a 3×2 grid each, lowest total wins. The packages/rules `golf` pattern deals and holds every card. */
 export const golf: GameDef = {
   schema: 1,

@@ -7,7 +7,7 @@ const unwrap = (s: z.core.$ZodType): z.core.$ZodType => (s instanceof z.ZodOptio
 
 describe('RulesView visibility', () => {
   it('declares Mafia secrets and Housie tickets per seat', () => {
-    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'boards', 'choices', 'drafts', 'fleets', 'hands', 'lies', 'received', 'secret', 'tickets', 'words']);
+    expect(perSeatKeys(RulesView.shape).sort()).toEqual(['ballots', 'boards', 'choices', 'drafts', 'fleets', 'hands', 'lies', 'received', 'secret', 'slots', 'tickets', 'words']);
   });
 
   it('every top-level seat-keyed record is declared per seat (a new one cannot be forgotten)', () => {

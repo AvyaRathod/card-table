@@ -313,6 +313,28 @@ const germanWhist: HowToPlay = {
   },
 };
 
+const speed: HowToPlay = {
+  summary: 'Two players, no turns. Both play as fast as they can onto the two piles in the middle.',
+  goal: 'Be the first to play all 20 of your cards.',
+  onScreen: [
+    'Your 5 cards are at the bottom. The rest of your 20 wait face down in your own pile.',
+    'The two face-up cards in the middle are what you play on. Beside each is a face-down stuck pile.',
+    'The number beside each name is the cards they still have to play.',
+  ],
+  onYourTurn: [
+    'There are no turns: play whenever you can.',
+    'Tap a card that is one higher or one lower than either middle card. Suits don’t matter, and an ace goes on a king or a 2.',
+    'If it fits both piles, tap the pile you want.',
+    'You get a new card by itself, so you always hold 5 until your pile runs out.',
+    'Both going for the same pile? The first to get there has it. The other card goes back to its hand.',
+  ],
+  winning: ['The first to play their last card wins at once.', 'If the other player leaves, you win.'],
+  appChecks: 'The app deals and refills your hand. When neither of you can play it counts 3, 2, 1 and turns up a new card on each pile. It does the same if nobody plays for 20 seconds. When the stuck piles run out, it shuffles the played cards into new ones.',
+  tips: ['Look for runs: a 6, then a 7, then an 8 can all go at once.', 'Fits both piles? Pick the one that leaves your next card a place to go.'],
+  variations: [],
+  zones: { deck: { name: 'Deck', purpose: 'Shuffled to deal.' } },
+};
+
 const golf: HowToPlay = {
   summary: 'Six face-down cards each, in two rows of three. Swap them one at a time for better ones. The lowest total wins.',
   goal: 'Have the fewest points when all the cards are turned up.',
@@ -927,6 +949,7 @@ export const HELP = {
   hearts,
   spades,
   germanWhist,
+  speed,
   golf,
   four,
   seaBattle,
