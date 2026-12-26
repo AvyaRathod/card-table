@@ -1266,7 +1266,7 @@ export const RulesView = z.strictObject({
   fleets: perSeat(z.record(seat, z.array(BattleShip)).optional()),
   /** who pattern: your secret face, and the faces you have turned down. */
   boards: perSeat(z.record(seat, z.strictObject({ face: z.number().int(), down: z.array(z.number().int()) })).optional()),
-  /** land, elevens and boomscat patterns: the cards in your own hand. */
+  /** land, elevens, boom and scat patterns: the cards in your own hand. */
   hands: perSeat(z.record(seat, z.array(CardId)).optional()),
   /** speed pattern: your own hand by slot (null = empty: your pile ran out). A new card takes the slot of the one played. */
   slots: perSeat(z.record(seat, z.array(CardId.nullable())).optional()),
