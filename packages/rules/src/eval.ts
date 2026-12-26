@@ -76,6 +76,8 @@ export interface RulesState {
   hearts?: NonNullable<RulesView['hearts']> & { chosen: Record<SeatId, CardId[]>; received: Record<SeatId, CardId[]> };
   /** German Whist. All public (RulesView.whist). */
   whist?: NonNullable<RulesView['whist']>;
+  /** elevens pattern. Every card in play lives here: `hands` (each their own: RulesView.hands), the deck (`draw`, top last) and what each has collected (`won`). */
+  elevens?: Omit<NonNullable<RulesView['elevens']>, 'held' | 'won' | 'stock'> & { hands: Record<SeatId, CardId[]>; draw: CardId[]; won: Record<SeatId, CardId[]> };
   /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
   golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
   /** four pattern. All public (RulesView.four). */

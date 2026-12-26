@@ -19,6 +19,7 @@ import {
   landGrab,
   landGrabCutThroat,
   kaaliTeeriDef,
+  elevens,
   lastCardDef,
   mafiaDef,
   neverHaveIEverDef,
@@ -293,6 +294,18 @@ export const GAMES = [
     build: ({ decks, rounds, partners }) => kaaliTeeriDef({ decks, rounds, ...(partners ? { partners } : {}) }),
     legacyParams: (q) => params(q, { d: ['decks', Number], r: ['rounds', Number] }),
     legacyPrefs: (old) => ({ decks: old.decks, rounds: old.rounds, partners: old.partners ?? 0 }),
+    version: 1,
+  }),
+  defineGame({
+    id: 'elevens',
+    help: HELP.elevens,
+    name: 'Elevens',
+    pitch: 'Make 11 and grab the cards. Jacks sweep the table.',
+    category: 'cards',
+    online: true,
+    local: true, // the next hand shows only once its owner taps their name, as in the other card games
+    options: z.strictObject({}),
+    build: () => elevens,
     version: 1,
   }),
   defineGame({

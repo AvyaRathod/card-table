@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, landPayment, patternOf, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -101,6 +101,12 @@ export function pickCpuIntent(
   if (want('passCards') && hand.length >= 3 && fresh('passCards')) options.push({ type: 'passCards', cards: hand.slice(0, 3) });
   if (want('check') && fresh('check'))
     for (const s of others) for (const prize of ['line1', 'line2', 'line3', 'corners', 'full', 'bingo'] as const) options.push({ type: 'check', seat: s, prize });
+  if (want('elevens')) {
+    // The most cards it can take, else any card it may lay down.
+    const { centre, hands } = rs.elevens!;
+    const plays = shuffled(hands[seat]!).flatMap((card) => [[], ...elevensTakes(centre, card)].map((take) => ({ type: 'elevens' as const, card, take })));
+    return plays.sort((a, b) => b.take.length - a.take.length).find((p) => applyRulesIntent(def, state, rs, seat, p).ok) ?? null;
+  }
   if (want('golf')) {
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
