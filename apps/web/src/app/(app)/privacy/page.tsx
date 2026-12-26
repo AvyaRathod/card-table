@@ -46,17 +46,18 @@ export default function PrivacyPage() {
 
         <h2>Analytics and crash reports</h2>
         <p>
-          We use PostHog to see which games are played and to find crashes. It records the pages you open, what you do there (for example, that you started a game or
-          tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back. Names, room codes, what you
-          type and the words on your screen are hidden before anything is sent. We don’t record your screen. If you sign in, this is linked to your account and email. These reports are sent through our
-          own address.
+          We use PostHog to see which games are played, where people get stuck, and to find crashes. It records the pages you open, what you do there (for example,
+          that you started a game or tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back.
+          It also records your screen while you use Card Table: we can replay what was shown and what you tapped, including the names, cards and answers on the
+          screen. What you type in a box, such as your password, is hidden in the recording until the game shows it on screen. We never use your camera or microphone
+          for this. If you sign in, this is linked to your account and email. These reports are sent through our own address.
         </p>
 
         <h2>Who runs it for us</h2>
         <ul>
           <li>Cloudflare: the website and game rooms.</li>
           <li>Supabase: accounts, results, friends and what you send in our forms.</li>
-          <li>PostHog: analytics and crash reports.</li>
+          <li>PostHog: analytics, screen recordings and crash reports.</li>
           <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
         </ul>
         <p>We don’t show ads.</p>

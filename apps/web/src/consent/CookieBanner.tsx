@@ -24,8 +24,8 @@ export function CookieBanner() {
         <span>
           <strong>Necessary</strong> <small>Always on</small>
           <small>
-            Your name, settings, saved games and sign-in, plus analytics that recognise you when you come back and report
-            crashes so we can fix them. <a href="/privacy">What we keep</a>
+            Your name, settings, saved games and sign-in, plus analytics that recognise you when you come back, record
+            your screen in this app and report crashes so we can fix them. <a href="/privacy">What we keep</a>
           </small>
         </span>
       </div>

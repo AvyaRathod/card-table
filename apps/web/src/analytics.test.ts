@@ -1,6 +1,6 @@
 import posthog from 'posthog-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideRoomCodes, identifySession, initAnalytics, resetAnalytics, track } from './analytics';
+import { hideRoomCodes, identifySession, initAnalytics, labelTap, resetAnalytics, track } from './analytics';
 
 vi.mock('posthog-js', () => ({
   default: {
@@ -31,17 +31,29 @@ describe('analytics', () => {
     expect(posthog.identify).not.toHaveBeenCalled(); // signed out: stays anonymous
   });
 
-  it('no room code and no tapped words leave the phone', () => {
+  it('screen recordings on; no room code leaves in an address', () => {
     initAnalytics();
-    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ mask_all_text: true, mask_all_element_attributes: true, disable_session_recording: true, before_send: hideRoomCodes }));
+    expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ disable_session_recording: false, before_send: [labelTap, hideRoomCodes] }));
+    const { maskCapturedNetworkRequestFn: hide } = vi.mocked(posthog.init).mock.calls[0]![1]!.session_recording!;
+    expect(hide!({ name: 'https://x.test/?room=ABCDEF' } as Parameters<NonNullable<typeof hide>>[0])!.name).toBe('https://x.test/?room=hidden');
     const e = hideRoomCodes({
       uuid: 'u', event: '$pageview',
-      properties: { $current_url: 'https://x.test/create?t=bluff&room=ABCDEF', list: ['/signin?next=%2Froom%23ABCDEF'], n: 1, $set_once: { $initial_current_url: 'https://x.test/?room=ABCDEF' } },
+      properties: { $current_url: 'https://x.test/create?t=bluff&room=ABCDEF', list: ['/signin?next=%2Froom%23ABCDEF', 'a:attr__href="/room#ABCDEF"'], n: 1, $heatmap_data: { 'https://x.test/?room=ABCDEF': [] }, $set_once: { $initial_current_url: 'https://x.test/?room=ABCDEF' } },
     })!;
     expect(JSON.stringify(e)).not.toContain('ABCDEF');
     expect(e.properties).toMatchObject({ $current_url: 'https://x.test/create?t=bluff&room=hidden', n: 1 });
     expect(hideRoomCodes({ uuid: 'u', event: '$pageview', properties: { $current_url: 'https://x.test/about?ask=my%20game' } })!.properties.$current_url).toBe('https://x.test/about?ask=hidden');
     expect(hideRoomCodes(null)).toBeNull();
+  });
+
+  it('a tap is named after its button', () => {
+    const tap = ($elements_chain: string, more = {}) => labelTap({ uuid: 'u', event: '$autocapture', properties: { $elements_chain, ...more } })!.properties.tap;
+    expect(tap('button.btn:attr__class="btn"nth-child="1"text="Copy link";section:attr__aria-label="Invite"')).toBe('Copy link');
+    expect(tap('path:nth-child="1";svg.i:attr__class="i";button.b:attr__aria-label="Sound on"nth-child="2";div:nth-child="1"')).toBe('Sound on');
+    expect(tap('svg.card-svg:attr__aria-label="7 of hearts"nth-child="1";button.tap:nth-child="3";section:attr__aria-label="Your cards"')).toBe('7 of hearts');
+    expect(tap('button:text="Say \\"Go; now\\"";div:nth-child="1"')).toBe('Say \\"Go; now\\"');
+    expect(tap('div:nth-child="1";section:attr__aria-label="Invite"')).toBeUndefined();
+    expect(labelTap(null)).toBeNull();
   });
 
   it('signed in: identified by the Supabase user id; sign-out starts a fresh anonymous id', () => {

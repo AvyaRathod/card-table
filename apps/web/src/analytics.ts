@@ -15,6 +15,12 @@ import { getProfile } from './profile';
  */
 export const analyticsOn = () => !!process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && typeof window !== 'undefined';
 
+/** On every event. */
+const deviceProps = () => ({
+  device_id: getProfile().id,
+  installed_app: window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+});
+
 export function initAnalytics() {
   const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
   if (!token || typeof window === 'undefined') return;
@@ -25,33 +31,47 @@ export function initAnalytics() {
     ui_host: host?.replace('.i.posthog.com', '.posthog.com'),
     defaults: '2026-08-30',
     capture_exceptions: true,
-    // What people tap here is friends' names and party-game answers: record that a button was used, never its words.
-    mask_all_text: true,
-    mask_all_element_attributes: true,
-    // No screen recordings, whatever the PostHog project says: they can hide text, but not the QR image, the names in
-    // button labels or the room code in the page address.
-    disable_session_recording: true,
-    before_send: hideRoomCodes,
+    // Screen recordings show the words on screen and taps carry the button's label (the owner's choice; /privacy says so).
+    // What people type stays masked: PostHog's default for every input, passwords included.
+    disable_session_recording: false,
+    session_recording: { maskCapturedNetworkRequestFn: (r) => ({ ...r, name: r.name && hideCodes(r.name) }) },
+    before_send: [labelTap, hideRoomCodes],
     person_profiles: 'always',
     // Our API calls carry this visitor's PostHog id, so server errors land on them (apps/server/src/errors.ts).
     tracing_headers: [new URL(SERVER_URL).hostname],
   });
-  const installed = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-  const deviceId = getProfile().id;
-  posthog.register({ device_id: deviceId, installed_app: installed });
-  posthog.setPersonProperties({ device_id: deviceId, installed_app: installed }, { first_device_id: deviceId });
+  const device = deviceProps();
+  posthog.register(device);
+  posthog.setPersonProperties(device, { first_device_id: device.device_id });
   identifySession();
 }
 
-/** A room code lets anyone ask to join, so none leaves in a page address (`?room=CODE`, `?next=/room#CODE`), nor what someone typed (`?ask=`). PostHog drops `#…` itself. */
+/**
+ * `tap` on every autocaptured tap: what the button is called (its aria-label, else its words), so taps can be listed by
+ * name in PostHog. Icon buttons and cards have no words, and a tap on a button's inside names only that part.
+ */
+export function labelTap(e: CaptureResult | null): CaptureResult | null {
+  const chain: unknown = e?.properties.$elements_chain;
+  if (!e || typeof chain !== 'string') return e;
+  // The tapped element first, then what it sits in: `svg:…;button.btn:attr__aria-label="Sound on"…text="…";div:…`.
+  const parts = chain.split(/;(?=[a-z][\w-]*[.:])/);
+  const control = parts.findIndex((p) => /^(button|a|label|select|summary)[.:]/.test(p));
+  const names = (attr: string) => (control < 0 ? parts.slice(0, 1) : [parts[control]!, ...parts.slice(0, control)]).map((p) => p.match(new RegExp(`${attr}="((?:[^"\\\\]|\\\\.)*)"`))?.[1]);
+  const tap = [...names('attr__aria-label'), ...names('text')].find(Boolean) ?? e.properties.$el_text;
+  return tap ? { ...e, properties: { ...e.properties, tap } } : e;
+}
+
+const hideCodes = (s: string) => s.replace(/([?&](?:room|next|ask)=|\/room#)[^&#\s"]*/g, '$1hidden');
+
+/** A room code lets anyone ask to join, so none leaves in an address (`?room=CODE`, `?next=/room#CODE`, a link to `/room#CODE`), nor what someone typed (`?ask=`). */
 export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
   const clean = (v: unknown): unknown =>
     typeof v === 'string'
-      ? v.replace(/([?&](?:room|next|ask)=)[^&#\s"]*/g, '$1hidden')
+      ? hideCodes(v)
       : Array.isArray(v)
         ? v.map(clean)
         : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
-          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [hideCodes(k), clean(x)]))
           : v;
   if (!e) return e;
   return { ...e, properties: clean(e.properties) as Properties, ...(e.$set && { $set: clean(e.$set) as Properties }), ...(e.$set_once && { $set_once: clean(e.$set_once) as Properties }) };
@@ -77,15 +97,16 @@ export function identifySession(props?: { email?: string; role?: string }) {
   if (id && (posthog.get_distinct_id() !== id || props)) posthog.identify(id, props);
 }
 
-/** On sign-out: the next person on this phone starts a fresh anonymous id (the device id stays on their events). */
+/** On sign-out: the next person on this phone starts a fresh anonymous id (the device details stay on their events). */
 export function resetAnalytics() {
   if (!analyticsOn()) return;
   posthog.reset();
-  posthog.register({ device_id: getProfile().id });
+  posthog.register(deviceProps());
 }
 
 /**
- * Every product event and what it carries: the one list of what we measure. No names, emails, room codes or answers.
+ * Every product event and what it carries: the one list of what we measure. No names, emails, room codes or answers
+ * (taps and recordings do carry the words on screen).
  * The path they follow: home → game_opened → room_created / game_night_started → invite_link_shared →
  * room_join_requested → room_joined → online_game_started → game_finished → next_game_picked → game_night_ended.
  */

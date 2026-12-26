@@ -1,6 +1,6 @@
 /**
  * The cookie banner's choice. Necessary storage is always on, whatever the visitor picks: sign-in, name and device
- * id, settings, saved games, the game packs, and PostHog analytics + error tracking (analytics.ts).
+ * id, settings, saved games, the game packs, and PostHog analytics, screen recordings + error tracking (analytics.ts).
  * Optional, off until accepted: experience (a signed-out visitor's XP kept on this phone, progress.ts).
  */
 export type Consent = { experience: boolean };
