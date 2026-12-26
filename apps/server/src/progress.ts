@@ -1,4 +1,4 @@
-import { findGame, xpFor } from '@cardtable/templates';
+import { findGame, nameOfGame, xpFor } from '@cardtable/templates';
 import type { Sql } from 'postgres';
 import type { User } from './admin';
 import type { Fail } from './content';
@@ -39,16 +39,17 @@ export async function addResults(sql: Sql, user: User, body: unknown): Promise<{
   const rows = [];
   for (const r of list as Record<string, unknown>[]) {
     const at = typeof r?.playedAt === 'string' ? Date.parse(r.playedAt) : Number.NaN;
-    const game = typeof r?.gameId === 'string' ? findGame(r.gameId)?.game : undefined;
+    // A game since taken out still counts: refusing it would hold up everything else the phone has to send.
+    const gameId = typeof r?.gameId === 'string' && nameOfGame(r.gameId) !== null ? (findGame(r.gameId)?.game.id ?? r.gameId) : null;
     if (
-      typeof r?.id !== 'string' || !UUID.test(r.id) || !game ||
+      typeof r?.id !== 'string' || !UUID.test(r.id) || !gameId ||
       !(r.won === null || typeof r.won === 'boolean') ||
       !Number.isInteger(r.players) || (r.players as number) < 1 || (r.players as number) > 64 ||
       !(at > now - 365 * DAY && at < now + DAY)
     )
       return fail(400, 'a result needs id (uuid), gameId, won (true/false/null), players (1-64) and playedAt (within the last year)');
     const outcome = { won: r.won as boolean | null, players: r.players as number };
-    rows.push({ id: r.id, user_id: user.id, game_id: game.id, won: outcome.won, players: outcome.players, xp: xpFor(outcome), played_at: new Date(at) });
+    rows.push({ id: r.id, user_id: user.id, game_id: gameId, won: outcome.won, players: outcome.players, xp: xpFor(outcome), played_at: new Date(at) });
   }
   const added = rows.length ? (await sql`INSERT INTO game_results ${sql(rows)} ON CONFLICT (id) DO NOTHING`).count : 0;
   const [t] = await sql<{ xp: number }[]>`SELECT COALESCE(SUM(xp), 0)::int AS xp FROM game_results WHERE user_id = ${user.id}::uuid`;

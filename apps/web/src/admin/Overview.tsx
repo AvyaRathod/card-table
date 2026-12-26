@@ -1,5 +1,5 @@
 'use client';
-import { findGame } from '@cardtable/templates';
+import { nameOfGame } from '@cardtable/templates';
 import { useState } from 'react';
 import type { Period, Stats } from '../lobby/api';
 
@@ -60,7 +60,7 @@ export function Overview({ stats }: { stats: Stats }) {
           <tbody>
             {games.map((g) => (
               <tr key={g.gameId}>
-                <th scope="row">{findGame(g.gameId)?.game.name ?? g.gameId}</th>
+                <th scope="row">{nameOfGame(g.gameId) ?? g.gameId}</th>
                 <td>{n(g.games)}</td>
                 <td>{n(g.finished)}</td>
                 <td>{n(g.rounds)}</td>

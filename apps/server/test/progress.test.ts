@@ -49,6 +49,14 @@ describe('progress', () => {
     expect(p.recent).toHaveLength(2);
   });
 
+  it('still takes a result of a game that was taken out, so the rest of what a phone sends gets through', async () => {
+    const before = (await profileOf(PLAYER_ID)).games.length;
+    expect(await (await call(PLAYER_ID, 'POST', '/me/results', { results: [result('teen-patti', true), result('teen-patti', false)] })).json()).toMatchObject({ ok: true, added: 2 });
+    const { games } = await profileOf(PLAYER_ID);
+    expect(games).toHaveLength(before + 1);
+    expect(games).toContainEqual({ gameId: 'teen-patti', played: 2, wins: 1, competitive: true });
+  });
+
   it('refuses bad results without storing any of the batch', async () => {
     for (const bad of [
       { ...result('rummy-13', true), id: 'not-a-uuid' },

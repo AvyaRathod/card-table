@@ -5,6 +5,7 @@ import { GameArt } from '../home/Home';
 import { type GameSetting, type Stage, type Stats, adminApi } from '../lobby/api';
 import { isSignedIn, signOut } from '../auth/auth';
 import { ContentAdmin } from './ContentAdmin';
+import { GoLive } from './GoLive';
 import { Inbox } from './Inbox';
 import { Overview } from './Overview';
 
@@ -23,7 +24,7 @@ export function Admin() {
   const [settings, setSettings] = useState<Record<string, GameSetting>>({});
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tab, setTab] = useState<'overview' | 'games' | 'content' | 'inbox'>('overview');
+  const [tab, setTab] = useState<'overview' | 'games' | 'golive' | 'content' | 'inbox'>('overview');
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -82,6 +83,9 @@ export function Admin() {
           <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
             Games
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'golive'} onClick={() => (setTab('golive'), setNote(null))}>
+            Go live
+          </button>
           <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => (setTab('content'), setNote(null))}>
             Questions &amp; answers
           </button>
@@ -104,6 +108,7 @@ export function Admin() {
           {note.text}
         </p>
       )}
+      {admin && tab === 'golive' && <GoLive settings={settings} busy={busy !== null} onLive={(id, name) => void move(id, name, 'live')} />}
       {admin && tab === 'games' && (
         <ul className="admin-games">
           {ALL_GAMES.map((g) => {

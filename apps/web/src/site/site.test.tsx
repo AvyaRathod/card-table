@@ -53,7 +53,7 @@ describe('the venue form', () => {
 });
 
 describe('asking for a game', () => {
-  const games = [{ id: 'rummy-13', name: '13-card Rummy' }, { id: 'golf', name: 'Golf' }];
+  const games = [{ id: 'german-whist', name: 'German Whist' }, { id: 'golf', name: 'Golf' }];
   const type = (value: string) => fireEvent.change(screen.getByLabelText('Which game?'), { target: { value } });
 
   it('starts with what was searched for in the app; the name alone is enough', async () => {
@@ -70,8 +70,8 @@ describe('asking for a game', () => {
 
   it('points to a game that is already here', () => {
     render(<GameForm games={games} />);
-    type('rummy');
-    expect(screen.getByRole('link', { name: 'Play it now' }).getAttribute('href')).toBe('/games/rummy-13');
+    type('whist');
+    expect(screen.getByRole('link', { name: 'Play it now' }).getAttribute('href')).toBe('/games/german-whist');
     type('car');
     expect(screen.queryByRole('link', { name: 'Play it now' })).toBeNull();
   });

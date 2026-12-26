@@ -1,5 +1,4 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
-import { gameOfDef } from '@cardtable/templates';
 import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
 import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol } from './model';
 
@@ -11,23 +10,11 @@ export interface Hint {
   glow: string[];
   /** Show the End turn button (your turn in a game where turns don't pass by themselves). */
   endTurn: boolean;
-  /** You've done your move: End turn becomes the main button. */
-  done?: boolean;
 }
-
-/** Events since the viewer's current turn started (the last `turn` event that gave it to them). */
-function sinceMyTurn(log: RedactedEvent[], viewer: SeatId): RedactedEvent[] {
-  const i = log.findLastIndex((e) => e.kind === 'turn' && e.seat === viewer);
-  return i < 0 ? log : log.slice(i + 1);
-}
-
-/** Cards dealt to each hand at setup (13 in Rummy). */
-const dealt = (snap: Snapshot, zone: string) =>
-  snap.def.setup.reduce((n, s) => n + ('deal' in s && s.deal.to === zone ? s.deal.count : 0), 0);
 
 /**
- * Derived from the rules view when the game has one (the server's truth), else from the template id and simple
- * state: hand size vs the deal, the turn marker, and what the viewer did since their turn started.
+ * Derived from the rules view when the game has one (the server's truth), else from
+ * the turn marker.
  */
 export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []): Hint {
   const name = (s: SeatId) => seatName(snap, viewer, s);
@@ -35,8 +22,6 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
   const turn = snap.turn ? (mine ? 'Your turn' : `${name(snap.turn)}'s turn`) : null;
   const plays = snap.seats.some((s) => s.id === viewer && s.plays);
   const base = { turn, glow: [] as string[], endTurn: false };
-  // Free-play hints a registered game declares (none for custom definitions).
-  const tips = gameOfDef(snap.def.id)?.tableHints;
   const r = snap.rules;
 
   if (snap.phase === 'ended' || (r?.phase === 'over' && claimPattern(snap.def))) {
@@ -113,21 +98,7 @@ export function hint(snap: Snapshot, viewer: SeatId, log: RedactedEvent[] = []):
 
   if (!mine || !plays) return { ...base, text: '' };
 
-  const since = sinceMyTurn(log, viewer).filter((e) => e.actor === viewer);
-  const hand = handRef(snap, viewer);
-  const end = { ...base, endTurn: true };
-  if (tips === 'drawDiscard' && hand) {
-    const held = (snap.zones[zoneKey(hand)]?.cards.length ?? 0) + (snap.zones[zoneKey({ zone: 'melds', seat: viewer })]?.cards.length ?? 0);
-    const start = dealt(snap, hand.zone);
-    if (held > start) return { ...end, text: 'Discard a card', glow: [zoneKey(hand)] };
-    if (since.some((e) => e.kind === 'moved' && e.to.zone === 'discard')) return { ...end, text: '', done: true };
-    return { ...end, text: 'Draw a card', glow: ['draw', 'discard'] };
-  }
-  if (tips === 'betOrFold') {
-    if (since.some((e) => e.kind === 'counter' || (e.kind === 'moved' && !e.to.seat))) return { ...end, text: '', done: true };
-    return { ...end, text: 'Bet or fold' };
-  }
-  return { ...end, text: '' };
+  return { ...base, endTurn: true, text: '' };
 }
 
 /** The last bluff call, told plainly: who called on whom, the cards turned over, who picked up the pile. */

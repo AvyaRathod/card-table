@@ -521,7 +521,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           </button>
         )}
         {h.endTurn && (
-          <button type="button" className={`btn end-turn${h.done ? ' primary-btn' : ''}`} onClick={() => send({ type: 'endTurn' })}>
+          <button type="button" className="btn end-turn" onClick={() => send({ type: 'endTurn' })}>
             End turn
           </button>
         )}

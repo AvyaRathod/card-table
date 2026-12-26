@@ -102,7 +102,7 @@ describe('create (GM)', () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ code: 'XYZ234', gmToken: 'gm-tok' }, { status: 201 }));
     vi.stubGlobal('fetch', fetch);
     render(<Create onCreated={() => {}} />);
-    expect(screen.queryByRole('group', { name: 'Rounds' })).toBeNull(); // Teen Patti, the first pick
+    expect(screen.queryByRole('group', { name: 'Rounds' })).toBeNull(); // Scat, the first pick
     fireEvent.click(screen.getByLabelText(/Kaali Teeri/));
     const step = screen.getByRole('group', { name: 'Rounds' });
     expect(step.textContent).toContain('5');
@@ -238,11 +238,11 @@ describe('room', () => {
     transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' } } as ServerMsg);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bluff');
     expect(screen.getByRole('button', { name: 'Read the rules' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Teen Patti' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hearts' })).toBeNull();
     // A custom game: its name, plus the list as a fallback.
     transport.emit({ ...lobby(), game: { id: 'house', name: 'House rules' } } as ServerMsg);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('House rules');
-    expect(screen.getByRole('button', { name: 'Teen Patti' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hearts' })).toBeTruthy();
   });
 
   it('player with the GM offline: votes for a new GM; a short vote shows as info, not an error', async () => {
@@ -292,7 +292,7 @@ describe('room', () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="ABCDEF" connect={connect} />);
     await screen.findByText('Connecting…');
-    const snapshot = { ...fixtures[0]!.snapshot, phase: 'ended' as const };
+    const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
     transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
     expect(screen.getByRole('link', { name: 'Another game' }).getAttribute('href')).toBe('/?room=ABCDEF');

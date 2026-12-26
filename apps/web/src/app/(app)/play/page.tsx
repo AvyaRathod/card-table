@@ -19,7 +19,7 @@ import { pickCpuIntent } from '../../../testBots/cpu';
 
 /**
  * Single-player / pass-and-play on one device (R9). `/play?t=judgement` opens the setup (players, names, options);
- * links may carry options (`&o=…`); old links with a player count (`/play?t=rummy-13&p=2`, plus Judgement / Kaali Teeri /
+ * links may carry options (`&o=…`); old links with a player count (`/play?t=bluff&p=4`, plus Judgement / Kaali Teeri /
  * Last Card params) start straight away. Unknown games are an error, never another game. Games registered with `saves`
  * are saved on this device after every move; their setup offers Continue.
  * Static page; params are read in the browser.

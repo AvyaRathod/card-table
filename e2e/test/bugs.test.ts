@@ -1,7 +1,9 @@
-import { rummy } from '@cardtable/templates';
+import { addSampleGame, rummy } from '../../packages/templates/test/sampleGame';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { BASE, Client, waitFor } from './client';
+
+addSampleGame();
 
 /** GM + one player through the real WsTransport, game started. */
 async function table() {

@@ -96,8 +96,8 @@ Rows for games built before this checklist are **proposed retro-classifications*
 
 | Game | Class | Own-screen exception | Effort | Decision | Date |
 |---|---|---|---|---|---|
-| Teen Patti | Build | — | existing | Built | before 2026-12 |
-| 13-card Rummy | Build | — | existing | Built | before 2026-12 |
+| Teen Patti | Build | — | existing | Removed 2026-12-26 | before 2026-12 |
+| 13-card Rummy | Build | — | existing | Removed 2026-12-26 | before 2026-12 |
 | Bluff | Build | — | existing | Built | before 2026-12 |
 | Kaali Teeri | Build | — | existing | Built | before 2026-12 |
 | Judgement | Build | — | existing | Built | before 2026-12 |

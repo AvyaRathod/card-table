@@ -1,10 +1,11 @@
 import type { CardId, GameDef, RedactedEvent, RulesView, Seat, SeatId, SetupStep, Snapshot, ViewCard, ZoneDef } from '@cardtable/schema';
-import { bluff, kaaliTeeri, lastCardDef, rummy } from '@cardtable/templates';
+import { bluff, kaaliTeeri, lastCardDef } from '@cardtable/templates';
+import { rummy } from '../../../../packages/templates/test/sampleGame';
 
 /** Teen Patti played blind: hands dealt face down even to their owner, who may only peek. Exercises hidden own cards + `look`. */
 export const blindTeenPatti: GameDef = {
   schema: 1,
-  id: 'teen-patti', // played as Teen Patti (the registry's hints and help)
+  id: 'teen-patti-blind',
   name: 'Teen Patti (blind)',
   players: { min: 3, max: 6 },
   deck: { base: 'standard52', copies: 1, jokers: 0 },

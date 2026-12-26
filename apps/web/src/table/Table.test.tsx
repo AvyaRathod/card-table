@@ -2,9 +2,11 @@ import type { GameIntent, RulesIntent } from '@cardtable/schema';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
-import { teenPatti as teenPattiDef } from '@cardtable/templates';
 import { type Fixture, fixtures } from './fixtures';
+import { addSampleGame } from '../../../../packages/templates/test/sampleGame';
 import { Table } from './Table';
+
+addSampleGame(); // its help names the piles
 
 afterEach(cleanup);
 const [rummy, teenPatti, bluff, solitaire, bluffClaim] = fixtures as [Fixture, Fixture, Fixture, Fixture, Fixture];
@@ -130,14 +132,6 @@ describe('action bar (R6/R7): named buttons from permissions', () => {
     expect(screen.getByRole('button', { name: 'Shuffle (host)' })).toBeTruthy();
   });
 
-  it('Teen Patti: Bet, Fold and End turn all sit in the thumb dock', () => {
-    const def = teenPattiDef;
-    render(<Table def={def} snapshot={{ ...teenPatti.snapshot, def, turn: 's1' }} viewer="s1" send={() => {}} log={[]} coach={false} />);
-    const dock = document.querySelector('.thumb') as HTMLElement;
-    for (const name of ['Bet 1', 'End turn']) expect(within(dock).getByRole('button', { name })).toBeTruthy();
-    expect(within(dock).getAllByRole('button').some((b) => /Fold/.test(b.textContent ?? ''))).toBe(true);
-  });
-
   it('Teen Patti (blind): your face-down cards can be peeked (look: owner) but not sorted', () => {
     const { send, zone, bar } = setup(teenPatti);
     expect(screen.queryByRole('button', { name: /Sort/ })).toBeNull();
@@ -191,11 +185,9 @@ describe('what to do now', () => {
     expect(screen.queryByRole('status', { name: 'Turn' })).toBeNull();
   });
 
-  it('on your turn: a short hint, glowing piles and an End turn button in the thumb dock', () => {
-    const { send, zone } = setup(rummy, 's1', { ...rummy.snapshot, turn: 's1' });
+  it('on your turn: an End turn button in the thumb dock', () => {
+    const { send } = setup(rummy, 's1', { ...rummy.snapshot, turn: 's1' });
     expect(screen.getByRole('status', { name: 'Turn' }).textContent).toBe('Your turn');
-    expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Draw a card');
-    expect(zone('Draw pile').classList).toContain('glow');
     expect(screen.getByRole('button', { name: 'End turn' }).closest('.thumb')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }));
     expect(send).toHaveBeenCalledWith({ type: 'endTurn' });

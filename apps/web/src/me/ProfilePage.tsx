@@ -1,5 +1,5 @@
 'use client';
-import { findGame, levelOf } from '@cardtable/templates';
+import { nameOfGame, levelOf } from '@cardtable/templates';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { Avatar, ProfileSheet } from '../home/Home';
@@ -23,7 +23,7 @@ export type ProfileData = {
   leaderboards: Record<string, { id: string; name: string; wins: number; played: number }[]>;
 };
 
-const gameName = (id: string) => findGame(id)?.game.name ?? id;
+const gameName = (id: string) => nameOfGame(id) ?? id;
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const toSignIn = () => window.location.replace('/signin?next=/profile');
 

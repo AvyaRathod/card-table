@@ -17,44 +17,6 @@ const HAND_SIZE = 7;
 const drawPile: ZoneDef = { id: 'draw', owner: 'table', layout: 'stack', visibility: 'none', perms: { take: 'top', put: 'gm', shuffle: 'gm' } };
 const hand: ZoneDef = { id: 'hand', owner: 'each', layout: 'fan', visibility: 'owner', perms: { take: 'owner', put: 'owner', reorder: 'owner' } };
 
-/** 13-card Rummy, exactly as in the PRD. */
-export const rummy: GameDef = {
-  schema: 1,
-  id: 'rummy-13',
-  name: '13-card Rummy',
-  players: { min: 2, max: 6 },
-  deck: { base: 'standard52', copies: 2, jokers: 2 },
-  zones: [
-    drawPile,
-    { id: 'discard', owner: 'table', layout: 'stack', visibility: 'top', perms: { take: 'top', put: 'any' } },
-    hand,
-    { id: 'melds', owner: 'each', layout: 'spread', visibility: 'all', perms: { put: 'owner' } },
-  ],
-  setup: [
-    { shuffle: 'draw' },
-    { deal: { from: 'draw', to: 'hand', count: 13 } },
-    { move: { from: 'draw', to: 'discard', count: 1, faceUp: true } },
-  ],
-  turns: { order: 'clockwise', enforce: false },
-  counters: [{ id: 'points', owner: 'each', initial: 0 }],
-};
-
-/** Teen Patti: 3 face-down cards each, a chip pot, folded hands go to the muck; show = reveal your hand. */
-export const teenPatti: GameDef = {
-  schema: 1,
-  id: 'teen-patti',
-  name: 'Teen Patti',
-  players: { min: 3, max: 6 },
-  deck: { base: 'standard52', copies: 1, jokers: 0 },
-  zones: [drawPile, hand, { id: 'muck', owner: 'table', layout: 'stack', visibility: 'none', perms: { put: 'any' } }],
-  setup: [{ shuffle: 'draw' }, { deal: { from: 'draw', to: 'hand', count: 3 } }],
-  turns: { order: 'clockwise', enforce: false },
-  counters: [
-    { id: 'chips', owner: 'each', initial: 100 },
-    { id: 'pot', owner: 'table', initial: 0 },
-  ],
-};
-
 /** Bluff / Cheat as a rules game (docs/rule-library/games/05-bluff.md): claim a rank, play face down, anyone may challenge; the app runs turns and challenges. */
 export const bluff: GameDef = {
   schema: 1,

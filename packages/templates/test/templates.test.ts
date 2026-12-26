@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Event, GameDef, type Seat } from '@cardtable/schema';
 import { engine, seededRng } from '@cardtable/engine';
-import { HELP, MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, judgementDef, judgementRounds, rummy, rulesFor, klondikeDef, teenPatti, templates } from '../src';
+import { HELP, MIN_ANSWERS, PACKS, bluff, cleanAnswers, withCustomAnswers, bluffPlain, fillBlankDef, judgementDef, judgementRounds, rulesFor, klondikeDef, templates } from '../src';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, name: `P${i + 1}`, role: i ? 'player' : 'gm', plays: true }));
 
@@ -71,20 +71,6 @@ describe('templates', () => {
     expect(deck(['a', 'b'], 1)).toBe(false);
   });
 
-  it('Rummy: 106 cards, 13 per hand, 1 face-up discard', () => {
-    const s = start(rummy, 4);
-    expect(Object.values(s.zones).flatMap((z) => z.cards)).toHaveLength(106);
-    for (let i = 1; i <= 4; i++) expect(count(s, `hand@s${i}`)).toBe(13);
-    expect(s.zones.discard!.cards).toEqual([expect.objectContaining({ faceUp: true })]);
-    expect(count(s, 'draw')).toBe(106 - 52 - 1);
-  });
-
-  it('Teen Patti: 3 face-down cards each, chips and pot', () => {
-    const s = start(teenPatti, 5);
-    for (let i = 1; i <= 5; i++) expect(s.zones[`hand@s${i}`]!.cards.map((c) => c.faceUp)).toEqual([false, false, false]);
-    expect(s.counters).toMatchObject({ pot: 0, 'chips@s1': 100 });
-  });
-
   it('Bluff: the whole deck is dealt out', () => {
     const s = start(bluff, 5);
     expect(count(s, 'draw')).toBe(0);
@@ -129,8 +115,8 @@ describe('how to play', () => {
     }
   });
   it('rulesFor finds a registered game\'s help (no prefix guessing) and falls back to notes', () => {
-    expect(rulesFor({ id: 'teen-patti-blind' })).toBeNull();
-    expect(rulesFor({ id: 'teen-patti' })).toBe(HELP.teenPatti);
+    expect(rulesFor({ id: 'bluff-blind' })).toBeNull();
+    expect(rulesFor({ id: 'bluff' })).toBe(HELP.bluff);
     expect(rulesFor({ id: 'x', notes: ['Play fair'] })?.onYourTurn).toEqual(['Play fair']);
     expect(rulesFor({ id: 'x' })).toBeNull();
   });

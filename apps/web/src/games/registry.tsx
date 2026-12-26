@@ -116,8 +116,6 @@ function ui<O extends Record<string, unknown>>(game: Game<GameId, O>, { Options,
 const load = <P,>(get: () => Promise<ComponentType<P>>) => lazy(() => get().then((c) => ({ default: c })));
 
 export const GAME_UI: Record<GameId, RegisteredUi> = {
-  'teen-patti': ui(gameById('teen-patti'), { art: { cards: ['AS', 'AH', 'AD'] } }),
-  'rummy-13': ui(gameById('rummy-13'), { art: { cards: ['6H', '7H', '8H', '9H'] } }),
   scat: ui(gameById('scat'), {
     art: { cards: ['AH', 'KH', '10H'] },
     Options: ScatOptions,

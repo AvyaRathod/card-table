@@ -59,6 +59,35 @@ export async function setGame(sql: Sql, gameId: string, stage: Stage, by: string
   return row!;
 }
 
+/** The go-live checklist of a game: the ids ticked (the web app's admin/checklist.ts holds the list) and what testing found. */
+export type GameChecks = { gameId: string; done: string[]; note: string; updatedAt: Date; updatedBy: string };
+const checks = (sql: Sql) => sql`game_id AS "gameId", done, note, updated_at AS "updatedAt", updated_by AS "updatedBy"`;
+
+/** Every game with something ticked or noted. */
+export const gameChecks = (sql: Sql): Promise<GameChecks[]> => sql<GameChecks[]>`SELECT ${checks(sql)} FROM game_checks ORDER BY game_id`;
+
+/** One tick or the note, never the whole row: two admins ticking at once must not undo each other. */
+export type ChecksEdit = { item: string; done: boolean } | { note: string };
+export function parseChecksEdit(body: unknown): ChecksEdit | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.note === 'string' && b.note.length <= 2000) return { note: b.note.trim() };
+  if (typeof b.item === 'string' && /^[a-z-]{1,32}$/.test(b.item) && typeof b.done === 'boolean') return { item: b.item, done: b.done };
+  return null;
+}
+
+export async function editChecks(sql: Sql, gameId: string, edit: ChecksEdit, by: string): Promise<GameChecks> {
+  const [row] = await ('note' in edit
+    ? sql<GameChecks[]>`
+        INSERT INTO game_checks (game_id, note, updated_by) VALUES (${gameId}, ${edit.note}, ${by})
+        ON CONFLICT (game_id) DO UPDATE SET note = excluded.note, updated_at = now(), updated_by = excluded.updated_by
+        RETURNING ${checks(sql)}`
+    : sql<GameChecks[]>`
+        INSERT INTO game_checks (game_id, done, updated_by) VALUES (${gameId}, ${edit.done ? [edit.item] : []}::text[], ${by})
+        ON CONFLICT (game_id) DO UPDATE SET done = array_remove(game_checks.done, ${edit.item}::text) || excluded.done, updated_at = now(), updated_by = excluded.updated_by
+        RETURNING ${checks(sql)}`);
+  return row!;
+}
+
 /** A game in an online room, as counted for the admin. `rounds` so far, the one being played included. */
 export type Play = { id: string; gameId: string; players: number; rounds: number; startedAt: number };
 

@@ -77,6 +77,8 @@ export async function refreshOffGames(server = SERVER_URL): Promise<void> {
 /** `live` = everyone; `testing` = only admins see and host it; `off` = nobody. */
 export type Stage = 'live' | 'testing' | 'off';
 export type GameSetting = { gameId: string; stage: Stage; updatedAt: string; updatedBy: string };
+/** A game's go-live checklist: the ticked checks (admin/checklist.ts) and what testing found. */
+export type GameChecks = { gameId: string; done: string[]; note: string; updatedAt: string; updatedBy: string };
 export type PlayCount = { gameId: string; games: number; finished: number; rounds: number; players: number };
 export type Period = 'week' | 'month' | 'all';
 export type Stats = Record<Period, { accounts: number; games: PlayCount[] }>;

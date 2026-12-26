@@ -1,7 +1,10 @@
 import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
+import { addSampleGame } from '../../../../packages/templates/test/sampleGame';
 import { FAN_SHOW, can, crowdSpots, describe, fanArc, fanRows, initials, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
+
+addSampleGame(); // its help names the piles
 
 group('fanRows', () => {
   const W = 350; // hand width on a 390px phone

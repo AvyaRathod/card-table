@@ -9,7 +9,7 @@ export function GameForm({ games }: { games: readonly { id: string; name: string
   const [game, setGame] = useState('');
   useEffect(() => setGame((new URLSearchParams(location.search).get('ask') ?? '').slice(0, 80)), []);
   const typed = plain(game);
-  // "rummy" is 13-card Rummy; two or three letters are too few to tell.
+  // "whist" is German Whist; two or three letters are too few to tell.
   const have = typed && games.find((g) => plain(g.name) === typed || (typed.length > 3 && plain(g.name).includes(typed)));
   return (
     <SiteForm

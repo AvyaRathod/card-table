@@ -98,11 +98,11 @@ describe('home flow', () => {
   it('hides games switched off in /admin and remembers the list for offline', async () => {
     setPref('askedName', true);
     setPref('offGames', ['hearts']);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ off: ['teen-patti'] })))));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ off: ['spades'] })))));
     render(<Home />);
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Teen Patti/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Spades/ })).toBeNull());
     expect(screen.getByRole('button', { name: /^Hearts/ })).toBeTruthy();
-    expect(getPrefs().offGames).toEqual(['teen-patti']);
+    expect(getPrefs().offGames).toEqual(['spades']);
     vi.unstubAllGlobals();
   });
 

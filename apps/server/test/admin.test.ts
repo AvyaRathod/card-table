@@ -85,6 +85,30 @@ describe('game switches', () => {
   });
 });
 
+describe('go-live checklists', () => {
+  const save = async (game: string, body: unknown, headers?: Record<string, string>) =>
+    SELF.fetch(`${BASE}/admin/api/checklists/${game}`, { method: 'PUT', headers: headers ?? (await asAdmin()), body: JSON.stringify(body) });
+  const get = async () => ((await (await SELF.fetch(`${BASE}/admin/api/checklists`, { headers: await asAdmin() })).json()) as { checklists: { gameId: string; done: string[]; note: string }[] }).checklists;
+
+  it('keeps ticks and the note apart, and ticks sent at once all count', async () => {
+    expect(await get()).toEqual([]);
+    await save('scat', { note: ' Knock is unclear ' });
+    await Promise.all(['join', 'rules', 'again', 'rules'].map((item) => save('scat', { item, done: true })));
+    await save('scat', { item: 'again', done: false });
+    const [row, ...rest] = await get();
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ gameId: 'scat', note: 'Knock is unclear', updatedBy: 'admin@example.com' });
+    expect([...row!.done].sort()).toEqual(['join', 'rules']);
+  });
+
+  it('is for admins only and refuses bad input', async () => {
+    expect((await SELF.fetch(`${BASE}/admin/api/checklists`)).status).toBe(401);
+    expect((await save('scat', { item: 'join', done: true }, await asAdmin(PLAYER_ID))).status).toBe(403);
+    expect((await save('no-such-game', { item: 'join', done: true })).status).toBe(404);
+    for (const bad of [null, {}, { item: 'join' }, { item: 'No spaces', done: true }, { note: 'x'.repeat(2001) }]) expect((await save('scat', bad)).status).toBe(400);
+  });
+});
+
 describe('GET /admin/api/stats', () => {
   type Count = { gameId: string; games: number; finished: number; rounds: number; players: number };
   type Stats = Record<'week' | 'month' | 'all', { accounts: number; games: Count[] }>;

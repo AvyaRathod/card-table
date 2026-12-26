@@ -44,10 +44,8 @@ import {
   TWO_TRUTHS_SECONDS,
   NPAT_SECONDS,
   FOREHEAD_SECONDS,
-  rummy,
   scatDef,
   klondikeDef,
-  teenPatti,
   truthOrDareDef,
 } from './games';
 import { type Content, type PackSource, packProblem, toPack } from './content';
@@ -70,8 +68,6 @@ import { TOD_PACKS } from './truthOrDare';
  */
 
 export type GameCategory = 'cards' | 'party' | 'solo';
-/** Which free-play hints the generic card table shows (apps/web table/hints.ts). */
-export type TableHints = 'drawDiscard' | 'betOrFold';
 export type Variant = { readonly id: string; readonly name: string; readonly adds: string };
 /** Where a game is being started: a room (everyone on their own phone) or pass-and-play on one phone. */
 export type PlayMode = 'online' | 'local';
@@ -116,7 +112,6 @@ interface GameSpec<Id extends string, S extends z.ZodType<object>> {
   sharedAnswers?: (o: z.output<S>) => AnswerMode;
   /** Text packs the game's decks name (`deck.pack`). */
   packs?: Readonly<Record<string, Pack>>;
-  tableHints?: TableHints;
   /** Bumped when the game's definition changes in a way saved rooms or links should know about. */
   version: number;
 }
@@ -141,7 +136,6 @@ export interface Game<Id extends string = string, O = unknown> {
   readonly packs: Readonly<Record<string, Pack>>;
   /** Can deal the server's shared answer cards (Create then shows how many there are). */
   readonly sharedCards: boolean;
-  readonly tableHints?: TableHints;
   /** Validate options (unknown keys and bad values are errors; missing ones take their defaults). */
   parseOptions(input: unknown): Result<{ options: O }>;
   build(options: O): GameDef;
@@ -197,7 +191,6 @@ export function defineGame<const Id extends string, S extends z.ZodType<object>>
     aliases: Object.keys(spec.aliases ?? {}),
     packs: spec.packs ?? {},
     sharedCards: !!spec.sharedAnswers,
-    ...(spec.tableHints ? { tableHints: spec.tableHints } : {}),
     parseOptions,
     build: spec.build,
     resolve(input, content) {
@@ -244,32 +237,6 @@ const params = (q: LinkParams, map: Record<string, [string, (v: string) => unkno
 const variantIds = LAST_CARD_VARIANTS.map((v) => v.id);
 
 export const GAMES = [
-  defineGame({
-    id: 'teen-patti',
-    help: HELP.teenPatti,
-    name: 'Teen Patti',
-    pitch: 'Three cards, bold bets, steady nerves.',
-    category: 'cards',
-    online: true,
-    local: true,
-    options: none,
-    build: () => teenPatti,
-    tableHints: 'betOrFold',
-    version: 1,
-  }),
-  defineGame({
-    id: 'rummy-13',
-    help: HELP.rummy,
-    name: '13-card Rummy',
-    pitch: 'Draw, discard, and build your sets first.',
-    category: 'cards',
-    online: true,
-    local: true,
-    options: none,
-    build: () => rummy,
-    tableHints: 'drawDiscard',
-    version: 1,
-  }),
   defineGame({
     id: 'scat',
     help: HELP.scat,
@@ -782,6 +749,11 @@ export function findGame(id: string): { game: Game<GameId>; aliasOptions: Record
   const game = ALL_GAMES.find((g) => g.id === id) ?? ALL_GAMES.find((g) => g.aliases.includes(id));
   return game ? { game, aliasOptions: game.id === id ? {} : game.aliasOptions(id) } : null;
 }
+
+/** Games taken out. Phones and accounts still hold results of them: those keep counting and keep their names. */
+const RETIRED = new Map([['teen-patti', 'Teen Patti'], ['rummy-13', '13-card Rummy']]);
+/** A game's name for a stored result, a game taken out included. Null = never a game. */
+export const nameOfGame = (id: string): string | null => findGame(id)?.game.name ?? RETIRED.get(id) ?? null;
 
 /** The game a definition belongs to (by its id: the game's own, a variation's, or an old one). Null = not a registered game. */
 export const gameOfDef = (defId: string): Game<GameId> | null => ALL_GAMES.find((g) => g.defIds.includes(defId) || g.id === defId || g.aliases.includes(defId)) ?? null;

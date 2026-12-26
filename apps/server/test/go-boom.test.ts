@@ -1,4 +1,5 @@
 import { boomFits } from '@cardtable/rules';
+import type { ServerMsg } from '@cardtable/schema';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { act, connect, expireTurn, lobby } from './helpers';
@@ -36,9 +37,12 @@ describe('Go Boom through the room', () => {
     const { snapshot } = await back.next('welcome');
     expect(snapshot!.rules!.hands).toEqual({ s2: b.hands.s2 });
     expect(snapshot!.rules!.boom).toMatchObject({ stock: b.draw.length, counts: { s1: b.hands.s1!.length } });
-    for (const [seat, c] of [['s1', gm], ['s2', p], ['s2', back]] as const) {
+    // A game that ended shows everyone the whole shuffle, to prove it was fair: only what came before that counts.
+    const isEnd = (m: ServerMsg) => m.type === 'event' && m.event.kind === 'ended';
+    for (const [seat, c] of [['s1', gm], ['s2', p], ...(b.step === 'over' ? [] : [['s2', back] as const])] as const) {
       const secret = [...held[seat === 's1' ? 's2' : 's1']!, ...b.draw].filter((x) => !shown.has(x));
-      const seen = JSON.stringify(c.all);
+      const end = c.all.findIndex(isEnd);
+      const seen = JSON.stringify(end < 0 ? c.all : c.all.slice(0, end));
       expect(secret.length).toBeGreaterThan(0);
       expect(secret.filter((x) => seen.includes(`"${x}"`))).toEqual([]);
     }

@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ALL_GAMES } from '@cardtable/templates';
 import { Admin } from './Admin';
+import { checksFor } from './checklist';
 
 const row = (gameId: string, stage: string) => ({ gameId, stage, updatedAt: '2026-12-08T10:00:00.000Z', updatedBy: 'admin@example.com' });
 const reply = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -32,7 +34,7 @@ function server({ PUT, games = [] }: { PUT?: (url: string) => Promise<Response>;
 describe('admin', () => {
   it('games: each one is rolled out, in testing or off, with what was played; a tap saves; a failed save changes nothing', async () => {
     const fetch = server({
-      PUT: (url) => (url.endsWith('/teen-patti') ? reply(500, { error: 'boom' }) : reply(200, row('rummy-13', 'testing'))),
+      PUT: (url) => (url.endsWith('/bluff') ? reply(500, { error: 'boom' }) : reply(200, row('spades', 'testing'))),
       games: [row('hearts', 'off')],
     });
     render(<Admin />);
@@ -40,21 +42,58 @@ describe('admin', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Games' }));
     const stage = (game: string) => within(screen.getByRole('group', { name: game })).getByRole('button', { pressed: true }).textContent;
     expect(stage('Hearts')).toBe('Off');
-    expect(stage('13-card Rummy')).toBe('Rolled out');
+    expect(stage('Spades')).toBe('Rolled out');
     const li = (game: string) => screen.getByRole('group', { name: game }).closest('li')!.textContent;
     await waitFor(() => expect(li('Golf')).toContain('12 games · 14 rounds · 31 players'));
-    expect(li('13-card Rummy')).toContain('Not played yet');
+    expect(li('Spades')).toContain('Not played yet');
     expect(li('Solitaire')).toContain('not counted here');
-    await act(async () => fireEvent.click(within(screen.getByRole('group', { name: '13-card Rummy' })).getByRole('button', { name: 'Testing' })));
+    await act(async () => fireEvent.click(within(screen.getByRole('group', { name: 'Spades' })).getByRole('button', { name: 'Testing' })));
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/admin\/api\/games\/rummy-13$/),
+      expect.stringMatching(/\/admin\/api\/games\/spades$/),
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ stage: 'testing' }), headers: expect.objectContaining({ Authorization: 'Bearer tok' }) }),
     );
-    expect(stage('13-card Rummy')).toBe('Testing');
+    expect(stage('Spades')).toBe('Testing');
     expect(screen.getByRole('status').textContent).toMatch(/is now in testing: only admins see it/);
-    await act(async () => fireEvent.click(within(screen.getByRole('group', { name: 'Teen Patti' })).getByRole('button', { name: 'Off' })));
-    expect(stage('Teen Patti')).toBe('Rolled out');
+    await act(async () => fireEvent.click(within(screen.getByRole('group', { name: 'Bluff' })).getByRole('button', { name: 'Off' })));
+    expect(stage('Bluff')).toBe('Rolled out');
     expect(screen.getByRole('alert').textContent).toContain('boom');
+  });
+
+  it('go live: every game with its checks; a tick saves, a failed one comes back off; all ticked unlocks the roll-out', async () => {
+    let fail = false;
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return fail ? reply(500, { error: 'boom' }) : reply(200, row('speed', 'live'));
+      if (url.endsWith('/checklists')) return reply(200, { checklists: [{ gameId: 'speed', done: ['join', 'rules', 'fewest', 'result', 'phones'], note: '' }] });
+      return reply(200, url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [row('speed', 'testing')] });
+    });
+    vi.stubGlobal('fetch', fetch);
+    render(<Admin />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Go live' }));
+    const list = await screen.findByRole('list', { name: 'Speed checks', hidden: true });
+    expect(document.querySelectorAll('.admin-checks details')).toHaveLength(ALL_GAMES.length);
+    const boxes = () => within(list).getAllByRole('checkbox', { hidden: true }) as HTMLInputElement[];
+    const go = () => screen.getByRole('button', { name: 'Go live with Speed', hidden: true }) as HTMLButtonElement;
+    expect(boxes().filter((b) => !b.checked)).toHaveLength(2);
+    expect(go().disabled).toBe(true);
+    fail = true;
+    await act(async () => fireEvent.click(boxes().at(-1)!));
+    expect(boxes().at(-1)!.checked).toBe(false);
+    expect(screen.getByRole('alert').textContent).toContain('boom');
+    fail = false;
+    for (const b of boxes().filter((x) => !x.checked)) await act(async () => fireEvent.click(b));
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/checklists\/speed$/), expect.objectContaining({ body: JSON.stringify({ item: 'again', done: true }) }));
+    expect(go().disabled).toBe(false);
+    await act(async () => fireEvent.click(go()));
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/games\/speed$/), expect.objectContaining({ body: JSON.stringify({ stage: 'live' }) }));
+    expect(screen.getByRole('status').textContent).toMatch(/Speed is now rolled out/);
+  });
+
+  it('a game only gets the checks it can pass, each with its own id', () => {
+    const ids = (id: string) => checksFor(ALL_GAMES.find((g) => g.id === id)!).map((c) => c.id);
+    expect(ids('klondike')).not.toContain('join');
+    expect(ids('speed')).not.toContain('one-phone');
+    expect(ids('hearts')).not.toContain('more');
+    expect(ids('golf')).toEqual(['join', 'rules', 'fewest', 'more', 'result', 'one-phone', 'phones', 'return', 'again']);
   });
 
   it('overview: totals and games for the chosen time, and the way to PostHog', async () => {

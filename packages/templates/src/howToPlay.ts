@@ -31,87 +31,6 @@ export interface HowToPlay {
   zones: Record<string, ZoneHelp>;
 }
 
-const teenPatti: HowToPlay = {
-  summary: '3 cards each. Bet chips on who has the best hand. Last player left, or best hand at the show, wins the pot.',
-  goal: 'Win the pot: hold the best 3-card hand at the show, or be the last player who has not folded.',
-  onScreen: [
-    'Your 3 cards are at the bottom. Only you can see them.',
-    'Other players are at the top, with their chips.',
-    'The Pot in the middle shows how many chips have been bet this round. Everyone starts with 100 chips.',
-  ],
-  onYourTurn: [
-    'Choose to play blind (don’t look at your cards) or seen (look). Blind players bet half as much.',
-    'Bet: say your amount out loud, then tap a Bet button. It moves chips from you to the Pot. Blind: bet the current stake. Seen: bet 2× the stake.',
-    'Or fold: tap Fold my cards. Your cards go to Folded cards and you sit out the rest of this round.',
-    'Tap End turn.',
-  ],
-  winning: [
-    'When only 2 players are left, either can ask for a show (after paying the stake). Both tap Show my cards. The best hand wins.',
-    'If everyone else folds, the last player wins without showing.',
-    'The winner taps Take the pot. The host then taps Host → New round to collect and deal again. Chips carry over.',
-    'Best hands, high to low: Trail (three of a kind) → Pure sequence (3 in a row, same suit) → Sequence (3 in a row) → Colour (same suit) → Pair → High card. A-K-Q is the top sequence, then A-2-3.',
-  ],
-  appChecks:
-    'The app only deals, shows cards and keeps the chip count. It does not check bets or turns. Say every bet out loud. Everyone can see the Pot and everyone’s chips, so the table keeps each other honest.',
-  glossary: [
-    ['Boot', 'The small starting bet everyone puts in before the deal.'],
-    ['Stake', 'The current bet a blind player must match.'],
-    ['Chaal', 'A bet by a seen player.'],
-    ['Show', 'Both remaining players turn their cards face up.'],
-  ],
-  variations: [
-    'Boot: many groups put in 1–5 chips each before the deal. Tap Bet before the first turn.',
-    'Side show: a seen player may ask the previous seen player to compare cards privately; the weaker hand folds.',
-    'Wild cards (Joker, AK47, Muflis) are house variations; agree on them before you start.',
-  ],
-  zones: {
-    draw: { name: 'Deck', purpose: 'Cards not dealt yet. Nobody plays from here.' },
-    hand: { name: 'hand', purpose: 'Your 3 cards. Only you can see them until you show.' },
-    muck: { name: 'Folded cards', purpose: 'Cards of players who folded. Face down, out of this round.', putVerb: 'Fold', wholeHand: 'Fold my cards' },
-  },
-};
-
-const rummy: HowToPlay = {
-  summary: '13 cards each. Draw one, discard one, and be first to arrange all 13 into sequences and sets.',
-  goal: 'Be first to arrange all 13 cards into groups: at least 2 sequences (one of them pure, with no joker), the rest sequences or sets.',
-  onScreen: [
-    'Draw pile: face-down cards. Discard pile: the top card is face up.',
-    'Your hand is at the bottom. Use Sort to put it in order.',
-    'Your melds sit above your hand: the groups you lay down face up when you declare.',
-    'Two decks and two printed jokers are in play.',
-  ],
-  onYourTurn: [
-    'Draw 1 card: tap the Draw pile → Draw a card, or tap the Discard pile → Take the top card.',
-    'Look for sequences and sets in your hand. Sort helps.',
-    'Discard 1 card: tap it in your hand, then Discard.',
-    'Tap End turn. Play passes to the next player.',
-  ],
-  winning: [
-    'When your 13 cards make valid groups, discard your 14th card, then put your groups in your melds (tap cards → Put in melds) and say “Rummy!”. Everyone checks.',
-    'Other players count points for cards not in a valid group: A, K, Q, J = 10, number cards = their number, jokers = 0. Most you can lose in one deal is 80.',
-    'Add your points with the + under your name. Lowest total wins. The host taps Host → New round to deal again.',
-  ],
-  appChecks: 'The app deals, shows the piles and keeps points. It does not check your groups or turns: the table checks a declare together.',
-  glossary: [
-    ['Pure sequence', '3 or more cards in a row of one suit, no joker: 5♥ 6♥ 7♥.'],
-    ['Sequence', 'Same, but a joker may stand in for a card: 5♠ Joker 7♠.'],
-    ['Set', '3 or 4 cards of the same rank in different suits: 8♠ 8♥ 8♣.'],
-    ['Declare', 'Show your finished hand to end the deal.'],
-  ],
-  tips: ['Take from the Discard pile only if the card fits a group: everyone sees what you took.', 'Throw high cards (K, Q, J) early if they don’t fit; they cost 10 points each.'],
-  variations: [
-    'Wild joker: turn one card from the Draw pile face up at the start; every card of that rank is also a joker.',
-    'Drop: before your first draw you may drop out for 20 points (40 points later in the deal).',
-    'Pool rummy: keep playing deals; a player who passes 101 (or 201) points is out.',
-  ],
-  zones: {
-    draw: { name: 'Draw pile', purpose: 'Face down. On your turn you may draw the top card.', putVerb: 'Put back on Draw pile' },
-    discard: { name: 'Discard pile', purpose: 'Top card is face up; anyone may take it on their turn instead of drawing.', putVerb: 'Discard' },
-    hand: { name: 'hand', purpose: 'Your 13 cards. Only you can see them.', putVerb: 'Put back in hand' },
-    melds: { name: 'melds', purpose: 'Your finished groups, face up for everyone.', putVerb: 'Put in melds' },
-  },
-};
-
 const scat: HowToPlay = {
   summary: 'Three cards each. Get as close to 31 as you can in one suit. The lowest hand each round loses a life. Also called 31.',
   goal: 'Have the best three cards, and be the last player with a life left.',
@@ -1062,8 +981,6 @@ const housie: HowToPlay = {
 
 /** Every game's instructions. Each one is registered by exactly one game (registry.ts); the registry test checks none is orphaned. */
 export const HELP = {
-  teenPatti,
-  rummy,
   scat,
   bluff,
   kaaliTeeri,

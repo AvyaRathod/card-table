@@ -1,6 +1,6 @@
 import type { Event, GameIntent, GameState, ServerMsg, Snapshot } from '@cardtable/schema';
 import { verifyDeck } from '@cardtable/engine';
-import { rummy } from '@cardtable/templates';
+import { rummy } from '../../../packages/templates/test/sampleGame';
 import { SELF, createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';

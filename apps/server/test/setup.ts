@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import postgres from 'postgres';
+import { addSampleGame } from '../../../packages/templates/test/sampleGame';
 import { ADMIN_ID, FRIEND_ID, PLAYER_ID } from './helpers';
 
 // Every test file starts from the seeded database (`supabase db start` / `supabase db reset` load supabase/seed.sql).
@@ -10,7 +11,7 @@ await sql.begin(async (tx) => {
   await tx`CREATE SCHEMA IF NOT EXISTS test_seed`;
   await tx`CREATE TABLE IF NOT EXISTS test_seed.packs AS TABLE public.content_packs`;
   await tx`CREATE TABLE IF NOT EXISTS test_seed.items AS TABLE public.content_items`;
-  await tx`TRUNCATE public.game_settings, public.game_plays, public.content_items, public.content_packs, public.game_results, public.friendships, public.venue_enquiries, public.game_requests`;
+  await tx`TRUNCATE public.game_settings, public.game_plays, public.game_checks, public.content_items, public.content_packs, public.game_results, public.friendships, public.venue_enquiries, public.game_requests`;
   await tx`INSERT INTO public.content_packs SELECT * FROM test_seed.packs`;
   await tx`INSERT INTO public.content_items OVERRIDING SYSTEM VALUE SELECT * FROM test_seed.items`;
   // Sign-ups become players (the auth.users trigger); the admin is promoted the way a real one is.
@@ -24,3 +25,5 @@ await sql.begin(async (tx) => {
   await tx`UPDATE public.profiles SET role = 'admin' WHERE id = ${ADMIN_ID}::uuid`;
 });
 await sql.end();
+// Rooms are tried with a plain table game that is not in the app.
+addSampleGame();

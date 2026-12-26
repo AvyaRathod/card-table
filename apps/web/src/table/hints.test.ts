@@ -1,31 +1,17 @@
 import type { RedactedEvent, Snapshot } from '@cardtable/schema';
 import { describe, expect, it } from 'vitest';
 import { fixtures } from './fixtures';
+import { addSampleGame } from '../../../../packages/templates/test/sampleGame';
 import { hint, lastChallenge, secondsLeft, windowDeadline } from './hints';
 import { cardActions, describe as sentence, pileActions, plainReason } from './model';
 
-const [rummy, teenPatti, bluff, solitaire, bluffClaim] = fixtures.map((f) => f.snapshot) as [Snapshot, Snapshot, Snapshot, Snapshot, Snapshot];
+addSampleGame(); // its help names the piles
+
+const [rummy, , bluff, solitaire, bluffClaim] = fixtures.map((f) => f.snapshot) as [Snapshot, Snapshot, Snapshot, Snapshot, Snapshot];
 const ev = (e: object, seq = 10) => ({ seq, at: 0, actor: 's1', ...e }) as RedactedEvent;
 const mine = (s: Snapshot) => ({ ...s, turn: 's1' });
 
 describe('hint: what to do now', () => {
-  it('Rummy: waiting → draw → discard → end turn, from hand size and what you did this turn', () => {
-    expect(hint(rummy, 's1')).toMatchObject({ turn: "Dev's turn", endTurn: false });
-    expect(hint(rummy, 's1').text).toBe(''); // not your turn: the turn toast and Dev's ring say it
-    const turn = [ev({ kind: 'turn', seat: 's1' }, 5)];
-    expect(hint(mine(rummy), 's1', turn)).toMatchObject({ turn: 'Your turn', glow: ['draw', 'discard'], endTurn: true });
-    const drew = { ...mine(rummy), zones: { ...rummy.zones, 'hand@s1': { cards: [...rummy.zones['hand@s1']!.cards, { hidden: true as const }] } } };
-    expect(hint(drew, 's1', turn).text).toBe('Discard a card');
-    const discarded = [...turn, ev({ kind: 'moved', from: { zone: 'hand', seat: 's1' }, to: { zone: 'discard' }, positions: [0], cards: [{ id: 'AS#0', faceUp: true }] }, 6)];
-    expect(hint(mine(rummy), 's1', discarded)).toMatchObject({ text: '', endTurn: true, done: true });
-  });
-
-  it('Teen Patti: bet or fold, then End turn', () => {
-    expect(hint(teenPatti, 's1').text).toBe('Bet or fold');
-    const bet = [ev({ kind: 'turn', seat: 's1' }, 1), ev({ kind: 'counter', counter: { counter: 'pot' }, delta: 5, value: 5 }, 2)];
-    expect(hint(teenPatti, 's1', bet)).toMatchObject({ text: '', done: true });
-  });
-
   it('Bluff: driven by the rules view — your call, your turn with a fixed rank, a new round', () => {
     // The call-bluff popup / waiting pill says it: no hint text.
     expect(hint(bluffClaim, 's1')).toMatchObject({ turn: 'Your call', text: '' });

@@ -2,7 +2,7 @@ import { GameDef } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { reportError } from './errors';
-import { STAGES, type Stage, currentUser, gameSettings, gameStage, setGame, stats } from './admin';
+import { STAGES, type Stage, currentUser, editChecks, gameChecks, gameSettings, gameStage, parseChecksEdit, setGame, stats } from './admin';
 import type { Cards } from './cards';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import { addEnquiry, addGameRequest, inbox } from './forms';
@@ -211,6 +211,14 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
       // Exact ids only (not aliases), so each game has one row.
       if (findGame(game[1]!)?.game.id !== game[1]) return json({ error: 'no such game' }, 404);
       return json(await setGame(db(), game[1]!, body!.stage as Stage, admin));
+    }
+    if (req.method === 'GET' && url.pathname === '/admin/api/checklists') return json({ checklists: await gameChecks(db()) });
+    const list = /^\/admin\/api\/checklists\/([\w-]{1,64})$/.exec(url.pathname);
+    if (req.method === 'PUT' && list) {
+      const edit = parseChecksEdit(await req.json().catch(() => null));
+      if (!edit) return json({ error: 'send {item, done} or {note}' }, 400);
+      if (findGame(list[1]!)?.game.id !== list[1]) return json({ error: 'no such game' }, 404);
+      return json(await editChecks(db(), list[1]!, edit, admin));
     }
     // Content: packs and their items.
     const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;

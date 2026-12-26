@@ -14,27 +14,25 @@ export type Length = 'Quick' | 'Medium' | 'Long';
 type Entry = { cat: Category; sub: string; vibe: Vibe; length: Length };
 
 export const CATALOG: Record<GameId, Entry> = {
-  'teen-patti': { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Competitive', length: 'Medium' },
-  'rummy-13': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Long' },
-  scat: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Medium' },
+  scat: { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Medium' },
   'kaali-teeri': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
-  elevens: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
+  elevens: { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
   judgement: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   hearts: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
   spades: { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Long' },
-  'go-boom': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
+  'go-boom': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
   'german-whist': { cat: 'Cards', sub: 'Trick-taking', vibe: 'Competitive', length: 'Medium' },
-  speed: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
-  golf: { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
-  'ten-rush': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
+  speed: { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Quick' },
+  golf: { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
+  'ten-rush': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Quick' },
   'land-grab': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
   'land-grab-cut-throat': { cat: 'Cards', sub: 'Collect & steal', vibe: 'Competitive', length: 'Medium' },
   'four-in-a-row': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Quick' },
   'sea-battle': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   'who-is-it': { cat: 'Board Games', sub: 'Two players', vibe: 'Chill', length: 'Quick' },
-  'same-same': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Competitive', length: 'Quick' },
-  'last-card-colour': { cat: 'Cards', sub: 'Rummy & matching', vibe: 'Chill', length: 'Quick' },
-  klondike: { cat: 'Cards', sub: 'Showdown & solo', vibe: 'Chill', length: 'Quick' },
+  'same-same': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Quick' },
+  'last-card-colour': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
+  klondike: { cat: 'Cards', sub: 'Solo', vibe: 'Chill', length: 'Quick' },
   bluff: { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Medium' },
   mafia: { cat: 'Bluff & Lies', sub: 'Social deduction', vibe: 'Competitive', length: 'Long' },
   'two-truths': { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Quick' },
@@ -55,7 +53,7 @@ export const CATALOG: Record<GameId, Entry> = {
 };
 
 /** "Popular right now", in this order. */
-export const POPULAR: readonly GameId[] = ['mafia', 'teen-patti', 'never-have-i-ever', 'charades', 'truth-or-dare', 'two-truths'];
+export const POPULAR: readonly GameId[] = ['mafia', 'never-have-i-ever', 'charades', 'truth-or-dare', 'two-truths'];
 
 const WEEK = 7 * 86_400_000;
 /**
