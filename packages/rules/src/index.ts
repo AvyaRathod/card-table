@@ -43,6 +43,7 @@ export { BEATEN, TEN_COUNT_SECONDS, TEN_DROP_SECONDS, tenPair } from './patterns
 export { boomFits } from './patterns/boom';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
+export { SAME_LOCK_MS, SAME_SECONDS, sameMatch, sameSymbols } from './patterns/same';
 export { WHO_FACES, WHO_TRAITS, type WhoFace } from './whoFaces';
 export { IOUS, LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } from './patterns/land';
 export * as Klondike from './klondike';

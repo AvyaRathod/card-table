@@ -524,7 +524,7 @@ export class Room extends DurableObject<Env> {
   rulesIntent(seat: SeatId, ri: RulesIntent): Result {
     const s = this.state!;
     if (!this.rs) return { ok: false, reason: 'this game has no rules' };
-    const r = applyRulesIntent(s.def, s, this.rs, seat, ri);
+    const r = applyRulesIntent(s.def, s, this.rs, seat, ri, Date.now());
     return r.ok ? { ok: true, events: [], rules: { out: r, action: actionOf(ri) } } : r;
   }
 

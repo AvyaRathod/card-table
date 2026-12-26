@@ -430,6 +430,21 @@ const Wins = ({ value, onChange }: { value: number; onChange: (wins: number) => 
 export const FourOptions = ({ value, onChange }: OptionsProps<OptionsOf<'four-in-a-row'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
 export const WhoIsItOptions = ({ value, onChange }: OptionsProps<OptionsOf<'who-is-it'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
 
+export function SameSameOptions({ value, onChange }: OptionsProps<OptionsOf<'same-same'>>) {
+  return (
+    <Modes
+      legend="Length"
+      name="same-same-length"
+      value={value.length}
+      onChange={(length) => onChange({ length })}
+      modes={[
+        ['short', 'Short', 'Play for 20 cards. A few minutes.'],
+        ['full', 'Full', 'Play for the whole pack of 57 cards.'],
+      ]}
+    />
+  );
+}
+
 export function SeaBattleOptions({ value, onChange }: OptionsProps<OptionsOf<'sea-battle'>>) {
   return (
     <Modes

@@ -2297,6 +2297,53 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 .who-own { display: flex; gap: 8px; }
 .who-own input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 16px; }
 
+/* ===== Same Same: the whole game in one screen, never scrolling. The two cards take all the room left. ===== */
+.play:has(> .same) { height: 100dvh; min-height: 0; max-width: 1120px; overflow: clip; }
+.table.same { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-width: none; padding: 0; -webkit-user-select: none; user-select: none; }
+.ss-left { flex: 1; min-width: 0; padding-top: 2px; font-size: 13px; }
+.ss-left strong { font-size: 16px; }
+.ss-left .countdown { max-width: 320px; }
+.ss-players { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ss-players[data-many] { grid-template-rows: auto auto; grid-auto-flow: row; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.ss-players li { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; padding: 2px 8px; border-radius: 8px; background: var(--panel-2); font-size: 13px; line-height: 20px; }
+.ss-players li.me { font-weight: 700; box-shadow: inset 0 0 0 1px var(--line); }
+.ss-players li.got { background: var(--ink); color: var(--felt-3); }
+.ss-players span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-players strong { font-variant-numeric: tabular-nums; }
+/* Always two lines tall: the cards below never move. */
+.ss-status { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border-radius: 8px; overflow: hidden; }
+.ss-status .fb-status { font-size: 15px; line-height: 20px; color: var(--ink); }
+.ss-status .ss-art { flex: none; width: 36px; height: 36px; padding: 2px; border-radius: 50%; background: #fbf6e6; }
+.ss-status.wait { background: #9c1f23; }
+.ss-status.wait .fb-status { color: #fff; }
+.ss-status.wait::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #fff; transform-origin: left; animation: ss-wait 2s linear forwards; }
+@keyframes ss-wait { to { transform: scaleX(0); } }
+.ss-play { flex: 1; min-height: 0; container-type: size; }
+/* --d = a card's width: as much as two of them fit, one over the other or side by side. */
+.ss-pair { --d: min(100cqw, (100cqh - 8px) / 2, 520px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100cqh; }
+.ss-spot { position: relative; display: grid; place-items: center; width: 100%; height: var(--d); }
+.ss-spot h2 { position: absolute; top: 0; left: 0; max-width: 4em; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted); }
+@container (min-aspect-ratio: 1 / 1) {
+  .ss-pair { --d: min((100cqw - 16px) / 2, 100cqh, 520px); flex-direction: row; gap: 16px; }
+}
+.ss-disc { position: relative; width: var(--d); height: var(--d); border-radius: 50%; background: #fbf6e6; box-shadow: inset 0 0 0 2px #d9cfb0, 0 4px 12px rgba(0, 0, 0, 0.35); transition: opacity 0.15s; }
+.ss-disc.off { opacity: 0.55; }
+.ss-pic { position: absolute; display: block; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.ss-pic { cursor: pointer; }
+button.ss-pic:active { background: #e9dfc0; }
+.ss-pic:focus-visible { outline: 3px solid #2f74c0; }
+.ss-pic.match { box-shadow: 0 0 0 4px #2e8b57; background: #d5efdd; }
+.ss-pic.wrong { box-shadow: 0 0 0 4px #b3262b; background: #f8d5d3; }
+.ss-art { display: block; width: 100%; height: 100%; }
+@media (max-height: 500px), (min-width: 700px) { .ss-players[data-many] { grid-template: none; grid-auto-flow: column; } }
+/* A phone on its side: one line of text. */
+@media (max-height: 500px) {
+  .ss-status { height: 24px; }
+  .ss-status .ss-art { width: 24px; height: 24px; }
+}
+/* Only seen while it flies (SameSame.tsx): it never takes a tap. */
+.ss-ghost { position: absolute; z-index: 5; opacity: 0; pointer-events: none; }
+
 /* ===== Land Grab ===== */
 /* --cw = how wide a card is; everything on a mat follows from it. Yellow says "your move" (whose turn, the main
    button) and nothing else: full sets and picked cards are marked in the cards' own cream. */

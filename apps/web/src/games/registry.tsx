@@ -27,6 +27,7 @@ import {
   FourOptions,
   SeaBattleOptions,
   WhoIsItOptions,
+  SameSameOptions,
   type OptionsProps,
   PackPicker,
   fillBlankBlocked,
@@ -197,6 +198,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Options: WhoIsItOptions,
     Screen: load(() => import('../table/WhoIsIt').then((m) => m.WhoIsIt)),
     Result: load(() => import('../table/WhoIsIt').then((m) => m.WhoStandings)),
+  }),
+  'same-same': ui(gameById('same-same'), {
+    art: { text: ['Where is it…', 'Kite!'] },
+    Options: SameSameOptions,
+    Screen: load(() => import('../table/SameSame').then((m) => m.SameSame)),
+    Result: load(() => import('../table/SameSame').then((m) => m.SameStandings)),
   }),
   [LAST_CARD]: ui(gameById(LAST_CARD), { art: { cards: ['t5', 'r5', 'W4'] }, Options: LastCardOptions }),
   'fill-blank': ui(gameById('fill-blank'), {

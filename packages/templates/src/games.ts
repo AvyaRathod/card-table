@@ -422,6 +422,8 @@ export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is I
 /** Ten Rush: two players race to cover pairs. The packages/rules `ten` pattern deals and holds every card. */
 export const tenRush = ownTable('ten-rush', 'Ten Rush', TWO, { pattern: 'ten' });
 
+/** Same Same: `short` plays for 20 centre cards, `full` for every card left after the deal. */
+export const sameSameDef = (length: 'short' | 'full' = 'short'): GameDef => ownTable('same-same', 'Same Same', { min: 2, max: 8 }, { pattern: 'same', cards: length === 'full' ? 57 : 20 }, { base: 'same' });
 export const landGrab = ownTable('land-grab', 'Land Grab', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'classic' });
 export const landGrabCutThroat = ownTable('land-grab-cut-throat', 'Land Grab: Cut Throat', { min: 2, max: 5 }, { pattern: 'land' }, { base: 'land', edition: 'cutthroat' });
 

@@ -31,7 +31,8 @@ const COLOUR_SYM = { S: 'skip', R: 'reverse', D: 'draw2' } as const;
  * `P<n>#0` / `A<n>#0` for text cards (deck base `text`): prompt / answer n of the def's pack,
  * `<colour><symbol>#<copy>` for colour cards (deck base `colour`): colour t/r/o/p, symbol 0–9, S(kip), R(everse), D(raw two),
  * `W#<n>` / `W4#<n>` for the colourless Wild / Wild Draw Four,
- * and `L<code>#<copy>` for Land Grab cards (deck base `land`; codes and faces in ./land).
+ * and `L<code>#<copy>` for Land Grab cards (deck base `land`; codes and faces in ./land),
+ * and `S<n>#0` for Same Same cards (deck base `same`).
  */
 export const CardId = z.string().regex(CARD_ID, 'bad CardId');
 export type CardId = z.infer<typeof CardId>;

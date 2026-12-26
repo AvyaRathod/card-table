@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, scatBest, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -129,6 +129,7 @@ export function pickCpuIntent(
     for (let n = salvo ? 5 : 1; n; n--) options.push({ type: 'fire', cells: open.slice(0, n) });
   }
   if (want('who')) options.push(...whoMoves(rs, seat));
+  if (want('same')) return sameMove(rs, seat);
   if (want('land')) return landMove(def, state, rs, seat);
   if (want('mark')) for (let n = 1; n <= 90; n++) options.push({ type: 'mark', n });
   if (want('flag') && fresh('flag') && Math.random() < FLAG_CHANCE) for (const s of others) for (let item = 0; item < 8; item++) options.push({ type: 'flag', seat: s, item });
@@ -186,6 +187,16 @@ function whoMoves(rs: RulesState, seat: SeatId): RulesIntent[] {
   if (useful.length) return useful.map((n) => ({ type: 'who', act: 'trait', n }));
   // One face left, or none after a wrong answer from the other player.
   return (up.length ? up : WHO_FACES.map((_, n) => n)).map((n) => ({ type: 'who', act: 'guess', n }));
+}
+
+/** Same Same: each look finds the picture now and then, or a wrong one; most looks find nothing yet (null). */
+function sameMove(rs: RulesState, seat: SeatId): RulesIntent | null {
+  const g = rs.same!;
+  const card = g.centre!;
+  const luck = Math.random() * (g.order.length - 1);
+  const match = sameMatch(card, g.tops[seat]!);
+  if (luck < 0.4) return { type: 'same', card, symbol: match };
+  return luck < 0.46 ? { type: 'same', card, symbol: sameSymbols(card).find((s) => s !== match)! } : null;
 }
 
 /** Land Grab: streets first, then anything playable, else the bank; answers the plain way, with a No Way! now and then. */

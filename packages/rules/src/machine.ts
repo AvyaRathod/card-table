@@ -67,6 +67,7 @@ export type Pattern =
   | { pattern: 'four'; wins: number }
   | { pattern: 'battle'; salvo: boolean }
   | { pattern: 'who'; wins: number }
+  | { pattern: 'same'; cards: number }
   | { pattern: 'land' }
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
@@ -133,6 +134,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'battle', salvo: 'salvo' in t && t.salvo };
     case 'who':
       return { pattern: 'who', wins: 'wins' in t ? t.wins : 1 };
+    case 'same':
+      return { pattern: 'same', cards: 'cards' in t ? t.cards : 20 };
     case 'land':
       return { pattern: 'land' };
     case 'draw':
@@ -189,7 +192,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'scat' | 'drop' | 'fleet' | 'fire' | 'who' | 'land' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'scat' | 'drop' | 'fleet' | 'fire' | 'who' | 'same' | 'land' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);
@@ -321,13 +324,14 @@ export interface RulesOut {
   log: string[];
 }
 
-function newRun(def: GameDef, state: GameState, rs: RulesState): Run {
+function newRun(def: GameDef, state: GameState, rs: RulesState, now = 0): Run {
   const run: Run = {
     def,
     state,
     rs: JSON.parse(JSON.stringify(rs)) as RulesState,
     intents: [],
     log: [],
+    now,
     roundOver: false,
     trickEnded: null,
     giveTurn: (seat) => turnTo(run, seat),
@@ -731,9 +735,9 @@ export function skipTurn(def: GameDef, state: GameState, rs0: RulesState): Rules
 
 export type RulesIntentResult = ({ ok: true } & RulesOut) | { ok: false; reason: string };
 
-/** Apply a rules intent from `seat`. Returned intents are already approved: apply them without checkIntent. */
-export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState, seat: SeatId, ri: RulesIntent): RulesIntentResult {
-  const run = newRun(def, state, rs0);
+/** Apply a rules intent from `seat`, which arrived at `now` (ms). Returned intents are already approved: apply them without checkIntent. */
+export function applyRulesIntent(def: GameDef, state: GameState, rs0: RulesState, seat: SeatId, ri: RulesIntent, now = 0): RulesIntentResult {
+  const run = newRun(def, state, rs0, now);
   const { rs } = run;
   const allowed = allowedIntents(def, state, rs, seat).find((a) => a.type === ri.type);
   if (!allowed) return { ok: false, reason: rs.phase === 'summary' && !isGm(state, seat) ? 'only the host can do that' : `you can't ${ri.type} now` };
