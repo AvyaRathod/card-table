@@ -8,9 +8,10 @@ export type Rank = z.infer<typeof Rank>;
 export const Suit = z.enum(['S', 'H', 'D', 'C']);
 export type Suit = z.infer<typeof Suit>;
 
-const CARD_ID = /^(?:(A|[2-9]|10|J|Q|K)([SHDC])|JK|[PA](?:0|[1-9]\d*)|[otpr](?:\d|S|R|D)|W4?|L[a-z0-9]+)#(0|[1-9]\d*)$/;
+const CARD_ID = /^(?:(A|[2-9]|10|J|Q|K)([SHDC])|JK|[PA](?:0|[1-9]\d*)|[otpr](?:\d|S|R|D)|W4?|L[a-z0-9]+|S(?:0|[1-9]\d?))#(0|[1-9]\d*)$/;
 const TEXT_ID = /^([PA])(0|[1-9]\d*)#/;
 const LAND_ID = /^L/;
+const SAME_ID = /^S/;
 const COLOUR_ID = /^(?:([otpr])(\d|S|R|D)|(W4?))#/;
 
 /** Colour-deck symbols (deck base `colour`): numbers 0–9 and the action cards. */
@@ -48,10 +49,10 @@ export interface Card {
 export const formatCardId = (rank: Rank | 'JK', suit: Suit | null, copy: number): CardId =>
   rank === 'JK' ? `JK#${copy}` : `${rank}${suit}#${copy}`;
 
-/** Parse a CardId into its face; throws on a malformed id, a text card (see parseTextCard) or a Land Grab card (see landFace). */
+/** Parse a CardId into its face; throws on a malformed id, a text card (see parseTextCard), a Land Grab card (see landFace) or a Same Same card. */
 export function parseCardId(id: CardId): Card {
   const m = CARD_ID.exec(id);
-  if (!m || TEXT_ID.test(id) || LAND_ID.test(id)) throw new Error(`bad CardId: ${id}`);
+  if (!m || TEXT_ID.test(id) || LAND_ID.test(id) || SAME_ID.test(id)) throw new Error(`bad CardId: ${id}`);
   const k = COLOUR_ID.exec(id);
   if (k)
     return k[3]

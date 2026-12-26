@@ -1,5 +1,5 @@
 import { cryptoRng, engine } from '@cardtable/engine';
-import type { Seat, ServerMsg } from '@cardtable/schema';
+import { type Seat, ServerMsg } from '@cardtable/schema';
 import { ALL_GAMES, resolveGame } from '@cardtable/templates';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
@@ -46,6 +46,8 @@ describe('CPU seats play every game', () => {
         transport.onMessage((m: ServerMsg) => {
           if (m.type === 'event' && m.reqId?.startsWith('cpu-')) row.cpuEvents++;
           if (m.type === 'reject') row.rejects++;
+          // An online phone drops what this schema refuses: the game would freeze there.
+          if (m.type === 'event') expect(ServerMsg.safeParse(m).error?.issues.slice(0, 2), m.event.kind).toBeUndefined();
         });
         transport.enableBots(pickCpuIntent);
         vi.advanceTimersByTime((FINISH.has(game.id) ? FINISH_STEPS : STEPS) * STEP_MS);
