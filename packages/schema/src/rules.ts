@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'four', 'battle', 'who', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'golf', 'ten', 'four', 'battle', 'who', 'land']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -352,6 +352,13 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('golf') }),
     /**
+     * Ten Rush (2 players, standard deck split in two): four face-up piles each, no turns. Anyone covers two of the eight
+     * top cards that match or add up to 10 with the next two cards of their face-down pile; the first pile empty wins.
+     * No pair left (or nobody plays for a while): both put their next card on a pile of their choice, together.
+     * Fixed zone: deck (only shuffled: the cards live in the rules state).
+     */
+    z.strictObject({ pattern: z.literal('ten') }),
+    /**
      * Four in a Row (2 players): drop a disc in one of 7 columns, 6 high; four in a line wins the round, first to `wins`
      * the game. Fixed zone: deck (unused: a game needs one).
      */
@@ -472,6 +479,10 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   /** golf pattern: `flip` a face-down card at the start; `draw` from the stock or `take` the discard, then `place` it. `slot` = the card in your grid (flip, place). */
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  /** ten pattern: put your next two cards on the piles showing these two, the first on the first. Named by card, so a play that comes too late is refused. */
+  z.strictObject({ type: z.literal('cover'), cards: z.tuple([CardId, CardId]) }),
+  /** ten pattern, no pair left: the pile (0–7) your next card goes on. Secret until both have picked. */
+  z.strictObject({ type: z.literal('lay'), spot: z.number().int().min(0).max(7) }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
   /** battle pattern: your five ships, longest first. Secret. */
@@ -534,6 +545,8 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('autoStep') }),
   z.strictObject({ type: z.literal('flag'), seat, item: z.number().int().min(0).max(7) }),
   z.strictObject({ type: z.literal('golf'), act: z.enum(['flip', 'draw', 'take', 'place']), slot: z.number().int().min(0).max(5).optional() }),
+  z.strictObject({ type: z.literal('cover'), cards: z.tuple([CardId, CardId]) }),
+  z.strictObject({ type: z.literal('lay') }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
@@ -597,6 +610,8 @@ export const RULES_ACTIONS: ActionMeta = {
   place: { show: as, log: false },
   autoStep: { show: as, log: false },
   golf: { show: as, log: false },
+  cover: { show: as, log: false },
+  lay: { show: () => ({ type: 'lay' }), log: false }, // the pile stays secret until both cards land
   drop: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
@@ -752,6 +767,23 @@ export const RulesView = z.strictObject({
       closer: seat.nullable(),
       left: z.array(seat),
       last: z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId, out: CardId }).nullable(),
+    })
+    .optional(),
+  /**
+   * ten pattern, all public. `step`: ready (a count of three before the start) → play → count (no pair left, or `idle`:
+   * nobody played) → drop (each picks a pile; `chosen` = who has) → play … → over. `spots` = the eight piles, `order[0]`'s
+   * four first: the card on top, who put it there and the card it covers. `left` = cards in each face-down pile, which
+   * nobody sees, not even its owner. `n` goes up with every change.
+   */
+  ten: z
+    .strictObject({
+      step: z.enum(['ready', 'play', 'count', 'drop', 'over']),
+      idle: z.boolean(),
+      n: z.number().int().nonnegative(),
+      order: z.array(seat),
+      left: z.record(seat, z.number().int().nonnegative()),
+      spots: z.array(z.strictObject({ card: CardId, by: seat, under: CardId.nullable() })),
+      chosen: z.array(seat),
     })
     .optional(),
   /**

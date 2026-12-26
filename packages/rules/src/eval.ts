@@ -78,6 +78,8 @@ export interface RulesState {
   whist?: NonNullable<RulesView['whist']>;
   /** golf pattern. Every card lives here, never in a zone: `hands` by slot, the stock (`draw`) and discard `pile` (top last). `shuffling`: a shuffle is on its way to deal, or to make a new stock. */
   golf?: Omit<NonNullable<RulesView['golf']>, 'grids' | 'stock' | 'discard'> & { hands: Record<SeatId, { card: CardId; up: boolean }[]>; draw: CardId[]; pile: CardId[]; shuffling: 'deal' | 'refill' | null };
+  /** ten pattern. `piles` = each player's face-down cards (top last), `picks` = the pile each chose for their next card, in the order they chose. */
+  ten?: Omit<NonNullable<RulesView['ten']>, 'left' | 'chosen'> & { piles: Record<SeatId, CardId[]>; picks: Record<SeatId, number> };
   /** four pattern. All public (RulesView.four). */
   four?: NonNullable<RulesView['four']>;
   /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */

@@ -14,7 +14,7 @@ import { pickCpuIntent } from './cpu';
  */
 const STEPS = 400;
 const STEP_MS = 4000; // the longest pause before a bot moves
-const FINISH = new Set<string>(['german-whist', 'hearts', 'judgement', 'golf', 'four-in-a-row', 'sea-battle', 'who-is-it', 'land-grab', 'land-grab-cut-throat']);
+const FINISH = new Set<string>(['german-whist', 'hearts', 'judgement', 'golf', 'ten-rush', 'four-in-a-row', 'sea-battle', 'who-is-it', 'land-grab', 'land-grab-cut-throat']);
 /** Random play can be long: this is far past any game seen, so only a stall reaches it. */
 const FINISH_STEPS = 5000;
 

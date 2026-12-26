@@ -105,6 +105,10 @@ export function pickCpuIntent(
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
   }
+  if (want('cover')) {
+    const up = rs.ten!.spots.map((s) => s.card);
+    options.push(...up.flatMap((a, i) => up.slice(i + 1).map((b): RulesIntent => ({ type: 'cover', cards: [a, b] }))), ...up.map((_, spot): RulesIntent => ({ type: 'lay', spot })));
+  }
   if (want('drop')) for (let col = 0; col < FOUR_COLS; col++) options.push({ type: 'drop', col });
   if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
   if (want('fire')) {

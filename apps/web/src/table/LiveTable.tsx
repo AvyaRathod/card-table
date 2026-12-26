@@ -1,5 +1,6 @@
 'use client';
 import type { GameIntent, Night, SeatId, Snapshot } from '@cardtable/schema';
+import { BEATEN } from '@cardtable/rules';
 import { gameOfDef } from '@cardtable/templates';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { FinalStandings, winLine } from './Rounds';
@@ -49,7 +50,8 @@ const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.len
 export function LiveTable({ room, online = false, local, again, random, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pickHref?: string }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
-  const message = error ?? info;
+  // Ten Rush: losing a race for a card, or for the game, is no mistake, and its screen shows it.
+  const message = error === BEATEN || /^you can't (cover|lay) now$/.test(error ?? '') ? null : (error ?? info);
   useEffect(() => {
     setToast(message);
     if (!message) return;
