@@ -584,7 +584,7 @@ describe('board games', () => {
     const { ui } = game(landGrab, ['Ravi', 'Asha', 'Meera'], LandGrab);
     const snap = ui('s2');
     expect(Object.keys(snap.rules!.hands!)).toEqual(['s2']);
-    expect(screen.getByText('Ravi’s turn: 3 plays left.')).toBeTruthy();
+    expect(screen.getByText('Ravi’s turn, 3 plays left')).toBeTruthy();
     for (const b of screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')) expect(b.disabled).toBe(true);
     ui('s1');
     const hand = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')];
@@ -593,7 +593,7 @@ describe('board games', () => {
     fireEvent.click(bankable);
     press(/^Bank it/);
     expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(1);
-    expect(screen.getByText('Tap a card. 2 plays left.')).toBeTruthy();
+    expect(screen.getByText('Tap a card, 2 plays left')).toBeTruthy();
     const mat = (who: string) => screen.getByLabelText(`${who}’s table`);
     const [banked] = ui('s2').rules!.land!.tables.s1!.bank;
     expect(mat('Ravi').querySelector('.lg-bank svg')!.getAttribute('aria-label')).toContain(landFace(banked!).name); // open to everyone

@@ -2039,87 +2039,97 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 .who-own input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 16px; }
 
 /* ===== Land Grab ===== */
-/* --cw = how wide a card is; everything on a mat follows from it. */
-.land { position: relative; --cw: 52px; }
-.lg-rivals { --cw: 46px; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.lg-mat { min-width: 0; padding: 6px 8px 7px; border-radius: 14px; background: var(--panel); cursor: pointer; }
-.lg-mat.turn { background: rgba(255, 213, 79, 0.14); box-shadow: inset 0 0 0 2px var(--accent); }
-.lg-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; margin: 0 0 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
-.lg-line:focus-visible { outline: 3px solid var(--accent); border-radius: 6px; }
-.lg-line strong { min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-.lg-front { display: flex; gap: 8px; }
+/* --cw = how wide a card is; everything on a mat follows from it. Yellow says "your move" (whose turn, the main
+   button) and nothing else: full sets and picked cards are marked in the cards' own cream. */
+.land { position: relative; --cw: 52px; --cream: #fffdf6; --town: #17302b; }
+.land .fb-top { align-items: center; }
+.land .gf-key { font-size: 14px; }
+.land .badge { margin: 0; padding: 0 4px; border-radius: 4px; background: none; box-shadow: inset 0 0 0 1px var(--cream); color: var(--cream); font-size: 12px; font-weight: 600; }
+.lg-rivals { --cw: 46px; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.lg-mat { min-width: 0; padding: 8px; border-radius: 12px; background: var(--panel); cursor: pointer; }
+.lg-mat.turn { box-shadow: inset 0 0 0 2px var(--accent); }
+.lg-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 24px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; cursor: pointer; }
+.lg-line:focus-visible { outline: 3px solid var(--accent); border-radius: 4px; }
+/* A player's name on an enamel street sign; the sign turns yellow on their turn. */
+.lg-line strong { min-width: 0; padding: 0 8px; border-radius: 4px; background: var(--cream); box-shadow: inset 0 0 0 1px var(--cream), inset 0 0 0 2px var(--town); color: var(--town); font: 700 14px/24px 'Bricolage Grotesque', system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; }
+.lg-mat.turn .lg-line strong { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), inset 0 0 0 2px var(--town); }
+.lg-none { flex-shrink: 1000; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; } /* gives way before the name does */
+.lg-front { display: flex; gap: 8px; margin-top: 8px; }
 /* A stack: every card's top strip shows (26 of the card's 140 units), the last card in full. */
 .lg-stack { --peek: calc(var(--cw) * 0.255); list-style: none; margin: 0; padding: 0; width: var(--cw); }
 .lg-stack li { border-radius: calc(var(--cw) * 0.08); box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.3); }
 .lg-stack li + li { margin-top: calc(var(--cw) * -1.4 + var(--peek)); }
-.lg-bank { flex: none; padding-right: 8px; border-right: 1px dashed var(--line); }
-/* However much money there is, the pile grows by less than a card; opened, every note shows. */
-.lg-mat:not(.big) .lg-bank .lg-stack { --peek: min(calc(var(--cw) * 0.255), calc(var(--cw) * 0.7 / var(--n))); }
-.lg-slot { display: block; width: var(--cw); aspect-ratio: 100 / 140; border: 1.5px dashed var(--line); border-radius: 5px; }
-.lg-sets { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 5px; list-style: none; margin: 0; padding: 0; }
+.lg-bank { flex: none; padding-right: 8px; border-right: 1px solid var(--line); }
+/* The four highest notes can be read; the rest are edges under them. Opened, every note shows. */
+.lg-mat:not(.big) .lg-bank li + li { margin-top: calc(var(--cw) * -1.4 + 2px); }
+.lg-mat:not(.big) .lg-bank li + li:nth-last-child(-n + 3) { margin-top: calc(var(--cw) * -1.4 + var(--peek)); }
+.lg-slot { display: block; width: var(--cw); aspect-ratio: 100 / 140; border-radius: 4px; background: rgba(0, 0, 0, 0.16); }
+.lg-sets { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 4px; list-style: none; margin: 0; padding: 0; }
 .lg-set { width: var(--cw); }
-.lg-count { margin: 3px 0 0; font-size: 12px; line-height: 1.25; text-align: center; white-space: nowrap; }
-.lg-bank .lg-count { margin-inline: -6px; }
-.lg-set .lg-count { padding: 1px 2px; border-radius: 5px; white-space: normal; }
+.lg-count { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.lg-count b { color: var(--ink); font-weight: 600; }
+.lg-bank .lg-count { margin-inline: -4px; }
 .lg-name, .lg-rent { display: none; }
 .mine-mat .lg-rent, .big .lg-rent, .big .lg-name { display: block; }
-.lg-set.full .lg-stack { border-radius: 5px; box-shadow: 0 0 0 2.5px var(--accent); }
-.lg-empty { margin: 0; font-size: 13px; color: var(--muted); }
+.lg-set.full .lg-stack { border-radius: 4px; box-shadow: 0 0 0 2px var(--cream); }
+.lg-empty { margin: 0; font-size: 14px; color: var(--muted); }
 .sheet.land { gap: 12px; }
 .sheet.land > .btn { position: sticky; bottom: 0; flex: none; }
-@media (max-width: 360px) { .land .lg-status .fb-status { flex-basis: 100%; } }
 .lg-mat.big { --cw: 94px; padding: 0; background: none; cursor: default; }
-.lg-mat.big .lg-line { margin-bottom: 10px; font-size: 16px; cursor: default; }
-.lg-mat.big .lg-line strong { font-size: 20px; }
-.lg-mat.big .lg-front { gap: 12px; }
+.lg-mat.big .lg-line { cursor: default; }
+.lg-mat.big .lg-line strong { font-size: 20px; line-height: 32px; }
+.lg-mat.big .lg-front { gap: 12px; margin-top: 12px; }
 .lg-mat.big .lg-sets { gap: 12px 8px; }
-.lg-mat.big .lg-count { font-size: 13px; white-space: normal; }
+.lg-mat.big .lg-count { font-size: 14px; line-height: 20px; white-space: normal; }
 .lg-centre { --cw: 40px; display: flex; align-items: center; gap: 12px; padding: 0 8px; }
 .lg-pile { flex: none; margin: 0; width: var(--cw); }
 .lg-pile:first-child .land-card { box-shadow: 2px 2px 0 #cfc8b4, 4px 4px 0 #a39c88; }
-.lg-pile figcaption { margin-top: 5px; font-size: 12px; text-align: center; white-space: nowrap; }
+.lg-pile figcaption { margin-top: 8px; color: var(--muted); line-height: 16px; font-size: 12px; text-align: center; white-space: nowrap; }
 /* Cards on the move, over everything but popups. */
 .lg-air { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
-.lg-fly { position: absolute; top: 0; left: 0; width: 112px; transform-origin: 0 0; border-radius: 9px; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
-.lg-say { position: absolute; left: 50%; width: max-content; max-width: 92%; margin: 0; padding: 8px 14px; border-radius: 12px; background: #fffdf6; color: #17302b; font-weight: 700; text-align: center; translate: -50% 0; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); animation: lg-say 0.3s 0.25s backwards; }
+.lg-fly { position: absolute; top: 0; left: 0; width: 112px; transform-origin: 0 0; border-radius: 8px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
+.lg-say { position: absolute; left: 50%; width: max-content; max-width: 92%; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--cream); color: var(--town); font-size: 16px; line-height: 20px; font-weight: 600; text-align: center; translate: -50% 0; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); animation: lg-say 0.3s 0.25s backwards; }
 @keyframes lg-say { from { opacity: 0; } }
-.lg-news { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; min-height: 3.9em; display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; line-height: 1.3; color: var(--muted); }
-.lg-news li:last-child { color: var(--ink); font-weight: 600; }
+.lg-news { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; min-height: 60px; display: flex; flex-direction: column; justify-content: center; font-size: 14px; line-height: 20px; color: var(--muted); }
+.lg-news li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-news li:last-child { color: var(--ink); white-space: normal; }
 /* Your hand and every choice stay at the thumb while the table scrolls behind. */
-.lg-bottom { position: sticky; bottom: 0; z-index: 14; margin: auto -12px 0; padding: 8px 12px calc(4px + var(--safe-b)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-radius: 18px 18px 0 0; background: #0f2a1e; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35); }
+.lg-bottom { position: sticky; bottom: 0; z-index: 14; margin: auto -12px 0; padding: 8px 12px calc(4px + var(--safe-b)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-radius: 16px 16px 0 0; background: #0f2a1e; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3); }
 .lg-bottom:has(.lg-options, .lg-share) .lg-hand { display: none; }
-.lg-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; min-height: 44px; }
-.lg-status .fb-status { flex: 1 1 125px; font-size: 16px; text-align: left; color: var(--ink); }
-.lg-status .btn { flex: none; min-height: 44px; padding-inline: 12px; font-size: 15px; font-weight: 700; }
-.lg-panel { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: var(--panel-2); }
-.lg-panel.hot { box-shadow: 0 0 0 3px var(--accent); }
+.lg-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.lg-status .fb-status { flex: 1 1 124px; font-size: 16px; line-height: 20px; font-weight: 600; text-align: left; color: var(--ink); }
+.lg-status .btn { flex: none; min-height: 44px; padding-inline: 12px; font-size: 14px; font-weight: 600; }
+.lg-panel { display: grid; gap: 12px; padding: 8px 0; }
 .lg-panel > .btn { justify-self: center; }
-.lg-ask { margin: 0; font-size: 17px; font-weight: 800; text-align: center; }
-.lg-text { margin: 0; text-align: center; font-size: 15px; }
-.lg-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-auto-rows: max-content; gap: 6px; max-height: 40dvh; overflow-y: auto; padding: 4px; }
-.lg-option { position: relative; display: grid; align-content: center; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.2; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.lg-ask { margin: 0; font: 700 20px/24px 'Bricolage Grotesque', system-ui, sans-serif; text-align: center; text-wrap: balance; }
+.lg-text { margin: 0; color: var(--muted); font-size: 16px; line-height: 20px; text-align: center; }
+.lg-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-auto-rows: max-content; gap: 8px; max-height: 40dvh; overflow-y: auto; padding: 4px; }
+.lg-option { position: relative; display: grid; align-content: center; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.2; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
 .lg-options:has(.with-card) { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
-.lg-option.with-card { align-content: start; justify-items: center; gap: 3px; padding: 7px 4px; text-align: center; font-size: 12.5px; }
+.lg-option strong { font-weight: 600; }
+.lg-option small { font-size: 12px; opacity: 0.85; }
+/* The card is the button: no box round it. */
+.lg-option.with-card { align-content: start; justify-items: center; gap: 4px; padding: 4px; background: none; box-shadow: none; text-align: center; font-size: 12px; line-height: 16px; }
 .lg-option.with-card .land-card { width: 76px; }
-.lg-option.picked { box-shadow: 0 0 0 3px var(--accent); }
-.lg-option.picked::after { content: '✓'; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 900; line-height: 22px; text-align: center; }
+.lg-option.picked .land-card { box-shadow: 0 0 0 3px var(--cream); }
+.lg-option.picked::after { content: '✓'; position: absolute; top: 0; left: calc(50% + 24px); width: 24px; height: 24px; border-radius: 50%; background: var(--cream); color: var(--town); font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; box-shadow: 0 0 0 2px var(--town); }
 .lg-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .lg-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.lg-act .btn { flex: 1 1 96px; max-width: 320px; min-height: 48px; padding-inline: 8px; font-size: 16px; font-weight: 700; }
+.lg-act .btn { flex: 1 1 96px; max-width: 320px; min-height: 48px; padding-inline: 8px; font-size: 16px; font-weight: 600; }
 .lg-no { background: var(--danger); border-color: var(--danger); color: #fff; }
 .lg-share { display: grid; gap: 8px; list-style: none; margin: 0; padding: 4px; max-height: 40dvh; overflow-y: auto; }
 .lg-share li { display: grid; gap: 4px; }
 .lg-share li > span:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
-.lg-tag { padding: 3px 8px; border-radius: 7px; background: var(--panel-2); font-size: 14px; font-weight: 700; }
+.lg-tag { padding: 4px 8px; border-radius: 4px; background: var(--panel-2); font-size: 14px; font-weight: 600; }
 /* The whole hand in view: cards overlap as much as they must, and only a very big hand scrolls. */
-.lg-hand { --hw: clamp(84px, 23vw, 124px); container-type: inline-size; display: flex; list-style: none; margin: 0 -4px; padding: 10px 4px 6px; overflow-x: auto; overflow-y: hidden; }
+.lg-hand { --hw: clamp(84px, 23vw, 124px); container-type: inline-size; display: flex; list-style: none; margin: 0 -4px; padding: 12px 4px 4px; overflow-x: auto; overflow-y: hidden; }
 .lg-hand li { flex: none; width: var(--hw); }
 .lg-hand li + li { margin-left: clamp(calc(34px - var(--hw)), calc((100cqw - var(--hw)) / max(1, var(--n) - 1) - var(--hw)), 8px); }
 .lg-hand li:first-child { margin-left: auto; } .lg-hand li:last-child { margin-right: auto; }
 .lg-hand .lg-empty { width: auto; }
-.lg-card { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 9px; background: none; box-shadow: -3px 0 6px rgba(0, 0, 0, 0.35); transition: transform 0.15s; }
+.lg-card { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: -4px 0 8px rgba(0, 0, 0, 0.35); transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
 .lg-card:not(:disabled) { cursor: pointer; }
-.lg-card.picked { z-index: 1; transform: translateY(-6px); box-shadow: 0 0 0 4px var(--accent); }
+.lg-card.picked { z-index: 1; transform: translateY(-8px); box-shadow: 0 0 0 3px var(--cream); }
 .lg-card:focus-visible { outline: 3px solid var(--accent); }
 .land-card { display: block; width: 100%; height: auto; border-radius: 8% / 5.7%; font-family: system-ui, Arial, sans-serif; }
 .lc-title { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; }
@@ -2130,11 +2140,13 @@ button.sb-cell:focus-visible { outline: 3px solid var(--accent); z-index: 3; }
 .lc-text { font-size: 9.6px; font-weight: 600; fill: #1c1c1c; }
 @media (min-width: 700px) {
   .land { --cw: 70px; }
-  .lg-rivals { --cw: 58px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .lg-rivals { --cw: 58px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .lg-rivals:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lg-mat.big { --cw: 110px; }
   .lg-centre { --cw: 48px; justify-content: center; }
   .lg-news { flex: 0 1 340px; }
 }
+@media (max-width: 360px) { .land .lg-status:has(.btn + .btn) .fb-status { flex-basis: 100%; } .lg-line { gap: 8px; } }
 /* A phone on its side: smaller cards, and a question takes the hand's place. */
 @media (max-height: 500px) { .land, .lg-rivals { --cw: 46px; } .lg-hand { --hw: 72px; } .lg-bottom:has(.lg-panel) .lg-hand { display: none; } }
 @media (prefers-reduced-motion: reduce) { .four-hole.last::after { animation: none; } .who-card, .lg-card { transition: none; } }

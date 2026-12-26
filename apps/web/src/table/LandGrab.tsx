@@ -39,7 +39,7 @@ function SetStack({ s, big }: { s: LandSet; big?: boolean }) {
   return (
     <li className={`lg-set${s.full ? ' full' : ''}`}>
       <Stack cards={[...s.builds, ...[...s.cards].sort((a, b) => wild(b) - wild(a))]} as={s.colour} {...(big ? { big } : {})} />
-      <p className="lg-count" style={paint(s)}>
+      <p className="lg-count">
         <span className="lg-name">{set} </span>
         <b>{s.full ? '★ Full' : `${s.cards.length}/${rents.length}`}</b>
         <span className="lg-rent"> Rent {landRent([s], s.colour)}</span>
@@ -53,15 +53,17 @@ function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: stri
   const t = g.tables[s]!;
   const owed = g.owes.filter((o) => o.from === s).length;
   const Tag = mine || big ? 'section' : 'li';
+  const bare = !t.bank.length && !t.sets.length;
   const line = (
     <>
       <strong>{name}</strong>
-      {mine && !big && g.turn === s && <span className="badge">Your turn</span>}
+      {mine && !big && g.turn === s && <span>Your turn</span>}
       {!mine && <span>{plural(t.hand, 'card')}</span>}
       <span>
         {fullColours(t)}/{LAND_SETS} sets
       </span>
       {owed > 0 && <span className="badge">{plural(owed, 'IOU')}</span>}
+      {bare && !big && !mine && <span className="lg-none">Nothing down yet</span>}
     </>
   );
   return (
@@ -74,23 +76,26 @@ function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: stri
           {line}
         </button>
       )}
-      <div className="lg-front">
-        <div className="lg-bank">
-          {t.bank.length ? <Stack cards={[...t.bank].sort((a, b) => landValue(a) - landValue(b))} {...(big ? { big } : {})} /> : <span className="lg-slot" aria-hidden="true" />}
-          <p className="lg-count">
-            Bank <b>{bankTotal(t.bank)}</b>
-          </p>
+      {/* Nothing in front of them: one slim line, so the others get the room. */}
+      {(!bare || mine || big) && (
+        <div className="lg-front">
+          <div className="lg-bank">
+            {t.bank.length ? <Stack cards={[...t.bank].sort((a, b) => landValue(a) - landValue(b))} {...(big ? { big } : {})} /> : <span className="lg-slot" aria-hidden="true" />}
+            <p className="lg-count">
+              Bank <b>{bankTotal(t.bank)}</b>
+            </p>
+          </div>
+          {t.sets.length ? (
+            <ul className="lg-sets">
+              {t.sets.map((x) => (
+                <SetStack key={x.cards[0]} s={x} {...(big ? { big } : {})} />
+              ))}
+            </ul>
+          ) : (
+            <p className="lg-empty">{mine ? 'Put streets down to start your sets' : 'No streets yet'}</p>
+          )}
         </div>
-        {t.sets.length ? (
-          <ul className="lg-sets">
-            {t.sets.map((x) => (
-              <SetStack key={x.cards[0]} s={x} {...(big ? { big } : {})} />
-            ))}
-          </ul>
-        ) : (
-          <p className="lg-empty">{mine ? 'Put streets down to start your sets.' : 'No streets yet'}</p>
-        )}
-      </div>
+      )}
     </Tag>
   );
 }
@@ -106,7 +111,7 @@ function Closer({ onClose, children }: { onClose: () => void; children: ReactNod
     <div className="sheet-backdrop" {...backdrop(onClose)}>
       <div className="sheet land" role="dialog" aria-modal="true" aria-label="Cards on the table">
         {children}
-        <button type="button" className="btn primary-btn" autoFocus onClick={onClose}>
+        <button type="button" className="btn" autoFocus onClick={onClose}>
           Close
         </button>
       </div>
@@ -301,7 +306,7 @@ function Answer({ g, a, me, hand, name, send }: { g: Land; a: LandAsk; me: SeatI
       No Way!
     </button>
   );
-  const say = a.blocked ? `${name(a.seat)} said No Way! to your ${cardName(a.card)}.` : story(a, name(a.by), g);
+  const say = a.blocked ? `${name(a.seat)} said No Way! to your ${cardName(a.card)}` : story(a, name(a.by), g).replace(/\.$/, '');
   return (
     <Panel label={say} hot>
       <p className="lg-ask">{say}</p>
@@ -401,15 +406,14 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   const status =
     g.step === 'over' ? 'Game over'
     : g.step === 'deal' ? 'Dealing…'
-    : asks.length ? 'Your answer:'
     : gift ? `${name(gift.from)} gave you ${cardName(gift.card)} for an IOU. Use it now.`
     : g.step === 'respond' ? `Waiting for ${waiting}…`
     : g.step === 'gift' ? `${name(g.gift!.seat)} is using the card they were given…`
-    : settling ? `You owe ${name(debt!.to)} a card. Tap one from your hand to give.`
-    : discarding ? `Too many cards: tap ${extra - out.length || 'no'} more to discard.`
-    : playing && g.plays ? `Tap a card. ${plural(g.plays, 'play')} left.`
+    : settling ? `You owe ${name(debt!.to)} a card. Tap one from your hand to give`
+    : discarding ? `Too many cards: tap ${extra - out.length || 'no'} more to discard`
+    : playing && g.plays ? `Tap a card, ${plural(g.plays, 'play')} left`
     : playing ? 'That was your last play. Move a wild, or end your turn.'
-    : `${name(g.turn!)}’s turn: ${plural(g.plays, 'play')} left.`;
+    : `${name(g.turn!)}’s turn, ${plural(g.plays, 'play')} left`;
 
   const tap = (c: CardId) => {
     if (discarding) return setOut(out.includes(c) ? out.filter((x) => x !== c) : [...out, c].slice(-extra));
@@ -421,9 +425,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   return (
     <div className="table fb land" ref={table}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="gf-key">
-          {LAND_SETS} full sets win
-        </p>
+        <p className="gf-key">First to {LAND_SETS} full sets wins</p>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <ul className="lg-rivals" aria-label="Other players">
@@ -448,7 +450,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
       </div>
       {mine && <Mat g={g} s={viewer} name="Your table" mine onOpen={() => setOpen(viewer)} />}
       <div className="lg-bottom">
-        {!chosen && !moving && (
+        {!chosen && !moving && !asks.length && (
           <div className="lg-status">
             <StatusLine>{status}</StatusLine>
             {(playing || settling) && mine && wildsOf(mine).length > 0 && (

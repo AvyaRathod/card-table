@@ -42,7 +42,7 @@ export function movesSince(was: Before, g: Land, hand: readonly CardId[], me: Se
 
 /** Cards fly from where they were to where they are: played, paid, stolen, drawn. Nothing moves for people who asked for less motion. */
 export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefined, hand: readonly CardId[], me: SeatId) {
-  const last = useRef<{ me: SeatId; look: Before; spots: Map<CardId, Spot> } | null>(null);
+  const last = useRef<{ me: SeatId; turn: SeatId | null; look: Before; spots: Map<CardId, Spot> } | null>(null);
   const keys = useRef(0);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [say, setSay] = useState<{ news: News; key: number; at: Spot } | null>(null);
@@ -61,7 +61,7 @@ export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefi
     };
     const spots = new Map([...el.querySelectorAll<HTMLElement>('[data-card]')].flatMap((e) => (spot(e) ? [[e.dataset.card!, spot(e)!] as const] : [])));
     const was = last.current;
-    last.current = { me, look: lookAt(g, hand), spots };
+    last.current = { me, turn: g.turn, look: lookAt(g, hand), spots };
     // The first look, or another player's view (test mode passes the phone): nothing moved.
     if (!was || was.me !== me || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const { moves, say: news } = movesSince(was.look, g, hand, me);
@@ -73,16 +73,21 @@ export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefi
     const shown = moves.filter((m) => m.show);
     // What was played stops first; what it takes follows.
     const takes = shown.filter((m) => m.to !== 'discard');
-    const w = takes.length > 3 ? 76 : 112;
+    // The big stop is in the clear above your hand (or the question): smaller where little room is left.
+    // When your turn starts the page scrolls to your own table (LandGrab): aim for where it will be.
+    const top = g.turn === me && was.turn !== me ? Math.min(o.top, innerHeight - o.height) : o.top;
+    const clear = (spot(el.querySelector('.lg-bottom'))?.y ?? innerHeight * 0.6 - o.top) + o.top;
+    const big = Math.max(48, Math.min(112, (clear - 72) / 1.4));
+    const w = takes.length > 3 ? Math.min(76, big) : big;
     const gap = Math.min(w + 8, (o.width - w) / Math.max(1, takes.length - 1));
-    const y = innerHeight * 0.3 - o.top;
+    const y = Math.max(8, (clear - big * 1.4 - 56) / 2) - top;
     let small = 0;
     const next = moves.flatMap((m): Flight[] => {
       const from = m.from === 'stock' ? stock : 'card' in m.from ? was.spots.get(m.from.card) : seatSpot(m.from.seat);
       const to = m.to === 'discard' ? discard : m.to === 'place' ? spots.get(m.id!) : seatSpot(m.to.seat);
       if (!from || !to) return [];
       const i = takes.indexOf(m);
-      const mid = !m.show ? null : i < 0 ? { x: (o.width - 112) / 2, y, w: 112 } : { x: (o.width - w) / 2 + (i - (takes.length - 1) / 2) * gap, y, w };
+      const mid = !m.show ? null : i < 0 ? { x: (o.width - big) / 2, y, w: big } : { x: (o.width - w) / 2 + (i - (takes.length - 1) / 2) * gap, y, w };
       const delay = i >= 0 ? i * 90 + (shown.length > takes.length ? 1100 : 0) : m.show ? 0 : small++ * 80;
       const f = { key: ++keys.current, id: m.id, from, mid, to, delay };
       // The card is in the air: its place stays empty until it lands.
