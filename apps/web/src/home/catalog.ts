@@ -33,6 +33,7 @@ export const CATALOG: Record<GameId, Entry> = {
   'same-same': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Quick' },
   'last-card-colour': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
   klondike: { cat: 'Cards', sub: 'Solo', vibe: 'Chill', length: 'Quick' },
+  cabo: { cat: 'Cards', sub: 'Memory', vibe: 'Competitive', length: 'Medium' },
   bluff: { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Medium' },
   mafia: { cat: 'Bluff & Lies', sub: 'Social deduction', vibe: 'Competitive', length: 'Long' },
   'two-truths': { cat: 'Bluff & Lies', sub: 'Bluffing', vibe: 'Competitive', length: 'Quick' },

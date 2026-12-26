@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -117,6 +117,7 @@ export function pickCpuIntent(
     options.push({ type: 'golf', act: 'draw' }, { type: 'golf', act: 'take' });
     for (let slot = 0; slot < 6; slot++) options.push({ type: 'golf', act: 'flip', slot }, { type: 'golf', act: 'place', slot });
   }
+  if (want('cabo')) options.push(...caboMoves(rs, seat, others));
   if (want('cover')) {
     const up = rs.ten!.spots.map((s) => s.card);
     options.push(...up.flatMap((a, i) => up.slice(i + 1).map((b): RulesIntent => ({ type: 'cover', cards: [a, b] }))), ...up.map((_, spot): RulesIntent => ({ type: 'lay', spot })));
@@ -170,6 +171,24 @@ function scatMove(rs: RulesState, seat: SeatId): RulesIntent {
   if (g.taken) return { type: 'scat', act: 'discard', card: hand.find((c) => !now.keep.includes(c))! };
   if (!g.knocker && now.score >= 25) return { type: 'scat', act: 'knock' };
   return { type: 'scat', act: scatBest([...hand, g.pile.at(-1)!]).score > now.score ? 'take' : 'draw' };
+}
+
+/** Cabo: look, get ready, then any move the turn's stage allows; Cabo is called only on a low hand. */
+function caboMoves(rs: RulesState, seat: SeatId, others: SeatId[]): RulesIntent[] {
+  const c = rs.cabo!;
+  const slotsOf = (s: SeatId) => (c.hands[s] ?? []).flatMap((card, slot) => (card ? [slot] : []));
+  const mine = slotsOf(seat);
+  const theirs = others.flatMap((s) => slotsOf(s).map((slot) => ({ seat: s, slot })));
+  if (c.step === 'reveal') return [{ type: 'cabo', act: 'next' }];
+  if (c.step === 'peek') return [{ type: 'cabo', act: 'ready' }, ...mine.map((slot): RulesIntent => ({ type: 'cabo', act: 'look', slot }))];
+  if (c.stage === 'start') {
+    const low = mine.reduce((n, slot) => n + caboValue(c.hands[seat]![slot]!), 0) <= 10;
+    return low && !c.caller ? [{ type: 'cabo', act: 'call' }] : [{ type: 'cabo', act: 'draw' }, { type: 'cabo', act: 'take' }];
+  }
+  if (c.stage === 'drawn') return [{ type: 'cabo', act: 'discard' }, { type: 'cabo', act: 'use' }, ...mine.map((slot): RulesIntent => ({ type: 'cabo', act: 'keep', slots: [slot] }))];
+  if (c.action === 'peek') return mine.map((slot) => ({ type: 'cabo', act: 'look', slot }));
+  if (c.action === 'spy') return theirs.map((t) => ({ type: 'cabo', act: 'look', ...t }));
+  return theirs.map((t) => ({ type: 'cabo', act: 'swap', slot: mine[rand(mine.length)]!, seat: t.seat, other: t.slot }));
 }
 
 /** Who Is It?: answer truthfully, turn down the faces ruled out, ask something new; name a face once no question helps. */

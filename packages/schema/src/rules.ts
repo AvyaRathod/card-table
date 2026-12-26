@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -408,6 +408,14 @@ export const TurnDef = z.union([
      * colours win. The deck's edition is the game's. Fixed zone: deck (only shuffled: the cards live in the rules state).
      */
     z.strictObject({ pattern: z.literal('land') }),
+    /**
+     * Cabo (standard deck; points A 1, 2–10, J 11, Q 12, red K 0, black K 13). Everyone gets `cards` face down and looks
+     * at half. A turn: draw (keep it in place of one or more matching cards, or discard it, using a 7–8 peek, 9–10 spy or
+     * J–Q swap), take the discard (keep it), or call Cabo (everyone else gets one more turn). Lowest hand scores 0; a
+     * caller who isn't lowest takes +5; Q Q K♠ K♣ (kamikaze) gives everyone else 50. Exactly `target` drops to half; past
+     * it the game ends and the lowest total wins. `easy`: the app keeps showing the cards you know. Fixed zone: deck.
+     */
+    z.strictObject({ pattern: z.literal('cabo'), cards: z.union([z.literal(4), z.literal(6)]).optional(), easy: z.boolean().optional(), target: z.number().int().min(50).max(300).optional() }),
     z.strictObject({ pattern: z.literal('trivia'), rounds: z.number().int().min(1).max(50), seconds: z.number().int().min(5).max(120) }),
     z.strictObject({ pattern: z.literal('twotruths'), seconds: z.number().int().min(60).max(900) }),
     z.strictObject({ pattern: z.literal('hotseat'), rounds: z.number().int().min(1).max(10) }),
@@ -554,6 +562,19 @@ export const RulesIntent = z.discriminatedUnion('type', [
     want: LandWant.optional(),
     picks: z.record(z.string(), z.string()).optional(),
   }),
+  /**
+   * cabo pattern. `look` a card (`seat`, `slot`): one of your own at the start, or a peek / spy action. `ready`: done
+   * looking. `draw` / `take` (the discard). `keep` the drawn card in `slots` (1 = replace, more = a match). `discard` it,
+   * or `use` its action; `swap` your `slot` with `seat`'s `other`; `skip` the action. `call` Cabo. `next`: host, next round.
+   */
+  z.strictObject({
+    type: z.literal('cabo'),
+    act: z.enum(['look', 'ready', 'draw', 'take', 'keep', 'discard', 'use', 'swap', 'skip', 'call', 'next']),
+    seat: seat.optional(),
+    slot: z.number().int().min(0).max(7).optional(),
+    other: z.number().int().min(0).max(7).optional(),
+    slots: z.array(z.number().int().min(0).max(7)).min(1).max(6).optional(),
+  }),
   /** GM, after the last round: play this many more rounds. */
   z.strictObject({ type: z.literal('continueGame'), extraRounds: z.number().int().min(1).max(50) }),
   /** GM, between rounds: end the game now; the highest total wins. */
@@ -596,6 +617,14 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
   z.strictObject({ type: z.literal('land'), act: LandMove }),
+  z.strictObject({
+    type: z.literal('cabo'),
+    act: z.enum(['look', 'ready', 'draw', 'take', 'keep', 'discard', 'use', 'swap', 'skip', 'call', 'next']),
+    seat: seat.optional(),
+    slot: z.number().int().min(0).max(7).optional(),
+    other: z.number().int().min(0).max(7).optional(),
+    slots: z.array(z.number().int().min(0).max(7)).min(1).max(6).optional(),
+  }),
   /** An answer shows only that it happened. (A mafia `target` has no public action at all.) */
   z.strictObject({ type: z.literal('answer') }),
   /** A submission shows only that it happened; a vote shows nothing of whom it was for. */
@@ -667,6 +696,7 @@ export const RULES_ACTIONS: ActionMeta = {
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
   same: { show: secret, log: false }, // the view tells who took the card, or who missed
   land: { show: ({ act }) => ({ type: 'land', act }), log: false }, // the view tells the rest
+  cabo: { show: as, log: false }, // which slot is public (everyone sees the hand move); the cards never are
 };
 
 /** A rules intent as everyone may see it; undefined = no public action and no actor. */
@@ -1252,6 +1282,73 @@ export const RulesView = z.strictObject({
       scores: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
+  /**
+   * cabo pattern, public part. `step`: peek (everyone looks at half their cards; `ready` = who is done) → play →
+   * reveal (`result`: every hand and the round's points; the host deals the next) → … → over once a total passes
+   * `target`. In play, `turn`'s `stage`: start → drawn (`from` the draw pile or the discard: `taken`, the card everyone
+   * saw) → action (`action`: the drawn 7–12's peek, spy or swap). `slots` = which of each player's places hold a card;
+   * `discard` = the top card. `last` = the latest move: who, what, where (`at`), the card it put on the discard and,
+   * for a failed match, the cards it showed. `caller`: who called Cabo (the others each get one more turn).
+   */
+  cabo: z
+    .strictObject({
+      step: z.enum(['peek', 'play', 'reveal', 'over']),
+      round: z.number().int().positive(),
+      cards: z.number().int().positive(),
+      target: z.number().int().positive(),
+      easy: z.boolean(),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      stage: z.enum(['start', 'drawn', 'action']),
+      from: z.enum(['draw', 'discard']).nullable(),
+      taken: CardId.nullable(),
+      action: z.enum(['peek', 'spy', 'swap']).nullable(),
+      slots: z.record(seat, z.array(z.boolean())),
+      discard: CardId.nullable(),
+      piles: z.strictObject({ draw: z.number().int().nonnegative(), discard: z.number().int().nonnegative() }),
+      ready: z.array(seat),
+      caller: seat.nullable(),
+      last: z
+        .strictObject({
+          seat,
+          kind: z.enum(['draw', 'take', 'replace', 'match', 'miss', 'discard', 'peek', 'spy', 'swap', 'skip', 'cabo', 'timeout']),
+          at: z.array(z.strictObject({ seat, slot: z.number().int().nonnegative() })),
+          card: CardId.nullable(),
+          shown: z.array(CardId),
+        })
+        .nullable(),
+      scores: z.record(seat, z.number().int()),
+      result: z
+        .strictObject({
+          round: z.number().int().positive(),
+          hands: z.record(seat, z.array(CardId.nullable())),
+          sums: z.record(seat, z.number().int()),
+          points: z.record(seat, z.number().int()),
+          caller: seat.nullable(),
+          kamikaze: seat.nullable(),
+          winner: seat.nullable(),
+          halved: z.array(seat),
+        })
+        .nullable(),
+    })
+    .optional(),
+  /**
+   * cabo pattern, each phone its own: the card you drew, what you are looking at now (`glimpse`: shown for a moment)
+   * and, in easy mode, every card you have seen and that is still where you saw it (`known`).
+   */
+  caboMine: perSeat(
+    z
+      .record(
+        seat,
+        z.strictObject({
+          drawn: CardId.nullable(),
+          glimpse: z.array(z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId })),
+          known: z.array(z.strictObject({ seat, slot: z.number().int().nonnegative(), card: CardId })),
+        }),
+      )
+      .optional(),
+  ),
   /** twotruths pattern: which of your own statements is the lie (as last saved). */
   lies: perSeat(z.record(seat, z.number().int().nonnegative()).optional()),
   /** hotseat pattern: your own pick or prediction this turn (true = the first choice). */

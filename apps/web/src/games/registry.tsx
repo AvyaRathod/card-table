@@ -9,6 +9,7 @@ import {
   HeartsOptions,
   SpadesOptions,
   ScatOptions,
+  CaboOptions,
   KaaliTeeriOptions,
   LastCardOptions,
   MafiaRoles,
@@ -123,6 +124,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Result: load(() => import('../table/Scat').then((m) => m.ScatStandings)),
   }),
   bluff: ui(gameById('bluff'), { art: { cards: ['', '', 'KS'] } }),
+  cabo: ui(gameById('cabo'), {
+    art: { cards: ['', 'KH', ''] },
+    Options: CaboOptions,
+    Screen: load(() => import('../table/Cabo').then((m) => m.Cabo)),
+    Result: load(() => import('../table/Cabo').then((m) => m.CaboStandings)),
+  }),
   'kaali-teeri': ui(gameById('kaali-teeri'), {
     art: { cards: ['AH', '3S', 'KD'] },
     Options: KaaliTeeriOptions,
