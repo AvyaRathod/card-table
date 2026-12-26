@@ -47,7 +47,10 @@ describe('Speed screen', () => {
   it('one tap plays a card that fits one pile, at once; its slot waits and the others stay put', () => {
     const { out, show } = table(at('6S 9H KD 2C QS', ['5C', null, '9D', null]));
     expect(status()).toBe('Play a card one higher or lower');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.sp-hand button')].map((b) => b.disabled)).toEqual([false, true, true, true, true]);
+    // Every card can be tapped and none is marked: a wrong one only says so.
+    expect(document.querySelectorAll('.sp-hand button:not(:disabled)')).toHaveLength(5);
+    fireEvent.click(card(/^Your card 2/));
+    expect([out.length, status()]).toEqual([0, '9♥ doesn’t fit either pile']);
     const others = [1, 2, 3, 4].map((i) => slot(i).innerHTML);
     fireEvent.click(card(/^Your card 1/));
     expect(out).toEqual([sent('6S', 0, '5C')]);

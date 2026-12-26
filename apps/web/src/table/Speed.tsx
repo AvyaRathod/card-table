@@ -147,6 +147,7 @@ export function Speed({ snap, viewer, sendRules, hostMenu }: ScreenProps) {
     tapped.current = { slot, at };
     const where = fits(card);
     if (where.length === 1) return play(card, where[0]!);
+    if (!where.length) return setNote({ text: `${cardText(card)} doesn’t fit either pile` });
     setPicked(card === choice ? null : card);
   };
 
@@ -242,7 +243,7 @@ export function Speed({ snap, viewer, sendRules, hostMenu }: ScreenProps) {
                     label={`Your card ${i + 1}`}
                     picked={id === choice}
                     from={from(lost.some((p) => p.card === id) ? `pile-${lost.find((p) => p.card === id)!.pile}` : `seat-${viewer}`)}
-                    onTap={fits(id).length > 0 && (() => tap(id, i))}
+                    onTap={live && !flipping && (() => tap(id, i))} // nothing shows which cards fit: spotting them is the game
                   />
                 ) : (
                   slots[i] && pileLeft > 0 && <CardFace card={HIDDEN} />
