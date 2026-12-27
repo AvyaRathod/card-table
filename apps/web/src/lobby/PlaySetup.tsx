@@ -123,14 +123,16 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
       {!setup.ok && <p role="alert">{setup.error}</p>}
       {linkError && <p role="alert">{linkError}</p>}
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
-      {onResume && (
-        <button type="button" className="primary" onClick={onResume}>
-          Continue saved game
+      <div className="start-bar">
+        {onResume && (
+          <button type="button" className="primary" onClick={onResume}>
+            Continue saved game
+          </button>
+        )}
+        <button type="submit" className={onResume ? 'secondary' : 'primary'} disabled={!setup.ok}>
+          {onResume ? 'Start a new game' : 'Start game'}
         </button>
-      )}
-      <button type="submit" className={onResume ? 'secondary' : 'primary'} disabled={!setup.ok}>
-        {onResume ? 'Start a new game' : 'Start game'}
-      </button>
+      </div>
     </form>
   );
 }
