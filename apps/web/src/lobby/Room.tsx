@@ -169,7 +169,15 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
   const [rolling, setRolling] = useState(false);
   // The start is on its way: the room answers with the game (or an error, which gives the button back).
   const [starting, setStarting] = useState(false);
-  useEffect(() => setStarting(false), [room.error]);
+  // A refused start may repeat the same error text, so the button also comes back after a few seconds on its own.
+  useEffect(() => {
+    setStarting(false);
+  }, [room.error]);
+  useEffect(() => {
+    if (!starting) return;
+    const t = setTimeout(() => setStarting(false), 3000);
+    return () => clearTimeout(t);
+  }, [starting]);
   const [rollError, setRollError] = useState<string | null>(null);
   const roll = () => {
     setRolling(true);
