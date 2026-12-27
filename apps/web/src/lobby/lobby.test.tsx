@@ -295,7 +295,7 @@ describe('room', () => {
     const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
     transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
-    expect(screen.getByRole('link', { name: 'Another game' }).getAttribute('href')).toBe('/?room=ABCDEF');
+    expect(screen.getByRole('button', { name: 'Another game' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(fetch.mock.calls[0]![0]).toBe('http://localhost:8787/rooms/ABCDEF/next');
@@ -364,7 +364,7 @@ describe('room', () => {
     transport.emit({ ...lobby(), night: none } as ServerMsg);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Game night');
     expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Pick a game' }).getAttribute('href')).toBe('/?room=ABCDEF');
+    expect(screen.getByRole('button', { name: 'Pick a game' })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('cardtable.prefs')!).lastRoom.code).toBe('ABCDEF');
     fireEvent.click(screen.getByRole('button', { name: /Random game/ }));
     await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/rooms/ABCDEF/next'))).toBe(true));

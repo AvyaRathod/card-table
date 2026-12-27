@@ -47,7 +47,7 @@ const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.len
  * Online, `again` restarts the game with everyone still here, `random` moves on to a random one and `pickHref` is where
  * the host picks another.
  */
-export function LiveTable({ room, online = false, local, again, random, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pickHref?: string }) {
+export function LiveTable({ room, online = false, local, again, random, pick, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pick?: () => void; pickHref?: string }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   // Ten Rush: losing a race for a card, or for the game, is no mistake, and its screen shows it.
@@ -98,7 +98,7 @@ export function LiveTable({ room, online = false, local, again, random, pickHref
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const afterGame = snap.phase === 'ended' && (
-    <AfterGame local={local} {...(gm && { again, random, pickHref, waiting: lobby?.pending.map((p) => p.name) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+    <AfterGame local={local} {...(gm && { again, random, pick, pickHref, waiting: lobby?.pending.map((p) => p.name) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
   );
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
@@ -177,6 +177,7 @@ type AfterGameProps = {
   local?: LocalControls;
   again?: () => Promise<void>;
   random?: () => Promise<void>;
+  pick?: () => void;
   pickHref?: string;
   waitingFor?: { name: string; here: boolean };
   /** Host: names of people asking to join; they can come in once the next game is up. */
@@ -186,7 +187,7 @@ type AfterGameProps = {
   me?: SeatId;
   endNight?: () => void;
 };
-function AfterGame({ local, again, random, pickHref, waitingFor, waiting, night, me, endNight }: AfterGameProps): ReactNode {
+function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, night, me, endNight }: AfterGameProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -221,7 +222,12 @@ function AfterGame({ local, again, random, pickHref, waitingFor, waiting, night,
             {busy ? 'One moment…' : 'Play again'}
           </button>
         )}
-        {pickHref && (
+        {pick && (
+          <button type="button" className="btn" disabled={busy} onClick={pick}>
+            Another game
+          </button>
+        )}
+        {!pick && pickHref && (
           <a className="btn" href={pickHref}>
             Another game
           </a>

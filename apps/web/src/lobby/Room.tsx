@@ -14,8 +14,9 @@ import { useRoom } from '../table/useRoom';
 import { hueOf, initials } from '../table/model';
 import { playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
+import { RoomPicker } from './RoomPicker';
 import { NightOver, NightScores } from './Night';
-import { randomGame } from './random';
+import { type Pick, randomGame } from './random';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
 const FATAL_TEXT: Record<string, string> = {
@@ -73,6 +74,13 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     if (room.fatal === 'bad-token' || room.fatal === 'denied') void forgetSeat(code);
   }, [room.fatal, code]);
 
+  const [picking, setPicking] = useState(false);
+  /** The host's pick from the in-room picker: the room goes back to the lobby with that game; the sheet closes once it has. */
+  const pickGame = async (pick: Pick) => {
+    await nextGame(code, (await getSeat(code))?.token ?? '', pick);
+    track('next_game_picked', { how: 'chosen', game_id: pick.game });
+    setPicking(false);
+  };
   const next = async (how: 'again' | 'random') => {
     const now = room.lobby?.game?.id ?? room.snapshot?.def.id;
     const current = now ? findGame(now)?.game.id : undefined;
@@ -125,21 +133,43 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
       </div>
     );
   if (night?.ended) return <NightOver night={night} me={room.seat} />;
+  const gm = room.role === 'gm';
+  const seatsNow = room.lobby?.seats ?? room.snapshot?.seats ?? [];
+  const picker = picking && gm && (
+    <RoomPicker
+      playing={seatsNow.filter((s) => s.plays).length}
+      current={room.lobby?.game?.id ?? room.snapshot?.def.id}
+      played={night?.games.map((g) => g.name)}
+      onPick={pickGame}
+      onClose={() => setPicking(false)}
+    />
+  );
   if (room.snapshot)
     return (
-      <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-        <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pickHref={`/?room=${code}`} />
-      </main>
+      <>
+        <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
+          <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
+        </main>
+        {picker}
+      </>
     );
-  return <Lobby code={code} room={room} game={rec.game} random={() => next('random')} />;
+  return (
+    <>
+      <Lobby code={code} room={room} game={rec.game} random={() => next('random')} onPick={() => setPicking(true)} />
+      {picker}
+    </>
+  );
 }
 
-function Lobby({ code, room, game, random }: { code: string; room: ReturnType<typeof useRoom>; game?: string; random: () => Promise<void> }) {
+function Lobby({ code, room, game, random, onPick }: { code: string; room: ReturnType<typeof useRoom>; game?: string; random: () => Promise<void>; onPick: () => void }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
   const playing = seats.filter((s) => s.plays).length;
   const night = room.lobby?.night;
   const [rolling, setRolling] = useState(false);
+  // The start is on its way: the room answers with the game (or an error, which gives the button back).
+  const [starting, setStarting] = useState(false);
+  useEffect(() => setStarting(false), [room.error]);
   const [rollError, setRollError] = useState<string | null>(null);
   const roll = () => {
     setRolling(true);
@@ -188,9 +218,9 @@ function Lobby({ code, room, game, random }: { code: string; room: ReturnType<ty
       </h1>
       {gm && !unpicked && (
         <p className="lobby-change">
-          <a className="btn small" href={`/?room=${code}`}>
+          <button type="button" className="btn small" onClick={onPick}>
             Change game
-          </a>
+          </button>
           <button type="button" className="btn small" disabled={rolling} onClick={roll}>
             🎲 Random game
           </button>
@@ -282,9 +312,9 @@ function Lobby({ code, room, game, random }: { code: string; room: ReturnType<ty
               <button type="button" className="btn" disabled={rolling} onClick={roll}>
                 🎲 Random game
               </button>
-              <a className="btn primary-btn" href={`/?room=${code}`}>
+              <button type="button" className="btn primary-btn" onClick={onPick}>
                 Pick a game
-              </a>
+              </button>
             </div>
           ) : (
             <>
@@ -293,8 +323,16 @@ function Lobby({ code, room, game, random }: { code: string; room: ReturnType<ty
                   {known.name} is for {playersText(known)}. You have {playing}.
                 </p>
               )}
-              <button type="button" className="primary" onClick={() => room.sendRoom({ type: 'start' })}>
-                Start game
+              <button
+                type="button"
+                className="primary"
+                disabled={starting}
+                onClick={() => {
+                  setStarting(true);
+                  room.sendRoom({ type: 'start' });
+                }}
+              >
+                {starting ? 'Starting…' : 'Start game'}
               </button>
             </>
           )}

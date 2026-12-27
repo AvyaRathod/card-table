@@ -25,3 +25,15 @@ export function randomGame(players: number, played: readonly string[] = [], curr
   const g = pool?.[Math.floor(random() * pool.length)];
   return g ? { game: g.game, options: g.options } : null;
 }
+
+/** One online game, ready to start for `players` people with the options it was last played with here; null if it can't start. */
+export function readyGame(id: GameId, players: number): Pick | null {
+  if (getPrefs().offGames?.includes(id)) return null;
+  const g = ALL_GAMES.find((x) => x.id === id);
+  if (!g?.online) return null;
+  const { input } = startingInput(id, 'create', new URLSearchParams());
+  const r = resolveGame(id, input, 'online', getContent());
+  const n = Math.max(2, players);
+  if (!r.ok || GAME_UI[id].blocked(input, null) || n < r.def.players.min || n > r.def.players.max) return null;
+  return { game: id, options: r.options };
+}
