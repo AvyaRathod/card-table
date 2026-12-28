@@ -17,6 +17,7 @@ import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '..
 import { useXp } from '../progress';
 import { XpBar } from '../xp/XpBar';
 import { signInHere } from '../xp/XpAward';
+import { InstallRow } from '../pwa/InstallPrompt';
 import { backdrop } from '../table/backdrop';
 import { hueOf, initials } from '../table/model';
 import { RulesSheet } from '../table/Rules';
@@ -61,6 +62,30 @@ function GuestXp() {
   );
 }
 
+/** Light or dark on the home page. Until someone chooses, it follows the phone. */
+function ThemeRow() {
+  const theme = usePrefs()?.theme;
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia('(prefers-color-scheme: dark)');
+    const on = () => setSystemDark(m.matches);
+    on();
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  const dark = theme === 'dark' || (theme !== 'light' && systemDark);
+  return (
+    <label className="pref-row option">
+      <input type="checkbox" checked={dark} onChange={(e) => setPref('theme', e.target.checked ? 'dark' : 'light')} />
+      <span>
+        <strong>Dark mode</strong>
+        <small>For the home page.</small>
+      </span>
+    </label>
+  );
+}
+
 /** Edit the name; `first` = the one-time "What should we call you?" ask, otherwise the full profile with remembered choices. */
 export function ProfileSheet({ first = false, onClose }: { first?: boolean; onClose: () => void }) {
   const profile = useProfile();
@@ -94,6 +119,8 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </label>
         </div>
         {!first && <GuestXp />}
+        {!first && <ThemeRow />}
+        {!first && <InstallRow />}
         {!first && prefs?.upright && (
           <div className="pref-row">
             <span>
@@ -118,11 +145,11 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
         )}
         {!first && (
           <label className="pref-row option">
+            <input type="checkbox" checked={prefs?.nearbyVisible === true} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
             <span>
               <strong>Show me to people on this network</strong>
               <small>People using Card Table on the same network can see your name.</small>
             </span>
-            <input type="checkbox" checked={prefs?.nearbyVisible === true} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
           </label>
         )}
         <p className="device-note">
@@ -485,16 +512,6 @@ export function Home() {
   const setPlayers = (n: number | null) => (room ? setRoomPlayers(n) : setPref('players', n));
   const lastRoom = !room && prefs?.lastRoom && Date.now() - prefs.lastRoom.at < LAST_ROOM_MS ? prefs.lastRoom.code : null;
   const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
-  const [systemDark, setSystemDark] = useState(false);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia('(prefers-color-scheme: dark)');
-    const on = () => setSystemDark(m.matches);
-    on();
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  const dark = theme ? theme === 'dark' : systemDark;
   // The cookie banner covers the bottom of the screen: one question at a time.
   const [cookiesOpen, setCookiesOpen] = useState(true);
   useEffect(() => {
@@ -537,9 +554,6 @@ export function Home() {
             </svg>
             Card Table
           </span>
-          <button type="button" className="bt-chip bt-icon" onClick={() => setPref('theme', dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {dark ? '☀︎' : '☾'}
-          </button>
           <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
             🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
           </button>

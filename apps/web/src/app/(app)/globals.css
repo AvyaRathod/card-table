@@ -1322,7 +1322,7 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 
 /* Add to home screen modal */
 .overlay.install { z-index: 40; }
-.install-box { max-width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px; }
+.install-box { background: var(--felt-2); max-width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px; }
 .install-box p { margin: 0; color: var(--muted); line-height: 1.45; }
 .install-box .primary { width: 100%; }
 .install-icon { border-radius: 14px; }
@@ -1435,7 +1435,6 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
 .bt-chip.pick { background: var(--b-lime); color: var(--b-onlime); font-weight: 600; }
 .bt-chip.sub { background: transparent; border: 1px solid var(--b-bd); }
 .bt-chip.sub.sel { background: var(--b-chip); color: var(--b-tx); border-color: var(--b-ink); }
-.bt-chip.bt-icon { width: 44px; min-height: 44px; justify-content: center; padding: 0; font-size: 18px; }
 .bt-home .drunk-chip { min-height: 44px; font-weight: 700; }
 .bt-profile { min-height: 44px; max-width: 42vw; padding: 4px 14px 4px 5px; font-weight: 600; }
 .bt-profile > span:last-child { overflow: hidden; text-overflow: ellipsis; }
@@ -1537,7 +1536,7 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
 @media (max-width: 360px) {
   .bt-home .brand { font-size: 18px; }
   .bt-home .brand-mark { width: 24px; height: 24px; }
-  .bt-chip.bt-icon, .bt-profile { width: 40px; min-height: 40px; }
+  .bt-profile { width: 40px; min-height: 40px; }
   .bt-home .drunk-chip { min-height: 40px; padding: 6px 10px; }
   .bt-ticket { padding: 14px 12px; }
   .bt-ticket .primary { padding: 0 12px; }

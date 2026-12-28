@@ -3,14 +3,13 @@ import { useEffect, useState } from 'react';
 import { track } from '../analytics';
 import { canPrompt, installed, isIOS, onOfferChange, promptInstall } from './install';
 
-const DISMISSED_KEY = 'cardtable-install-dismissed';
-/** After "Not now", ask again after this long. */
-const QUIET_MS = 14 * 24 * 60 * 60 * 1000;
+/** Set the moment the modal opens. Before that it held the time of a "Not now": any value means they were asked. */
+const ASKED_KEY = 'cardtable-install-dismissed';
 const DELAY_MS = 1500;
 
-const recentlyDismissed = () => {
+const asked = () => {
   try {
-    return Date.now() - Number(localStorage.getItem(DISMISSED_KEY) ?? 0) < QUIET_MS;
+    return localStorage.getItem(ASKED_KEY) !== null;
   } catch {
     return false;
   }
@@ -22,10 +21,57 @@ const ShareIcon = () => (
   </svg>
 );
 
+/** Safari can't be asked by a page: how to do it from its Share menu. */
+const Steps = () => (
+  <ol className="install-steps">
+    <li>
+      Tap <ShareIcon /> <b>Share</b> in Safari’s toolbar.
+    </li>
+    <li>
+      Scroll down and tap <b>Add to Home Screen</b>.
+    </li>
+    <li>
+      Tap <b>Add</b>. Then open Card Table from its icon.
+    </li>
+  </ol>
+);
+
+/** In the profile sheet: add the app at any time. Hidden when already installed or where the browser can't. */
+export function InstallRow() {
+  const [can, setCan] = useState(false);
+  const [steps, setSteps] = useState(false);
+  useEffect(() => {
+    const check = () => setCan((isIOS() || canPrompt()) && !installed());
+    check();
+    return onOfferChange(check);
+  }, []);
+  if (!can) return null;
+  const add = async () => {
+    if (isIOS()) return (track('install_prompt_responded', { response: 'show_steps', platform: 'ios' }), setSteps(true));
+    const accepted = await promptInstall();
+    track('install_prompt_responded', { response: accepted ? 'accepted' : 'declined', platform: 'chromium' });
+  };
+  return (
+    <>
+      <div className="pref-row">
+        <span>
+          <strong>Add to Home Screen</strong>
+          <small>Opens full screen, like an app.</small>
+        </span>
+        <button type="button" className="btn small" onClick={() => void add()} aria-expanded={isIOS() ? steps : undefined}>
+          Add
+        </button>
+      </div>
+      {steps && <Steps />}
+    </>
+  );
+}
+
 /**
  * Home screen nudge: a modal offering to add the app to the home screen. Chrome-family browsers install on the button
  * (their own dialog confirms); on iPhone/iPad Safari can't be asked by a page, so the button shows the Share-menu steps.
- * Not shown when already installed, in browsers that can't install, or for two weeks after "Not now".
+ * Shown once per phone, on the first visit, whatever the answer; after that it is a button in the profile (InstallRow).
+ * Not shown when already installed or in browsers that can't install.
  */
 export function InstallPrompt() {
   const [open, setOpen] = useState(false);
@@ -34,18 +80,25 @@ export function InstallPrompt() {
 
   useEffect(() => {
     // Someone arriving by an invite link came to join: don't stand between them and the form.
-    if (installed() || recentlyDismissed() || /^\/(join|room)/.test(location.pathname)) return;
+    if (installed() || asked() || /^\/(join|room)/.test(location.pathname)) return;
     const apple = isIOS();
     setIos(apple);
     let t: ReturnType<typeof setTimeout> | undefined;
+    let shown = false;
     // Never over another sheet (first-visit questions, profile): wait until it closes.
     const show = () => {
       t = document.querySelector('[role="dialog"], .cookie-banner') ? setTimeout(show, DELAY_MS) : undefined;
-      if (!t) setOpen(true);
+      if (t) return;
+      shown = true;
+      try {
+        localStorage.setItem(ASKED_KEY, String(Date.now()));
+      } catch {}
+      setOpen(true);
     };
     const check = () => {
       if (!(apple || canPrompt())) return setOpen(false);
-      t ??= setTimeout(show, DELAY_MS);
+      // The browser can make its offer again after a "no": still only one ask.
+      if (!shown) t ??= setTimeout(show, DELAY_MS);
     };
     check();
     const off = onOfferChange(check);
@@ -58,9 +111,6 @@ export function InstallPrompt() {
 
   const notNow = () => {
     track('install_prompt_responded', { response: 'dismissed', platform: ios ? 'ios' : 'chromium' });
-    try {
-      localStorage.setItem(DISMISSED_KEY, String(Date.now()));
-    } catch {}
     setOpen(false);
   };
   const add = async () => {
@@ -83,17 +133,7 @@ export function InstallPrompt() {
             </button>
           </>
         ) : (
-          <ol className="install-steps">
-            <li>
-              Tap <ShareIcon /> <b>Share</b> in Safari’s toolbar.
-            </li>
-            <li>
-              Scroll down and tap <b>Add to Home Screen</b>.
-            </li>
-            <li>
-              Tap <b>Add</b>. Then open Card Table from its icon.
-            </li>
-          </ol>
+          <Steps />
         )}
         <button type="button" className="linkish" onClick={steps ? () => setOpen(false) : notNow}>
           {steps ? 'Got it' : 'Not now'}

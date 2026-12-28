@@ -174,6 +174,8 @@ describe('home flow', () => {
     expect(getPrefs().upright).toBe(false);
     fireEvent.click(within(sheet).getByLabelText(/Show me to people on this network/));
     expect(getPrefs().nearbyVisible).toBe(true);
+    fireEvent.click(within(sheet).getByLabelText(/Dark mode/));
+    expect(getPrefs().theme).toBe('dark');
     fireEvent.change(within(sheet).getByLabelText('Your name'), { target: { value: 'Meera' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(getProfile().name).toBe('Meera');
