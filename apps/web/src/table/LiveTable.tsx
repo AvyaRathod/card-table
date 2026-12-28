@@ -98,7 +98,7 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const afterGame = snap.phase === 'ended' && (
-    <AfterGame local={local} {...(gm && { again, random, pick, pickHref, waiting: lobby?.pending.map((p) => p.name) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+    <AfterGame local={local} {...(gm && { again, random, pick, pickHref, waiting: lobby?.pending, decide: (joinId, ok) => room.sendRoom({ type: ok ? 'approveJoin' : 'denyJoin', joinId }) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
   );
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
@@ -180,14 +180,15 @@ type AfterGameProps = {
   pick?: () => void;
   pickHref?: string;
   waitingFor?: { name: string; here: boolean };
-  /** Host: names of people asking to join; they can come in once the next game is up. */
-  waiting?: string[];
+  /** Host: people asking to join. Let in / Deny, once the game is over (Deny any time). */
+  waiting?: { joinId: string; name: string }[];
+  decide?: (joinId: string, ok: boolean) => void;
   /** Game night: the wins so far, and the host's way to finish it. */
   night?: Night;
   me?: SeatId;
   endNight?: () => void;
 };
-function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, night, me, endNight }: AfterGameProps): ReactNode {
+function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, decide, night, me, endNight }: AfterGameProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -211,9 +212,28 @@ function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, 
         </p>
       )}
       {!!waiting?.length && (
-        <p className="over-wait" role="status">
-          {waiting.join(', ')} {waiting.length === 1 ? 'is' : 'are'} waiting to join. Let them in once the next game is up.
-        </p>
+        <section className="over-wait over-pending" aria-label="Waiting to join">
+          <p role="status">
+            {waiting.length === 1 ? `${waiting[0]!.name} is` : `${waiting.length} people are`} waiting to join.
+          </p>
+          <ul>
+            {waiting.map((p) => (
+              <li key={p.joinId}>
+                <span className="lb-name">{p.name}</span>
+                {decide && (
+                  <>
+                    <button type="button" className="btn lb-deny" onClick={() => decide(p.joinId, false)}>
+                      Deny
+                    </button>
+                    <button type="button" className="btn primary-btn lb-let" onClick={() => decide(p.joinId, true)}>
+                      Let in
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="over-buttons">

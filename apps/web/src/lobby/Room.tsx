@@ -117,7 +117,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
               <i />
             </span>
             <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
-            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. If a game is already going, they can let you in for the next one. This page moves on by itself.'}</p>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. If a game is already going, they can let you in when it ends. This page moves on by itself.'}</p>
             <p className="bt-wait-code">
               Room <b>{code}</b>
               {rec.name && (

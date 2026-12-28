@@ -710,7 +710,11 @@ export class Room extends DurableObject<Env> {
       });
       return { ok: true, events: [] };
     }
-    if (this.state) return { ok: false, reason: 'game already started' }; // shortcut: no mid-game joins; needs an engine seat-added event
+    // No seat joins a running game (the engine has no seat-added event yet). After it ends, the host can let people in;
+    // Deny never adds a seat, so it also works mid-game.
+    const running = !!this.state && this.state.phase !== 'ended';
+    if (running && intent.type !== 'denyJoin') return { ok: false, reason: intent.type === 'approveJoin' ? 'let them in once this game ends' : 'game already started' };
+    if (this.state && intent.type === 'start') return { ok: false, reason: 'game already started' };
     if (meta.night?.ended) return { ok: false, reason: 'this game night is over' };
     if (intent.type === 'start') {
       if (!meta.def) return { ok: false, reason: 'pick a game first' };
