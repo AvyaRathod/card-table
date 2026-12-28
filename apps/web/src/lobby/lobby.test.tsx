@@ -245,6 +245,22 @@ describe('room', () => {
     expect(screen.getByRole('button', { name: 'Hearts' })).toBeTruthy();
   });
 
+  it('player: once the host starts, a starting screen (not the lobby) until the table arrives', async () => {
+    await saveSeat({ code: 'XYZ234', name: 'Asha' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'seat-tok', snapshot: null });
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' } } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bluff');
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' }, playing: true } as ServerMsg);
+    expect(screen.getByRole('status').textContent).toMatch(/Starting Bluff/);
+    expect(screen.getByText(/At the table: Ravi, Asha/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Read the rules' })).toBeNull();
+    const snap = fixtures[0]!.snapshot;
+    transport.emit({ type: 'snapshot', snapshot: { ...snap, phase: 'playing' } });
+    expect(screen.queryByText(/Starting Bluff/)).toBeNull();
+  });
+
   it('player with the GM offline: votes for a new GM; a short vote shows as info, not an error', async () => {
     await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);

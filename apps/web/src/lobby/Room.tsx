@@ -153,11 +153,32 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         {picker}
       </>
     );
+  // The host started it: everyone sees that, until the table arrives (the snapshot takes a moment after the start).
+  if (room.lobby?.playing) return <Starting name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
     <>
       <Lobby code={code} room={room} game={rec.game} random={() => next('random')} onPick={() => setPicking(true)} />
       {picker}
     </>
+  );
+}
+
+/** Between the host's Start and the table: the same card as the join wait, so the flow reads as one thing. */
+function Starting({ name, players }: { name?: string; players: string[] }) {
+  return (
+    <div className="bt">
+      <main className="home bt-home bt-wait">
+        <section className="bt-wait-card" role="status" aria-live="polite">
+          <span className="bt-pulse" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <h1>Starting {name ?? 'the game'}…</h1>
+          <p>At the table: {players.length ? players.join(", ") : "everyone"}.</p>
+        </section>
+      </main>
+    </div>
   );
 }
 

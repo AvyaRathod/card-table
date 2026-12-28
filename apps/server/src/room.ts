@@ -474,6 +474,7 @@ export class Room extends DurableObject<Env> {
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
       ...(this.meta!.def && { game: { id: this.meta!.def.id, name: this.meta!.def.name } }),
       ...(this.meta!.night && { night: nightView(this.meta!.night) }),
+      ...(this.state && this.state.phase !== 'ended' && { playing: true }),
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
   }
