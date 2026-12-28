@@ -74,7 +74,7 @@ describe('Go Boom screen', () => {
       expect(screen.getAllByRole('listitem')[0]!.textContent).toMatch(/ 0$/);
     }
     expect([...seen]).toEqual(expect.arrayContaining(['Start', 'Play ', 'Nothi']));
-  });
+  }, 20_000); // six whole games: over the default 5 s when every test file runs at once
 
   it('names what to match and who skipped', () => {
     const { ui } = game(['Ravi', 'Asha', 'Meera'], 1);
