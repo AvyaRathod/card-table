@@ -43,7 +43,7 @@ describe('lastChallenge', () => {
   ];
 
   it('a lie: the claimer picks up the pile; the flipped cards are shown', () => {
-    expect(lastChallenge([claim, shown, hide, ...call('s1')])).toEqual({ seq: expect.any(Number), caller: 's2', claimer: 's1', claim: '2 Kings', cards: ['KS#0', '4D#0'], lied: true, taker: 's1', takerCount: 5 });
+    expect(lastChallenge([claim, shown, hide, ...call('s1')])).toEqual({ seq: expect.any(Number), caller: 's2', claimer: 's1', claim: '2 Kings', rank: 'K', cards: ['KS#0', '4D#0'], lied: true, taker: 's1', takerCount: 5 });
   });
   it('the truth: the caller picks it up; old news once a new claim is made', () => {
     expect(lastChallenge([claim, shown, hide, ...call('s2')])).toMatchObject({ lied: false, taker: 's2' });

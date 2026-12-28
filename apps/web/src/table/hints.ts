@@ -1,5 +1,5 @@
 import { CHALLENGE_SECONDS, NEXT_ROUND_SECONDS, PICK_SECONDS } from '@cardtable/rules';
-import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey } from '@cardtable/schema';
+import { type CardId, type RedactedEvent, type SeatId, type Snapshot, zoneKey, type Rank } from '@cardtable/schema';
 import { COLOURS, cardText, claimPattern, claimText, handRef, isColourDeck, isVisible, ordinal, rankName, seatName, suitSymbol, unplayable } from './model';
 
 /** The "what to do now" line: whose turn, a game-specific next step for the viewer, and the zones (keys) to highlight. */
@@ -113,6 +113,8 @@ export interface Challenge {
   caller: SeatId;
   claimer: SeatId;
   claim: string;
+  /** The number claimed. */
+  rank: Rank | null;
   cards: CardId[];
   lied: boolean;
   takerCount: number;
@@ -140,6 +142,7 @@ export function lastChallenge(log: RedactedEvent[]): Challenge | null {
     caller: ev.actor,
     claimer: claim.seat,
     claim: claimText(claim.count, claim.rank),
+    rank: claim.rank,
     cards: shown ? shown.cards.filter(isVisible).map((c) => c.id) : [],
     lied: taker === claim.seat,
     taker,

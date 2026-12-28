@@ -136,6 +136,7 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
       <Table key={seat} def={snap.def} snapshot={snap} viewer={seat} send={send} sendRules={sendRules} log={log}
         online={connected}
         turnSound={online ? 'mine' : 'any'}
+        turnAt={room.turnAt}
         hostMenu={hostMenu}
         afterGame={afterGame}
         looking={looking}

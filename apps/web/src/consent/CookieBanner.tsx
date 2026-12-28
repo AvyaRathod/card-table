@@ -1,21 +1,29 @@
 'use client';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { track } from '../analytics';
 import { consentPending, getConsent, onConsent, setConsent } from './consent';
 
-/** What this site keeps on the phone: necessary storage always, experience only if the visitor wants it (consent.ts). */
+/**
+ * What this site keeps on the phone: necessary storage always, experience only if the visitor wants it (consent.ts).
+ * It asks on the home page only, never over a room or a game. Until someone answers, nothing optional is kept.
+ */
 export function CookieBanner() {
-  const [open, setOpen] = useState(false);
+  const home = usePathname() === '/';
+  const [pending, setPending] = useState(false);
+  /** Opened again from a "Cookies" link: shown wherever that link is. */
+  const [reopened, setReopened] = useState(false);
   const [experience, setExperience] = useState(true);
   useEffect(() => {
-    setOpen(consentPending());
+    setPending(consentPending());
     return onConsent((e) => {
       const reopen = (e as CustomEvent).detail === 'open';
       if (reopen) setExperience(getConsent()?.experience ?? true);
-      setOpen(reopen);
+      setReopened(reopen);
+      setPending(consentPending());
     });
   }, []);
-  if (!open) return null;
+  if (!reopened && !(pending && home)) return null;
   const choose = (c: { experience: boolean }) => (setConsent(c), track('cookie_choice', c));
   return (
     <section className="cookie-banner" role="region" aria-label="Cookies">

@@ -15,7 +15,7 @@ import { hueOf, initials } from '../table/model';
 import { playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
-import { NightOver, NightScores } from './Night';
+import { NightGames, NightOver, NightScores } from './Night';
 import { type Pick, randomGame } from './random';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
 
@@ -230,21 +230,34 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
       {problem[0]!.toUpperCase() + problem.slice(1)}
     </p>
   );
+  const min = known?.players.min ?? 1;
+  const max = known?.players.max ?? Infinity;
+  const short = Math.max(0, min - playing);
+  const wrongCount = !!known && (short > 0 || playing > max);
+  const gameNo = (night?.games.length ?? 0) + 1;
   return (
-    <main className="home lobby" data-skin={skinOf(id ? findGame(id)?.game.id : null)}>
-      <a href="/" className="back-link">
-        ← All games
-      </a>
+    <main className={`home lobby${night ? ' gn' : ''}`} data-skin={night ? undefined : skinOf(id ? findGame(id)?.game.id : null)}>
+      <header className="lb-top">
+        <a href="/" className="back-link">
+          ← All games
+        </a>
+        {gm && night && (
+          <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
+            End night
+          </button>
+        )}
+      </header>
       {room.status !== 'open' && (
         <div className="banner" role="status">
           Reconnecting…
         </div>
       )}
       {!gm && host && !host.connected && <HostAway room={room} name={host.name} />}
-      {night && !unpicked && <p className="lobby-kicker">Game night · up next</p>}
+      {night && !unpicked && <p className="lobby-kicker">Game night · game {gameNo}</p>}
       <h1 className="lobby-game" aria-live="polite">
         {unpicked ? 'Game night' : gameName}
       </h1>
+      {unpicked && <p className="lobby-hint">{gm ? (night.games.length ? 'Everyone stays. Pick what’s next.' : 'Invite everyone, then pick the first game. The same room works all night.') : `${host?.name ?? 'The host'} is picking ${night.games.length ? 'the next' : 'the first'} game.`}</p>}
       {gm && !unpicked && (
         <p className="lobby-change">
           <button type="button" className="btn small" onClick={onPick}>
@@ -255,10 +268,6 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
           </button>
         </p>
       )}
-      {unpicked && <p className="lobby-hint">{gm ? 'Invite everyone, then pick the first game. The same room works all night.' : `${host?.name ?? 'The host'} is picking the first game.`}</p>}
-      <p className="room-code" aria-label="Room code">
-        {code}
-      </p>
       {gm && room.lobby && room.lobby.pending.length > 0 && (
         <section className="lb-pending" aria-label="Waiting to join">
           <header className="lb-pending-head">
@@ -293,9 +302,17 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
           </ul>
         </section>
       )}
-      {/* Who is seated comes first: below the QR and Nearby a host never saw it. */}
+      {/* Inviting is the job until there are enough players; then the code folds away and Start takes over. */}
+      <Invite key={short > 0 || playing < 2 ? 'filling' : 'ready'} code={code} gm={gm} open={gm && !night?.games.length && (short > 0 || playing < 2)} />
+      {night && <NightScores night={night} me={room.seat} />}
+      {night && <NightGames night={night} />}
       <section className="lb-table" aria-label="At the table">
-        <h2>At the table · {seats.length}</h2>
+        <h2>
+          At the table · {seats.length}
+          {known && !unpicked && (
+            <span className={`lb-count${wrongCount ? '' : ' ok'}`}>{short > 0 ? `${playing} of ${min}` : playing > max ? `${max} at most` : 'ready ✓'}</span>
+          )}
+        </h2>
         <ul>
           {seats.map((s) => (
             <li key={s.id} className={`lb-person${s.connected ? '' : ' off'}`}>
@@ -317,22 +334,20 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
               )}
             </li>
           ))}
+          {!unpicked && short > 0 && (
+            <li className="lb-person lb-empty">
+              Waiting for {short} more…
+            </li>
+          )}
         </ul>
       </section>
-      {gm && <Share code={code} />}
       {gm && (
         <section id="nearby-slot">
           <NearbyPlayers code={code} gameName={gameName ?? (night ? 'a game night' : 'cards')} from={seats.find((s) => s.id === room.seat)?.name} />
         </section>
       )}
-      {night && <NightScores night={night} me={room.seat} />}
       {!unpicked && <HowTo known={known} />}
       {gm && seats.length > 1 && <Successor room={room} />}
-      {gm && night && (
-        <button type="button" className="btn night-end" onClick={endNight}>
-          End game night
-        </button>
-      )}
       {gm ? (
         <div className="start-bar">
           {error}
@@ -342,7 +357,7 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
                 🎲 Random game
               </button>
               <button type="button" className="btn primary-btn" onClick={onPick}>
-                Pick a game
+                {night.games.length ? `Pick game ${gameNo}` : 'Pick a game'}
               </button>
             </div>
           ) : (
@@ -355,13 +370,13 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
               <button
                 type="button"
                 className="primary"
-                disabled={starting}
+                disabled={starting || wrongCount}
                 onClick={() => {
                   setStarting(true);
                   room.sendRoom({ type: 'start' });
                 }}
               >
-                {starting ? 'Starting…' : 'Start game'}
+                {starting ? 'Starting…' : short > 0 && known ? `Need ${short} more ${short === 1 ? 'player' : 'players'}` : `Start ${gameName ?? 'game'}`}
               </button>
             </>
           )}
@@ -413,10 +428,13 @@ function HowTo({ known }: { known?: GameDef }) {
   );
 }
 
-function Share({ code }: { code: string }) {
+/** The room's ticket: the code to read out, one button to send it, and the QR to scan. `open` shows the QR straight away. */
+function Invite({ code, gm, open }: { code: string; gm: boolean; open: boolean }) {
   const link = joinLink(code);
   const [qr, setQr] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(open);
   const [copied, setCopied] = useState(false);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -428,21 +446,32 @@ function Share({ code }: { code: string }) {
     }
   };
   useEffect(() => {
-    QRCode.toString(link, { type: 'svg', margin: 1 }).then(setQr, () => setQr(null));
-  }, [link]);
+    if (gm) QRCode.toString(link, { type: 'svg', margin: 1 }).then(setQr, () => setQr(null));
+  }, [link, gm]);
   return (
-    <section className="share" aria-label="Invite">
-      {qr && <img className="qr" alt={`QR code for ${link}`} src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`} />}
-      <p>
-        <button type="button" className="btn small" onClick={() => void copy()} aria-live="polite">
-          {copied ? 'Copied ✓' : 'Copy link'}
-        </button>
-        {typeof navigator !== 'undefined' && 'share' in navigator && (
-          <button type="button" className="btn small" onClick={() => void navigator.share({ title: 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
-            Share
+    <section className={`lb-ticket${showQr ? ' open' : ''}`} aria-label="Invite">
+      <div className="lb-ticket-code">
+        <small>Room code</small>
+        <p className="room-code" aria-label="Room code">
+          {code}
+        </p>
+      </div>
+      {gm && showQr && qr && <img className="qr" alt={`QR code for ${link}`} src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`} />}
+      {gm && (
+        <p className="lb-ticket-buttons">
+          {canShare && (
+            <button type="button" className="btn lb-invite" onClick={() => void navigator.share({ title: 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
+              Invite friends
+            </button>
+          )}
+          <button type="button" className={`btn${canShare ? '' : ' lb-invite'}`} onClick={() => void copy()} aria-live="polite">
+            {copied ? 'Copied ✓' : 'Copy link'}
           </button>
-        )}
-      </p>
+          <button type="button" className="btn" aria-expanded={showQr} onClick={() => setShowQr(!showQr)}>
+            {showQr ? 'Hide QR' : 'Show QR'}
+          </button>
+        </p>
+      )}
     </section>
   );
 }

@@ -185,6 +185,7 @@ describe('room', () => {
     // Pending joiners come before the invite, so the host sees them without scrolling.
     const waiting = screen.getByRole('region', { name: 'Waiting to join' });
     expect(waiting.compareDocumentPosition(screen.getByRole('region', { name: 'Invite' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR' })); // two are here already: the code is folded away
     expect(await screen.findByAltText(/QR code/)).toBeTruthy();
     // The host's lobby carries the nearby-players section in its slot.
     expect(document.getElementById('nearby-slot')?.textContent).toMatch(/Show me to people on this network/);
@@ -389,8 +390,11 @@ describe('room', () => {
 
     const night = { games: [{ name: 'Bluff', winners: ['s2'] }], scores: [{ seat: 's2', name: 'Asha', wins: 1, played: 1 }, { seat: 's1', name: 'Ravi', wins: 0, played: 1 }], ended: false };
     transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' }, night } as ServerMsg);
+    expect(screen.getByRole('region', { name: 'Played so far' }).textContent).toContain('Won by Asha');
     expect(screen.getByRole('region', { name: 'Tonight so far' }).textContent).toMatch(/1.*Asha.*1 win.*2.*Ravi \(you\).*0 wins/);
     expect(screen.getByText('Bluff is for 3–8 players. You have 2.')).toBeTruthy();
+    expect(screen.getByText('Waiting for 1 more…')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Need 1 more player' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'End game night' }));
     expect(transport.intents().at(-1)).toEqual({ type: 'endNight' });
     transport.emit({ ...lobby(), night: { ...night, ended: true } } as ServerMsg);

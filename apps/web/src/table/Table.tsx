@@ -2,9 +2,11 @@
 import { LeaveButton } from './party';
 import { type CardId, type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CardFace, DeckBack } from './Card';
-import { hint, lastChallenge, secondsLeft, windowDeadline } from './hints';
+import { BluffDock, BluffReveal, BluffStory, type DockMode, SWEEP_MS, useNow } from './Bluff';
+import { bluffMoments, bluffSpots, claimedSoFar, handStacks, holding, many, nextIn, rankOf, ranksName, roundPlays, say } from './bluffPlays';
+import { type Challenge, hint, lastChallenge, secondsLeft, windowDeadline } from './hints';
 import {
   type Action,
   type Selection,
@@ -69,9 +71,10 @@ export interface TableProps {
   coach?: boolean;
   /** Chime on a new turn: yours only (online, default), anyone's (pass-and-play), or never. */
   turnSound?: TurnSound;
+  /** When the running clock (turn timer) runs out; null = no timer. */
+  turnAt?: number | null;
 }
 
-const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const COACH_KEY = 'cardtable.coach.v1';
 const COACH = [
   { at: 'mine', title: 'Your cards', text: 'Only you see them. Tap to pick, drag onto a pile to play.' },
@@ -81,16 +84,24 @@ const COACH = [
 /** Pointer travel (px) before a press on a hand card becomes a drag instead of a tap. */
 const DRAG_START = 8;
 const REVEAL_MS = 4000;
+/** Bluff's reveal turns the cards over one by one first, so it stays a little longer. */
+const BLUFF_REVEAL_MS = 5200;
+/** Cards you just picked up stay marked for this long. */
+const FRESH_MS = 6500;
+/** Bluff: from this many cards on, the hand can also be shown as stacks of one number. */
+const BIG_HAND = 12;
 /** The turn toast's whole life; the CSS fade (`toast` keyframes) runs for the same 2s. */
 const TOAST_MS = 2000;
 
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
 /** The table screen (R5–R8): a "what to do now" line, opponents, shared piles, your cards, and a named-action bar. */
-export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, looking, coach = true, turnSound = 'mine' }: TableProps) {
+export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, looking, coach = true, turnSound = 'mine', turnAt = null }: TableProps) {
   const [focus, setFocus] = useState<Focus>(null);
-  /** Bluff: cards dropped on the pile while leading a round, waiting for the rank they are claimed as. */
-  const [claimFor, setClaimFor] = useState<Selection | null>(null);
+  /** Bluff, leading a round: the number picked in the row, and whether cards were dropped on the pile before one was. */
+  const [leadRank, setLeadRank] = useState<Rank | null>(null);
+  const [askRank, setAskRank] = useState(false);
+  const [stacked, setStacked] = useState(false);
   const [drag, setDrag] = useState<{ x: number; y: number; over: string | null; sel: Selection } | null>(null);
   const dragRef = useRef<{ id: number; x0: number; y0: number; ref: ZoneRef; pos: number; sel: Selection | null } | null>(null);
   const dragEnded = useRef(0);
@@ -154,12 +165,15 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // Bluff plays on until one player is left: rules.winners are the finished players, in finishing order.
   const finished = (s: SeatId | null) => !!claim && !!s && !!rv?.winners.includes(s);
   const placeOf = (s: SeatId) => ordinal(rv!.winners.indexOf(s) + 1);
+  /** Bluff: everyone's plays this round, and who is up after the player to move. */
+  const plays = claim ? roundPlays(log) : [];
+  const nextUp = claim && snap.phase === 'playing' ? nextIn(players.map((s) => s.id), snap.turn, rv?.winners ?? []) : null;
   const over = !!claim && !!rv && (rv.phase === 'over' || snap.phase === 'ended');
   const [standingsClosed, setStandingsClosed] = useState(false);
 
   // Seats around the table: you at the bottom, the others left → top → right in turn order.
-  const spots = seatSpots(opponents.length);
-  const crowd = opponents.length > 3 ? crowdSpots(opponents.length) : null;
+  const spots = claim ? bluffSpots(opponents.length) : seatSpots(opponents.length);
+  const crowd = !claim && opponents.length > 3 ? crowdSpots(opponents.length) : null;
   /** Unit vector from the table's centre toward a seat (you = straight down): where its cards come from and land. */
   const dirOf = (s: SeatId | null | undefined): { x: number; y: number } | null => {
     if (!s) return null;
@@ -204,7 +218,8 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // A changed table can make the current selection (and a drag of it) stale.
   useEffect(() => {
     setFocus(null);
-    setClaimFor(null);
+    setLeadRank(null);
+    setAskRank(false);
     dragRef.current = null;
     setDrag(null);
   }, [snap.seq]);
@@ -214,15 +229,18 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
   // After a wild the pill sits over the banner naming the colour, so it says the colour too.
   const wanted = turnText && isColourDeck(def) && rv?.chosenSuit ? ` · ${COLOURS[rv.chosenSuit].name} ${COLOURS[rv.chosenSuit].glyph}` : '';
   useEffect(() => {
-    setTurnToast(turnText);
-    if (!turnText) return;
+    setTurnToast(claim ? null : turnText); // Bluff's bar above the hand says whose turn it is, all the time
+    if (!turnText || claim) return;
     const t = setTimeout(() => setTurnToast(null), TOAST_MS);
     return () => clearTimeout(t);
   }, [turnText]);
   // …with a soft chime when the turn really moved (a live turn event, not the first render or a reconnect snapshot).
   const lastTurn = useRef<{ turn: SeatId | null; seq: number } | null>(null);
   useEffect(() => {
-    if (!finished(snap.turn) && shouldChime(turnSound, viewer, lastTurn.current, snap.turn, log, Date.now())) turnChime();
+    if (!finished(snap.turn) && shouldChime(turnSound, viewer, lastTurn.current, snap.turn, log, Date.now())) {
+      turnChime();
+      if (claim && snap.turn === viewer) navigator.vibrate?.(60);
+    }
     lastTurn.current = { turn: snap.turn, seq: snap.seq };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per committed change of seq/turn
   }, [snap.turn, snap.seq]);
@@ -230,19 +248,47 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     return () => window.removeEventListener('pointerdown', unlockAudio);
   }, []);
-  const revealing = challenge && challenge.seq > revealDone ? challenge : null;
+  // A quick next play must not cut the reveal short: the call is kept until it has been shown.
+  const [heldCall, setHeldCall] = useState<Challenge | null>(null);
+  useEffect(() => {
+    if (challenge) setHeldCall(challenge);
+  }, [challenge?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const call = challenge ?? heldCall;
+  const revealing = call && call.seq > revealDone ? call : null;
+  /** The call whose pile has reached its new owner: only then do their cards count up. */
+  const [sweptSeq, setSwept] = useState(0);
   useEffect(() => {
     if (!revealing) return;
-    const t = setTimeout(() => setRevealDone(revealing.seq), REVEAL_MS);
-    return () => clearTimeout(t);
+    const { seq } = revealing;
+    const s = setTimeout(() => setSwept(seq), SWEEP_MS);
+    const t = setTimeout(() => setRevealDone(seq), BLUFF_REVEAL_MS);
+    return () => (clearTimeout(s), clearTimeout(t));
   }, [revealing?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Cards that join your hand after the deal are marked for a while, so you see what the pile gave you.
+  const handIds = claim && hand ? cardsOf(hand).filter(isVisible).map((c) => c.id) : [];
+  const hadCards = useRef<Set<CardId> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<CardId>>(new Set());
+  useLayoutEffect(() => {
+    const had = hadCards.current;
+    hadCards.current = new Set(handIds);
+    const got = had?.size ? handIds.filter((id) => !had.has(id)) : [];
+    if (!got.length) return;
+    setFresh(new Set(got));
+  }, [snap.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fresh.size) return;
+    const t = setTimeout(() => setFresh(new Set()), FRESH_MS);
+    return () => clearTimeout(t);
+  }, [fresh]);
+  // The game was seen from its first play: the cards are dealt in, and the end can look back on all of it.
+  const [fromStart] = useState(() => !!claim && !!rv && !rv.claim && !rv.winners.length && !log.some((e) => e.kind === 'rules' && e.action) && [claim.playTo ?? 'centre', claim.clearTo ?? 'out'].every((z) => !snap.zones[z]?.cards.length));
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(t);
   }, [notice]);
 
-  const clear = () => (setFocus(null), setClaimFor(null));
+  const clear = () => (setFocus(null), setAskRank(false));
   /** Bluff: send the claim, or ask for the rank first when this play leads a new round. */
   const fixedRank = claim && claim.sameClaim !== false ? (rv?.claim?.rank ?? null) : null;
   const sendClaim = (s: Selection, rank: Rank) => {
@@ -256,7 +302,11 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       sendRules?.({ type: 'claim', cards: s.positions.map((p) => cards[p]!).filter(isVisible).map((c) => c.id) });
       return clear();
     }
-    if (a.claim) return fixedRank ? sendClaim(s, fixedRank) : (setFocus({ sel: s }), setClaimFor(s));
+    if (a.claim) {
+      // Leading: nothing goes down until you said what it is. The cards stay picked and the number row asks.
+      const rank = fixedRank ?? leadRank;
+      return rank ? sendClaim(s, rank) : (setFocus({ sel: s }), setAskRank(true));
+    }
     if (a.intent) send(a.intent);
     clear();
   };
@@ -317,7 +367,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       setNotice(ref.seat ? `${name(ref.seat)}'s cards` : `Can't move ${zoneLabel(snap, viewer, ref)}`);
       return;
     }
-    setClaimFor(null);
+    setAskRank(false);
     // A spread pile (Solitaire column) moves as a run: a card and everything on top of it.
     if (z.layout === 'spread') {
       const n = cardsOf(ref).length;
@@ -343,7 +393,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       const mine = sel && sameZone(sel.ref, ref) && !trick ? sel.positions : [];
       const s = { ref, positions: mine.includes(pos) ? mine : [...mine, pos] };
       setNotice(null);
-      setClaimFor(null);
+      setAskRank(false);
       setFocus({ sel: s });
       return s;
     },
@@ -418,6 +468,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         off={unplayable(snap, viewer)}
         glow={!focus && h.glow.includes(key)}
         mini={opts.mini}
+        hand={claim && hand && sameZone(ref, hand) ? { fresh, late: !!revealing && revealing.taker === viewer, match: fixedRank && !finished(viewer) && (snap.turn === viewer || rv?.phase === 'window') ? fixedRank : null, stacked: stacked && cardsOf(ref).length >= BIG_HAND, deal: fromStart && !plays.length && !fresh.size } : undefined}
         onZone={() => tapZone(ref, z)}
         onCard={(p) => tapCard(ref, z, p)}
       />
@@ -468,18 +519,60 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
     return out;
   };
 
-  const pass = rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
+  const pass = !claim && rv?.phase === 'play' && snap.turn === viewer && rv.claim && sendRules;
   /** A Wild +4 on you (Last Card Classic): Challenge it or take the cards. */
   const four = rv?.stackChallenge && snap.turn === viewer && !rv.prompt && sendRules ? rv.drawStack : null;
-  const guideText = sel && dragPlay && targetsOf(sel).size ? `Drag onto the ${zoneLabel(snap, viewer, pileRef!)}` : h.text;
+  const guideText = claim && snap.phase === 'playing' && me >= 0 && !finished(viewer) ? '' : sel && dragPlay && targetsOf(sel).size ? `Drag onto the ${zoneLabel(snap, viewer, pileRef!)}` : h.text;
 
   // Every control you act with sits under your thumb: above your hand when upright, a right-edge column when sideways (CSS).
   const acts = handTools(true);
   const bidNow = rv?.phase === 'bid' && snap.turn === viewer && !!sendRules;
   const passNow = !!hearts && rv?.phase === 'bid' && me >= 0 && !!sendRules;
   const showBar = !!focus && !dragPlay;
+  /** Bluff: one bar and two buttons above the hand say everything, whoever's moment it is. */
+  const bluffDock = () => {
+    if (!claim || !rv || !sendRules || snap.phase !== 'playing') return null;
+    const c = rv.claim;
+    const inWindow = rv.phase === 'window' && !!c;
+    const out = finished(viewer) || me < 0;
+    const mode: DockMode = inWindow ? (!out && c.seat !== viewer && !rv.passes.includes(viewer) ? 'judge' : 'wait') : snap.turn === viewer && !out && rv.phase === 'play' ? (fixedRank ? 'follow' : 'lead') : 'idle';
+    const cards = hand ? cardsOf(hand) : [];
+    const picked = sel && hand && sameZone(sel.ref, hand) ? sel.positions.map((p) => cards[p]!).filter(isVisible).map((x) => x.id) : [];
+    const have = holding(cards, c?.rank);
+    const youHold = c?.rank ? `You hold ${have ? say(have, c.rank) : `no ${many(c.rank)}`}` : '';
+    const lastCards = inWindow && hand && !cardsOf({ zone: hand.zone, seat: c.seat }).length;
+    const deciding = inWindow ? players.filter((s) => s.id !== c.seat && !rv.passes.includes(s.id) && !finished(s.id)) : [];
+    const waitingFor = deciding.length > 2 ? `${deciding.length} players` : deciding.map((s) => name(s.id)).join(' and ');
+    const order = players.map((s) => s.id).filter((s) => !rv.winners.includes(s));
+    const away = (order.indexOf(viewer) - order.indexOf(snap.turn as SeatId) + order.length) % order.length;
+    const text: Record<DockMode, [string, string]> = {
+      judge: [`${name(c?.seat ?? viewer)}: ${c ? say(c.count, c.rank) : ''}`, lastCards ? `Last cards! Call now or ${name(c!.seat)} finishes ${ordinal(rv.winners.length + 1)}` : youHold],
+      wait: [`${name(c?.seat ?? viewer)}: ${c ? say(c.count, c.rank) : ''}`, c?.seat === viewer ? `Your play is in · ${waitingFor === 'You' ? 'you' : waitingFor} can call` : `Waiting for ${waitingFor}`],
+      follow: ['Your turn', fixedRank ? `Play ${ranksName(fixedRank)}, or pass · ${youHold.replace('You', 'you')}` : ''],
+      lead: ['Your turn: new round', 'Pick cards, then say what they are'],
+      idle: [`${name(snap.turn ?? viewer)} ${snap.turn === viewer ? 'are' : 'is'} playing`, out ? '' : away === 1 ? 'You’re next' : `Your turn in ${away}`],
+    };
+    return (
+      <BluffDock
+        mode={mode}
+        title={text[mode][0]}
+        sub={text[mode][1]}
+        deadline={inWindow ? windowDeadline(log) : turnAt}
+        picked={picked}
+        max={claim.maxCards ?? 4}
+        rank={fixedRank}
+        chosen={leadRank}
+        onChoose={(r) => (setLeadRank(r), setAskRank(false))}
+        asking={askRank}
+        onPlay={(r) => sel && sendClaim(sel, r)}
+        onPass={mode === 'follow' ? () => sendRules({ type: 'pass' }) : undefined}
+        onChallenge={() => sendRules({ type: 'challenge' })}
+        onLetGo={() => sendRules({ type: 'pass' })}
+      />
+    );
+  };
   const dock =
-    (auction && bidNow) || (bids && bidNow) || passNow || showBar || betting || acts.length || pass || four || h.endTurn ? (
+    claim ? bluffDock() : (auction && bidNow) || (bids && bidNow) || passNow || showBar || betting || acts.length || pass || four || h.endTurn ? (
       <div className="thumb">
         {auction && bidNow && <BidPanel a={auction} onBid={kt.bid} onPass={kt.pass} />}
         {bids && bidNow && <BidChips snap={snap} viewer={viewer} b={bids} onBid={kt.bid} />}
@@ -535,7 +628,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
 
   return (
     <DeckBack.Provider value={isColourDeck(def) ? 'colour' : 'standard'}>
-    <div className={`table game-${def.id}${hand ? ' seated' : ''}${isColourDeck(def) ? ' deck-colour' : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
+    <div className={`table game-${def.id}${hand ? ' seated' : ''}${isColourDeck(def) ? ' deck-colour' : ''}${claim ? ` bluff others-${opponents.length}` : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
       {turnToast && (
         // A tap dismisses it at once; it's removed from the DOM after TOAST_MS, so it never blocks taps once faded.
         <div key={turnToast} className={`turn-toast${snap.turn === viewer ? ' you' : ''}`} role="status" aria-label="Turn" onClick={() => setTurnToast(null)}>
@@ -568,17 +661,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         {hearts && <HeartsStrip snap={snap} viewer={viewer} h={hearts} />}
       </header>
 
-      {claim && rv?.phase === 'window' && rv.claim && (
-        <ChallengeWindow
-          claimer={name(rv.claim.seat)}
-          what={claimText(rv.claim.count, rv.claim.rank)}
-          mine={rv.claim.seat === viewer}
-          canAnswer={me >= 0 && rv.claim.seat !== viewer && !rv.passes.includes(viewer) && !finished(viewer) && !!sendRules}
-          deadline={windowDeadline(log)}
-          onChallenge={() => sendRules?.({ type: 'challenge' })}
-          onPass={() => sendRules?.({ type: 'pass' })}
-        />
-      )}
       {liar && rv?.phase === 'window' && rv.claim && (
         <ChallengeWindow
           claimer={name(rv.claim.seat)}
@@ -615,44 +697,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           </div>
         </div>
       )}
-      {revealing && (
-        <div className="reveal-backdrop" onClick={() => setRevealDone(revealing.seq)}>
-          <div className={`reveal ${revealing.lied || revealing.taker === viewer ? 'lied' : 'truth'}`} role="alertdialog" aria-label="Bluff call result">
-            <p className="reveal-verdict">
-              {revealing.lied ? 'Bluff!' : 'Truth!'} {name(revealing.taker)} {revealing.taker === viewer ? 'take' : 'takes'} the pile
-            </p>
-            {(() => {
-              // Mirrors the rules: a caught liar → the caller leads; a wrong call → the claimer leads.
-              const lead = revealing.lied ? revealing.caller : revealing.claimer;
-              const won = rv?.winners.includes(lead);
-              if (won && claim)
-                return (
-                  <p className="reveal-next">
-                    {name(lead)} finished {placeOf(lead)}!{snap.turn && !over ? ` ${name(snap.turn)} ${snap.turn === viewer ? 'lead' : 'leads'}` : ''}
-                  </p>
-                );
-              return (
-                <p className="reveal-next">
-                  {name(lead)} {won ? (lead === viewer ? 'win!' : 'wins!') : lead === viewer ? 'lead' : 'leads'}
-                </p>
-              );
-            })()}
-            {revealing.cards.length > 0 && (
-              <div className="reveal-cards" aria-label="The cards played">
-                {revealing.cards.map((id) => (
-                  <span key={id} className="card static">
-                    <CardFace card={{ id, faceUp: true }} />
-                  </span>
-                ))}
-              </div>
-            )}
-            <p className="reveal-head">
-              Called by {name(revealing.caller)} · “{revealing.claim}”
-            </p>
-          </div>
-        </div>
-      )}
-
       <div className="stage">
       {opponents.length > 0 && (
         <section className="area opponents-area" aria-label="Other players">
@@ -660,15 +704,24 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           <div className={`opponents${crowd ? ' crowd' : ''}`}>
             {opponents.map((s, i) => {
               const held = eachZones.reduce((n, z) => n + cardsOf({ zone: z.id, seat: s.id }).length, 0);
-              const handCount = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
+              const inHand = hand ? cardsOf({ zone: hand.zone, seat: s.id }).length : held;
+              // The pile is still being turned over on the felt: their count goes up when it arrives.
+              const handCount = revealing?.taker === s.id && sweptSeq !== revealing.seq ? Math.max(0, inHand - revealing.takerCount) : inHand;
+              const says = claim && rv?.claim?.seat === s.id ? rv.claim : null;
               const at = spots[i]!;
               const fan = Math.min(handCount, 5);
               return (
                 <div
                   key={s.id}
+                  data-top={claim && at.y < 0.2 ? '' : undefined}
                   className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}${at.x > 0.75 ? ' at-right' : at.x < 0.25 ? ' at-left' : ''}`}
                   style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ...(crowd && { ['--cx' as string]: crowd[i]!.x, ['--row' as string]: crowd[i]!.row, ['--slot' as string]: (i + 0.5) / crowd.length }), ['--hue' as string]: hueOf(s.name) }}
                 >
+                  {says && (
+                    <span key={plays.at(-1)?.seq} className={`bf-says${rv?.phase === 'window' ? ' now' : ''}`} aria-hidden="true">
+                      {say(says.count, says.rank)}
+                    </span>
+                  )}
                   <div className="seat-row">
                     <span className="avatar" aria-hidden="true">
                       {initials(s.name)}
@@ -700,7 +753,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                     ))}
                   </div>
                   <div className="opp-badges">
-                    {s.role === 'gm' && <span className="badge">Host</span>}
+                    {s.role === 'gm' && !claim && <span className="badge">Host</span>}
                     {auction?.bidder === s.id && <span className="badge kt-badge">{rv?.phase === 'bid' ? `High ${auction.high}` : `Bid ${auction.high}`}</span>}
                     {auction?.partners.includes(s.id) && <span className="badge kt-badge">Partner</span>}
                     {rv?.phase === 'bid' && auction?.passed.includes(s.id) && <span className="badge kt-passed">Passed</span>}
@@ -711,6 +764,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                       <>
                         {finished(s.id) && <span className="badge opp-place">Finished {placeOf(s.id)}</span>}
                         {over && !finished(s.id) && <span className="badge opp-place last">Last</span>}
+                        {!over && !finished(s.id) && snap.phase === 'playing' && (() => {
+                          const window = rv?.phase === 'window';
+                          if (handCount === 1) return <span className="badge bf-last">Last card</span>;
+                          if (handCount === 0) return <span className="badge bf-last">No cards left</span>;
+                          if (window && rv.passes.includes(s.id)) return <span className="badge bf-ok">✓ Let go</span>;
+                          if (!window && snap.turn === s.id) return <span className="badge bf-now">Playing</span>;
+                          return nextUp === s.id ? <span className="badge bf-next">Next</span> : null;
+                        })()}
                       </>
                     ) : (
                       rv?.winners.includes(s.id) && <span className="badge opp-place">Winner</span>
@@ -741,6 +802,14 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
             </div>
           ))}
         </div>
+        {claim && snap.phase === 'playing' && !revealing && <BluffStory plays={plays} claimed={claimedSoFar(plays, rv?.claim)} rank={rv?.claim?.rank ?? null} exist={4 * ('copies' in def.deck ? def.deck.copies : 1)} name={name} />}
+        {revealing && (() => {
+          // Mirrors the rules: a caught liar → the caller leads; a wrong call → the claimer leads, unless those were their last cards.
+          const lead = revealing.lied ? revealing.caller : revealing.claimer;
+          const won = !!rv?.winners.includes(lead);
+          const next = won ? `${name(lead)} finished ${placeOf(lead)}!` : `${name(lead)} ${lead === viewer ? 'start' : 'starts'} the next round`;
+          return <BluffReveal key={revealing.seq} c={revealing} name={name} viewer={viewer} next={next} dir={dirOf(revealing.taker)} onClose={() => (setSwept(revealing.seq), setRevealDone(revealing.seq))} />;
+        })()}
       </section>
       </div>
 
@@ -788,6 +857,12 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           )}
             {(() => {
               const tools = handTools(false);
+              if (claim && hand && cardsOf(hand).length >= BIG_HAND)
+                tools.unshift(
+                  <button key="stacks" type="button" className="btn small tool" aria-pressed={stacked} onClick={() => setStacked(!stacked)}>
+                    {stacked ? 'Fan' : 'Stacks'}
+                  </button>,
+                );
               return tools.length > 0 && <div className="hand-tools">{tools}</div>;
             })()}
           </div>
@@ -815,7 +890,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           {drag.sel.positions.length > 1 && <span className="drag-count">{drag.sel.positions.length}</span>}
         </div>
       )}
-      {sel && dragPlay && pileRef && targetsOf(sel).size > 0 && (
+      {sel && dragPlay && !claim && pileRef && targetsOf(sel).size > 0 && (
         <button type="button" className="sr-only" onClick={() => dropOn(sel, pileRef)}>
           Play the selected cards on the {zoneLabel(snap, viewer, pileRef)}
         </button>
@@ -853,10 +928,9 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
         />
       )}
       {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
-      {claimFor && sendRules && <RankPicker count={claimFor.positions.length} onPick={(r) => sendClaim(claimFor, r)} onCancel={clear} />}
       {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
-      {over && rv && rv.winners.length > 0 && !looking && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} />}
+      {over && rv && rv.winners.length > 0 && !looking && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} moments={bluffMoments(log, fromStart && log.every((e, i) => !i || e.seq === log[i - 1]!.seq + 1), name, lastChallenge)} me={viewer} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
         <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
       )}
@@ -936,29 +1010,8 @@ function ActionBar(props: {
   );
 }
 
-/** Bluff, leading a round: the cards are on their way; say what they are. One row of rank chips. */
-function RankPicker({ count, onPick, onCancel }: { count: number; onPick: (r: Rank) => void; onCancel: () => void }) {
-  return (
-    <div className="rank-pop" role="dialog" aria-label="Claim a rank">
-      <div className="rank-pop-head">
-        <span>Claim {count > 1 ? `${count} cards` : '1 card'} as:</span>
-        <button type="button" className="btn small" onClick={onCancel} aria-label="Cancel">
-          ✕
-        </button>
-      </div>
-      <div className="rank-row">
-        {RANKS.map((r) => (
-          <button key={r} type="button" className="chip rank" aria-label={`Claim ${claimText(count, r)}`} onClick={() => onPick(r)}>
-            {r}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Play-to-last games (Bluff), at the end: everyone in finishing order, the player left holding cards marked as the loser. */
-function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void; afterGame?: ReactNode }) {
+function Standings({ order, last, name, me, moments, onClose, afterGame }: { me: SeatId; moments: { icon: string; text: string }[]; order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void; afterGame?: ReactNode }) {
   return (
     <div className="overlay standings-backdrop">
       {order.length > 0 && <Confetti />}
@@ -966,7 +1019,7 @@ function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[];
         <h2>Game over</h2>
         <ol className="standings-list">
           {order.map((s, i) => (
-            <li key={s} className={last.includes(s) ? 'loser' : i === 0 ? 'first' : undefined}>
+            <li key={s} className={`${last.includes(s) ? 'loser' : i === 0 ? 'first' : ''}${s === me ? ' me' : ''}`} style={{ ['--i' as string]: i }}>
               <span className="place">{ordinal(i + 1)}</span>
               <span className="who">{name(s)}</span>
               {last.includes(s) && <span className="tag">Loser: still had cards</span>}
@@ -974,6 +1027,15 @@ function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[];
             </li>
           ))}
         </ol>
+        {moments.length > 0 && (
+          <ul className="moments" aria-label="Moments">
+            {moments.map((m) => (
+              <li key={m.text}>
+                <span aria-hidden="true">{m.icon}</span> {m.text}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="standings-buttons">
           <button type="button" className="btn" onClick={onClose}>
             See the table
@@ -985,18 +1047,8 @@ function Standings({ order, last, name, onClose, afterGame }: { order: SeatId[];
   );
 }
 
-/** Ticks while mounted, for countdowns. */
-function useNow(ms = 250) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
-
 /**
- * Bluff: someone just claimed. Everyone else gets a popup (Call bluff / Pass) with the time left; the claimer and
+ * Liar’s Last Card: someone just played face down (Bluff itself has its own dock, Bluff.tsx). Everyone else gets a popup (Call bluff / Pass) with the time left; the claimer and
  * those who answered see a small waiting pill. The room lets the claim stand when time runs out.
  */
 function ChallengeWindow(p: { claimer: string; what: string; call?: string; mine: boolean; canAnswer: boolean; deadline: number | null; onChallenge: () => void; onPass: () => void }) {
@@ -1064,6 +1116,8 @@ interface ZoneProps {
   onCard: (pos: number) => void;
   /** Draw the cards tossed on the felt instead of in a row. */
   toss?: TossProps;
+  /** Bluff's hand: cards just picked up (`late`: they wait for the reveal), the number asked for, stacks instead of a fan, dealt in. */
+  hand?: { fresh: ReadonlySet<CardId>; late: boolean; match: Rank | null; stacked: boolean; deal: boolean };
 }
 
 interface TossProps {
@@ -1109,7 +1163,7 @@ function Tossed({ cards, toss, zoneKey: zk }: { cards: ViewCard[]; toss: TossPro
   );
 }
 
-function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, off, mini, onZone, onCard, toss }: ZoneProps) {
+function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target, over, onCardDown, focused, glow, off, mini, onZone, onCard, toss, hand: held }: ZoneProps) {
   const stack = z.layout === 'stack';
   // Stacks show only the top card; everything else shows every card, bottom → top.
   const shown = stack ? cards.slice(-1).map((c) => ({ c, p: cards.length - 1 })) : cards.map((c, p) => ({ c, p }));
@@ -1135,7 +1189,7 @@ function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target
     <button
       key={isVisible(c) ? c.id : `h${p}`}
       type="button"
-      className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}${isVisible(c) && off?.has(c.id) ? ' off' : ''}`}
+      className={`card${selected.includes(p) ? ' selected' : ''}${dragging.includes(p) ? ' dragging' : ''}${onCardDown ? ' draggable' : ''}${isVisible(c) && off?.has(c.id) ? ' off' : ''}${held && isVisible(c) ? `${held.fresh.has(c.id) ? ` fresh${held.late ? ' late' : ''}` : ''}${held.match === rankOf(c.id) ? ' match' : ''}` : ''}`}
       aria-pressed={selected.includes(p)}
       onClick={(e) => (e.stopPropagation(), onCard(p))}
       onPointerDown={onCardDown && ((e) => onCardDown(p, e))}
@@ -1169,12 +1223,23 @@ function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target
         <div className="cards">
           <span className="card empty" aria-label="empty" />
         </div>
+      ) : fan && held?.stacked ? (
+        (() => {
+          const cols = handStacks(cards);
+          const cw = fit.cw || 60;
+          const gap = cols.length > 1 ? Math.min(cw + 6, (fit.width - cw - 4) / (cols.length - 1)) : 0;
+          return (
+            <div className="cards hand-stacks" style={{ ['--deep' as string]: Math.max(...cols.map((s) => s.positions.length)) }}>
+              {cols.flatMap((s, i) => s.positions.map((p, j) => card(cards[p]!, p, { ['--sx']: `${((i - (cols.length - 1) / 2) * gap).toFixed(1)}px`, ['--sy']: s.positions.length - 1 - j })))}
+            </div>
+          );
+        })()
       ) : fan ? (
         // Held like real cards: each row turns around a pivot below the screen; back rows sit higher so their corners show.
-        <div className="cards hand-fan" style={{ ['--rows' as string]: rows.length }}>
+        <div className={`cards hand-fan${held?.deal ? ' deal' : ''}`} style={{ ['--rows' as string]: rows.length }}>
           {rows.map((k, r) => {
             const arc = fanArc(k, fit.width, fit.cw || 60);
-            return shown.slice(start(r), start(r) + k).map(({ c, p }, i) => card(c, p, { ['--a']: `${arc.angles[i]!.toFixed(2)}deg`, ['--pv']: `${Math.round(arc.pivot)}px`, ['--back']: rows.length - 1 - r }));
+            return shown.slice(start(r), start(r) + k).map(({ c, p }, i) => card(c, p, { ['--a']: `${arc.angles[i]!.toFixed(2)}deg`, ['--pv']: `${Math.round(arc.pivot)}px`, ['--back']: rows.length - 1 - r, ['--k']: p }));
           })}
         </div>
       ) : (

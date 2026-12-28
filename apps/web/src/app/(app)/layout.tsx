@@ -7,6 +7,8 @@ import { SERVER_URL } from '../../net/ws';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
 import './refresh.css';
+import './bluff.css';
+import './night.css';
 
 const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
 export const metadata: Metadata = {

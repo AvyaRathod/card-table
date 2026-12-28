@@ -6,7 +6,7 @@ import { NightSetup } from '../../../lobby/Night';
 export default function NightPage() {
   const router = useRouter();
   return (
-    <main className="home">
+    <main className="home gn gn-setup">
       <a href="/" className="back-link">
         ← All games
       </a>

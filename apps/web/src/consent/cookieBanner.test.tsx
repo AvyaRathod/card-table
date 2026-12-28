@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordGame, totalXp } from '../progress';
 import { CookieBanner } from './CookieBanner';
 import { getConsent, reopenConsent } from './consent';
 
-afterEach(() => (cleanup(), localStorage.clear()));
+let path = '/';
+vi.mock('next/navigation', () => ({ usePathname: () => path }));
+afterEach(() => (cleanup(), localStorage.clear(), (path = '/')));
 const banner = () => screen.queryByRole('region', { name: 'Cookies' });
 const win = { won: true, players: 2 };
 
@@ -38,6 +40,16 @@ describe('cookie banner', () => {
     act(() => reopenConsent());
     fireEvent.click(screen.getByRole('button', { name: 'Necessary only' }));
     expect(localStorage.getItem('cardtable.progress')).toBeNull();
+  });
+
+  it('asks on the home page only: never over a room or a game, where nothing optional is kept meanwhile', () => {
+    path = '/room';
+    const view = render(<CookieBanner />);
+    expect(banner()).toBeNull();
+    expect(getConsent()).toBeNull();
+    path = '/';
+    view.rerender(<CookieBanner />);
+    expect(banner()).toBeTruthy();
   });
 
   it('hidden once chosen', () => {
