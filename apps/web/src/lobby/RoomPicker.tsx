@@ -9,14 +9,22 @@ import { type Pick, randomGame, readyGame } from './random';
 
 /**
  * The host picks the room's next game without leaving the room: the room's socket stays open, so players never see the
- * host as away. Games that can't start for the people at the table are shown dimmed, with how many they need.
+ * host as away. Games that can start now come first, the ones made for a group this size at the top. The rest are dimmed
+ * at the bottom with how many they need, the nearest to starting first.
  */
 export function RoomPicker({ playing, current, played, onPick, onClose }: { playing: number; current?: string; played?: string[]; onPick: (pick: Pick) => Promise<void>; onClose: () => void }) {
   useDismiss(onClose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const off = usePrefs()?.offGames ?? [];
-  const games = ALL_GAMES.filter((g) => g.online && !off.includes(g.id));
+  const games = ALL_GAMES.filter((g) => g.online && !off.includes(g.id))
+    .map((g) => {
+      const { min, max } = g.def.players;
+      const fits = !!readyGame(g.id, playing) && g.id !== current;
+      // Playable: fewest seats first (a 2-player game before a 2-20 one, for two). Dimmed: how many people too few or too many.
+      return { g, fits, rank: fits ? max : Math.max(min - playing, playing - max, 0) };
+    })
+    .sort((a, b) => Number(b.fits) - Number(a.fits) || a.rank - b.rank);
   const choose = (pick: Pick | null) => {
     if (!pick) return setError(`No game fits ${playing} ${playing === 1 ? 'player' : 'players'}.`);
     setBusy(true);
@@ -38,17 +46,14 @@ export function RoomPicker({ playing, current, played, onPick, onClose }: { play
           🎲 Random game
         </button>
         <ul className="room-picker-list">
-          {games.map((g) => {
-            const fits = !!readyGame(g.id, playing) && g.id !== current;
-            return (
-              <li key={g.id}>
-                <button type="button" className="room-picker-game" disabled={!fits || busy} onClick={() => choose(readyGame(g.id, playing))}>
-                  <strong>{g.def.name}</strong>
-                  <small>{fits ? playersText(g.def) : `${g.id === current ? 'Just played' : `Needs ${playersText(g.def)}`}`}</small>
-                </button>
-              </li>
-            );
-          })}
+          {games.map(({ g, fits }) => (
+            <li key={g.id}>
+              <button type="button" className="room-picker-game" disabled={!fits || busy} onClick={() => choose(readyGame(g.id, playing))}>
+                <strong>{g.def.name}</strong>
+                <small>{fits ? playersText(g.def) : `${g.id === current ? 'Just played' : `Needs ${playersText(g.def)}`}`}</small>
+              </button>
+            </li>
+          ))}
         </ul>
         <button type="button" className="btn room-picker-close" onClick={onClose}>
           Cancel
