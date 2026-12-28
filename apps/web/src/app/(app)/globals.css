@@ -947,7 +947,7 @@ body:has(.play), body:has(.home) {
 .grow { flex: 1; }
 .pref-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel); border-radius: 12px; padding: 10px 12px; }
 .pref-row > span { display: flex; flex-direction: column; }
-.pref-row small { color: var(--muted); font-size: 13px; }
+.pref-row small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .device-note { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; margin: 0; }
 .device-note .icon { width: 18px; height: 18px; flex: none; }
 .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

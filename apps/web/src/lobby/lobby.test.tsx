@@ -365,6 +365,7 @@ describe('room', () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="ABCDEF" connect={connect} />);
     await screen.findByText('Connecting…');
+    await waitFor(() => expect(transport?.heard).toBe(true));
     const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
     transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
@@ -387,6 +388,7 @@ describe('room', () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'tok' });
     render(<Room code="ABCDEF" connect={connect} />);
     await screen.findByText('Connecting…');
+    await waitFor(() => expect(transport?.heard).toBe(true));
     const over = fixtures.find((f) => f.name === 'Bluff: game over')!.snapshot;
     const show = (snapshot: typeof over) => transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot });
     const playing = { ...over, phase: 'playing' as const, rules: { ...over.rules!, phase: 'play' as const, winners: [] } };
