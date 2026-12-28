@@ -58,15 +58,6 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
     const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [message]);
-  // A join request mid-game has nowhere else to show: the lobby list is gone until the next game.
-  const asking = lobby?.pending.at(-1)?.name;
-  const playingNow = snap?.phase === 'playing' && snap.seats.find((s) => s.id === seat)?.role === 'gm';
-  useEffect(() => {
-    if (!playingNow || !asking) return;
-    setToast(`${asking} is waiting to join. Let them in once this game ends.`);
-    const t = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
-  }, [asking, playingNow]);
   // XP: count the game once when it ends. On a shared phone (pass-and-play, CPU seats) the device's player is the first seat.
   const ended = snap?.phase === 'ended';
   useEffect(() => {
@@ -98,7 +89,7 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const afterGame = snap.phase === 'ended' && (
-    <AfterGame local={local} {...(gm && { again, random, pick, pickHref, waiting: lobby?.pending, decide: (joinId, ok) => room.sendRoom({ type: ok ? 'approveJoin' : 'denyJoin', joinId }) })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+    <AfterGame local={local} {...(gm && { again, random, pick, pickHref })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
   );
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
@@ -181,15 +172,12 @@ type AfterGameProps = {
   pick?: () => void;
   pickHref?: string;
   waitingFor?: { name: string; here: boolean };
-  /** Host: people asking to join. Let in / Deny, once the game is over (Deny any time). */
-  waiting?: { joinId: string; name: string }[];
-  decide?: (joinId: string, ok: boolean) => void;
   /** Game night: the wins so far, and the host's way to finish it. */
   night?: Night;
   me?: SeatId;
   endNight?: () => void;
 };
-function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, decide, night, me, endNight }: AfterGameProps): ReactNode {
+function AfterGame({ local, again, random, pick, pickHref, waitingFor, night, me, endNight }: AfterGameProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -211,30 +199,6 @@ function AfterGame({ local, again, random, pick, pickHref, waitingFor, waiting, 
         <p className="over-wait" role="status">
           Stay here: {waitingFor.name} can start another game.
         </p>
-      )}
-      {!!waiting?.length && (
-        <section className="over-wait over-pending" aria-label="Waiting to join">
-          <p role="status">
-            {waiting.length === 1 ? `${waiting[0]!.name} is` : `${waiting.length} people are`} waiting to join.
-          </p>
-          <ul>
-            {waiting.map((p) => (
-              <li key={p.joinId}>
-                <span className="lb-name">{p.name}</span>
-                {decide && (
-                  <>
-                    <button type="button" className="btn lb-deny" onClick={() => decide(p.joinId, false)}>
-                      Deny
-                    </button>
-                    <button type="button" className="btn primary-btn lb-let" onClick={() => decide(p.joinId, true)}>
-                      Let in
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="over-buttons">

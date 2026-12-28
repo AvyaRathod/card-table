@@ -85,7 +85,7 @@ export const ServerMsg = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('reject'), reqId: z.string(), reason: z.string() }),
   /** Full redacted state; replaces whatever the client holds. */
   z.strictObject({ type: z.literal('snapshot'), snapshot: Snapshot, turnAt: z.number().nullable().optional() }),
-  /** Who is seated and who is waiting for GM approval. Sent on any change. */
+  /** Who is seated and who needs the GM's answer (`pending`: not those already let in who wait for a game to end). Sent on any change. */
   z.strictObject({
     type: z.literal('lobby'),
     seats: z.array(LobbySeat),

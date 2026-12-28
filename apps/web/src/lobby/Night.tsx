@@ -7,6 +7,7 @@ import { Confetti } from '../table/Confetti';
 import { hueOf, initials } from '../table/model';
 import { createNight } from './api';
 import { saveSeat } from './db';
+import { AutoAccept } from './JoinRequests';
 
 const wins = (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`;
 
@@ -54,6 +55,7 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
         Your name
         <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
       </label>
+      <AutoAccept />
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary" disabled={busy || !name.trim()}>
         {busy ? 'One moment…' : 'Make the room'}

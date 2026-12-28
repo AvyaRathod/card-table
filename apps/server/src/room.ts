@@ -59,13 +59,18 @@ export const ROOM_TTL_MS = 30 * 86_400_000;
  * (absent = the first), so a phone that slept through a new game can't apply the old one's events to it; `def` = absent
  * until a game night's host picks the first game.
  */
-type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number };
+type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[] };
+/** Past this many seats the host is asked again, whatever `autoJoin` says: no game seats more. */
+const AUTO_SEATS = 40;
+const nameKey = (name: string) => name.trim().toLowerCase();
+/** The host removed or refused `name`: they are not seated again without the host's say. */
+const barName = (m: Meta, name: string): Meta => ({ ...m, barred: [...new Set([...(m.barred ?? []), nameKey(name)])].slice(-50) });
 /** A game night so far: finished games, and every name that played (someone removed later keeps their wins). `startedAt` = the current game's start. */
 type NightLog = { games: { name: string; winners: SeatId[]; players: SeatId[] }[]; names: Record<SeatId, string>; startedAt?: number; ended?: true };
 /** A game that ends sooner than this without a winner was a false start (wrong game picked): it isn't counted. */
 const FALSE_START_MS = 2 * 60_000;
-/** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby. */
-type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string };
+/** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby, `ok` = let in, seated when the game ends. */
+type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string; ok?: { plays: boolean } };
 /** Remembered outcome of one reqId: the events as the sender saw them, or the refusal. */
 type ReqResult = { reqId: string; events: RedactedEvent[]; reason?: string };
 /**
@@ -117,6 +122,8 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  * One game room. Storage (DO KV):
  *   meta           Meta (def, lobby seats, closed flag)
  *   tok:<token>    SeatId — seat tokens stored plain: storage already holds every hidden card, so a reader wins anyway
+ *                  `late`: let in after a game ended, seated from the next one; `autoJoin`: seat people without asking the GM,
+ *                  except the names in `barred`
  *   head           seq of the last committed event (present once started)
  *   ev:<seq>       committed Event (full log, never trimmed)
  *   snap:<seq>     GameState at seq 0 (init) and every SNAP_EVERY
@@ -214,7 +221,7 @@ export class Room extends DurableObject<Env> {
     const old = ['head', 'rules', 'drawing', 'turnAt', 'votes'];
     for (const prefix of ['ev:', 'snap:', 'req:']) old.push(...(await this.ctx.storage.list({ prefix })).keys());
     // Seats as the finished game left them: removals and a new GM happened there, not in the lobby's list.
-    const meta: Meta = { ...this.meta!, seats: this.seats(), closed: false, ...change, game: (this.meta!.game ?? 1) + 1 };
+    const meta: Meta = { ...this.meta!, seats: this.seats(), closed: false, ...change, late: undefined, game: (this.meta!.game ?? 1) + 1 };
     await this.ctx.storage.transaction(async (txn) => {
       for (let i = 0; i < old.length; i += 128) await txn.delete(old.slice(i, i + 128)); // 128 keys a call at most
       await txn.put('meta', meta);
@@ -368,7 +375,7 @@ export class Room extends DurableObject<Env> {
   }
 
   seats(): Seat[] {
-    return this.state?.seats ?? this.meta!.seats;
+    return this.state ? [...this.state.seats, ...(this.meta!.late ?? [])] : this.meta!.seats;
   }
 
   gm(): SeatId | undefined {
@@ -425,7 +432,49 @@ export class Room extends DurableObject<Env> {
     if (this.meta!.closed) return this.fail(ws, 'room-closed');
     if (!msg.name) return this.fail(ws, 'bad-message', 'name required to join');
     ws.serializeAttachment({ ip: att.ip, joinId: newToken().slice(0, 8), name: msg.name } satisfies Att);
+    await this.admit();
     this.lobby();
+  }
+
+  running(): boolean {
+    return !!this.state && this.state.phase !== 'ended';
+  }
+
+  /** Seated without asking: the host wants that, and didn't just remove or refuse someone by this name. */
+  welcomeIn(att: Att): boolean {
+    const m = this.meta!;
+    return !!att.ok || (!!m.autoJoin && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS);
+  }
+
+  /** Give a waiting phone its seat. Storage writes go into `puts`, the welcome into `after`. */
+  seatJoiner(ws: WebSocket, att: Att, plays: boolean, puts: Record<string, unknown>, after: (() => void)[]) {
+    const meta = this.meta!;
+    const token = newToken();
+    const joined: Seat = { id: `s${meta.nextSeat}`, name: att.name!, role: 'player', plays };
+    // A finished game takes no new seats: they are kept beside it until the room is back in its lobby.
+    const seats = this.state ? { late: [...(meta.late ?? []), joined] } : { seats: [...meta.seats, joined] };
+    this.meta = { ...meta, ...seats, nextSeat: meta.nextSeat + 1, barred: meta.barred?.filter((n) => n !== nameKey(joined.name)) };
+    puts.meta = this.meta;
+    puts[`tok:${token}`] = joined.id;
+    ws.serializeAttachment({ ip: att.ip, seat: joined.id } satisfies Att);
+    after.push(() => send(ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
+  }
+
+  /** Between games: seat everyone waiting who needs no answer from the host. */
+  seatWaiting(puts: Record<string, unknown>, after: (() => void)[]) {
+    if (this.running() || this.meta!.night?.ended) return;
+    for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, att.ok?.plays ?? true, puts, after);
+  }
+
+  /** seatWaiting, saved and answered here: for a new arrival or the end of a game. True if anyone got a seat. */
+  async admit(): Promise<boolean> {
+    const puts: Record<string, unknown> = {};
+    const after: (() => void)[] = [];
+    this.seatWaiting(puts, after);
+    if (!after.length) return false;
+    await this.ctx.storage.put(puts);
+    for (const f of after) f();
+    return true;
   }
 
   /**
@@ -449,7 +498,8 @@ export class Room extends DurableObject<Env> {
 
   /** Bring a seat up to date: events after `lastSeq` if the gap is small, else a full snapshot. With `token`, wraps it in `welcome`. */
   async sync(ws: WebSocket, seat: SeatId, lastSeq: number, token?: string) {
-    const st = this.state;
+    // Someone let in after the game ended has no part in it: they wait in the lobby for the next one.
+    const st = this.state?.seats.some((s) => s.id === seat) ? this.state : null;
     const full = st !== null && (lastSeq === 0 || lastSeq > st.seq || st.seq - lastSeq > MAX_GAP);
     const snapshot = full ? engine.redactState(st, seat) : null;
     const turnAt = this.turnAt ?? null;
@@ -469,7 +519,7 @@ export class Room extends DurableObject<Env> {
     const msg: ServerMsg = {
       type: 'lobby',
       seats: this.seats().map((s) => ({ ...s, connected: on.has(s.id) })),
-      pending: socks.flatMap(({ att }) => (att.joinId ? [{ joinId: att.joinId, name: att.name! }] : [])),
+      pending: socks.flatMap(({ att }) => (att.joinId && !this.welcomeIn(att) ? [{ joinId: att.joinId, name: att.name! }] : [])),
       successor: this.meta!.successor ?? null,
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
       ...(this.meta!.def && { game: { id: this.meta!.def.id, name: this.meta!.def.name } }),
@@ -550,6 +600,7 @@ export class Room extends DurableObject<Env> {
       // A game night goes on: people arriving now wait for the next game instead of being turned away.
       if (e.kind === 'ended' && !this.meta!.night) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), closed: true };
       if ((e.kind === 'gmChanged' || e.kind === 'seatRemoved') && e.seat === this.meta!.successor) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), successor: null };
+      if (e.kind === 'seatRemoved') puts.meta = barName((puts.meta as Meta) ?? this.meta!, committed.at(-1)![1].seats.find((x) => x.id === e.seat)?.name ?? '');
       if (rs && e.kind !== 'ruleFlag' && e.kind !== 'rules') take(afterEvent(s.def, s, rs, e), e.seq);
     };
     const note = (messages: string[], target?: number) => push({ kind: 'ruleFlag', verdict: 'note', ruleIds: [], messages, ...(target ? { target } : {}) }, null);
@@ -615,7 +666,8 @@ export class Room extends DurableObject<Env> {
     }
     // A removed seat hears its seatRemoved first, then loses its sockets (its token no longer matches a seat).
     for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');
-    if (kinds.has('seatRemoved') || kinds.has('gmChanged') || (over && this.meta!.night)) this.lobby();
+    const seated = over && (await this.admit());
+    if (kinds.has('seatRemoved') || kinds.has('gmChanged') || seated || (over && this.meta!.night)) this.lobby();
   }
 
   /** Count the game for the admin. Never holds the game up: a database that is down only costs the count. */
@@ -675,7 +727,7 @@ export class Room extends DurableObject<Env> {
     const meta = this.meta!;
     if (seat !== this.gm()) return { ok: false, reason: 'GM only' };
     if (target === seat || !meta.seats.some((s) => s.id === target)) return { ok: false, reason: 'cannot remove that seat' };
-    this.meta = { ...meta, seats: meta.seats.filter((s) => s.id !== target), successor: meta.successor === target ? null : meta.successor };
+    this.meta = { ...barName(meta, meta.seats.find((s) => s.id === target)!.name), seats: meta.seats.filter((s) => s.id !== target), successor: meta.successor === target ? null : meta.successor };
     puts.meta = this.meta;
     after.push(() => {
       for (const { ws, att } of this.sockets()) if (att.seat === target) this.fail(ws, 'denied', 'removed by the GM');
@@ -711,10 +763,14 @@ export class Room extends DurableObject<Env> {
       });
       return { ok: true, events: [] };
     }
-    // No seat joins a running game (the engine has no seat-added event yet). After it ends, the host can let people in;
-    // Deny never adds a seat, so it also works mid-game.
-    const running = !!this.state && this.state.phase !== 'ended';
-    if (running && intent.type !== 'denyJoin') return { ok: false, reason: intent.type === 'approveJoin' ? 'let them in once this game ends' : 'game already started' };
+    if (intent.type === 'setAutoJoin') {
+      if (!!meta.autoJoin === intent.on) return { ok: true, events: [] };
+      this.meta = { ...meta, autoJoin: intent.on };
+      puts.meta = this.meta;
+      this.seatWaiting(puts, after);
+      return { ok: true, events: [] };
+    }
+    if (this.running() && intent.type === 'start') return { ok: false, reason: 'game already started' };
     if (this.state && intent.type === 'start') return { ok: false, reason: 'game already started' };
     if (meta.night?.ended) return { ok: false, reason: 'this game night is over' };
     if (intent.type === 'start') {
@@ -734,16 +790,15 @@ export class Room extends DurableObject<Env> {
     const pending = this.sockets().find(({ att }) => att.joinId === intent.joinId);
     if (!pending) return { ok: false, reason: 'no such join request' };
     if (intent.type === 'denyJoin') {
+      this.meta = barName(meta, pending.att.name!);
+      puts.meta = this.meta;
       this.fail(pending.ws, 'denied');
       return { ok: true, events: [] };
     }
-    const token = newToken();
-    const joined: Seat = { id: `s${meta.nextSeat}`, name: pending.att.name!, role: 'player', plays: intent.plays ?? true };
-    this.meta = { ...meta, seats: [...meta.seats, joined], nextSeat: meta.nextSeat + 1 };
-    puts.meta = this.meta;
-    puts[`tok:${token}`] = joined.id;
-    pending.ws.serializeAttachment({ ip: pending.att.ip, seat: joined.id } satisfies Att);
-    after.push(() => send(pending.ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
+    const plays = intent.plays ?? true;
+    // No seat joins a running game (the engine has no seat-added event yet): they get theirs when it ends.
+    if (this.running()) pending.ws.serializeAttachment({ ...pending.att, ok: { plays } } satisfies Att);
+    else this.seatJoiner(pending.ws, pending.att, plays, puts, after);
     return { ok: true, events: [] };
   }
 }

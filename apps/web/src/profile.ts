@@ -25,6 +25,8 @@ export type Prefs = {
   create?: Record<string, { options?: SavedOptions; /** before the registry */ opts?: unknown; timer: string; plays: boolean }>;
   /** Show me to other Card Table users on the same network. Default on. */
   nearbyVisible?: boolean;
+  /** Host: seat people who ask to join without asking. Default on. */
+  autoAccept?: boolean;
   /** How drunk the group is, 0–10, from the home page's first question; null = skipped. */
   drunk?: number | null;
   /** Games switched off in /admin, as last loaded (GET /games); kept so offline play respects them too. */

@@ -564,6 +564,72 @@ describe('game night', () => {
     await gm.until('ended');
   };
 
+  it('someone let in after a game ends keeps their seat for the next one', async () => {
+    const { code, gmToken, gm, stub } = await night();
+    await join(code, gm, 'Bea', '10.0.0.2');
+    expect(await next(code, { gmToken, game: 'rummy-13' })).toMatchObject({ ok: true });
+    gm.send(act('go', { type: 'start' }));
+    await gm.until('turn');
+    await finish(stub, gm, ['s2'], 'end1');
+    await join(code, gm, 'Cy', '10.0.0.3');
+    expect(await next(code, { gmToken })).toMatchObject({ ok: true });
+    expect((await lobbyWhere(gm, (m) => !m.playing && m.night?.games.length === 1 && m.seats.length !== 2)).seats.map((s) => s.name)).toEqual(['Avya', 'Bea', 'Cy']);
+  });
+
+  const ask = async (code: string, name: string, ip: string) => {
+    const p = await connect(code, ip);
+    p.send({ type: 'hello', roomCode: code, name, lastSeq: 0 });
+    return p;
+  };
+
+  it('auto accept: seats people at once, even with the host away, but not someone the host removed', async () => {
+    const { code, gm } = await night();
+    const early = await ask(code, 'Bea', '10.0.0.2');
+    await lobbyWhere(gm, (m) => m.pending.length === 1);
+    early.send(act('x', { type: 'setAutoJoin', on: true })); // not seated: refused
+    expect(await early.next('error')).toMatchObject({ message: 'not seated' });
+    gm.send(act('auto', { type: 'setAutoJoin', on: true }));
+    expect(await early.next('welcome')).toMatchObject({ seat: 's2' }); // was already waiting
+    early.send(act('y', { type: 'setAutoJoin', on: false }));
+    expect(await early.next('reject')).toMatchObject({ reason: 'GM only' });
+
+    gm.send(act('out', { type: 'remove', seat: 's2' }));
+    expect(await early.next('error')).toMatchObject({ code: 'denied' });
+    await ask(code, ' bea', '10.0.0.2');
+    const { pending } = await lobbyWhere(gm, (m) => m.pending.length === 1);
+    gm.send(act('ok', { type: 'approveJoin', joinId: pending[0]!.joinId })); // the host's own yes still counts
+    await lobbyWhere(gm, (m) => m.seats.length === 2);
+
+    gm.close();
+    const cy = await ask(code, 'Cy', '10.0.0.3');
+    expect(await cy.next('welcome')).toMatchObject({ role: 'player' });
+  });
+
+  it('during a game: auto accept and "let in" both seat people once it ends', async () => {
+    const { code, gmToken, gm, stub } = await night();
+    await join(code, gm, 'Bea', '10.0.0.2');
+    expect(await next(code, { gmToken, game: 'rummy-13' })).toMatchObject({ ok: true });
+    gm.send(act('go', { type: 'start' }));
+    await gm.until('turn');
+    const cy = await ask(code, 'Cy', '10.0.0.3');
+    const { pending } = await lobbyWhere(gm, (m) => m.pending.length === 1);
+    gm.send(act('in', { type: 'approveJoin', joinId: pending[0]!.joinId }));
+    await lobbyWhere(gm, (m) => m.pending.length === 0); // answered: nothing left to ask
+    gm.send(act('auto', { type: 'setAutoJoin', on: true }));
+    const dee = await ask(code, 'Dee', '10.0.0.4');
+    expect((await lobbyWhere(gm, (m) => m.seats.length === 2)).pending).toEqual([]);
+    await evictDurableObject(stub);
+    await finish(stub, gm, ['s2'], 'end1');
+    expect(await cy.next('welcome')).toMatchObject({ snapshot: null });
+    const { seatToken } = await dee.next('welcome');
+    // A reload between the games still finds the seat.
+    const back = await connect(code, '10.0.0.4');
+    back.send({ type: 'hello', roomCode: code, seatToken, lastSeq: 0 });
+    expect(await back.next('welcome')).toMatchObject({ snapshot: null });
+    expect(await next(code, { gmToken })).toMatchObject({ ok: true });
+    expect(await runInDurableObject(stub, (room) => [room.meta!.seats.map((s) => s.name).sort(), room.meta!.late])).toEqual([['Avya', 'Bea', 'Cy', 'Dee'], undefined]);
+  });
+
   it('starts with no game, keeps the same people and code across games, adds up the wins, and ends on a leaderboard', async () => {
     const { code, gmToken, gm, stub } = await night();
     const first = await gm.next('lobby');

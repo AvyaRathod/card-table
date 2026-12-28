@@ -46,18 +46,18 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn .lb-ticket-buttons .lb-invite { background: #17302b; color: #fff; border-color: transparent; }
 .lb-count { margin-left: auto; padding: 3px 11px; border-radius: 999px; background: var(--panel-2); font: 600 13px/1.4 system-ui, sans-serif; letter-spacing: 0; }
 .lb-count.ok { color: var(--good); }
-.lb-table h2, .lb-pending h2 { font-size: 19px; }
-.lobby .lb-table li, .lobby .lb-pending li { margin: 0; }
+.lb-table h2 { font-size: 19px; }
+.lobby .lb-table li { margin: 0; }
 .lb-empty { justify-content: center; background: transparent; border: 2px dashed var(--line); color: var(--muted); font-weight: 600; }
 .lobby .start-bar .primary { min-height: 56px; border-radius: 16px; font: 700 18px/1.2 'Bricolage Grotesque', system-ui, sans-serif; }
 .lobby .start-two .btn { min-height: 56px; border-radius: 16px; font: 700 17px/1.2 'Bricolage Grotesque', system-ui, sans-serif; }
 .lobby .start-two { grid-template-columns: 1fr 1.35fr; }
 
+.lobby .lb-settings, .lobby .nearby .form { margin: 14px 0; }
+
 /* ---- Game night cards ---- */
 .gn .lb-person, .gn .night-scores, .gn .night-games, .gn .howto, .gn .gn-moments, .gn .lobby-wait { background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); }
 .gn .lb-empty { background: transparent; box-shadow: none; }
-.gn .lb-pending { background: var(--panel); border-color: var(--ink); box-shadow: none; }
-.gn .lb-pending .lb-person { background: var(--panel-2); }
 .gn .night-scores, .gn .night-games, .gn .gn-moments { margin: 14px 0; padding: 14px; border-radius: 22px; text-align: left; }
 .gn .night-scores h3, .gn .night-games h2, .gn .gn-moments h2 { margin: 0 0 10px; font-size: 19px; }
 .gn .night-scores ol { padding: 0; }
@@ -88,7 +88,7 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn .night-steps li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--on-lime); font-weight: 700; }
 .gn .night-steps strong { display: block; }
 .gn-setup .form label { font-weight: 600; }
-.gn-setup .form input { min-height: 54px; border-radius: 14px; background: var(--panel); font-size: 18px; padding: 8px 14px; }
+.gn-setup .form input:not([type='checkbox']) { min-height: 54px; border-radius: 14px; background: var(--panel); font-size: 18px; padding: 8px 14px; }
 .gn .primary, .gn .primary-btn { font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
 .gn-setup .primary { min-height: 56px; border-radius: 16px; font-size: 18px; }
 

@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import type { ClientMsg, ServerMsg, Transport, TransportStatus } from '@cardtable/schema';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsOptions } from '../net/ws';
+import { setPref } from '../profile';
 import { fixtures } from '../table/fixtures';
 import { normalizeCode } from './api';
 import { Create } from './Create';
@@ -49,6 +50,12 @@ class FakeTransport implements Transport {
   }
 }
 
+/** Move the clock on without waiting. */
+const later = (ms: number) => {
+  const at = Date.now() + ms;
+  vi.spyOn(Date, 'now').mockImplementation(() => at);
+};
+
 let transport: FakeTransport;
 const connect = (o: WsOptions) => (transport = new FakeTransport(o));
 const lobby = (pending: { joinId: string; name: string }[] = []): ServerMsg => ({
@@ -65,7 +72,7 @@ beforeEach(async () => {
   localStorage.clear();
   await db.seats.clear();
 });
-afterEach(() => (cleanup(), vi.unstubAllGlobals()));
+afterEach(() => (cleanup(), vi.unstubAllGlobals(), vi.restoreAllMocks()));
 
 describe('room codes', () => {
   it('normalizes case and separators, rejects look-alikes and wrong lengths', () => {
@@ -182,21 +189,21 @@ describe('room', () => {
 
     expect(screen.getByLabelText('Room code').textContent).toBe('XYZ234');
     expect(screen.queryByText(/\/join#XYZ234/)).toBeNull(); // no raw URL, just Copy/Share/QR
-    // Pending joiners come before the invite, so the host sees them without scrolling.
-    const waiting = screen.getByRole('region', { name: 'Waiting to join' });
-    expect(waiting.compareDocumentPosition(screen.getByRole('region', { name: 'Invite' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' })); // two are here already: the code is folded away
     expect(await screen.findByAltText(/QR code/)).toBeTruthy();
     // The host's lobby carries the nearby-players section in its slot.
     expect(document.getElementById('nearby-slot')?.textContent).toMatch(/Show me to people on this network/);
     expect(screen.getByText(/offline/).closest('li')!.textContent).toMatch(/Asha/);
     fireEvent.change(screen.getByLabelText(/host role goes to/), { target: { value: 's2' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Let in' })[0]!);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deny' })[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Let Meera in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deny Spam' })); // too fast after the last answer: dropped
+    later(400);
+    fireEvent.click(screen.getByRole('button', { name: 'Deny Spam' }));
     expect(screen.queryByRole('button', { name: 'Remove Ravi' })).toBeNull(); // not the host's own seat
     fireEvent.click(screen.getByRole('button', { name: 'Remove Asha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
     expect(transport.intents()).toEqual([
+      { type: 'setAutoJoin', on: true }, // the default
       { type: 'setSuccessor', seat: 's2' },
       { type: 'approveJoin', joinId: 'j1' },
       { type: 'denyJoin', joinId: 'j2' },
@@ -219,6 +226,55 @@ describe('room', () => {
 
     transport.emit({ type: 'reject', reqId: 'x', reason: 'not your turn' });
     expect(screen.getByRole('alert').textContent).toBe("It's not your turn yet. It's Dev's turn.");
+  });
+
+  it('auto accept off: join requests stack as toasts, in the lobby and over a game, until each is answered', async () => {
+    setPref('autoAccept', false);
+    await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
+    const three = [{ joinId: 'j1', name: 'Meera' }, { joinId: 'j2', name: 'Kabir' }, { joinId: 'j3', name: 'Zoya' }];
+    transport.emit(lobby(three));
+    expect(transport.intents()).toEqual([{ type: 'setAutoJoin', on: false }]);
+    const toasts = () => within(screen.getByRole('region', { name: 'Waiting to join' })).getAllByRole('listitem').map((x) => x.querySelector('strong')!.textContent);
+    expect(toasts()).toEqual(['Meera', 'Kabir', 'Zoya']);
+
+    // The game starts: they are still there, over the table.
+    const rummy = fixtures[0]!;
+    transport.emit({ type: 'snapshot', snapshot: { ...rummy.snapshot, seats: rummy.snapshot.seats.map((s) => ({ ...s, role: s.id === 's1' ? ('gm' as const) : ('player' as const) })) } });
+    expect(toasts()).toHaveLength(3);
+    expect(screen.getAllByText('wants to join after this game')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Let Kabir in' }));
+    expect(toasts()).toEqual(['Meera', 'Zoya']);
+    later(400);
+    fireEvent.click(screen.getByRole('button', { name: 'Let all 2 in' }));
+    expect(screen.queryByRole('region', { name: 'Waiting to join' })).toBeNull();
+    expect(transport.intents().slice(1)).toEqual(['j2', 'j1', 'j3'].map((joinId) => ({ type: 'approveJoin', joinId })));
+    // The room refused: nobody is lost, the toasts come back.
+    transport.emit({ type: 'reject', reqId: 'x', reason: 'no such join request' });
+    expect(toasts()).toEqual(['Meera', 'Kabir', 'Zoya']);
+  });
+
+  it('auto accept: the lobby switch tells the room; players have neither switch nor toasts', async () => {
+    await saveSeat({ code: 'XYZ234', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'gm-tok', snapshot: null });
+    transport.emit(lobby());
+    fireEvent.click(screen.getByLabelText(/Auto accept people/));
+    await waitFor(() => expect(transport.intents()).toEqual([{ type: 'setAutoJoin', on: true }, { type: 'setAutoJoin', on: false }]));
+    cleanup();
+
+    await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'p-tok' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport.opts.seatToken).toBe('p-tok'));
+    await waitFor(() => expect(transport.heard).toBe(true));
+    transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'p-tok', snapshot: null });
+    transport.emit(lobby([{ joinId: 'j1', name: 'Meera' }]));
+    expect(screen.queryByLabelText(/Auto accept people/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Waiting to join' })).toBeNull();
+    expect(transport.intents()).toEqual([]);
   });
 
   it('joiner: asks by name, waits, stores the seat token on welcome, then waits for start', async () => {

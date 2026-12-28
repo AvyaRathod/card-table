@@ -10,6 +10,7 @@ import { startingInput } from './config';
 import { cardsApi, createRoom, nextGame, refreshOffGames } from './api';
 import { refreshContent, useContent } from './content';
 import { getSeat, saveSeat } from './db';
+import { AutoAccept } from './JoinRequests';
 import { useSeatHeld } from './useSeatHeld';
 
 /**
@@ -123,6 +124,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
         <input type="checkbox" checked={!plays} onChange={(e) => setPlays(!e.target.checked)} />
         I'm only dealing (not playing)
       </label>
+      <AutoAccept />
       </>
       )}
       {!ui.ownClock && (

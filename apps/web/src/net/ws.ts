@@ -24,7 +24,7 @@ type EventMsg = Extract<ServerMsg, { type: 'event' }>;
 
 /** Intents that supersede an earlier queued one with the same key (only the latest choice may be resent). */
 const supersedeKey = ({ intent: i }: Out) =>
-  i.type === 'setSuccessor' ? 'successor' : i.type === 'approveJoin' || i.type === 'denyJoin' ? `join:${i.joinId}` : undefined;
+  i.type === 'setSuccessor' ? 'successor' : i.type === 'setAutoJoin' ? 'autojoin' : i.type === 'approveJoin' || i.type === 'denyJoin' ? `join:${i.joinId}` : undefined;
 
 /**
  * Online link to a room Durable Object (D1). Says hello on every (re)connect with the seat token and last seq,
@@ -220,7 +220,7 @@ export class WsTransport implements Transport {
 
   /** Intents whose success the room answers with no event (start answers with its setup events). */
   private lobbyAcked({ intent: i }: Out) {
-    return i.type === 'setSuccessor' || i.type === 'approveJoin' || i.type === 'denyJoin' || i.type === 'endNight' || ((i.type === 'remove' || i.type === 'handover') && this.lastSeq === null);
+    return i.type === 'setSuccessor' || i.type === 'setAutoJoin' || i.type === 'approveJoin' || i.type === 'denyJoin' || i.type === 'endNight' || ((i.type === 'remove' || i.type === 'handover') && this.lastSeq === null);
   }
 
   /** Pass on held own events that the state we hold now includes; the reducer treats them as reqId-only acks. */

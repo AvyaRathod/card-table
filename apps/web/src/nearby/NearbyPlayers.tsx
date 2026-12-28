@@ -47,9 +47,14 @@ export function NearbyPlayers({ code, gameName, from, client }: { code: string; 
         </ul>
       )}
       <p className="nearby-fine">On mobile data many strangers can share one network, so check the name. They must accept your invite.</p>
-      <label className="nearby-toggle">
-        <input type="checkbox" checked={visible} onChange={(e) => setPref('nearbyVisible', e.target.checked)} /> Show me to people on this network
-      </label>
+      <div className="form">
+        <label className="pref-row option">
+          <input type="checkbox" checked={visible} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
+          <span>
+            <strong>Show me to people on this network</strong>
+          </span>
+        </label>
+      </div>
     </section>
   );
 }

@@ -15,6 +15,7 @@ import { hueOf, initials } from '../table/model';
 import { playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
+import { AutoAccept, JoinToasts, useAutoAccept } from './JoinRequests';
 import { NightGames, NightOver, NightScores } from './Night';
 import { type Pick, randomGame } from './random';
 import { type SeatRecord, forgetSeat, getSeat, saveSeat } from './db';
@@ -52,6 +53,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     };
   }, [code]);
 
+  useAutoAccept(room);
   const night = room.lobby?.night;
   const nightOver = !!night?.ended;
   // The home page leads back here, until the room is over for this phone.
@@ -117,7 +119,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
               <i />
             </span>
             <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
-            <p>{rec.token ? 'Getting you back to your seat.' : 'Ask the host to tap “Let in” on their phone. If a game is already going, they can let you in when it ends. This page moves on by itself.'}</p>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'The host sees your name on their phone. If a game is already going, you join when it ends. This page moves on by itself.'}</p>
             <p className="bt-wait-code">
               Room <b>{code}</b>
               {rec.name && (
@@ -144,9 +146,11 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
       onClose={() => setPicking(false)}
     />
   );
+  const toasts = gm && <JoinToasts room={room} gameId={room.lobby?.game?.id ?? null} />;
   if (room.snapshot)
     return (
       <>
+        {toasts}
         <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
           <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
         </main>
@@ -157,6 +161,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   if (room.lobby?.playing) return <Starting name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
     <>
+      {toasts}
       <Lobby code={code} room={room} game={rec.game} random={() => next('random')} onPick={() => setPicking(true)} />
       {picker}
     </>
@@ -214,10 +219,6 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
   const gameName = named?.name ?? known?.name;
   const unpicked = !!night && !named;
   const host = seats.find((s) => s.role === 'gm');
-  const decide = (joinId: string, ok: boolean) => {
-    room.sendRoom({ type: ok ? 'approveJoin' : 'denyJoin', joinId });
-    track('join_request_decided', { decision: ok ? 'approved' : 'denied', game_id: id ?? null });
-  };
   const endNight = () => {
     if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
     room.sendRoom({ type: 'endNight' });
@@ -268,40 +269,6 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
           </button>
         </p>
       )}
-      {gm && room.lobby && room.lobby.pending.length > 0 && (
-        <section className="lb-pending" aria-label="Waiting to join">
-          <header className="lb-pending-head">
-            <h2>
-              <span className="lb-dot" aria-hidden="true" />
-              {room.lobby.pending.length} waiting to join
-            </h2>
-            {room.lobby.pending.length > 1 && (
-              <button type="button" className="btn small lb-all" onClick={() => room.lobby!.pending.forEach((p) => decide(p.joinId, true))}>
-                Let everyone in
-              </button>
-            )}
-          </header>
-          <ul>
-            {room.lobby.pending.map((p) => (
-              <li key={p.joinId} className="lb-person">
-                <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(p.name) }}>
-                  {initials(p.name)}
-                </span>
-                <span className="lb-name">
-                  <strong>{p.name}</strong>
-                  <small>wants to join</small>
-                </span>
-                <button type="button" className="btn lb-deny" onClick={() => decide(p.joinId, false)}>
-                  Deny
-                </button>
-                <button type="button" className="btn primary-btn lb-let" onClick={() => decide(p.joinId, true)}>
-                  Let in
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {/* Inviting is the job until there are enough players; then the code folds away and Start takes over. */}
       <Invite key={short > 0 || playing < 2 ? 'filling' : 'ready'} code={code} gm={gm} open={gm && !night?.games.length && (short > 0 || playing < 2)} />
       {night && <NightScores night={night} me={room.seat} />}
@@ -341,6 +308,11 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
           )}
         </ul>
       </section>
+      {gm && (
+        <div className="form lb-settings">
+          <AutoAccept />
+        </div>
+      )}
       {gm && (
         <section id="nearby-slot">
           <NearbyPlayers code={code} gameName={gameName ?? (night ? 'a game night' : 'cards')} from={seats.find((s) => s.id === room.seat)?.name} />
