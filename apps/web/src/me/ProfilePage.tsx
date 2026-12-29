@@ -3,7 +3,7 @@ import { nameOfGame, levelOf } from '@cardtable/templates';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { Avatar, ProfileSheet } from '../home/Home';
-import { userApi } from '../lobby/api';
+import { type Me, me, userApi } from '../lobby/api';
 import { clearAccountXp, setAccountXp, sync, useXp } from '../progress';
 import { useProfile } from '../profile';
 import { XpBar } from '../xp/XpBar';
@@ -34,6 +34,9 @@ export function ProfilePage() {
   const [p, setP] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  /** Partner cafes this account works for: the way to their pages. */
+  const [cafes, setCafes] = useState<NonNullable<Me['cafes']>>([]);
+  useEffect(() => void me().then((u) => setCafes(u?.cafes ?? [])), []);
 
   const load = useCallback(async () => {
     try {
@@ -88,6 +91,25 @@ export function ProfilePage() {
           Settings
         </button>
       </header>
+
+      {cafes.length > 0 && (
+        <section aria-labelledby="work-title" className="profile-card">
+          <h2 id="work-title">Your cafes</h2>
+          {cafes.map((c) => (
+            <p key={c.id} className="row">
+              <strong className="grow">{c.name}</strong>
+              {c.role === 'admin' && (
+                <a className="btn small" href={`/partner#${c.id}`}>
+                  Settings
+                </a>
+              )}
+              <a className="btn small" href={`/staff?cafe=${c.id}`}>
+                Tables
+              </a>
+            </p>
+          ))}
+        </section>
+      )}
 
       <section aria-labelledby="xp-title" className="profile-card">
         <h2 id="xp-title">Experience</h2>
