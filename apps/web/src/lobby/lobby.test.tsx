@@ -313,6 +313,8 @@ describe('room', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Starting Bluff/);
     expect(screen.getByText(/At the table: Ravi, Asha/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Read the rules' })).toBeNull();
+    // Seated at a cafe's table mid-game: no table comes, so say when they are in.
+    expect(await screen.findByText(/in from the next game/, {}, { timeout: 5000 })).toBeTruthy();
     const snap = fixtures[0]!.snapshot;
     transport.emit({ type: 'snapshot', snapshot: { ...snap, phase: 'playing' } });
     expect(screen.queryByText(/Starting Bluff/)).toBeNull();

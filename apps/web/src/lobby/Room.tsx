@@ -194,6 +194,12 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
 
 /** Between the host's Start and the table: the same card as the join wait, so the flow reads as one thing. */
 function Starting({ name, players }: { name?: string; players: string[] }) {
+  // Someone who joined a cafe's table mid-game has a seat but no part in this game: no table comes until it ends.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <div className="bt">
       <main className="home bt-home bt-wait">
@@ -203,7 +209,8 @@ function Starting({ name, players }: { name?: string; players: string[] }) {
             <i />
             <i />
           </span>
-          <h1>Starting {name ?? 'the game'}…</h1>
+          <h1>{late ? `They’re playing ${name ?? 'a game'}` : `Starting ${name ?? 'the game'}…`}</h1>
+          {late && <p>You’re in from the next game. This page moves on by itself when this one ends.</p>}
           <p>At the table: {players.length ? players.join(", ") : "everyone"}.</p>
         </section>
       </main>
