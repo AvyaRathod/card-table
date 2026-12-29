@@ -1,0 +1,90 @@
+/* ===== A partner cafe's look. Loaded last. Everything here needs data-cafe on <html> (theme.ts), so without a cafe none of it applies.
+   It only points the app's own variables at the cafe's (--t-*, all worked out in deriveTheme). Two sets: the page and the card table. ===== */
+
+html[data-cafe] {
+  --back: var(--t-back); --back-2: var(--t-back-2); --back-3: var(--t-back-detail); --back-line: var(--t-back-line);
+}
+html[data-font='inter'] { --head: 'Inter', system-ui, sans-serif; }
+html[data-font='poppins'] { --head: 'Poppins', system-ui, sans-serif; }
+html[data-font='playfair'] { --head: 'Playfair Display', Georgia, serif; }
+html[data-font='space-grotesk'] { --head: 'Space Grotesk', system-ui, sans-serif; }
+html[data-cafe] :is(h1, h2, h3) { font-family: var(--head); }
+
+/* ---- The page: home, setup, lobby, profile, and every sheet, also one that opens over a game. ---- */
+html[data-cafe] body:not(:has(main.play)), html[data-cafe] body .gn, html[data-cafe] body .sheet, html[data-cafe] body .room-picker {
+  --felt: var(--t-page); --felt-2: var(--t-card); --felt-3: var(--t-card); --felt-glow: var(--t-card); --felt-edge: var(--t-page); --glass: var(--t-card); --dock: var(--t-card);
+  --ink: var(--t-page-text); --muted: var(--t-page-muted); --line: var(--t-page-line); --edge: var(--t-page-line); --panel: var(--t-card); --panel-2: var(--t-raise-2);
+  --button: var(--t-page-button); --button-ink: var(--t-page-button-ink); --accent: var(--t-page-mark); --accent-ink: var(--t-page-mark-ink); --halo: var(--t-page-halo); --link: var(--t-page-mark);
+  --good: var(--t-page-good); --good-ink: var(--t-page-good-ink); --suit-red: var(--t-page-red); --shade: var(--t-page-shade); --tint: var(--t-page-tint);
+  --lime: var(--t-accent); --on-lime: var(--t-accent-ink);
+  color: var(--ink); color-scheme: var(--t-page-scheme);
+}
+html[data-cafe] body:not(:has(main.play)) { background: var(--t-page); }
+/* On a sheet the panels lie on the panel colour, so they need a shade of their own. */
+html[data-cafe] body .sheet, html[data-cafe] body .room-picker { --panel: var(--t-raise); background: var(--t-card); }
+
+html[data-cafe] body .bt {
+  --b-bg: var(--t-page); --b-card: var(--t-card); --b-tx: var(--t-page-text); --b-mu: var(--t-page-muted); --b-bd: var(--t-page-line); --b-ink: var(--t-page-text); --b-on: var(--t-page);
+  --b-lime: var(--t-accent); --b-onlime: var(--t-accent-ink); --b-chip: var(--t-raise-2); color-scheme: var(--t-page-scheme);
+}
+html[data-cafe] .bt-pri { background: var(--t-page-button); border-color: var(--t-page-button); color: var(--t-page-button-ink); }
+html[data-cafe] .bt :is(button, input, a):focus-visible { outline-color: var(--t-page-mark); }
+/* The join ticket and the game night ticket are the accent colour: what lies on them is drawn in its ink. */
+html[data-cafe] body .bt .bt-ticket input:not([type='checkbox']):not([type='radio']) { background: transparent; color: var(--t-accent-ink); border-color: var(--t-accent-ink); }
+html[data-cafe] .bt-ticket input::placeholder { color: var(--t-accent-ink); opacity: 0.7; }
+html[data-cafe] .bt-ticket input:focus-visible { outline-color: var(--t-accent-ink); }
+html[data-cafe] .gn .lb-ticket-buttons .btn { border-color: currentColor; }
+html[data-cafe] .gn .lb-ticket-buttons .lb-invite { background: var(--t-accent-ink); color: var(--t-accent); }
+html[data-cafe] .gn .night-scores li::before { background: currentColor; opacity: 0.08; }
+html[data-cafe] .bt-night { background: var(--t-card); border-color: var(--t-page-line); color: var(--t-page-text); }
+html[data-cafe] .bt-night small { color: var(--t-page-muted); }
+html[data-cafe] .room-picker-banner { background: var(--t-accent); color: var(--t-accent-ink); }
+html[data-cafe] .room-picker-banner button { border-color: currentColor; }
+html[data-cafe] .versus-board li.you { border-color: var(--accent); }
+html[data-cafe] .signin [role='alert'] { color: var(--t-page-red); }
+/* Someone asks to join: over any screen. */
+html[data-cafe] .join-toast { background: var(--t-card); color: var(--t-page-text); border-color: var(--t-page-line); }
+html[data-cafe] .join-toast-name small { color: var(--t-page-muted); }
+html[data-cafe] .join-toasts .join-no { color: var(--t-page-text); }
+html[data-cafe] .join-toasts :is(.join-yes, .join-all) { background: var(--t-page-button); color: var(--t-page-button-ink); }
+
+/* ---- The card table. Party, quiz, bluff and stage games keep their own colours unless the cafe chose its own for them ('cafe').
+   Those skins set the same variables on <body>, so this must be on <body> too, and stronger. ---- */
+html[data-cafe='cafe'] body:has(main.play),
+html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='stage'], [data-skin='party'], [data-skin='guess'], [data-skin='bluff'], [data-skin='quiz']))) {
+  --felt: var(--t-table); --felt-2: var(--t-table-2); --felt-3: var(--t-table-3); --felt-glow: var(--t-table); --felt-edge: var(--t-table-edge); --glass: var(--t-table-3); --dock: var(--t-table-3);
+  --ink: var(--t-table-text); --muted: var(--t-table-muted); --line: var(--t-table-line); --edge: var(--t-table-line); --panel: rgba(var(--t-table-shade), 0.18); --panel-2: rgba(var(--t-table-shade), 0.3);
+  --button: var(--t-table-button); --button-ink: var(--t-table-button-ink); --accent: var(--t-table-mark); --accent-ink: var(--t-table-mark-ink); --halo: var(--t-table-halo); --link: var(--t-table-mark);
+  --good: var(--t-table-good); --good-ink: var(--t-table-good-ink); --suit-red: var(--t-table-red); --shade: var(--t-table-shade); --tint: var(--t-table-tint);
+  --baize-glow: var(--t-table); --baize: var(--t-table); --baize-edge: var(--t-table-2); --baize-ink: var(--t-table-text); --baize-mark: var(--t-table-mark);
+  color: var(--ink); color-scheme: var(--t-table-scheme);
+}
+/* Bluff's bar and buttons stay dark; its gold is the cafe's accent, light enough for them. */
+html[data-cafe] .table.bluff { --gold: var(--t-gold); }
+html[data-cafe] .bluff .tossed-zone header .claim-badge { color: #1f1a00; }
+html[data-cafe] .bluff :is(.hand-tools .btn:not([aria-pressed='true']), .tossed-zone header .count) { color: #f4f7f5; }
+html[data-cafe] .bluff .opponents .opponent .opp-label { padding: 0 6px; border-radius: 999px; background: rgba(7, 24, 17, 0.72); color: #f4f7f5; text-shadow: none; }
+html[data-cafe] .standings-list .loser .tag { color: inherit; }
+html[data-cafe='cafe'] .st-flash { background: var(--t-table-3); color: var(--t-table-text); }
+html[data-cafe='cafe'] .st-pick.picked { background: rgba(var(--halo), 0.3); }
+html[data-cafe='cafe'] .tod .tod-key b { color: inherit; }
+html[data-cafe='cafe'] .tod .thumb .btn.primary-btn:not(:disabled, .tod-truth, .tod-dare) { background: var(--button); color: var(--button-ink); }
+
+/* ---- Card backs ---- */
+/* A hand's fan uses the name --back for the row a card is in, so a card drawn in it asks for the colour again. */
+html[data-cafe] :is(.card-svg.back, .card-svg.cc-back) { --back: var(--t-back); }
+html[data-cafe] .cc-back-bg { fill: var(--back); }
+html[data-cafe] .cc-back-frame { fill: var(--back-2); stroke: var(--back-3); }
+html[data-cafe]:not([data-back='lattice']) :is(.back-lattice, .back-table, .back-top, .back-seats, .cc-back .cc-glyph) { display: none; }
+html[data-cafe]:not([data-back='lattice']) body .mini-back, html[data-cafe] .deck-colour .mini-back { background: var(--back); }
+/* The picture lies behind the drawn card, whose own fills step aside. */
+html[data-back='logo'] :is(.card-svg.back, .card-svg.cc-back) { background: var(--t-logo) center / 62% no-repeat, var(--back); border-radius: 8.4% / 6%; }
+html[data-back='logo'] :is(.back-bg, .back-frame, .cc-back-bg, .cc-back-frame) { fill: none; }
+
+/* ---- Corners. 'soft' is the app's own. The long selector in each list lends the others its strength. ---- */
+html[data-corners='sharp'] :is(.btn:not(.icon-btn, .rules-btn, .gs-close), .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-search, .bt-go, input:not([type='checkbox'], [type='radio']), select, textarea, .lobby .start-bar .btn.primary) { border-radius: 4px; }
+html[data-corners='round'] :is(.btn:not(.icon-btn, .rules-btn, .gs-close), .primary, .secondary, .bt-pri, .bt-sec, .bt-scanbtn, .bt-search, input:not([type='checkbox'], [type='radio']), select, .lobby .start-bar .btn.primary) { border-radius: 28px; }
+html[data-corners='sharp'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .guide, .game-img, .gn .night-scores, .gn .night-steps, .st-cover, .mf-role, .home .option.variant, .seated .thumb .actionbar) { border-radius: 6px; }
+html[data-corners='round'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .gn .night-scores, .gn .night-steps, .st-cover, .mf-role, .home .option.variant, .seated .thumb .actionbar) { border-radius: 26px; }
+html[data-corners='sharp'] body .sheet { border-radius: 6px 6px 0 0; }
+html[data-corners='round'] body .sheet { border-radius: 30px 30px 0 0; }

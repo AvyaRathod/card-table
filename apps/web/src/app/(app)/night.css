@@ -17,7 +17,7 @@ body:has(.gn) { background: #eef1ea; color: #17302b; --ink: #17302b; --line: rgb
 /* The in-room game picker opens over a game night: same colours. */
 body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; --muted: #55665f; --panel: #f3f6f0; --panel-2: #e8ede4; --accent: #17302b; --accent-ink: #fff; }
 @media (prefers-color-scheme: dark) { body:has(.gn) .room-picker { background: #18262a; color: #eaf1ec; --ink: #eaf1ec; --muted: #a5b8b0; --panel: #223330; --panel-2: #2b3e3a; --accent: #d5f25b; --accent-ink: #17302b; } }
-.gn h1, .lobby h1, .gn h2, .lobby h2, .gn h3, .lobby h3 { font-family: 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
+.gn h1, .lobby h1, .gn h2, .lobby h2, .gn h3, .lobby h3 { font-family: var(--head); letter-spacing: -0.02em; }
 .gn .back-link { color: var(--muted); }
 .gn .btn { transition: transform 0.12s ease-out; }
 .gn .btn:active { transform: scale(0.97); }
@@ -33,11 +33,11 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
   position: relative; margin: 16px 0; padding: 16px; border-radius: 22px; background: var(--panel-2); text-align: center;
 }
 .lb-ticket-code small { font-size: 13px; font-weight: 600; opacity: 0.75; }
-.lb-ticket .room-code { margin: 0; font: 700 44px/1.1 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: 0.12em; text-indent: 0.12em; user-select: all; }
+.lb-ticket .room-code { margin: 0; font: 700 44px/1.1 var(--head); letter-spacing: 0.12em; text-indent: 0.12em; user-select: all; }
 .lb-ticket .qr { display: block; width: 168px; height: 168px; margin: 12px auto 4px; border-radius: 14px; padding: 4px; }
 .lb-ticket-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .lb-ticket-buttons .btn { flex: 1 1 96px; min-height: 48px; border-radius: 14px; }
-.lb-ticket-buttons .lb-invite { flex: 1 1 100%; background: var(--accent); color: var(--accent-ink); border-color: transparent; font-size: 17px; font-weight: 700; }
+.lb-ticket-buttons .lb-invite { flex: 1 1 100%; background: var(--button, var(--accent)); color: var(--button-ink, var(--accent-ink)); border-color: transparent; font-size: 17px; font-weight: 700; }
 /* On a game night it is the home screen's lime ticket, notches and all. */
 .gn .lb-ticket { background: var(--lime); color: var(--on-lime); }
 .gn .lb-ticket::before, .gn .lb-ticket::after { content: ''; position: absolute; top: 58px; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--felt); }
@@ -49,8 +49,8 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .lb-table h2 { font-size: 19px; }
 .lobby .lb-table li { margin: 0; }
 .lb-empty { justify-content: center; background: transparent; border: 2px dashed var(--line); color: var(--muted); font-weight: 600; }
-.lobby .start-bar .primary { min-height: 56px; border-radius: 16px; font: 700 18px/1.2 'Bricolage Grotesque', system-ui, sans-serif; }
-.lobby .start-two .btn { min-height: 56px; border-radius: 16px; font: 700 17px/1.2 'Bricolage Grotesque', system-ui, sans-serif; }
+.lobby .start-bar .primary { min-height: 56px; border-radius: 16px; font: 700 18px/1.2 var(--head); }
+.lobby .start-two .btn { min-height: 56px; border-radius: 16px; font: 700 17px/1.2 var(--head); }
 .lobby .start-two { grid-template-columns: 1fr 1.35fr; }
 
 .lobby .lb-settings, .lobby .nearby .form { margin: 14px 0; }
@@ -89,7 +89,7 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn .night-steps strong { display: block; }
 .gn-setup .form label { font-weight: 600; }
 .gn-setup .form input:not([type='checkbox']) { min-height: 54px; border-radius: 14px; background: var(--panel); font-size: 18px; padding: 8px 14px; }
-.gn .primary, .gn .primary-btn { font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
+.gn .primary, .gn .primary-btn { font-family: var(--head); }
 .gn-setup .primary { min-height: 56px; border-radius: 16px; font-size: 18px; }
 
 /* ---- The end of the night ---- */
@@ -103,7 +103,7 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
   width: 100%; height: 64px; padding-top: 8px; border-radius: 16px 16px 6px 6px; display: flex; flex-direction: column; align-items: center; line-height: 1.15;
   background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); transform-origin: bottom; animation: gn-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(0.15s + var(--i) * 0.18s);
 }
-.gn-step b { font: 700 24px/1.1 'Bricolage Grotesque', system-ui, sans-serif; }
+.gn-step b { font: 700 24px/1.1 var(--head); }
 .gn-podium .p2 .gn-step { height: 88px; }
 .gn-podium .p1 .gn-step { height: 122px; background: var(--lime); color: var(--on-lime); box-shadow: none; }
 .gn-podium .p1 .gn-step b { font-size: 34px; }
@@ -112,15 +112,15 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn-moments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .gn-foot { display: grid; gap: 10px; margin-top: 20px; }
 .gn-foot .btn { min-height: 54px; border-radius: 16px; font-size: 17px; background: transparent; }
-.gn-foot .btn.primary-btn { background: var(--accent); }
+.gn-foot .btn.primary-btn { background: var(--button, var(--accent)); }
 .gn-link { min-height: 44px; display: grid; place-items: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .gn-step { animation: none; } .gn .btn { transition: none; } }
 
 /* ---- Picking the next game, in the room ---- */
 .room-picker { padding-top: 18px; max-width: 520px; }
-.room-picker h2 { margin: 0; font: 700 26px/1.15 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
+.room-picker h2 { margin: 0; font: 700 26px/1.15 var(--head); letter-spacing: -0.02em; }
 .room-picker .muted { margin: 6px 0 14px; font-size: 14px; }
-.room-picker-random { width: 100%; min-height: 54px; border-radius: 16px; font: 700 17px/1.2 'Bricolage Grotesque', system-ui, sans-serif; }
+.room-picker-random { width: 100%; min-height: 54px; border-radius: 16px; font: 700 17px/1.2 var(--head); }
 .room-picker-list { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .room-picker-game {
   width: 100%; height: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer;

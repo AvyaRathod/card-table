@@ -1,7 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
-import { setTheme } from '../theme/theme';
+import { WORK, setTheme } from '../theme/theme';
 import { getCafe, imageUrl, refreshCafe, useCafe } from './look';
 import { changed, closeOver, useTable } from './seat';
 
@@ -21,9 +21,9 @@ export function CafeShell({ children }: { children: ReactNode }) {
   useEffect(() => void changed(), [path]); // a room's look is for the room page only
   // getCafe, not `cafe`: that one is empty during the first paint, and would take the remembered look off for a moment.
   useEffect(() => {
-    const c = getCafe();
+    const c = WORK.test(path) ? null : getCafe();
     setTheme(c?.theme ?? null, c?.logo ? imageUrl(c.logo) : null);
-  }, [cafe]);
+  }, [cafe, path]);
   useEffect(() => void refreshCafe(), []);
   const text = over && over.why !== 'left' && OVER[over.why];
   return (

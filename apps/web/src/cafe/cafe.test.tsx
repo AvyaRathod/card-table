@@ -17,7 +17,7 @@ import { stayText } from './TableBar';
 import { TableScan } from './TableScan';
 
 const setTheme = vi.hoisted(() => vi.fn());
-vi.mock('../theme/theme', () => ({ setTheme }));
+vi.mock('../theme/theme', async (actual) => ({ ...(await actual<typeof import('../theme/theme')>()), setTheme }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {} }), usePathname: () => location.pathname }));
 
 const TOKEN = 'abcdefghijklmnopqrstuv';
