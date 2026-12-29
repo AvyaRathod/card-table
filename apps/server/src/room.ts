@@ -57,11 +57,21 @@ export const ROOM_TTL_MS = 30 * 86_400_000;
  * `turnSeconds` null = no turn timer; `gmTimeoutSeconds` = how long the GM must be gone before the successor takes over
  * or players may vote; `successor` = seat the GM pre-chose to take over; `game` = number of the room's current game
  * (absent = the first), so a phone that slept through a new game can't apply the old one's events to it; `def` = absent
- * until a game night's host picks the first game.
+ * until a game night's host picks the first game; `phones` = which seats are phones at the cafe's table (`phone` '' = it
+ * left), with their seat token; `asks` = staff took a phone out, so everyone who comes by the room's link needs the host's yes.
  */
-type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[]; table?: TableRef };
+type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[]; table?: TableRef; phones?: Record<SeatId, { phone: string; token: string }>; asks?: true };
 /** The partner cafe's table this room belongs to; absent for every other room. */
 export type TableRef = { cafeId: string; tableId: string; sessionId: string };
+/** What the cafe's Floor hears about its table's room, whole every time; `at` tells which of two is newer. Phones are the Floor's own ids. */
+export type RoomReport = {
+  at: number;
+  /** Phones of the table connected to the room. */
+  phones: string[];
+  /** Other people connected and seated: friends who came by the room's link. */
+  remote: number;
+  game: { id: string; gameId: string; players: number; atTable: string[]; startedAt: number; state: 'playing' | 'paused' | 'ended' } | null;
+};
 /** Past this many seats the host is asked again, whatever `autoJoin` says: no game seats more. */
 const AUTO_SEATS = 40;
 const nameKey = (name: string) => name.trim().toLowerCase();
@@ -85,7 +95,7 @@ type Result = { ok: true; events: EventBody[]; rules?: Step } | { ok: false; rea
 const pad = (n: number) => String(n).padStart(10, '0');
 const evKey = (seq: number) => `ev:${pad(seq)}`;
 const snapKey = (seq: number) => `snap:${pad(Math.floor(seq / SNAP_EVERY) * SNAP_EVERY)}`;
-const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
+export const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!);
 const isRoomIntent = (i: Intent): i is RoomIntent => ROOM_INTENT_TYPES.has(i.type);
 const isRulesIntent = (i: Intent): i is RulesIntent => RULES_INTENT_TYPES.has(i.type);
 /** Games with a turn pattern or rule blocks run packages/rules; others keep the plain table protocol. */
@@ -156,6 +166,8 @@ export class Room extends DurableObject<Env> {
   gmGoneAt?: number;
   emptyAt?: number;
   play?: Play;
+  /** The last report the Floor got, so only news is sent. */
+  told?: string;
   votes: Record<SeatId, SeatId> = {};
   turnAt?: number;
   // shortcut: rate-limit counters live in memory and reset when the room hibernates; persist them if abuse shows up.
@@ -206,6 +218,163 @@ export class Room extends DurableObject<Env> {
   /** RPC: the cafe's table this room belongs to, if any. */
   tableOf(): TableRef | null {
     return this.meta?.table ?? null;
+  }
+
+  // ---- A partner cafe's table: RPC from its Floor. `sessionId` guards each one: a room that has left the table is left alone.
+
+  /** A game night for a table, hosted by its first phone. Null = the code is taken. */
+  async createForTable(code: string, table: TableRef, phone: string, name: string): Promise<string | null> {
+    const token = await this.create(code, null, name, true);
+    if (!token) return null;
+    this.meta = { ...this.meta!, table, phones: { s1: { phone, token } } };
+    await this.ctx.storage.put('meta', this.meta);
+    return token;
+  }
+
+  /**
+   * A seat for a phone that is at the table, whatever `autoJoin` says; its own seat again if it has one. `gone` = this room is
+   * over or no longer the table's; `removed` = the host took this phone out.
+   */
+  async seatFromTable(sessionId: string, phone: string, name: string): Promise<{ token: string; host: boolean } | 'gone' | 'removed'> {
+    if (!this.atTable(sessionId) || this.meta!.closed) return 'gone';
+    const had = this.phoneSeat(phone);
+    if (had) return this.seats().some((s) => s.id === had) ? { token: this.meta!.phones![had]!.token, host: had === this.gm() } : 'removed';
+    const puts: Record<string, unknown> = {};
+    const { seat, token } = this.addSeat(name, true, puts);
+    puts.meta = this.meta = { ...this.meta!, phones: { ...this.meta!.phones, [seat.id]: { phone, token } } };
+    await this.ctx.storage.put(puts);
+    this.lobby();
+    return { token, host: false };
+  }
+
+  /** Staff took this phone away: its seat and token go. A host's place goes to someone else; `empty` = there was nobody, so the room is gone. */
+  async kickPhone(sessionId: string, phone: string): Promise<'ok' | 'empty'> {
+    const seat = this.atTable(sessionId) ? this.phoneSeat(phone) : undefined;
+    if (!seat) return 'ok';
+    await this.ctx.storage.delete(`tok:${this.meta!.phones![seat]!.token}`);
+    await this.forgetPhone(sessionId, phone, true);
+    const others = this.seats().filter((s) => s.id !== seat);
+    if (others.length === this.seats().length) return 'ok'; // the host had removed it already
+    if (!others.length) {
+      await this.closeForTable(sessionId);
+      return 'empty';
+    }
+    const playing = (id: SeatId) => !this.running() || this.state!.seats.some((s) => s.id === id);
+    if (seat === this.gm()) {
+      const on = this.connected();
+      const here = others.filter((s) => on.has(s.id));
+      const next = [...here.filter((s) => s.id === this.meta!.successor), ...here, ...others].find((s) => playing(s.id));
+      if (next) await this.transfer(seat, next.id);
+      else {
+        // Only people waiting for the next game are left: this one can't go on without its host.
+        this.closeSeat(seat);
+        await this.toLobby({ seats: others.map((s, i) => (i ? s : { ...s, role: 'gm' as const })), successor: null });
+        await this.clearAway(others[0]!.id);
+        return 'ok';
+      }
+    }
+    if (this.running() && playing(seat)) {
+      const res = engine.apply(this.state!, null, { type: 'remove', seat }, cryptoRng);
+      if (!res.ok) throw new Error(`could not remove a phone: ${res.reason}`);
+      await this.commit(res.events, null, {});
+      return 'ok';
+    }
+    this.closeSeat(seat);
+    const without = (list?: Seat[]) => list?.filter((s) => s.id !== seat);
+    if (this.state && !this.running()) await this.toLobby({ seats: without(this.seats())! }); // a finished game takes no more events
+    else {
+      this.meta = { ...this.meta!, seats: without(this.meta!.seats)!, late: without(this.meta!.late), successor: this.meta!.successor === seat ? null : this.meta!.successor };
+      await this.ctx.storage.put('meta', this.meta);
+      this.lobby();
+    }
+    return 'ok';
+  }
+
+  /** The phone is no longer at the table, but keeps its seat in the room. `asks`: see Meta. */
+  async forgetPhone(sessionId: string, phone: string, asks?: true) {
+    const seat = this.atTable(sessionId) ? this.phoneSeat(phone) : undefined;
+    if (!seat) return;
+    const { phones, ...meta } = this.meta!;
+    // Left in the list without its id, so it isn't counted as a friend from elsewhere.
+    this.meta = { ...meta, phones: { ...phones, [seat]: { ...phones![seat]!, phone: '' } }, ...(asks && { asks }) };
+    await this.ctx.storage.put('meta', this.meta);
+    this.tellFloor();
+  }
+
+  /** The group is done with the table: the room and any game go on, belonging to no table. */
+  async leaveTable(sessionId: string) {
+    if (!this.atTable(sessionId)) return;
+    this.meta = { ...this.meta!, table: undefined, phones: undefined };
+    await this.ctx.storage.put('meta', this.meta);
+  }
+
+  /** Staff restarted the table: the room is deleted, so no seat token, code or join request works again. */
+  async closeForTable(sessionId: string) {
+    if (!this.atTable(sessionId)) return;
+    for (const { ws } of this.sockets()) this.fail(ws, 'room-closed');
+    await this.wipe();
+  }
+
+  /** RPC: how the room is now; null = it is no longer this table's. */
+  reportTo(sessionId: string): RoomReport | null {
+    return this.atTable(sessionId) ? this.report() : null;
+  }
+
+  private atTable(sessionId: string): boolean {
+    return this.meta?.table?.sessionId === sessionId;
+  }
+
+  private phoneSeat(phone: string): SeatId | undefined {
+    return Object.entries(this.meta?.phones ?? {}).find(([, p]) => p.phone === phone)?.[0];
+  }
+
+  private closeSeat(seat: SeatId) {
+    for (const { ws, att } of this.sockets()) if (att.seat === seat) this.fail(ws, 'denied', 'removed by the GM');
+  }
+
+  private report(except?: WebSocket): RoomReport {
+    const phones = this.meta!.phones ?? {};
+    const on = [...this.connected(except)].filter((id): id is SeatId => !!id);
+    const { play, state } = this;
+    return {
+      at: Date.now(),
+      phones: on.flatMap((id) => phones[id]?.phone || []),
+      remote: on.filter((id) => !phones[id]).length,
+      game: play && state ? { id: play.id, gameId: play.gameId, players: play.players, atTable: state.seats.flatMap((s) => (s.plays && phones[s.id]?.phone) || []), startedAt: play.startedAt, state: state.phase } : null,
+    };
+  }
+
+  /** News for the cafe's Floor. Never holds the room up; a few tries, as a lost "last phone left" would keep its play clock running. */
+  tellFloor(except?: WebSocket) {
+    const table = this.meta?.table;
+    if (!table) return;
+    const report = this.report(except);
+    const said = JSON.stringify({ ...report, at: 0 });
+    if (said === this.told) return;
+    this.told = said;
+    const tell = async () => {
+      for (let i = 0; ; i++) {
+        try {
+          return await this.env.FLOOR.get(this.env.FLOOR.idFromName(table.cafeId)).fromRoom(table.tableId, table.sessionId, report);
+        } catch (err) {
+          if (i === 3) {
+            this.told = undefined;
+            return reportError(this.env, err, { where: 'room.tellFloor' });
+          }
+          await scheduler.wait(1000 * 2 ** i);
+        }
+      }
+    };
+    this.ctx.waitUntil(tell());
+  }
+
+  /** Nothing of the room is left; its code is free again. */
+  private async wipe() {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.meta = this.turnAt = this.gmGoneAt = this.emptyAt = this.play = this.told = undefined;
+    this.state = this.rs = this.drawing = null;
+    this.votes = {};
   }
 
   /**
@@ -265,6 +434,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private async message(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (!this.meta) return; // the room was closed under this socket
     let parsed;
     try {
       parsed = ClientMsg.safeParse(JSON.parse(raw as string));
@@ -280,6 +450,7 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket) {
+    if (!this.meta) return;
     const { seat } = ws.deserializeAttachment() as Att;
     if (!this.sockets(ws).length) {
       await this.ctx.storage.put('emptyAt', (this.emptyAt = Date.now()));
@@ -313,12 +484,7 @@ export class Room extends DurableObject<Env> {
   private async timers() {
     const now = Date.now();
     if (this.emptyAt !== undefined && this.emptyAt + ROOM_TTL_MS <= now && !this.sockets().length) {
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      this.meta = this.turnAt = this.gmGoneAt = this.emptyAt = this.play = undefined;
-      this.state = this.rs = this.drawing = null;
-      this.votes = {};
-      return;
+      return this.wipe();
     }
     const s = this.state;
     if (s && this.turnAt !== undefined && this.turnAt <= now) {
@@ -450,19 +616,25 @@ export class Room extends DurableObject<Env> {
   /** Seated without asking: the host wants that, and didn't just remove or refuse someone by this name. */
   welcomeIn(att: Att): boolean {
     const m = this.meta!;
-    return !!att.ok || (!!m.autoJoin && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS);
+    return !!att.ok || (!!m.autoJoin && !m.asks && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS);
   }
 
-  /** Give a waiting phone its seat. Storage writes go into `puts`, the welcome into `after`. */
-  seatJoiner(ws: WebSocket, att: Att, plays: boolean, puts: Record<string, unknown>, after: (() => void)[]) {
+  /** A new seat and its token. Storage writes go into `puts`. */
+  addSeat(name: string, plays: boolean, puts: Record<string, unknown>): { seat: Seat; token: string } {
     const meta = this.meta!;
     const token = newToken();
-    const joined: Seat = { id: `s${meta.nextSeat}`, name: att.name!, role: 'player', plays };
-    // A finished game takes no new seats: they are kept beside it until the room is back in its lobby.
+    const joined: Seat = { id: `s${meta.nextSeat}`, name, role: 'player', plays };
+    // A running or finished game takes no new seats: they are kept beside it until the room is back in its lobby.
     const seats = this.state ? { late: [...(meta.late ?? []), joined] } : { seats: [...meta.seats, joined] };
     this.meta = { ...meta, ...seats, nextSeat: meta.nextSeat + 1, barred: meta.barred?.filter((n) => n !== nameKey(joined.name)) };
     puts.meta = this.meta;
     puts[`tok:${token}`] = joined.id;
+    return { seat: joined, token };
+  }
+
+  /** Give a waiting phone its seat. Storage writes go into `puts`, the welcome into `after`. */
+  seatJoiner(ws: WebSocket, att: Att, plays: boolean, puts: Record<string, unknown>, after: (() => void)[]) {
+    const { seat: joined, token } = this.addSeat(att.name!, plays, puts);
     ws.serializeAttachment({ ip: att.ip, seat: joined.id } satisfies Att);
     after.push(() => send(ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
   }
@@ -534,6 +706,7 @@ export class Room extends DurableObject<Env> {
       ...(this.state && this.state.phase !== 'ended' && { playing: true }),
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
+    this.tellFloor(except);
   }
 
   async intent(seat: SeatId, reqId: string, intent: Intent) {
@@ -666,7 +839,7 @@ export class Room extends DurableObject<Env> {
     else if (kinds.has('gmChanged') || kinds.has('seatRemoved')) await this.schedule();
 
     for (const { ws, att } of this.sockets()) {
-      if (!att.seat) continue;
+      if (!att.seat || this.meta!.late?.some((x) => x.id === att.seat)) continue; // someone seated for the next game has no part in this one
       const turnAt = this.turnAt ?? null; // armed above, for the state after these events
       if (att.seat === req?.seat) for (const event of mine) send(ws, { type: 'event', event, reqId: req.reqId, turnAt });
       else for (const [e, before] of committed) send(ws, { type: 'event', event: engine.redactEvent(e, att.seat, before), turnAt });
@@ -675,6 +848,7 @@ export class Room extends DurableObject<Env> {
     for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');
     const seated = over && (await this.admit());
     if (kinds.has('seatRemoved') || kinds.has('gmChanged') || seated || (over && this.meta!.night)) this.lobby();
+    else if (kinds.has('phase')) this.tellFloor();
   }
 
   /** Count the game for the admin. Never holds the game up: a database that is down only costs the count. */
@@ -789,7 +963,7 @@ export class Room extends DurableObject<Env> {
       puts.head = 0;
       if (meta.night) puts.meta = this.meta = { ...meta, night: { ...meta.night, startedAt: Date.now() } };
       const game = gameOfDef(meta.def.id);
-      this.play = game ? { id: crypto.randomUUID(), gameId: game.id, players, rounds: 0, startedAt: Date.now() } : undefined;
+      this.play = game ? { id: crypto.randomUUID(), gameId: game.id, players, rounds: 0, startedAt: Date.now(), ...(meta.table && { cafeId: meta.table.cafeId }) } : undefined;
       puts.play = this.play;
       this.state = state; // committed by the caller together with the setup events
       return { ok: true, events, ...(hasRules(meta.def) ? { rules: { start: true } } : {}) };
