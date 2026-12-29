@@ -8,6 +8,7 @@ import { SOLITAIRE_LEVELS, type SolitaireLevel, gameById, resolveGame } from '@c
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { track } from '../analytics';
+import { sendTable } from '../cafe/seat';
 import type { LocalControls } from '../games/registry';
 import { InProcessTransport } from '../net/inProcess';
 import { getProfile, setName as saveName } from '../profile';
@@ -290,9 +291,11 @@ function Board({ code, view, onFinish }: { code: string; view: VersusView; onFin
     const save = () => write(code, { ...read(code)!, saved: transport.save() });
     save();
     transport.onChange = save;
+    sendTable({ type: 'solo', game: 'klondike' }); // at a cafe's table: counts as play
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(t);
+      sendTable({ type: 'solo', game: null });
       transport.close();
     };
   }, []);

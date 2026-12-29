@@ -5,6 +5,9 @@ import { type GameId, findGame, linkOptions, resolveGame } from '@cardtable/temp
 import { useEffect, useState } from 'react';
 import { track } from '../../../analytics';
 import { BOT_GAMES, type BotLevel, makeBot } from '../../../bots';
+import { offGames } from '../../../cafe/look';
+import { sendTable } from '../../../cafe/seat';
+import { TableBar } from '../../../cafe/TableBar';
 import { PlaySetup } from '../../../lobby/PlaySetup';
 import { getPrefs } from '../../../profile';
 import { InProcessTransport } from '../../../net/inProcess';
@@ -71,7 +74,7 @@ export default function Play() {
     if (!asked) return setProblem('No game picked.');
     const found = findGame(asked);
     if (!found) return setProblem(`Unknown game “${asked}”.`);
-    if (getPrefs().offGames?.includes(found.game.id)) return setProblem(`${found.game.name} is switched off for now.`);
+    if (offGames().includes(found.game.id)) return setProblem(`${found.game.name} is switched off for now.`);
     setVsBot(q.get('vs') === 'bot' && BOT_GAMES.has(found.game.id));
     if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
@@ -86,6 +89,14 @@ export default function Play() {
   useEffect(() => transport?.send({ type: 'hello', roomCode: 'local', lastSeq: 0 }), [transport]);
 
   const { snapshot, seat } = room;
+  const over = snapshot?.phase === 'ended';
+  // At a cafe's table: this game has no room to count its time, so the phone says when it is on.
+  const playing = !!snapshot && !over && !setupFor && game;
+  useEffect(() => {
+    if (!playing) return;
+    sendTable({ type: 'solo', game: playing });
+    return () => sendTable({ type: 'solo', game: null });
+  }, [playing]);
   // Some party games pass the phone themselves (their registered `handoff`).
   const follow = (snapshot && uiOfDef(snapshot.def)?.handoff?.(snapshot)) ?? null;
   useEffect(() => {
@@ -102,6 +113,7 @@ export default function Play() {
   if (setupFor)
     return (
       <main className="home" data-skin={skinOf(setupFor)}>
+        <TableBar back />
         <PlaySetup
           game={setupFor}
           computer={vsBot}
@@ -129,6 +141,8 @@ export default function Play() {
     home: () => setup(game),
   };
   return (
+    <>
+    {over && <TableBar back className="over" />}
     <main className="play" data-skin={skinOf(game)}>
       {snapshot.seats.length > 1 && !level && !uiOfDef(snapshot.def)?.ownPass && (
         <nav className="seats" aria-label="Pass and play">
@@ -147,5 +161,6 @@ export default function Play() {
       )}
       <LiveTable room={room} local={local} />
     </main>
+    </>
   );
 }
