@@ -13,6 +13,7 @@ import {
   KaaliTeeriOptions,
   LastCardOptions,
   MafiaRoles,
+  ImposterOptions,
   ForeheadOptions,
   CharadesOptions,
   SecretWordOptions,
@@ -78,6 +79,8 @@ interface GameUi<O> {
   Screen?: ComponentType<ScreenProps>;
   /** Shown in the game-over box (games with rounds also get the score sheet). */
   Result?: ComponentType<ResultProps>;
+  /** Pass-and-play: the screen runs the passing itself (secrets stay covered), so no "Phone is with" picker. */
+  ownPass?: true;
   /** Pass-and-play: who the phone goes to next (null = whoever holds it). */
   handoff?: (snap: Snapshot) => SeatId | null;
   /** The game times its own turns (from its options): Create hides the room's turn timer, which it would ignore. */
@@ -305,6 +308,22 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Options: MostLikelyToOptions,
     Screen: load(() => import('../table/MostLikelyTo').then((m) => m.MostLikelyTo)),
     Result: load(() => import('../table/MostLikelyTo').then((m) => m.MostLikelyToStandings)),
+  }),
+  imposter: ui(gameById('imposter'), {
+    art: { text: ['Your word is “Sky”', '…or is it?'] },
+    Options: ImposterOptions,
+    Screen: load(() => import('../table/Imposter').then((m) => m.Imposter)),
+    Result: load(() => import('../table/Imposter').then((m) => m.ImposterStandings)),
+    ownClock: true,
+    ownPass: true,
+    // Looking goes round the table; a caught Mr. White guesses; the rest is the host's phone.
+    handoff: (snap) => {
+      const t = snap.rules?.imposter;
+      if (!t) return null;
+      if (t.step === 'look') return t.alive.find((s) => !t.seen.includes(s)) ?? null;
+      if (t.step === 'guess') return t.last?.seat ?? null;
+      return snap.seats.find((s) => s.role === 'gm')?.id ?? null;
+    },
   }),
   mafia: ui(gameById('mafia'), {
     art: { text: ['Night falls.', 'Who is the mafia?'] },

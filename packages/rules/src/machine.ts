@@ -72,6 +72,7 @@ export type Pattern =
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
   | { pattern: 'mafia'; mafia: number; police: number; doctor: number }
+  | { pattern: 'imposter'; imposters: number; white: number; rounds: number; seconds: number }
   | { pattern: 'cabo'; cards: 4 | 6; easy: boolean; target: number };
 
 export type AuctionDef = { opening: number; step: number; partners?: number };
@@ -153,6 +154,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return 'seconds' in t ? { pattern: 'guess', rounds: t.rounds, seconds: t.seconds, teams: !!t.teams, bowl: t.bowl ?? 0 } : { pattern: 'guess', rounds: 2, seconds: 60, teams: false, bowl: 0 };
     case 'mafia':
       return 'mafia' in t ? { pattern: 'mafia', mafia: t.mafia, police: t.police, doctor: t.doctor } : { pattern: 'mafia', mafia: 1, police: 1, doctor: 1 };
+    case 'imposter':
+      return 'white' in t ? { pattern: 'imposter', imposters: t.imposters, white: t.white, rounds: t.rounds, seconds: t.seconds } : { pattern: 'imposter', imposters: 1, white: 0, rounds: 5, seconds: 180 };
     case 'cabo':
       return { pattern: 'cabo', cards: 'cards' in t && t.cards === 6 ? 6 : 4, easy: 'easy' in t && !!t.easy, target: ('target' in t && t.target) || 100 };
     case 'free':

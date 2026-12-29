@@ -27,6 +27,7 @@ import {
   elevens,
   lastCardDef,
   mafiaDef,
+  imposterDef,
   neverHaveIEverDef,
   mostLikelyToDef,
   wouldYouRatherDef,
@@ -56,6 +57,7 @@ import { NHIE_PACKS } from './neverHaveIEver';
 import { WYR_PACKS } from './wouldYouRather';
 import { CHARADES_PACKS } from './charades';
 import { SECRET_WORD_PACKS } from './secretWord';
+import { IMPOSTER_PACKS } from './imposter';
 import { TRIVIA_PACKS } from './trivia';
 import { FOREHEAD_PACKS } from './forehead';
 import { NPAT_PACKS } from './npat';
@@ -705,6 +707,26 @@ export const GAMES = [
     build: ({ rounds }, src) => mostLikelyToDef(rounds, src),
     packOf: (o) => o.pack ?? 'mlt-party',
     packs: MLT_PACKS,
+    version: 1,
+  }),
+  defineGame({
+    id: 'imposter',
+    help: HELP.imposter,
+    name: 'Imposter',
+    pitch: 'Everyone gets the word. Almost everyone. Find who’s faking it.',
+    category: 'party',
+    online: true,
+    local: true, // one phone works: it is passed round, and each word stays covered until its owner looks
+    options: z.strictObject({
+      imposters: z.number().int().min(0).max(6).default(1),
+      white: z.number().int().min(0).max(3).default(0),
+      rounds: z.number().int().min(1).max(10).default(5),
+      seconds: z.union([z.literal(90), z.literal(180), z.literal(360)]).default(180),
+      pack,
+    }),
+    build: ({ imposters, white, rounds, seconds }, src) => imposterDef({ imposters, white, rounds, seconds }, src),
+    packOf: (o) => o.pack ?? 'imposter-mixed',
+    packs: IMPOSTER_PACKS,
     version: 1,
   }),
   defineGame({

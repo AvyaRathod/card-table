@@ -8,6 +8,7 @@ import { CHARADES_PACKS } from './charades';
 import { SECRET_WORD_PACKS } from './secretWord';
 import { TRIVIA_PACKS } from './trivia';
 import { FOREHEAD_PACKS } from './forehead';
+import { IMPOSTER_PACKS } from './imposter';
 import { NPAT_PACKS } from './npat';
 import type { PackSource } from './content';
 
@@ -821,6 +822,33 @@ export function mostLikelyToDef(rounds = 10, src?: PackSource): GameDef {
     counters: [],
   };
 }
+
+/** Imposter: hidden players, words to play, and the discussion clock. */
+export type ImposterOptions = { imposters: number; white: number; rounds: number; seconds: number };
+export const IMPOSTER_MAX_PLAYERS = 20;
+
+/**
+ * Imposter: most players get one word, the imposters a close one, Mr. White none (packages/rules `imposter` pattern).
+ * The pairs travel in `deck.text` so the rules can read them; each phone is sent only its own word.
+ */
+export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 180 }: Partial<ImposterOptions> = {}, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'imposter-mixed', pack: IMPOSTER_PACKS['imposter-mixed']! };
+  const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
+  return {
+    schema: 1,
+    id: 'imposter',
+    name: 'Imposter',
+    players: { min: 3, max: IMPOSTER_MAX_PLAYERS },
+    deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length, text: { prompts: p.prompts, answers: p.answers } },
+    zones: [pile('box'), pile('words'), pile('used')],
+    setup: [{ move: { from: 'box', to: 'words', count: p.prompts.length } }, { shuffle: 'words' }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'imposter', imposters, white, rounds, seconds },
+    counters: [],
+  };
+}
+
+export const imposter = imposterDef();
 
 /** Mafia setup: how many of each special role (the rest are civilians). The rules lower them if there are too few players. */
 export type MafiaOptions = { mafia: number; police: number; doctor: number };

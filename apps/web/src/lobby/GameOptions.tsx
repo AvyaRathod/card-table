@@ -270,6 +270,42 @@ export function FillBlankOptions({ value: fb, onChange, shared }: OptionsProps<O
 }
 
 /** Mafia: how many of each special role; everyone else is a civilian. */
+export function ImposterOptions({ value, onChange }: OptionsProps<OptionsOf<'imposter'>>) {
+  const set = (o: Partial<OptionsOf<'imposter'>>) => onChange({ ...value, ...o });
+  return (
+    <div className="st-setup">
+      <Modes
+        legend="Game mode"
+        name="imposter-mode"
+        value={value.white ? 'white' : 'classic'}
+        onChange={(m) => set(m === 'white' ? { white: 1 } : { white: 0, imposters: Math.max(1, value.imposters) })}
+        modes={[
+          ['classic', '🕵️ Imposters', 'A close word hides among you.'],
+          ['white', '🤍 With Mr. White', 'Someone has no word at all. 5+ players.'],
+        ]}
+      />
+      <fieldset>
+        <legend>Game settings</legend>
+        <Stepper label="Imposters" about="Get a close, different word." noun="imposters" value={value.imposters} min={value.white ? 0 : 1} max={6} onChange={(imposters) => set({ imposters })} />
+        {value.white > 0 && <Stepper label="Mr. White" about="Gets no word; can win by guessing it." noun="Mr. White" value={value.white} min={1} max={3} onChange={(white) => set({ white })} />}
+        <Stepper label="Words" about="Secret words in the match." noun="words" value={value.rounds} min={1} max={10} onChange={(rounds) => set({ rounds })} />
+      </fieldset>
+      <Modes
+        legend="Discussion clock"
+        name="imposter-clock"
+        value={String(value.seconds) as '90' | '180' | '360'}
+        onChange={(s) => set({ seconds: Number(s) as 90 | 180 | 360 })}
+        modes={[
+          ['90', '1½ minutes', 'Clues only, quick.'],
+          ['180', '3 minutes', 'Clues and a short argument.'],
+          ['360', '6 minutes', 'Room to argue.'],
+        ]}
+      />
+      <p className="hint">Too many hidden players for the group? The game lowers them.</p>
+    </div>
+  );
+}
+
 export function MafiaRoles({ value, onChange }: OptionsProps<OptionsOf<'mafia'>>) {
   const rows = [
     ['mafia', 'Mafia', 'Kill one player each night.', 1, 6],
@@ -277,7 +313,7 @@ export function MafiaRoles({ value, onChange }: OptionsProps<OptionsOf<'mafia'>>
     ['doctor', 'Doctors', 'Save one player each night.', 0, 4],
   ] as const;
   return (
-    <fieldset className="jd-setup mafia-setup">
+    <fieldset className="jd-setup mafia-setup st-setup">
       <legend>Roles</legend>
       {rows.map(([k, label, about, min, max]) => (
         <Stepper key={k} label={label} about={about} noun={label.toLowerCase()} value={value[k]} min={min} max={max} onChange={(n) => onChange({ ...value, [k]: n })} />

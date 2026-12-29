@@ -130,7 +130,7 @@ export default function Play() {
   };
   return (
     <main className="play" data-skin={skinOf(game)}>
-      {snapshot.seats.length > 1 && !level && (
+      {snapshot.seats.length > 1 && !level && !uiOfDef(snapshot.def)?.ownPass && (
         <nav className="seats" aria-label="Pass and play">
           <span className="seats-label">Phone is with:</span>
           {snapshot.seats.map((s) => {

@@ -1,7 +1,8 @@
 'use client';
 import type { MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
-import { hueOf, initials, seatName } from './model';
+import { seatName } from './model';
+import { Flash, Trio, VoteGrid } from './Stage';
 import { PartyTop, waitingOn, PlayerChip, Recap, Standings, StatusLine } from './party';
 
 const ROLE: Record<MafiaRole, { name: string; plural: string; job: string }> = {
@@ -67,7 +68,10 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
     : 'Day. Talk it over, then vote who to eliminate.';
 
   return (
-    <div className="table fb mafia">
+    <div className="table fb stage mafia">
+      {m.step !== 'over' && (
+        <Flash key={`${m.step}:${m.night}`} icon={m.step === 'night' ? '🌙' : '☀️'} title={m.step === 'night' ? 'Night falls' : 'The sun is up'} />
+      )}
       <PartyTop def={snap.def} hostMenu={hostMenu}>
         <ul className="fb-scores" aria-label="Players">
           {players.map((s) => {
@@ -123,11 +127,7 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
             </>
           ) : (
             <>
-              <svg width="64" height="64" viewBox="0 0 96 96" aria-hidden="true">
-                <circle cx="48" cy="48" r="46" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="2" strokeDasharray="4 6" />
-                <path d="M30 52c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                <path d="M40 56v10M48 54v14M56 56v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              </svg>
+              <Trio />
               <strong>Your secret role</strong>
               <small>Tap to look. Tilt your phone away first.</small>
             </>
@@ -137,22 +137,14 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
 
       <StatusLine>{instruction}</StatusLine>
       {choices.length > 0 && (
-        <ul className="mf-players" aria-label={verb}>
-          {choices.map((p) => {
-            const n = pickedBy(p);
-            return (
-              <li key={p}>
-                <button type="button" className={`mf-player${mine === p ? ' picked' : ''}`} aria-pressed={mine === p} aria-label={`${verb} ${name(p)}`} onClick={() => send({ type: 'target', seat: p })}>
-                  <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name(p)) }}>
-                    {initials(name(p))}
-                  </span>
-                  <span className="mf-name">{name(p)}</span>
-                  {n.length > 0 && <small>{n.map(name).join(', ')} picked</small>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <VoteGrid
+          players={choices}
+          verb={verb}
+          mine={mine}
+          name={name}
+          onPick={(seat) => send({ type: 'target', seat })}
+          note={(p) => (pickedBy(p).length ? `${pickedBy(p).map(name).join(', ')} picked` : null)}
+        />
       )}
       {m.lastNight && (
         <Recap label="Last night">

@@ -9,7 +9,7 @@ import {
   type GameIntent,
   type GameState,
   type LandColour,
-  type MafiaRole,
+  type ImposterRole, MafiaRole,
   type PlayerRef,
   type Rank,
   type RuleZoneRef,
@@ -155,6 +155,14 @@ export interface RulesState {
     glimpse: Record<SeatId, { seat: SeatId; slot: number; card: CardId }[]>;
     shuffling: 'deal' | 'refill' | null;
     starter: SeatId | null;
+  };
+  /** imposter pattern. Roles and words are private until the round is won: viewOf shows each seat only its own word. */
+  imposter?: Omit<NonNullable<RulesView['imposter']>, 'counts'> & {
+    counts: { imposters: number; white: number };
+    roles: Record<SeatId, ImposterRole>;
+    words: { word: string; other: string } | null;
+    /** The deal's shuffled order, until the word lands too. */
+    perm: number[] | null;
   };
   /** mafia pattern. Roles, night picks and police results are private: viewOf shows each seat only its own (RulesView.secret). */
   mafia?: Omit<NonNullable<RulesView['mafia']>, 'voted' | 'alive' | 'roles'> & {

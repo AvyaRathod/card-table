@@ -963,6 +963,23 @@ const mafia: HowToPlay = {
   zones: { deck: { name: 'Roles', purpose: 'Shuffled to deal roles.' } },
 };
 
+const imposter: HowToPlay = {
+  summary: 'Most players share a secret word. A few don’t. Give clues, argue, and vote out the fakers.',
+  goal: 'Civilians: vote out every Imposter and Mr. White. They: stay in until only one civilian is left.',
+  onScreen: ['Your word, only on your phone. Keep it hidden.', 'A clock for the clues and the argument.'],
+  onYourTurn: [
+    'Look at your word. Imposters get a close but different word and are not told. Mr. White gets no word at all.',
+    'One at a time, starting with the player named, say a word or short phrase about your word. Don’t say the word itself.',
+    'Argue about who sounded off. The group agrees on one person and the host enters that name.',
+    'The player voted out shows their role. A caught Mr. White gets one guess at the civilians’ word.',
+    'Nobody has won yet? Those still in give new clues about the same word.',
+  ],
+  winning: ['Civilians win when no Imposter or Mr. White is left: 5 points each.', 'Mr. White wins at once by guessing the word: 10 points.', 'Imposters and Mr. White still in when one civilian is left: 10 points each.', 'Most points after the last word wins.'],
+  appChecks: 'The app picks the words and roles, keeps them secret, runs the clock, counts the points and says who won.',
+  variations: ['Choose how many Imposters and Mr. Whites, how many words, the clock and the word pack. Too many hidden players for the group? The app lowers them.'],
+  zones: { box: { name: 'Box', purpose: 'Shuffled to deal roles.' }, words: { name: 'Words', purpose: 'Word pairs to come.' }, used: { name: 'Used', purpose: 'Word pairs played.' } },
+};
+
 const housie: HowToPlay = {
   summary: 'Tambola: the host calls out numbers, everyone marks their own ticket, first to complete a pattern shouts and wins it.',
   goal: 'Win prizes: First, Second and Third line, Four corners, and Full house 1, 2 and 3.',
@@ -1053,5 +1070,6 @@ export const HELP = {
   hotSeat,
   mostLikelyTo,
   mafia,
+  imposter,
   housie,
 } as const;

@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -427,6 +427,12 @@ export const TurnDef = z.union([
      */
     /** Housie; `bingo`: 75-ball Bingo instead, 5×5 cards with a free centre, prizes 1st and 2nd line then a full house. */
     z.strictObject({ pattern: z.literal('housie'), bingo: z.literal(true).optional() }),
+    /**
+     * Imposter (text deck: prompts = "word|close word" pairs, read from deck.text): each round most players see one
+     * word, `imposters` the other, `white` none; clues and argument out loud, the host enters the group's vote.
+     * Fixed zones: box (only shuffled: the role deal), words, used.
+     */
+    z.strictObject({ pattern: z.literal('imposter'), imposters: z.number().int().min(0).max(6), white: z.number().int().min(0).max(3), rounds: z.number().int().min(1).max(10), seconds: z.number().int().min(10).max(600) }),
     /** Mafia: the app deals secret roles (these counts, the rest civilians) and runs night (kill, suspect, save) and day (vote out) until a side wins. */
     z.strictObject({ pattern: z.literal('mafia'), mafia: z.number().int().min(1).max(6), police: z.number().int().min(0).max(4), doctor: z.number().int().min(0).max(4) }),
     z.strictObject({
@@ -724,6 +730,8 @@ const HousieTicket = z.union([
   z.array(z.array(z.number().int().min(0).max(75)).length(5)).length(5),
 ]);
 
+export const ImposterRole = z.enum(['civilian', 'imposter', 'white']);
+export type ImposterRole = z.infer<typeof ImposterRole>;
 export const MafiaRole = z.enum(['mafia', 'police', 'doctor', 'civilian']);
 export type MafiaRole = z.infer<typeof MafiaRole>;
 
@@ -1096,6 +1104,30 @@ export const RulesView = z.strictObject({
       haves: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
+  /**
+   * imposter pattern, public part. `seen` = who has looked at their word. `out` = players voted out or gone this round,
+   * with their role; `last` = the latest vote (`guess`: Mr. White's, null = passed). Words and everyone's role only in
+   * `result`, once the round is won.
+   */
+  imposter: z
+    .strictObject({
+      step: z.enum(['deal', 'look', 'talk', 'vote', 'guess', 'out', 'result', 'over']),
+      round: z.number().int().positive(),
+      rounds: z.number().int().positive(),
+      cycle: z.number().int().positive(),
+      seconds: z.number().int().positive(),
+      counts: z.strictObject({ imposters: z.number().int(), white: z.number().int() }),
+      alive: z.array(seat),
+      seen: z.array(seat),
+      first: seat.nullable(),
+      out: z.array(z.strictObject({ seat, role: ImposterRole })),
+      last: z.strictObject({ seat, role: ImposterRole, guess: z.string().nullable() }).nullable(),
+      scores: z.record(seat, z.number().int()),
+      result: z.strictObject({ winner: z.enum(['civilians', 'white', 'hidden']), word: z.string(), other: z.string(), roles: z.record(seat, ImposterRole) }).nullable(),
+    })
+    .optional(),
+  /** imposter pattern: your own word this round (null = you are Mr. White). Imposters are not told they are. */
+  imposterMine: perSeat(z.record(seat, z.strictObject({ word: z.string().nullable() })).optional()),
   /**
    * mafia pattern, public part. `night` counts nights. Night picks stay secret (no "who is done": it would show the
    * roles); by day `voted` = who has voted. `lastNight` = who the mafia attacked and whether a doctor saved them, and

@@ -1571,11 +1571,11 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
   .bt-chips { flex-wrap: wrap; margin-left: 0; margin-right: 0; padding: 0; }
 }
 /* ===== Game skins: card games keep the felt; every other game gets its own colours on its sheet, setup, lobby and
-   game screens (the same variables the felt uses, so every shared piece follows). Mafia: night. ===== */
-body:has(main[data-skin='night']), .sheet[data-skin='night'] {
-  --felt: #15111f; --felt-2: #1d1729; --felt-3: #120e1c; --felt-glow: #2a2146; --felt-edge: #0b0812;
-  --ink: #f4efd0; --muted: #b5aecb; --line: rgba(244, 239, 208, 0.16); --panel: rgba(244, 239, 208, 0.06); --panel-2: rgba(244, 239, 208, 0.1);
-  --accent: #d5f25b; --accent-ink: #17302b; --glass: rgba(21, 17, 31, 0.97); --good: #5fe0a0;
+   game screens (the same variables the felt uses, so every shared piece follows). Hidden-role games: stage. ===== */
+body:has(main[data-skin='stage']), .sheet[data-skin='stage'] {
+  --felt: #5b0fc7; --felt-2: #3d0c8f; --felt-3: #2b0a63; --felt-glow: #9208d8; --felt-edge: #2a077a;
+  --ink: #fff; --muted: #e3d4fb; --line: rgba(255, 255, 255, 0.26); --panel: rgba(0, 0, 0, 0.18); --panel-2: rgba(20, 0, 60, 0.34);
+  --accent: #27b354; --accent-ink: #fff; --glass: rgba(43, 10, 99, 0.97); --good: #5fe0a0;
 }
 body:has(main[data-skin='party']), .sheet[data-skin='party'] {
   --felt: #8e2b53; --felt-2: #6e1f40; --felt-3: #551631; --felt-glow: #b73a66; --felt-edge: #3a0e22;
@@ -1606,7 +1606,7 @@ main[data-skin]:not([data-skin='cards']) h1, main[data-skin]:not([data-skin='car
 main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em; }
 .sheet[data-skin]:not([data-skin='cards']) { background: var(--felt-2); }
 .sheet[data-skin]:not([data-skin='cards']) .game-img { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
-/* ===== Mafia, night look (mockup): moon/sun header, a big patterned role card, players as avatar tiles. ===== */
+/* ===== Mafia: moon/sun header and a big role card. ===== */
 .mf-phase { display: flex; align-items: center; gap: 14px; margin: 10px 0 12px; }
 .mf-sky { width: 48px; height: 48px; flex: none; }
 .mf-phase .mafia-phase { margin: 0; text-align: left; font-size: 30px; line-height: 1.05; }
@@ -1625,19 +1625,66 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: 'Bricolage 
 .mf-you { font-size: 14px; font-weight: 600; opacity: 0.85; }
 .mf-role .mf-role-name { font-size: 46px; line-height: 1; }
 .mf-pill { background: rgba(0, 0, 0, 0.22); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
-.mf-role:focus-visible, .mf-player:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mf-role:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .mafia .nhie-last { border-radius: 18px; }
 .mafia .fb-status { margin: 14px 0 10px; }
-.mf-players { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.mf-player {
-  display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; column-gap: 10px; align-items: center; width: 100%; min-height: 60px;
-  padding: 8px 12px; border-radius: 16px; border: 2px solid transparent; background: var(--panel-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+/* ===== Stage: Imposter and Mafia. Big centred beats, a covered secret, player tiles, round-cornered sheet buttons. ===== */
+.st-body { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding-top: 8px; }
+.st-body > * { max-width: 420px; }
+.st-body h2 { margin: 0; font-size: 30px; line-height: 1.1; }
+.st-body p { margin: 0; }
+.st-round { margin: 0 auto; align-self: center; font-weight: 700; color: var(--muted); }
+.st-emoji { font-size: 64px; line-height: 1; }
+.st-first { font-size: 20px; font-weight: 800; color: #ffb02e; }
+.st-trio { display: flex; justify-content: center; align-items: flex-end; }
+.st-trio > :nth-child(2) { margin: 0 -18px; position: relative; }
+.st-cover {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 420px); min-height: 62dvh; justify-content: center; padding: 20px 12px;
+  border: 1px solid var(--line); border-radius: 28px; background: var(--panel-2); color: var(--ink); font: inherit; text-align: center; cursor: pointer; touch-action: pan-x;
 }
-.mf-player .avatar { grid-row: span 2; }
-.mf-name { font-weight: 600; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mf-player small { font-size: 11px; font-weight: 700; color: #ff9a9a; }
-.mf-player.picked { border-color: var(--accent); background: rgba(213, 242, 91, 0.14); }
-.mf-player.picked .mf-name::after { content: ' ✓'; color: var(--accent); }
+.st-name { font: 800 40px/1.1 'Bricolage Grotesque', system-ui, sans-serif; overflow-wrap: anywhere; }
+.st-swipe { font-size: 28px; animation: st-bob 1.4s ease-in-out infinite; }
+.st-ask { max-width: 280px; font-weight: 600; }
+.st-secret { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: min(100%, 420px); margin: 0 auto; min-height: 62dvh; }
+.st-big { font: 800 42px/1.15 'Bricolage Grotesque', system-ui, sans-serif; overflow-wrap: anywhere; }
+.stage .primary, .stage .secondary { width: 100%; min-height: 56px; border-radius: 18px; font-size: 18px; font-weight: 800; }
+.stage .secondary { background: rgba(255, 255, 255, 0.18); color: var(--ink); border-color: transparent; }
+.st-go { margin-top: 24px; }
+.st-body .thumb { width: 100%; }
+.st-ring { display: grid; place-items: center; width: 220px; height: 220px; border-radius: 50%; background: conic-gradient(rgba(255, 255, 255, 0.55) var(--left), rgba(255, 255, 255, 0.14) 0); }
+.st-ring span { display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: var(--felt); font: 800 52px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.st-peek summary { min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 600; color: var(--muted); }
+.st-grid { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.st-pick {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; min-height: 112px; padding: 12px 8px;
+  border-radius: 18px; border: 2px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer;
+}
+.st-pick .avatar { width: 52px; height: 52px; font-size: 19px; }
+.st-pick-name { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-pick small { font-size: 12px; font-weight: 700; color: #ffd166; }
+.st-pick.picked { border-color: var(--accent); background: rgba(39, 179, 84, 0.3); }
+.st-pick.picked .st-pick-name::after { content: ' ✓'; }
+.st-pick:focus-visible, .st-cover:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.st-guess { display: grid; gap: 10px; width: 100%; }
+.st-guess input { min-height: 56px; border-radius: 16px; text-align: center; font-size: 18px; }
+.st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 0; }
+.st-tiles > div { padding: 12px; border-radius: 16px; background: var(--panel-2); text-align: left; min-width: 0; }
+.st-tiles dt { font-size: 13px; color: var(--muted); }
+.st-tiles dd { margin: 4px 0 0; font-weight: 800; font-size: 18px; overflow-wrap: anywhere; }
+.st-body ol, .st-body ul:not(.st-grid) { width: 100%; }
+.st-flash {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center;
+  background: linear-gradient(180deg, #9208d8, #3a0ca3); color: #fff; pointer-events: none; animation: st-flash 1.8s ease forwards;
+}
+.st-flash strong { font: 800 40px/1.15 'Bricolage Grotesque', system-ui, sans-serif; }
+@keyframes st-flash { 0%, 75% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes st-bob { 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .st-swipe { animation: none; } }
+/* The green is for buttons: as text on purple it is hard to read. */
+body:has(main[data-skin='stage']) :is(a, .linkish, .rules-body h3) { color: #ffd166; }
+/* Setup: the settings as rounded cards. */
+.st-setup fieldset, fieldset.st-setup { border: 0; border-radius: 18px; background: var(--panel-2, rgba(0, 0, 0, 0.2)); padding: 8px 14px; }
+.st-setup .rounds-step .btn { width: 40px; min-height: 40px; border-radius: 50%; }
 /* Pick for us: almost the whole screen, Roll pinned at the bottom. */
 .bt .sheet.bt-tall { display: flex; flex-direction: column; min-height: min(92dvh, 760px); max-height: 96dvh; padding-top: 10px; }
 .bt-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -2561,7 +2608,10 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 }
 
 /* The Start bar stays at the bottom of the screen, also on a page too short to scroll. */
-.home:has(> .start-bar), .home:has(> .setup) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
+/* The page scrolls inside its own screen-high box, not the document: after the keyboard closes, iPhones pin a sticky bar
+   of a document-scrolled page to the old, shorter screen, which left Start floating half way up. */
+.home:has(> .start-bar), .home:has(> .setup) { display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+.home:has(> .start-bar) > *, .home:has(> .setup) > * { flex-shrink: 0; }
 .home > .setup { flex: 1; }
 .home > .start-bar, .setup > .start-bar { margin-top: auto; }
 .setup > .start-bar { display: flex; flex-direction: column; gap: 10px; }
