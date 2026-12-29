@@ -8,7 +8,7 @@ export const stay = (seconds: number | null) => {
 };
 export const count = (n: number | null) => (n === null ? DASH : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
 export const percent = (share: number | null) => (share === null ? DASH : share.toLocaleString(undefined, { style: 'percent' }));
-export const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' });
+export const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** The hours worth showing, in the order of an evening: from the end of the longest quiet stretch round the clock. */
 export function busyHours(byHour: readonly number[]): number[] {

@@ -47,7 +47,7 @@ it('says what was left out, what is an estimate, and what the numbers can’t te
   expect(page()).toContain('People per stay: 3.6, from the 8 stays where staff entered it.');
   expect(page()).toContain('at least 30 paid bills on both sides');
   expect(page()).not.toContain('Offers');
-  expect(screen.getByRole('list', { name: 'Tables in use, by hour' }).textContent).toMatch(/^8.PM1\.5.*11.PM0\.8.*12.AMunder 0\.1$/);
+  expect(screen.getByRole('list', { name: 'Tables in use, by hour' }).textContent).toMatch(/^8:00.PM1\.5.*11:00.PM0\.8.*12:00.AMunder 0\.1$/);
   expect(document.querySelector('.numbers')!.classList).toContain('ph-no-capture');
 });
 

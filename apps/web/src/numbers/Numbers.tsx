@@ -161,7 +161,7 @@ function Report({ n }: { n: Figures }) {
             <Bars label="Games" rows={games.slice(0, GAMES_FIRST)} />
             {games.length > GAMES_FIRST && (
               <details>
-                <summary>The other {games.length - GAMES_FIRST}</summary>
+                <summary>{games.length - GAMES_FIRST} more</summary>
                 <Bars label="Other games" rows={games.slice(GAMES_FIRST)} />
               </details>
             )}

@@ -89,16 +89,16 @@ export function BillBox({ cafeId, tableId, session, off }: { cafeId: string; tab
               ? 'Their phones will say that the bill is ready, without an amount.'
               : 'Their phones will show this amount.'}
           {check === 'paid' && amount === null && ' Without an amount, this table is missing from your average bill.'}
-          {check === 'paid' && session.partySize === null && ' You haven’t entered how many people sat here: go back and pick it under “People at the table” if you want to know the spend per person.'}
+          {check === 'paid' && session.partySize === null && ' For the spend per person, go back and pick “People at the table” first.'}
         </Check>
       ) : (
         <>
           <AmountField label={ready ? 'Another amount, if it changed' : 'Amount'} currency={currency} value={text} onChange={setText} disabled={busy} />
           <div className="sheet-buttons">
-            <button type="button" className="btn" disabled={off || busy || (typed !== null && typeof typed !== 'number') || (ready && typed === null)} onClick={() => setCheck('ready')}>
+            <button type="button" className={ready ? 'btn' : 'btn primary-btn'} disabled={off || busy || (typed !== null && typeof typed !== 'number') || (ready && typed === null)} onClick={() => setCheck('ready')}>
               {ready ? 'Change the amount' : 'Bill is ready'}
             </button>
-            <button type="button" className="btn primary-btn" disabled={off || busy || (typed !== null && typeof typed !== 'number')} onClick={() => setCheck('paid')}>
+            <button type="button" className={ready ? 'btn primary-btn' : 'btn'} disabled={off || busy || (typed !== null && typeof typed !== 'number')} onClick={() => setCheck('paid')}>
               Paid
             </button>
           </div>

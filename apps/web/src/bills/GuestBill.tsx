@@ -63,7 +63,7 @@ export function BillBanner() {
   return (
     <div className="invite-toast ph-no-capture" role="status">
       <p>
-        <strong>Your bill is ready{bill.amount !== null && `: ${money(bill.amount, bill.currency)}`}</strong> {table.label}. Pay the staff the way you always do.
+        <strong>Your bill is ready{bill.amount !== null && `: ${money(bill.amount, bill.currency)}`}.</strong> {table.label}. Pay the staff the way you always do.
       </p>
       <div className="invite-buttons">
         <button type="button" className="primary" onClick={close}>

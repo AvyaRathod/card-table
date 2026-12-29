@@ -79,7 +79,7 @@ describe('at the table', () => {
     await say({ status: 'ready', amount: 99900, currency: 'INR' });
     expect(screen.getByRole('status').textContent).toContain('₹999.00');
     await say({ status: 'ready', amount: null, currency: 'INR' });
-    expect(screen.getByRole('status').textContent).toMatch(/^Your bill is ready Table 7/);
+    expect(screen.getByRole('status').textContent).toMatch(/^Your bill is ready\. Table 7/);
   });
 });
 
