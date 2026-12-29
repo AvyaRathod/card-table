@@ -4,6 +4,7 @@ import { nameOfGame } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { me, userApi } from '../lobby/api';
+import { Redeem } from '../offers/Redeem';
 import { TableSheet } from './TableSheet';
 import { toSignIn, useFloor } from './useFloor';
 import { clock, lasting, phonesText, spaced } from './words';
@@ -110,7 +111,7 @@ export function Staff() {
         </label>
       )}
       <Line live={floor.live} loaded={!!tables} error={floor.error} />
-      {/* Round 2: the "Redeem an offer" box goes here. */}
+      <Redeem key={cafe} cafeId={cafe} />
       {tables && !tables.length && (
         <>
           <p>There are no tables yet.</p>

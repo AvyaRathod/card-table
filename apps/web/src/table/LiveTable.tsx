@@ -12,6 +12,7 @@ import { Confetti } from './Confetti';
 import { noteStarted, recordFinished } from '../progress';
 import { track } from '../analytics';
 import { NightScores } from '../lobby/Night';
+import { OfferSpot } from '../offers/OfferSpot';
 
 type Room = ReturnType<typeof useRoom>;
 
@@ -105,6 +106,7 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
           <span className="sending">Sending…</span>
         </div>
       )}
+      <OfferSpot rest={!looking && (ended || rv?.phase === 'summary')} />
       {gmOffline && <HostAway room={room} name={gmSeat!.name} />}
       {toast && (
         <div className="toast float" role={toast === error ? 'alert' : 'status'}>

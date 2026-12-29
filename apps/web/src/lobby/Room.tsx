@@ -174,7 +174,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     return (
       <>
         {toasts}
-        {room.snapshot.phase === 'ended' && <TableBar className="over" />}
+        {room.snapshot.phase === 'ended' && <TableBar offers={false} className="over" />}
         <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
           <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
         </main>

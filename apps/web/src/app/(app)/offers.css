@@ -1,1 +1,67 @@
-/* Partner cafes: offers. */
+/* Partner cafes: offers. On a guest's phone: over sheets (40) and toasts (50-55), under the leave check (60). */
+.offer-full { position: fixed; inset: 0; z-index: 58; display: flex; justify-content: center; overflow-y: auto; overscroll-behavior: contain; background: var(--felt-2); color: var(--ink); text-align: left; }
+.offer-full:focus { outline: none; }
+html:has(.offer-full) { overflow: hidden; }
+body:has(.offer-full) .cookie-banner { display: none; }
+.offer-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 520px; min-height: 100%; height: max-content; }
+/* In view however far the text scrolls. */
+.offer-x { position: sticky; top: calc(10px + var(--safe-t)); z-index: 6; align-self: flex-end; flex: none; width: 48px; height: 48px; margin: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) -58px 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 20px; cursor: pointer; }
+.offer-x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* The photo's room is kept before it loads. */
+.offer-photo { flex: none; width: 100%; aspect-ratio: 4 / 3; max-height: 45dvh; background: var(--felt-3); }
+.offer-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.offer-words { padding: 20px max(20px, var(--safe-r)) 20px max(20px, var(--safe-l)); overflow-wrap: anywhere; }
+.offer-card > .offer-words:nth-child(2) { margin: auto 0; padding-top: 76px; } /* no photo: the words take the middle */
+.offer-words h2 { margin: 0 0 10px; font-size: 30px; line-height: 1.12; text-wrap: balance; }
+.offer-words p { margin: 0 0 12px; font-size: 18px; white-space: pre-line; }
+.offer-words small { display: block; color: var(--muted); font-size: 14px; white-space: pre-line; }
+.offer-card > .start-bar { margin: auto 0 0; padding: 18px max(20px, var(--safe-r)) calc(16px + var(--safe-b)) max(20px, var(--safe-l)); background: linear-gradient(transparent, var(--felt-2) 14px); text-align: center; }
+.offer-card > .offer-words:nth-child(2) + .start-bar { margin-top: 0; }
+.offer-card > .start-bar p { margin: 0 0 10px; }
+.offer-how { font-size: 14px; color: var(--muted); }
+.offer-code { padding: 14px 12px 6px; border-radius: 18px; background: color-mix(in srgb, currentColor 12%, var(--felt-2)); }
+.offer-code strong { display: block; margin-bottom: 6px; font: 700 clamp(40px, 13vw, 56px)/1.1 ui-monospace, monospace; letter-spacing: 0.04em; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.offer-code b { font-variant-numeric: tabular-nums; }
+.offer-used { font-size: 20px; }
+/* During a game: a row of its own at the top, so it covers nothing. */
+.offer-banner { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: 0 0 6px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 15px; text-align: left; cursor: pointer; }
+.offer-banner span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.offer-banner b { flex: none; text-decoration: underline; text-underline-offset: 3px; }
+.offer-banner:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+.offer-list { display: grid; gap: 8px; margin: 0 0 14px; }
+.offer-list h3 { margin: 4px 0 0; font-size: 17px; }
+.offer-list > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 14px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 14px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.offer-list > button span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.offer-list > button small { flex: none; }
+.offer-list > button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The cafe's list and editor */
+.offer-rows img { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
+.offer-rows .admin-game { flex: 1 1 200px; overflow-wrap: anywhere; }
+.offer-rows .pc-buttons .btn { min-height: 44px; }
+.badge.offer-draft, .badge.offer-paused { background: var(--panel-2); color: var(--ink); }
+.offer-back { align-self: flex-start; }
+.offer-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.offer-two input { width: 100%; min-width: 0; }
+.offer-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 6px; }
+.offer-days .chip { min-height: 44px; padding: 0; justify-content: center; text-align: center; }
+.offer-days .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.offer-sum { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
+.offer-preview { display: grid; justify-items: center; align-content: start; gap: 8px; }
+.offer-phone { width: min(300px, 100%); height: 560px; overflow-y: auto; border: 6px solid #111; border-radius: 30px; background: var(--felt-2); --safe-t: 0px; --safe-b: 0px; }
+.offer-phone > div { height: 100%; }
+@media (max-width: 899px) { .offer-preview { order: 2; } }
+@media (min-width: 900px) { .offer-preview { order: 2; position: sticky; top: 0; } }
+
+/* Staff */
+.offer-redeem { margin: 8px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.24); }
+.offer-redeem h2 { margin: 0 0 8px; }
+.offer-redeem form { display: flex; gap: 8px; }
+.offer-redeem input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: 700 20px ui-monospace, monospace; letter-spacing: 1px; }
+.offer-redeem input::placeholder { font: 400 15px system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
+.offer-redeem input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.offer-redeem form .btn { min-width: 84px; }
+.offer-found { padding: 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); overflow-wrap: anywhere; }
+.offer-found strong { font-size: 20px; }
+.offer-found p { margin: 6px 0; white-space: pre-line; }
+.offer-found small { color: var(--muted); white-space: pre-line; }

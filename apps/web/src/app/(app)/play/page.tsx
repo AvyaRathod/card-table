@@ -142,7 +142,7 @@ export default function Play() {
   };
   return (
     <>
-    {over && <TableBar back className="over" />}
+    {over && <TableBar back offers={false} className="over" />}
     <main className="play" data-skin={skinOf(game)}>
       {snapshot.seats.length > 1 && !level && !uiOfDef(snapshot.def)?.ownPass && (
         <nav className="seats" aria-label="Pass and play">

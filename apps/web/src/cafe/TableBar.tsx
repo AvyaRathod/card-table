@@ -2,6 +2,7 @@
 import type { Wifi } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useDismiss } from '../dismiss';
+import { OfferList, OfferSpot } from '../offers/OfferSpot';
 import { backdrop } from '../table/backdrop';
 import { useCafe } from './look';
 import { goToRoom, leaveTable, nav, troubleText, useTable } from './seat';
@@ -30,8 +31,9 @@ export function useAsk() {
 /**
  * "Table 7 · code 4821", which opens the table sheet. For the home page, the lobby and between games only: never where a
  * turn is played. `back`: also a way to the group's room (left out in that room). Nothing for a phone that is not at a table.
+ * A due offer shows here too, except above a finished game (`offers` off), where LiveTable shows it once the winner was seen.
  */
-export function TableBar({ back = false, className = '' }: { back?: boolean; className?: string }) {
+export function TableBar({ back = false, offers = true, className = '' }: { back?: boolean; offers?: boolean; className?: string }) {
   const { seat, table } = useTable();
   const [open, setOpen] = useState(false);
   const { busy, error, ask } = useAsk();
@@ -50,6 +52,7 @@ export function TableBar({ back = false, className = '' }: { back?: boolean; cla
       </div>
       {error && <p role="alert">{error}</p>}
       {open && <TableSheet onClose={() => setOpen(false)} />}
+      {offers && <OfferSpot />}
     </>
   );
 }
@@ -88,6 +91,7 @@ function TableSheet({ onClose }: { onClose: () => void }) {
             Here for {stayText(table.since)} · {table.phones} {table.phones === 1 ? 'phone' : 'phones'} at this table
           </p>
         )}
+        <OfferList />
         {table?.wifi && <WifiBox wifi={table.wifi} />}
         {error && <p role="alert">{error}</p>}
         <button type="button" className="secondary" disabled={busy} onClick={ask(leave)}>
