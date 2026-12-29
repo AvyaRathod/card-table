@@ -8,8 +8,24 @@ export const LOOK_KEY = 'cardtable.look';
 
 const TEXT = 4.5;
 const readable = (hex: string, on: string[], min = TEXT) => nearestReadable(hex, on, min) ?? inkOn(on[0]!);
-/** "r g b", for the see-through layers in the stylesheets. */
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
+
+/** Lighter or darker only as far as `min` contrast needs, keeping the hue strong: a pastel gets deeper, where mixing in black makes it muddy. */
+function vivid(hex: string, on: string[], min = TEXT) {
+  if (on.every((bg) => contrast(hex, bg) >= min)) return hex;
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [hi, lo] = [Math.max(...c), Math.min(...c)];
+  const l = (hi + lo) / 2;
+  const at = (to: number) => {
+    // The same mix of channels, stretched round the new lightness; never garish.
+    const strength = hi === lo ? 0 : Math.min((hi - lo) / (1 - Math.abs(2 * l - 1)), 0.6) * (1 - Math.abs(2 * to - 1));
+    return `#${c.map((v) => Math.round((hi === lo ? to : to + ((v - l) / (hi - lo)) * strength) * 255).toString(16).padStart(2, '0')).join('')}`;
+  };
+  for (let step = 0.02; step <= 1; step += 0.02)
+    for (const to of [l - step, l + step]) if (to >= 0 && to <= 1 && on.every((bg) => contrast(at(to), bg) >= min)) return at(to);
+  return readable(hex, on, min);
+}
+/** "r, g, b", for the see-through layers in the stylesheets. */
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
 
 /** Shades of `bg` that `text` stays readable on. `away` is the end (black or white) that never makes the text harder to read. */
 function shades(bg: string, text: string) {
@@ -22,8 +38,8 @@ function shades(bg: string, text: string) {
 /** What one kind of screen (the page, or the card table) needs besides its surfaces. */
 function inks(prefix: string, text: string, surfaces: string[], button: string, accent: string) {
   const muted = [0.35, 0.25, 0.15].map((t) => mixHex(text, surfaces[0]!, t)).find((c) => surfaces.every((s) => contrast(c, s) >= TEXT)) ?? text;
-  const press = readable(button, surfaces, 3);
-  const mark = readable(accent, surfaces);
+  const press = vivid(button, surfaces, 3);
+  const mark = vivid(accent, surfaces);
   const good = readable('#4fc983', surfaces);
   return {
     [`${prefix}-text`]: text,
@@ -98,7 +114,7 @@ export function applyLook(root: HTMLElement, look: Look | null): void {
     corners: ['sharp', 'soft', 'round'],
     font: ['bricolage', 'inter', 'poppins', 'playfair', 'space-grotesk'],
   };
-  const colour = /^(#[0-9a-f]{6}|\d{1,3} \d{1,3} \d{1,3}|light|dark)$/;
+  const colour = /^(#[0-9a-f]{6}|\d{1,3}, \d{1,3}, \d{1,3}|light|dark)$/;
   const picture = /^url\("(((https?:\/\/[\w.:-]+)?\/cafes\/api\/images\/[\w-]+)|(blob:https?:\/\/[\w.:/-]+)|(data:image\/(png|jpeg|webp);base64,[\w+/=]+))"\)$/;
   for (const a of Object.keys(attrs)) root.removeAttribute('data-' + a);
   for (const name of Array.from(root.style)) if (name.startsWith('--t-')) root.style.removeProperty(name);

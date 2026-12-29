@@ -16,8 +16,8 @@ With no cafe there is no `data-cafe` on `<html>`, no `--t-*` variable, and today
 | Main button | class `primary` or `btn primary-btn`; by hand: `var(--button, var(--accent))` with `var(--button-ink, var(--accent-ink))` |
 | Highlight, link, selected | `--accent`, with `--accent-ink` on it |
 | Good, bad | `--good`, `--danger` (white words on it) |
-| A see-through layer under words | `rgb(var(--shade) / 0.2)` |
-| A see-through layer that must show against the background | `rgb(var(--tint) / 0.2)` |
+| A see-through layer under words | `rgba(var(--shade), 0.2)` |
+| A see-through layer that must show against the background | `rgba(var(--tint), 0.2)` |
 | Heading font | `font-family: var(--head)` |
 
 Inside `.bt` (home, join, `/c`, `/t`) use its own set: `--b-bg` page, `--b-card` panel, `--b-tx` / `--b-mu` words, `--b-bd` border, `--b-chip` quiet button, `--b-lime` / `--b-onlime` accent and its ink, `--b-font`; main button `bt-pri`.

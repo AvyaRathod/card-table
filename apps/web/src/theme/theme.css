@@ -53,7 +53,7 @@ html[data-cafe] .join-toasts :is(.join-yes, .join-all) { background: var(--t-pag
 html[data-cafe='cafe'] body:has(main.play),
 html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='stage'], [data-skin='party'], [data-skin='guess'], [data-skin='bluff'], [data-skin='quiz']))) {
   --felt: var(--t-table); --felt-2: var(--t-table-2); --felt-3: var(--t-table-3); --felt-glow: var(--t-table); --felt-edge: var(--t-table-edge); --glass: var(--t-table-3); --dock: var(--t-table-3);
-  --ink: var(--t-table-text); --muted: var(--t-table-muted); --line: var(--t-table-line); --panel: rgb(var(--t-table-shade) / 0.18); --panel-2: rgb(var(--t-table-shade) / 0.3);
+  --ink: var(--t-table-text); --muted: var(--t-table-muted); --line: var(--t-table-line); --edge: var(--t-table-line); --panel: rgba(var(--t-table-shade), 0.18); --panel-2: rgba(var(--t-table-shade), 0.3);
   --button: var(--t-table-button); --button-ink: var(--t-table-button-ink); --accent: var(--t-table-mark); --accent-ink: var(--t-table-mark-ink); --halo: var(--t-table-halo); --link: var(--t-table-mark);
   --good: var(--t-table-good); --good-ink: var(--t-table-good-ink); --suit-red: var(--t-table-red); --shade: var(--t-table-shade); --tint: var(--t-table-tint);
   --baize-glow: var(--t-table); --baize: var(--t-table); --baize-edge: var(--t-table-2); --baize-ink: var(--t-table-text); --baize-mark: var(--t-table-mark);
@@ -61,16 +61,22 @@ html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='stag
 }
 /* Bluff's bar and buttons stay dark; its gold is the cafe's accent, light enough for them. */
 html[data-cafe] .table.bluff { --gold: var(--t-gold); }
+html[data-cafe] .bluff .tossed-zone header .claim-badge { color: #1f1a00; }
+html[data-cafe] .bluff :is(.hand-tools .btn:not([aria-pressed='true']), .tossed-zone header .count) { color: #f4f7f5; }
+html[data-cafe] .bluff .opponents .opponent .opp-label { padding: 0 6px; border-radius: 999px; background: rgba(7, 24, 17, 0.72); color: #f4f7f5; text-shadow: none; }
+html[data-cafe] .standings-list .loser .tag { color: inherit; }
 html[data-cafe='cafe'] .st-flash { background: var(--t-table-3); color: var(--t-table-text); }
-html[data-cafe='cafe'] .st-pick.picked { background: rgb(var(--halo) / 0.3); }
+html[data-cafe='cafe'] .st-pick.picked { background: rgba(var(--halo), 0.3); }
 html[data-cafe='cafe'] .tod .tod-key b { color: inherit; }
 html[data-cafe='cafe'] .tod .thumb .btn.primary-btn:not(:disabled, .tod-truth, .tod-dare) { background: var(--button); color: var(--button-ink); }
 
 /* ---- Card backs ---- */
+/* A hand's fan uses the name --back for the row a card is in, so a card drawn in it asks for the colour again. */
+html[data-cafe] :is(.card-svg.back, .card-svg.cc-back) { --back: var(--t-back); }
 html[data-cafe] .cc-back-bg { fill: var(--back); }
 html[data-cafe] .cc-back-frame { fill: var(--back-2); stroke: var(--back-3); }
 html[data-cafe]:not([data-back='lattice']) :is(.back-lattice, .back-table, .back-top, .back-seats, .cc-back .cc-glyph) { display: none; }
-html[data-cafe]:not([data-back='lattice']) body .mini-back { background: var(--back); }
+html[data-cafe]:not([data-back='lattice']) body .mini-back, html[data-cafe] .deck-colour .mini-back { background: var(--back); }
 /* The picture lies behind the drawn card, whose own fills step aside. */
 html[data-back='logo'] :is(.card-svg.back, .card-svg.cc-back) { background: var(--t-logo) center / 62% no-repeat, var(--back); border-radius: 8.4% / 6%; }
 html[data-back='logo'] :is(.back-bg, .back-frame, .cc-back-bg, .cc-back-frame) { fill: none; }
@@ -78,7 +84,7 @@ html[data-back='logo'] :is(.back-bg, .back-frame, .cc-back-bg, .cc-back-frame) {
 /* ---- Corners. 'soft' is the app's own. The long selector in each list lends the others its strength. ---- */
 html[data-corners='sharp'] :is(.btn:not(.icon-btn, .rules-btn, .gs-close), .chip, .primary, .secondary, .choice, .bt-chip, .bt-pri, .bt-sec, .bt-scanbtn, .bt-search, .bt-go, input:not([type='checkbox'], [type='radio']), select, textarea, .lobby .start-bar .btn.primary) { border-radius: 4px; }
 html[data-corners='round'] :is(.btn:not(.icon-btn, .rules-btn, .gs-close), .primary, .secondary, .bt-pri, .bt-sec, .bt-scanbtn, .bt-search, input:not([type='checkbox'], [type='radio']), select, .lobby .start-bar .btn.primary) { border-radius: 28px; }
-html[data-corners='sharp'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .guide, .game-img, .gn .night-scores, .seated .thumb .actionbar) { border-radius: 6px; }
-html[data-corners='round'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .gn .night-scores, .seated .thumb .actionbar) { border-radius: 26px; }
+html[data-corners='sharp'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .guide, .game-img, .gn .night-scores, .gn .night-steps, .st-cover, .mf-role, .home .option.variant, .seated .thumb .actionbar) { border-radius: 6px; }
+html[data-corners='round'] :is(.bt-ticket, .bt-tile, .bt-week, .bt-night, .bt-empty, .lb-ticket, .lb-person, .howto, .form fieldset, .game-option, .pref-row, .overlay-box, .actionbar, .cookie-banner, .gn .night-scores, .gn .night-steps, .st-cover, .mf-role, .home .option.variant, .seated .thumb .actionbar) { border-radius: 26px; }
 html[data-corners='sharp'] body .sheet { border-radius: 6px 6px 0 0; }
 html[data-corners='round'] body .sheet { border-radius: 30px 30px 0 0; }
