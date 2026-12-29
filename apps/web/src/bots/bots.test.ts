@@ -47,10 +47,11 @@ describe('the computer opponent', () => {
       for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(0);
     }, 60_000);
 
-  it.each(['german-whist', 'speed', 'ten-rush', 'who-is-it'])('%s: hard beats easy far more often than not', (id) => {
+  // Who-is-it is the closest (73% won), so it plays more games: over 20, luck failed it one run in eight.
+  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['who-is-it', 200]] as const)('%s: hard beats easy far more often than not', (id, games) => {
     let wins = 0;
-    for (let i = 0; i < 20; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
-    expect(wins).toBeGreaterThanOrEqual(13);
+    for (let i = 0; i < games; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
+    expect(wins).toBeGreaterThanOrEqual(games * 0.62);
   }, 120_000);
 
   it('four in a row: takes a win, else blocks', () => {
