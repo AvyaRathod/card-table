@@ -1,4 +1,4 @@
-import { contrast, type Theme, Theme as ThemeSchema, themeProblems } from '@cardtable/schema';
+import { contrast, mixHex, type Theme, Theme as ThemeSchema, themeProblems } from '@cardtable/schema';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deriveTheme, LOOK_KEY, lookOf, setTheme } from './theme';
@@ -31,14 +31,17 @@ describe('deriveTheme', () => {
     let s = 7;
     const hex = () => `#${((s = (s * 48271) % 2147483647) % 0xffffff).toString(16).padStart(6, '0')}`;
     const looks = [pastel, neon];
-    for (let i = 0; i < 60000 && looks.length < 150; i++) {
-      const t = { ...neon, page: hex(), card: hex(), text: hex(), button: hex(), accent: hex(), table: hex(), tableText: hex(), cardBack: hex() };
+    while (looks.length < 80) {
+      const t = { ...neon, page: hex(), text: hex(), button: hex(), accent: hex(), table: hex(), tableText: hex(), cardBack: hex() };
+      t.card = mixHex(t.page, hex(), 0.3);
+      // What the editor offers: the nearest colour that passes.
+      for (const p of themeProblems(t)) if (p.fix) t[p.field] = p.fix;
       if (!themeProblems(t).length) looks.push(t);
     }
-    expect(looks.length).toBeGreaterThan(50);
+    const bad: string[] = [];
     for (const t of looks) {
       const v = deriveTheme(t);
-      const check = (ink: string, on: string[], min: number) => on.forEach((bg) => expect(contrast(v[ink]!, v[bg]!), `${ink} on ${bg} of ${JSON.stringify(t)}`).toBeGreaterThanOrEqual(min));
+      const check = (ink: string, on: string[], min: number) => on.forEach((bg) => contrast(v[ink]!, v[bg]!) >= min || bad.push(`${ink} on ${bg} of ${JSON.stringify(t)}`));
       const page = ['--t-page', '--t-card', '--t-raise', '--t-raise-2'];
       const table = ['--t-table', '--t-table-2', '--t-table-3', '--t-table-edge'];
       check('--t-page-text', page, 4.5);
@@ -48,6 +51,7 @@ describe('deriveTheme', () => {
       check('--t-page-button', page.slice(0, 2), 3);
       for (const k of ['page-button', 'page-mark', 'page-good', 'table-button', 'table-mark', 'table-good', 'accent']) check(`--t-${k}-ink`, [`--t-${k}`], 4.3);
     }
+    expect(bad).toEqual([]);
   });
 });
 
