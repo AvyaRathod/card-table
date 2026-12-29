@@ -31,7 +31,9 @@ const ITEM = (sql: Sql, t = 'content_items') =>
 
 /** The switched-on packs and their switched-on items, in order: what games are built from. `game`: only its packs. Shared packs only, plus `cafe`'s own when given. */
 export async function loadContent(sql: Sql, game?: string, cafe?: string): Promise<Content> {
-  const onlyGame = sql`AND (p.cafe_id IS NULL ${cafe ? sql`OR p.cafe_id = ${cafe}::uuid` : sql``}) ${game ? sql`AND p.game_id = ${game}` : sql``}`;
+  // As text: /content passes on whatever id it was sent.
+  const own = cafe ? sql`OR p.cafe_id = (SELECT id FROM cafes WHERE id::text = ${cafe} AND status = 'active')` : sql``;
+  const onlyGame = sql`AND (p.cafe_id IS NULL ${own}) ${game ? sql`AND p.game_id = ${game}` : sql``}`;
   const [packs, items] = await Promise.all([
     sql<PackRow[]>`SELECT ${PACK(sql, 'p')} FROM content_packs p WHERE p.enabled ${onlyGame} ORDER BY p.position`,
     sql<{ packId: string; kind: ItemKind; text: string }[]>`
@@ -44,23 +46,26 @@ export async function loadContent(sql: Sql, game?: string, cafe?: string): Promi
   return out;
 }
 
+// The editing below reaches one owner's packs only: the shared ones, or with `cafe` that partner cafe's own.
+const ownedBy = (sql: Sql, cafe: string | null) => sql`cafe_id IS NOT DISTINCT FROM ${cafe}::uuid`;
+
 /** Every pack, switched on or off, with item counts: the admin's list. */
-export async function adminPacks(sql: Sql): Promise<AdminPack[]> {
+export async function adminPacks(sql: Sql, cafe: string | null = null): Promise<AdminPack[]> {
   return sql<AdminPack[]>`
     SELECT ${PACK(sql, 'p')}, COUNT(i.id)::int AS items, (COUNT(i.id) FILTER (WHERE i.enabled))::int AS "on"
-    FROM content_packs p LEFT JOIN content_items i ON i.pack_id = p.id GROUP BY p.id ORDER BY p.game_id, p.position`;
+    FROM content_packs p LEFT JOIN content_items i ON i.pack_id = p.id WHERE p.${ownedBy(sql, cafe)} GROUP BY p.id ORDER BY p.game_id, p.position`;
 }
 
-export async function adminItems(sql: Sql, packId: string): Promise<AdminItem[] | Fail> {
-  if (!(await packRow(sql, packId))) return fail(404, 'no such pack');
+export async function adminItems(sql: Sql, packId: string, cafe: string | null = null): Promise<AdminItem[] | Fail> {
+  if (!(await packRow(sql, packId, cafe))) return fail(404, 'no such pack');
   return sql<AdminItem[]>`SELECT ${ITEM(sql)} FROM content_items WHERE pack_id = ${packId} ORDER BY kind, position, id`;
 }
 
-const packRow = async (sql: Sql, id: string) => (await sql<PackRow[]>`SELECT ${PACK(sql)} FROM content_packs WHERE id = ${id}`)[0];
+const packRow = async (sql: Sql, id: string, cafe: string | null) => (await sql<PackRow[]>`SELECT ${PACK(sql)} FROM content_packs WHERE id = ${id} AND ${ownedBy(sql, cafe)}`)[0];
 
 const name = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export async function createPack(sql: Sql, body: unknown, by: string): Promise<AdminPack | Fail> {
+export async function createPack(sql: Sql, body: unknown, by: string, cafe: string | null = null): Promise<AdminPack | Fail> {
   const b = (body ?? {}) as { game?: unknown; name?: unknown; about?: unknown };
   if (typeof b.game !== 'string' || !isContentGame(b.game)) return fail(400, 'pick a game');
   const n = name(b.name);
@@ -70,14 +75,14 @@ export async function createPack(sql: Sql, body: unknown, by: string): Promise<A
   const slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'pack';
   const id = `${slug}-${crypto.randomUUID().slice(0, 6)}`;
   const [row] = await sql<PackRow[]>`
-    INSERT INTO content_packs (id, game_id, name, about, builtin, enabled, position, updated_by)
-    VALUES (${id}, ${b.game}, ${n}, ${about}, false, true, (SELECT COALESCE(MAX(position), 0) + 1 FROM content_packs), ${by})
+    INSERT INTO content_packs (id, game_id, name, about, builtin, enabled, position, updated_by, cafe_id)
+    VALUES (${id}, ${b.game}, ${n}, ${about}, false, true, (SELECT COALESCE(MAX(position), 0) + 1 FROM content_packs), ${by}, ${cafe}::uuid)
     RETURNING ${PACK(sql)}`;
   return { ...row!, items: 0, on: 0 };
 }
 
-export async function editPack(sql: Sql, id: string, body: unknown, by: string): Promise<AdminPack | Fail> {
-  const old = await packRow(sql, id);
+export async function editPack(sql: Sql, id: string, body: unknown, by: string, cafe: string | null = null): Promise<AdminPack | Fail> {
+  const old = await packRow(sql, id, cafe);
   if (!old) return fail(404, 'no such pack');
   const b = (body ?? {}) as { name?: unknown; about?: unknown; enabled?: unknown };
   const n = b.name === undefined ? old.name : name(b.name);
@@ -95,8 +100,8 @@ export async function editPack(sql: Sql, id: string, body: unknown, by: string):
 }
 
 /** Packs you added can go; built-in ones (and the shared answer cards) can only be switched off. */
-export async function deletePack(sql: Sql, id: string): Promise<{ ok: true } | Fail> {
-  const old = await packRow(sql, id);
+export async function deletePack(sql: Sql, id: string, cafe: string | null = null): Promise<{ ok: true } | Fail> {
+  const old = await packRow(sql, id, cafe);
   if (!old) return fail(404, 'no such pack');
   if (old.builtin) return fail(400, 'built-in packs can be switched off, not deleted');
   await sql`DELETE FROM content_packs WHERE id = ${id}`; // items go with it (ON DELETE CASCADE)
@@ -104,8 +109,8 @@ export async function deletePack(sql: Sql, id: string): Promise<{ ok: true } | F
 }
 
 /** Adds items to a pack (after its last); skips ones already there, ignoring case. Refuses the batch if any is invalid. */
-export async function addItems(sql: Sql, packId: string, body: unknown, by: string): Promise<{ ok: true; added: number; skipped: number } | Fail> {
-  const pack = await packRow(sql, packId);
+export async function addItems(sql: Sql, packId: string, body: unknown, by: string, cafe: string | null = null): Promise<{ ok: true; added: number; skipped: number } | Fail> {
+  const pack = await packRow(sql, packId, cafe);
   if (!pack || !isContentGame(pack.gameId)) return fail(404, 'no such pack');
   const b = (body ?? {}) as { kind?: unknown; texts?: unknown };
   if (b.kind !== 'prompt' && b.kind !== 'answer') return fail(400, 'kind is prompt or answer');
@@ -128,9 +133,9 @@ export async function addItems(sql: Sql, packId: string, body: unknown, by: stri
   return { ok: true, added: added.count, skipped: texts.length - added.count };
 }
 
-export async function editItem(sql: Sql, id: number, body: unknown, by: string): Promise<AdminItem | Fail> {
+export async function editItem(sql: Sql, id: number, body: unknown, by: string, cafe: string | null = null): Promise<AdminItem | Fail> {
   const [old] = await sql<(ItemRow & { gameId: string })[]>`
-    SELECT ${ITEM(sql, 'i')}, p.game_id AS "gameId" FROM content_items i JOIN content_packs p ON p.id = i.pack_id WHERE i.id = ${id}`;
+    SELECT ${ITEM(sql, 'i')}, p.game_id AS "gameId" FROM content_items i JOIN content_packs p ON p.id = i.pack_id WHERE i.id = ${id} AND p.${ownedBy(sql, cafe)}`;
   if (!old || !isContentGame(old.gameId)) return fail(404, 'no such item');
   const b = (body ?? {}) as { text?: unknown; enabled?: unknown };
   if (b.text !== undefined && typeof b.text !== 'string') return fail(400, 'text is a string');
@@ -150,7 +155,7 @@ export async function editItem(sql: Sql, id: number, body: unknown, by: string):
   }
 }
 
-export async function deleteItem(sql: Sql, id: number): Promise<{ ok: true } | Fail> {
-  const r = await sql`DELETE FROM content_items WHERE id = ${id}`;
+export async function deleteItem(sql: Sql, id: number, cafe: string | null = null): Promise<{ ok: true } | Fail> {
+  const r = await sql`DELETE FROM content_items i USING content_packs p WHERE i.id = ${id} AND p.id = i.pack_id AND p.${ownedBy(sql, cafe)}`;
   return r.count ? { ok: true } : fail(404, 'no such item');
 }
