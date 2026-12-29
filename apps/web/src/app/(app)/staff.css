@@ -1,1 +1,33 @@
 /* Partner cafes: staff. */
+.home.staff { max-width: 760px; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.st-head .link { flex: none; font-size: 15px; }
+.st-line { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.st-line.live { padding: 0; background: none; color: var(--good); font-size: 14px; }
+.st-line.live::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+.st-busy, .st-free, .st-phones { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.st-free { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.st-table { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 2px solid transparent; border-radius: 14px; background: rgba(0, 0, 0, 0.24); color: var(--ink); text-align: left; cursor: pointer; }
+.st-table.wants { border-color: var(--accent); }
+.st-table:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.st-table strong { font-size: 19px; overflow-wrap: anywhere; }
+.st-what { display: grid; justify-items: start; gap: 2px; min-width: 0; font-size: 15px; }
+.st-what .badge { margin: 0; font-size: 13px; padding: 2px 7px; }
+.st-free .st-table { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 100%; }
+.st-free small { color: var(--muted); font-size: 14px; }
+/* Read across a counter. */
+.st-code { flex: none; text-align: right; font: 700 32px/1.1 ui-monospace, monospace; letter-spacing: 1px; white-space: nowrap; }
+.st-code small { display: block; font: 13px system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
+.st-sheet:focus { outline: none; }
+.st-sheet h3 { margin: 18px 0 8px; font-size: 17px; }
+.st-big { display: grid; justify-items: center; gap: 2px; padding: 14px; border-radius: 16px; background: rgba(0, 0, 0, 0.28); text-align: center; }
+.st-big strong { font: 700 clamp(52px, 17vw, 84px)/1.05 ui-monospace, monospace; letter-spacing: 0.02em; white-space: nowrap; }
+.st-big small { font-size: 15px; color: var(--muted); }
+.st-phones li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.st-phones li > span { min-width: 0; overflow-wrap: anywhere; }
+.st-phones small { color: var(--muted); font-size: 14px; }
+.st-actions { display: grid; gap: 10px; margin-top: 16px; }
+.st-actions .muted { margin: -4px 0 8px; font-size: 14px; }
+.st-sheet [role='alert'] { padding: 10px 14px; border-radius: 12px; background: var(--panel-2); }
+@media (max-width: 360px) { .st-code { font-size: 26px; } }

@@ -257,7 +257,7 @@ describe('staff', () => {
     expect(await (await phoneSocket(ben.phone)).until((m) => m.type === 'over')).toEqual({ type: 'over', why: 'restarted' });
     // Being at the cafe isn't enough now; the code is.
     expect((await look(A1.token)).state).toBe('locked');
-    expect(await open()).toMatchObject({ status: 403, need: 'presence' });
+    expect(await open()).toMatchObject({ status: 403, error: expect.stringContaining('staff') });
     expect((await open(A1.token, 'New', { by: 'code', code: t.openingCode!.code })).status).toBe(200);
     expect((await rows((r) => r.length === 2)).map((r) => r.end_reason)).toEqual(['restarted', null]);
   });
@@ -427,7 +427,7 @@ describe('what is kept', () => {
     await page.until((m) => tableIn(m).session!.game === null);
     // Then one phone passed round, for five minutes.
     const phone = await phoneSocket(asha.phone);
-    phone.send({ type: 'solo', game: 'charades' });
+    phone.send({ type: 'solo', game: 'charades' }); // right behind the hello, as phones do
     await page.until((m) => tableIn(m).session!.game === 'charades');
     await later(5 * 60_000);
     phone.send({ type: 'solo', game: null });

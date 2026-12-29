@@ -131,6 +131,8 @@ export class Floor extends DurableObject<Env> {
   private fails = 0;
   private retryAt = 0;
   private flushing = false;
+  /** Hellos being looked up: a phone sends what it plays right behind its hello. */
+  private greeting = new WeakMap<WebSocket, Promise<void>>();
   /** Replaced in tests to take the database away. */
   openDb = (): Sql => postgres(this.env.HYPERDRIVE.connectionString, { max: 1, connect_timeout: 5 });
 
@@ -191,7 +193,7 @@ export class Floor extends DurableObject<Env> {
       if (typeof by === 'object') {
         const wrong = await this.checkOpening(tableId, t, by.code);
         if (wrong) return wrong;
-      } else if (isLocked(t)) return refuse(403, 'This table opens with a code from the staff. Ask them for one.', { need: 'presence' });
+      } else if (isLocked(t)) return refuse(403, 'This table opens with a code from the staff. Ask them for one.');
       t.session = newSession(typeof by === 'object' ? 'staff_code' : by);
       t.opening = t.lockedUntil = undefined;
       return this.sitDown(tableId, t, t.session, name);
@@ -494,7 +496,7 @@ export class Floor extends DurableObject<Env> {
     }
     try {
       const att = ws.deserializeAttachment() as Att;
-      await (att.kind === 'staff' ? this.staffHello(ws, msg) : this.guestSays(ws, att, msg));
+      await (att.kind === 'staff' ? this.staffHello(ws, msg) : this.guestSays(ws, msg));
     } catch (err) {
       this.ctx.waitUntil(this.report(err, 'floor.message'));
       throw err;
@@ -513,13 +515,23 @@ export class Floor extends DurableObject<Env> {
     send(ws, this.staffMsg());
   }
 
-  private async guestSays(ws: WebSocket, att: GuestAtt, raw: unknown) {
+  private async guestSays(ws: WebSocket, raw: unknown) {
     const msg = GuestClientMsg.safeParse(raw);
     if (!msg.success) return;
-    if (msg.data.type === 'solo') return att.phone && att.tableId ? this.solo(att.tableId, att.phone, msg.data.game) : undefined;
-    if (att.phone) return;
+    if (msg.data.type === 'hello') {
+      if (this.greeting.has(ws) || (ws.deserializeAttachment() as GuestAtt).phone) return;
+      const hello = this.guestHello(ws, msg.data.phone);
+      this.greeting.set(ws, hello);
+      return hello;
+    }
+    await this.greeting.get(ws);
+    const { phone, tableId } = ws.deserializeAttachment() as GuestAtt;
+    if (phone && tableId) await this.solo(tableId, phone, msg.data.game);
+  }
+
+  private async guestHello(ws: WebSocket, token: string) {
     await this.fresh();
-    const h = await hash(msg.data.phone);
+    const h = await hash(token);
     const gone = await this.ctx.storage.get<Gone>(`gone:${h}`);
     const tableId = this.tableOfPhone(h);
     const s = tableId && this.tables.get(tableId)!.session;
