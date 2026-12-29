@@ -1,0 +1,263 @@
+// Colours that are written straight into a stylesheet or a screen on purpose: Card Table's own look (the first values of the variables and the
+// game skins), card faces, boards, role and answer colours, dimming, and words on something that is always dark. Checked by colours.test.ts.
+// file | selector | its colours, or: file | drawing
+app/(app)/bluff.css | .bf-bar | #f4f7f5
+app/(app)/bluff.css | .bf-bar-text small.bf-secret | #ffb3bf
+app/(app)/bluff.css | .bf-buttons .bf-call | #2b0008
+app/(app)/bluff.css | .bf-buttons .bf-play | #1f1a00
+app/(app)/bluff.css | .bf-buttons .bf-play:disabled | rgba(7,24,17,0.5) #dfeae3
+app/(app)/bluff.css | .bf-buttons .bf-quiet | rgba(7,24,17,0.72) #fff
+app/(app)/bluff.css | .bf-clock .cd-bar > span | #fff
+app/(app)/bluff.css | .bf-clock .cd-bar | rgba(255,255,255,0.25)
+app/(app)/bluff.css | .bf-dock :is(button):focus-visible | #fff
+app/(app)/bluff.css | .bf-flip i | #06301a
+app/(app)/bluff.css | .bf-flip.no i | #2b0008
+app/(app)/bluff.css | .bf-idle .bf-bar | rgba(7,24,17,0.62)
+app/(app)/bluff.css | .bf-judge .bf-bar | #a81f3a
+app/(app)/bluff.css | .bf-rank | rgba(7,24,17,0.72) #fff
+app/(app)/bluff.css | .bf-rank[aria-pressed='true'] | #1f1a00
+app/(app)/bluff.css | .bf-reveal | rgba(5,20,14,0.94)
+app/(app)/bluff.css | .bf-said | #cfe3d7
+app/(app)/bluff.css | .bf-says | #fffdf4 #17302b
+app/(app)/bluff.css | .bf-tally.over | #fff
+app/(app)/bluff.css | .bf-took | #fff
+app/(app)/bluff.css | .bluff .bf-last | #fff
+app/(app)/bluff.css | .bluff .bf-next | rgba(0,0,0,0.42) #fff
+app/(app)/bluff.css | .bluff .bf-now | #1f1a00
+app/(app)/bluff.css | .bluff .bf-ok | rgba(0,0,0,0.42)
+app/(app)/bluff.css | .bluff .hand-tools .btn | rgba(7,24,17,0.62)
+app/(app)/bluff.css | .bluff .hand-tools .btn[aria-pressed='true'] | #fff #17302b
+app/(app)/bluff.css | .bluff .mine .card.fresh:not(.selected) | #ffb3bf
+app/(app)/bluff.css | .bluff .mine .card.selected::after | #1f1a00
+app/(app)/bluff.css | .bluff .stage::before | #35200f
+app/(app)/bluff.css | .bluff .stage::before | rgba(255,255,255,0.02) #4a2c17
+app/(app)/bluff.css | .bluff .standings-list .first .tag | rgba(0,0,0,0.12)
+app/(app)/bluff.css | .bluff .standings-list .first | #1f1a00
+app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
+app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1 rgba(7,24,17,0.92)
+app/(app)/globals.css | :root | #10261c #0c1e16 #08150f #e6efe9 #a9c2b4 rgba(255,255,255,0.06) rgba(255,255,255,0.1) #f1f0ea #8a8a8a #d84343 #1d5a3d #06140e
+app/(app)/globals.css | :root | #2f6b4f #234f3b #1a3d2d #f4f7f5 #d3e4da rgba(0,0,0,0.18) rgba(0,0,0,0.3) rgba(255,255,255,0.28) #ffd54f #1f1a00 #e5484d #7ee0a1 #fff #c9c9c9 #c62828 #1b1b1b #26306b #323d82 #d9b765 #2f8a5c #0d2e20 rgba(10,30,21,0.96)
+app/(app)/globals.css | .avatar | #fff
+app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)
+app/(app)/globals.css | .banner.vote select | rgba(255,255,255,0.5)
+app/(app)/globals.css | .bt | #eef1ea #fff #17302b #5e6f6a rgba(23,48,43,0.14) #d5f25b #e1e7de
+app/(app)/globals.css | .bt-die | #fff
+app/(app)/globals.css | .bt-die i.p | #17302b
+app/(app)/globals.css | .bt-night | #4b2e6b #f7f2ff
+app/(app)/globals.css | .bt-night small | #d9cdef
+app/(app)/globals.css | .bt-scan .bt-sec | rgba(255,255,255,0.14) #fff rgba(255,255,255,0.3)
+app/(app)/globals.css | .bt-scan | #0b1310 #fff
+app/(app)/globals.css | .bt-ticket input | rgba(255,255,255,0.55)
+app/(app)/globals.css | .bt-ticket input::placeholder | rgba(23,48,43,0.5)
+app/(app)/globals.css | .bt-vf | #d5f25b
+app/(app)/globals.css | .bt:not([data-theme='light']) | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
+app/(app)/globals.css | .bt[data-theme='dark'] | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
+app/(app)/globals.css | .btn.cb-cabo | #fff
+app/(app)/globals.css | .btn.danger | #fff
+app/(app)/globals.css | .cb-called | #fff
+app/(app)/globals.css | .cc | #2a2d3a
+app/(app)/globals.css | .cc-back-bg | #1d2030 rgba(255,255,255,0.85)
+app/(app)/globals.css | .cc-back-frame | #262a3d rgba(255,255,255,0.18)
+app/(app)/globals.css | .cc-bg | rgba(0,0,0,0.35)
+app/(app)/globals.css | .cc-big | #fff rgba(0,0,0,0.25)
+app/(app)/globals.css | .cc-corner | #fff
+app/(app)/globals.css | .cc-frame | rgba(255,255,255,0.55)
+app/(app)/globals.css | .cc-glyph.plum | #9775fa
+app/(app)/globals.css | .cc-glyph.rose | #f0507f
+app/(app)/globals.css | .cc-glyph.saffron | #f5a524
+app/(app)/globals.css | .cc-glyph.teal | #19b5c2
+app/(app)/globals.css | .cc-ink | #fff
+app/(app)/globals.css | .cc-mark | rgba(255,255,255,0.13)
+app/(app)/globals.css | .cc-pick .kt-big | #fff
+app/(app)/globals.css | .cc-pick | #fff
+app/(app)/globals.css | .cc-pick.plum | #6741d9
+app/(app)/globals.css | .cc-pick.rose | #c2255c
+app/(app)/globals.css | .cc-pick.saffron | #c76a00
+app/(app)/globals.css | .cc-pick.teal | #0e7c86
+app/(app)/globals.css | .cc-skip | #fff
+app/(app)/globals.css | .cc.plum | #6741d9
+app/(app)/globals.css | .cc.rose | #c2255c
+app/(app)/globals.css | .cc.saffron | #c76a00
+app/(app)/globals.css | .cc.teal | #0e7c86
+app/(app)/globals.css | .challenge-backdrop | rgba(0,0,0,0.35)
+app/(app)/globals.css | .challenge-backdrop, .overlay | rgba(0,0,0,0.3)
+app/(app)/globals.css | .deck-colour .mini-back | #19b5c2 #f0507f #f5a524 #9775fa #1d2030
+app/(app)/globals.css | .dg-canvas | #fff
+app/(app)/globals.css | .dg-color | rgba(255,255,255,0.4)
+app/(app)/globals.css | .dot | #999
+app/(app)/globals.css | .drunk-n | #fff
+app/(app)/globals.css | .fb-yours | #666
+app/(app)/globals.css | .float-note, .toast.float | rgba(0,0,0,0.82) #fff
+app/(app)/globals.css | .four-board | #143f78
+app/(app)/globals.css | .four-board.mine .four-col:not(:disabled):is(:hover, :focus-visible) | rgba(255,255,255,0.16)
+app/(app)/globals.css | .four-hole | #0b2645
+app/(app)/globals.css | .four-key.a, .four-hole.a::after | #ffd54f #b98500
+app/(app)/globals.css | .four-key.b, .four-hole.b::after | #fff #e5484d
+app/(app)/globals.css | .gb-boom | #fff
+app/(app)/globals.css | .gs-close | rgba(0,0,0,0.5) #fff rgba(255,255,255,0.3)
+app/(app)/globals.css | .hs-cell | #fff
+app/(app)/globals.css | .hs-cell.blank | rgba(0,0,0,0.08)
+app/(app)/globals.css | .hs-cell.hit | #3fbf7f #fff
+app/(app)/globals.css | .hs-cell.marked | #e8445a #fff
+app/(app)/globals.css | .hs-cell.miss | #e8445a #fff
+app/(app)/globals.css | .hs-check.bogey | #e8445a
+app/(app)/globals.css | .hs-check.ok | #3fbf7f
+app/(app)/globals.css | .join-toast | #17302b rgba(255,255,255,0.22)
+app/(app)/globals.css | .join-toast-name small | #c3d2cb
+app/(app)/globals.css | .join-toasts .join-all | #17302b
+app/(app)/globals.css | .join-toasts .join-no | #fff
+app/(app)/globals.css | .join-toasts .join-yes, .join-toasts .join-all | #d5f25b #17302b
+app/(app)/globals.css | .join-toasts | #fff
+app/(app)/globals.css | .join-toasts button:focus-visible | #fff
+app/(app)/globals.css | .k1 | #b73a66
+app/(app)/globals.css | .k2 | #a8501c
+app/(app)/globals.css | .k3 | #4b2e6b
+app/(app)/globals.css | .k4 | #1f5a3f
+app/(app)/globals.css | .k5 | #1f5c9e
+app/(app)/globals.css | .k6 | #17616b
+app/(app)/globals.css | .knight | #120e1c
+app/(app)/globals.css | .land | #fffdf6 #17302b
+app/(app)/globals.css | .lc-small | #333
+app/(app)/globals.css | .lc-text | #1c1c1c
+app/(app)/globals.css | .lc-worth | #1c1c1c
+app/(app)/globals.css | .lg-no | #fff
+app/(app)/globals.css | .mafia-role.shown.doctor | #0f4a2e #5ee39a #fff
+app/(app)/globals.css | .mafia-role.shown.mafia | #5a0f1a #ff5a6e #fff
+app/(app)/globals.css | .mafia-role.shown.police | #0f2a5a #6ea8ff #fff
+app/(app)/globals.css | .mf-role.shown | #fff
+app/(app)/globals.css | .mf-role.shown.civilian | #4a4166
+app/(app)/globals.css | .mf-role.shown.doctor | #1e8a5b
+app/(app)/globals.css | .mf-role.shown.mafia | #b8323a
+app/(app)/globals.css | .mf-role.shown.police | #2e5fb8
+app/(app)/globals.css | .mini-back | rgba(255,255,255,0.85)
+app/(app)/globals.css | .nhie .thumb .nhie-have | #2a1500
+app/(app)/globals.css | .nhie .thumb .nhie-havenot | #00213a
+app/(app)/globals.css | .nhie | #ffb15c #7ec8ff
+app/(app)/globals.css | .nhie-side.have | #2a1500
+app/(app)/globals.css | .nhie-side.havenot | #00213a
+app/(app)/globals.css | .opp-count | #fff #17301f
+app/(app)/globals.css | .opp-place.last | #fff
+app/(app)/globals.css | .overlay | rgba(0,0,0,0.55)
+app/(app)/globals.css | .overlay:has(.over-box) | rgba(0,0,0,0.6)
+app/(app)/globals.css | .qr | #fff
+app/(app)/globals.css | .reveal-backdrop | rgba(0,0,0,0.35)
+app/(app)/globals.css | .reveal-backdrop | rgba(0,0,0,0.5)
+app/(app)/globals.css | .room-picker-banner | #d5f25b #17302b
+app/(app)/globals.css | .room-picker-banner button | #17302b
+app/(app)/globals.css | .rotate-tip | rgba(0,0,0,0.82) #fff
+app/(app)/globals.css | .sb-axis | #cfe6f7
+app/(app)/globals.css | .sb-board | #2f86c4 #0f4f86 #0a3761
+app/(app)/globals.css | .sb-cell | rgba(150,210,245,0.17)
+app/(app)/globals.css | .sb-cell:nth-child(3n) | rgba(150,210,245,0.22)
+app/(app)/globals.css | .sb-cell.miss | rgba(255,255,255,0.07)
+app/(app)/globals.css | .sb-cell.miss::after | #fff
+app/(app)/globals.css | .sb-strike i | #e8f7ff
+app/(app)/globals.css | .sb-strike.boom i + i | #ffb74d
+app/(app)/globals.css | .sb-strike.boom i | #fff #ffe07a #ff8a1f rgba(214,40,20,0.7)
+app/(app)/globals.css | .sc-lost | #fff
+app/(app)/globals.css | .seated .badge.kt-passed | #24372c #d3e4da
+app/(app)/globals.css | .sheet-backdrop | rgba(0,0,0,0.55)
+app/(app)/globals.css | .signin [role='alert'] | #ffb4b6
+app/(app)/globals.css | .sol-toast | rgba(0,0,0,0.85) #fff
+app/(app)/globals.css | .sol-win | rgba(0,0,0,0.65)
+app/(app)/globals.css | .sp-count | rgba(0,0,0,0.8) #fff
+app/(app)/globals.css | .ss-disc | #fbf6e6
+app/(app)/globals.css | .ss-pic:focus-visible | #2f74c0
+app/(app)/globals.css | .ss-pic.match | #d5efdd
+app/(app)/globals.css | .ss-pic.wrong | #f8d5d3
+app/(app)/globals.css | .ss-status .ss-art | #fbf6e6
+app/(app)/globals.css | .ss-status.wait .fb-status | #fff
+app/(app)/globals.css | .ss-status.wait | #9c1f23
+app/(app)/globals.css | .ss-status.wait::after | #fff
+app/(app)/globals.css | .st-flash | #9208d8 #3a0ca3 #fff
+app/(app)/globals.css | .st-pick.picked | rgba(39,179,84,0.3)
+app/(app)/globals.css | .standings-list .loser .tag | #fff
+app/(app)/globals.css | .standings-list .loser | rgba(229,72,77,0.25)
+app/(app)/globals.css | .tenrush | #fffdf6
+app/(app)/globals.css | .tod .thumb .tod-dare | #2a0016
+app/(app)/globals.css | .tod .thumb .tod-truth | #00213a
+app/(app)/globals.css | .tod | #7ec8ff #ff7ab6
+app/(app)/globals.css | .tod-circle | rgba(0,0,0,0.05) rgba(0,0,0,0.22)
+app/(app)/globals.css | .tod-prompt | #00213a
+app/(app)/globals.css | .tod-prompt.dare | #2a0016
+app/(app)/globals.css | .tod-seat.answers .badge | #2a0016
+app/(app)/globals.css | .versus-board li.you | #d5f25b
+app/(app)/globals.css | .versus-timer | rgb(000/0.55) #fff
+app/(app)/globals.css | body:has(.bt:not([data-theme='light'])) | #0f1a17
+app/(app)/globals.css | body:has(.bt) | #eef1ea
+app/(app)/globals.css | body:has(.bt[data-theme='dark']) | #0f1a17
+app/(app)/globals.css | body:has(.play), body:has(.home) | rgba(255,255,255,0.018) rgba(0,0,0,0.05)
+app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] | #4b2e6b #3b2356 #2d1a43 #6a43a0 #1b0f29 #f7f2ff #d9cdef rgba(255,255,255,0.24) rgba(0,0,0,0.16) rgba(0,0,0,0.26) #d5f25b #17302b rgba(36,21,54,0.97)
+app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'] | #a8501c #8a3f14 #6c300e #c8682a #4a1f07 #fffaf4 #f7dcc8 rgba(255,255,255,0.28) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffe27a #2b1a00 rgba(78,35,9,0.97)
+app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'] | #8e2b53 #6e1f40 #551631 #b73a66 #3a0e22 #fff7fa #f6d3e0 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffd166 #3a1500 rgba(70,18,41,0.97)
+app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] | #1f5c9e #184a80 #123a66 #2e7bc8 #0b2645 #f4f9ff #cfe0f5 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.26) #ffd54f #1f1a00 rgba(14,44,78,0.97)
+app/(app)/globals.css | body:has(main[data-skin='stage']), .sheet[data-skin='stage'] | #5b0fc7 #3d0c8f #2b0a63 #9208d8 #2a077a #fff #e3d4fb rgba(255,255,255,0.26) rgba(0,0,0,0.18) rgba(20,0,60,0.34) #27b354 rgba(43,10,99,0.97) #5fe0a0
+app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
+app/(app)/globals.css | button.ss-pic:active | #e9dfc0
+app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
+app/(app)/layout.tsx | drawing
+app/(app)/night.css | .gn .lb-ticket-buttons .btn | rgba(23,48,43,0.4)
+app/(app)/night.css | .gn .lb-ticket-buttons .lb-invite | #17302b #fff
+app/(app)/night.css | .gn .night-scores li::before | rgba(23,48,43,0.07)
+app/(app)/night.css | .gn .night-scores li::before | rgba(234,241,236,0.07)
+app/(app)/night.css | .gn | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.18) #d5f25b #17302b #7ee0a1 rgba(234,241,236,0.1)
+app/(app)/night.css | .gn | #eef1ea #e1e7de #d5dcd2 #17302b #55665f rgba(23,48,43,0.16) #ffffff #f3f6f0 #d5f25b #17803d rgba(23,48,43,0.1)
+app/(app)/night.css | body:has(.gn) .room-picker | #18262a #eaf1ec #a5b8b0 #223330 #2b3e3a #d5f25b #17302b
+app/(app)/night.css | body:has(.gn) .room-picker | #18262a rgba(234,241,236,0.16)
+app/(app)/night.css | body:has(.gn) .room-picker | #fff #17302b #55665f #f3f6f0 #e8ede4
+app/(app)/night.css | body:has(.gn) .room-picker | #fff rgba(23,48,43,0.14)
+app/(app)/night.css | body:has(.gn) | #0f1a17 #eaf1ec rgba(234,241,236,0.18)
+app/(app)/night.css | body:has(.gn) | #eef1ea #17302b rgba(23,48,43,0.16)
+app/(app)/refresh.css | .tod .thumb .btn | #ffffff #17302b
+app/(app)/refresh.css | .tod .thumb .btn:disabled, .tod .thumb .btn.primary-btn:disabled | #cdd5cc #5a6a65
+app/(app)/refresh.css | .tod .thumb .btn.primary-btn | #17302b #ffffff
+app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-dare | #2a0b08
+app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-truth | #0b1f1a
+app/(app)/refresh.css | .tod .thumb .btn.tod-dare | #0b1f1a
+app/(app)/refresh.css | .tod .thumb .btn.tod-truth | #0b1f1a
+app/(app)/refresh.css | .tod .thumb .tod-dare | #ff7a59 #17302b
+app/(app)/refresh.css | .tod .thumb .tod-truth | #8fd3ff #17302b
+app/(app)/refresh.css | .tod .tod-key b | #1f7a4d
+app/(app)/refresh.css | .tod .tod-key b.base | #b93a2e
+app/(app)/refresh.css | .tod .tod-name | rgba(255,250,240,0.94) #17302b
+app/(app)/refresh.css | .tod .tod-options .fb-answer | #ffffff #17302b
+app/(app)/refresh.css | .tod .tod-options .fb-answer | #ffffff rgba(23,48,43,0.14)
+app/(app)/refresh.css | .tod .tod-options .fb-answer.picked | #7ee0a1
+app/(app)/refresh.css | .tod .tod-options .fb-answer.picked | #d5f25b
+app/(app)/refresh.css | .tod .tod-passes | #17302b #ffffff
+app/(app)/refresh.css | .tod .tod-prompt small | #0b1f1a
+app/(app)/refresh.css | .tod .tod-prompt small | #0b1f1a #ffffff
+app/(app)/refresh.css | .tod .tod-prompt, .tod .tod-prompt * | #0b1f1a
+app/(app)/refresh.css | .tod .tod-prompt, .tod .tod-prompt.dare | #0b1f1a
+app/(app)/refresh.css | .tod .tod-prompt.dare * | #2a0b08
+app/(app)/refresh.css | .tod .tod-prompt.dare | #2a0b08
+app/(app)/refresh.css | .tod .tod-prompt.dare small | #5a1410 #ffffff
+app/(app)/refresh.css | .tod .tod-seat .tod-passes | #17302b #ffffff
+app/(app)/refresh.css | .tod | #7ee0a1 #ff6b5b
+app/(app)/refresh.css | .tod-circle | rgba(255,236,200,0.22) rgba(60,32,10,0.10) rgba(255,220,160,0.06) rgba(40,20,5,0.07) #b8804a #9a6535 #7a4b25
+app/(app)/refresh.css | .tod-circle::after | rgba(255,236,200,0.28)
+app/(app)/refresh.css | .tod-key b.base | #c2410c
+app/(app)/refresh.css | .tod-seat.asks .avatar | #d5f25b #17302b
+app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #eef1ea #e1e7de #d5dcd2 #fbfcf8 #dde4da #17302b #5e6f6a rgba(23,48,43,0.14) rgba(23,48,43,0.06) rgba(23,48,43,0.1) #ffffff rgba(255,255,255,0.97)
+table/DrawGuess.tsx | drawing
+table/Imposter.tsx | drawing
+table/LandCard.tsx | drawing
+table/Mafia.tsx | drawing
+table/SameArt.tsx | drawing
+table/SeaShips.tsx | drawing
+table/Stage.tsx | drawing
+table/TruthOrDare.tsx | drawing
+table/WhoFace.tsx | drawing
+theme/theme.css | html[data-cafe] .bluff :is(.hand-tools .btn:not([aria-pressed='true']), .tossed-zone header .count) | #f4f7f5
+theme/theme.css | html[data-cafe] .bluff .opponents .opponent .opp-label | rgba(7,24,17,0.72) #f4f7f5
+theme/theme.css | html[data-cafe] .bluff .tossed-zone header .claim-badge | #1f1a00
+theme/theme.css | html[data-cafe] .sol-win | #f4f7f5
+app/(app)/partner.css | .pc-logo img | #fff
+app/(app)/partner.css | .qr-print | #fff #111
+app/(app)/partner.css | .qr-print-bar | #1b1b1b #fff
+app/(app)/partner.css | .qr-print-bar .btn:not(.primary-btn) | #fff
+app/(app)/partner.css | .qr-card | #999 #fff
+app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
+app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
+app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
+partner/QrSheet.tsx | drawing
