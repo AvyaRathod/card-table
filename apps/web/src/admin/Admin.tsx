@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { GameArt } from '../home/Home';
 import { type GameSetting, type Stage, type Stats, adminApi } from '../lobby/api';
 import { isSignedIn, signOut } from '../auth/auth';
+import { Cafes } from './Cafes';
 import { ContentAdmin } from './ContentAdmin';
 import { GoLive } from './GoLive';
 import { Inbox } from './Inbox';
@@ -24,7 +25,7 @@ export function Admin() {
   const [settings, setSettings] = useState<Record<string, GameSetting>>({});
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tab, setTab] = useState<'overview' | 'games' | 'golive' | 'content' | 'inbox'>('overview');
+  const [tab, setTab] = useState<'overview' | 'games' | 'golive' | 'content' | 'cafes' | 'inbox'>('overview');
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -89,12 +90,16 @@ export function Admin() {
           <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => (setTab('content'), setNote(null))}>
             Questions &amp; answers
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'cafes'} onClick={() => (setTab('cafes'), setNote(null))}>
+            Cafes
+          </button>
           <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => (setTab('inbox'), setNote(null))}>
             Inbox
           </button>
         </div>
       )}
       {admin && tab === 'overview' && (stats ? <Overview stats={stats} /> : statsError ? <p role="alert">The counts did not load: {statsError}</p> : <p className="muted">Loading…</p>)}
+      {admin && tab === 'cafes' && <Cafes />}
       {admin && tab === 'inbox' && <Inbox />}
       {admin && tab === 'content' && (
         <>

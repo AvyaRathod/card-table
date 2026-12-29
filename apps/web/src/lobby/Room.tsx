@@ -5,6 +5,9 @@ import QRCode from 'qrcode';
 import { findGame, gameOfDef, knownDef, rulesFor, templates } from '@cardtable/templates';
 import { useEffect, useRef, useState } from 'react';
 import { reportError, track } from '../analytics';
+import { useCafe, lookOfRoom } from '../cafe/look';
+import { goToRoom, useTable } from '../cafe/seat';
+import { Code, PoweredBy, TableBar, useAsk } from '../cafe/TableBar';
 import { getPrefs, setPref } from '../profile';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
@@ -56,6 +59,15 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   useAutoAccept(room);
   const night = room.lobby?.night;
   const nightOver = !!night?.ended;
+  const { seat: tableSeat, table } = useTable();
+  const { busy, error, ask } = useAsk();
+  const ourTable = tableSeat && (table?.roomCode ?? tableSeat.room) === code ? tableSeat : null;
+  // Whose look: our own cafe's table, else ask. Only game nights ask: a table's room always is one, so other rooms send nothing.
+  const maybeCafe = !!night;
+  useEffect(() => {
+    if (ourTable) void lookOfRoom(code, ourTable.cafe);
+    else if (maybeCafe && !tableSeat) void lookOfRoom(code);
+  }, [code, maybeCafe, !tableSeat, ourTable?.cafe]);
   // The home page leads back here, until the room is over for this phone.
   useEffect(() => {
     if (room.fatal || nightOver) {
@@ -100,6 +112,12 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         <a href="/" className="back-link">
           ← All games
         </a>
+        {tableSeat && (
+          <button type="button" className="primary" disabled={busy} onClick={ask(goToRoom)}>
+            Go to your table’s game
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
         <p>{room.fatal === 'denied' && room.seat ? 'The host removed you.' : room.fatal ? FATAL_TEXT[room.fatal] : 'You have not joined this room on this device.'}</p>
         {room.fatal !== 'room-not-found' && room.fatal !== 'room-closed' && <a className="primary" href={`/join#${code}`}>Join room {code}</a>}
         {(room.fatal === 'room-not-found' || room.fatal === 'room-closed') && <a className="primary" href="/join">Enter another code</a>}
@@ -134,7 +152,13 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         </main>
       </div>
     );
-  if (night?.ended) return <NightOver night={night} me={room.seat} />;
+  if (night?.ended)
+    return (
+      <>
+        <TableBar back className="over" />
+        <NightOver night={night} me={room.seat} />
+      </>
+    );
   const gm = room.role === 'gm';
   const seatsNow = room.lobby?.seats ?? room.snapshot?.seats ?? [];
   const picker = picking && gm && (
@@ -150,6 +174,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     return (
       <>
         {toasts}
+        {room.snapshot.phase === 'ended' && <TableBar className="over" />}
         <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
           <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
         </main>
@@ -161,7 +186,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   return (
     <>
       {toasts}
-      <Lobby code={code} room={room} game={rec.game} random={() => next('random')} onPick={() => setPicking(true)} />
+      <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} />
       {picker}
     </>
   );
@@ -186,7 +211,7 @@ function Starting({ name, players }: { name?: string; players: string[] }) {
   );
 }
 
-function Lobby({ code, room, game, random, onPick }: { code: string; room: ReturnType<typeof useRoom>; game?: string; random: () => Promise<void>; onPick: () => void }) {
+function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; room: ReturnType<typeof useRoom>; game?: string; /** This is the room of the cafe table this phone is at. */ tableCode: string | null; random: () => Promise<void>; onPick: () => void }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
   const playing = seats.filter((s) => s.plays).length;
@@ -247,6 +272,7 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
           </button>
         )}
       </header>
+      <TableBar back={!tableCode} />
       {room.status !== 'open' && (
         <div className="banner" role="status">
           Reconnecting…
@@ -269,7 +295,8 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
         </p>
       )}
       {/* Inviting is the job until there are enough players; then the code folds away and Start takes over. */}
-      <Invite key={short > 0 || playing < 2 ? 'filling' : 'ready'} code={code} gm={gm} open={gm && !night?.games.length && (short > 0 || playing < 2)} />
+      {tableCode && <Code code={tableCode} />}
+      <Invite key={short > 0 || playing < 2 ? 'filling' : 'ready'} code={code} gm={gm} remote={!!tableCode} open={gm && !tableCode && !night?.games.length && (short > 0 || playing < 2)} />
       {night && <NightScores night={night} me={room.seat} />}
       {night && <NightGames night={night} />}
       <section className="lb-table" aria-label="At the table">
@@ -319,6 +346,7 @@ function Lobby({ code, room, game, random, onPick }: { code: string; room: Retur
       )}
       {!unpicked && <HowTo known={known} />}
       {gm && seats.length > 1 && <Successor room={room} />}
+      <PoweredBy />
       {gm ? (
         <div className="start-bar">
           {error}
@@ -400,7 +428,8 @@ function HowTo({ known }: { known?: GameDef }) {
 }
 
 /** The room's ticket: the code to read out, one button to send it, and the QR to scan. `open` shows the QR straight away. */
-function Invite({ code, gm, open }: { code: string; gm: boolean; open: boolean }) {
+function Invite({ code, gm, open, remote }: { code: string; gm: boolean; open: boolean; /** The group is at a cafe's table: this is for friends elsewhere. */ remote: boolean }) {
+  const cafe = useCafe();
   const link = joinLink(code);
   const [qr, setQr] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(open);
@@ -421,6 +450,7 @@ function Invite({ code, gm, open }: { code: string; gm: boolean; open: boolean }
   }, [link, gm]);
   return (
     <section className={`lb-ticket${showQr ? ' open' : ''}`} aria-label="Invite">
+      {remote && <p>For friends who aren’t at the table:</p>}
       <div className="lb-ticket-code">
         <small>Room code</small>
         <p className="room-code" aria-label="Room code">
@@ -431,7 +461,7 @@ function Invite({ code, gm, open }: { code: string; gm: boolean; open: boolean }
       {gm && (
         <p className="lb-ticket-buttons">
           {canShare && (
-            <button type="button" className="btn lb-invite" onClick={() => void navigator.share({ title: 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
+            <button type="button" className="btn lb-invite" onClick={() => void navigator.share({ title: cafe?.name ?? 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
               Invite friends
             </button>
           )}

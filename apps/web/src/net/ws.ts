@@ -137,8 +137,16 @@ export class WsTransport implements Transport {
 
   /** Back online or back in front: retry now instead of waiting out the backoff. */
   // shortcut: a socket a suspended phone left half-dead still counts as connected until the browser fires close; add an app-level ping if resume feels slow.
-  private wake = () => {
-    if (this.stopped || this.ws || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+  private wake = (e?: Event) => {
+    if (this.stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    if (this.ws) {
+      // The phone was off the network and is on one again: the old socket belongs to the old network.
+      if (e?.type !== 'online') return;
+      const old = this.ws;
+      this.ws = null; // first, so its close is not taken for a lost connection
+      old.onopen = old.onmessage = null;
+      old.close();
+    }
     clearTimeout(this.timer);
     this.attempt = 0;
     this.connect();

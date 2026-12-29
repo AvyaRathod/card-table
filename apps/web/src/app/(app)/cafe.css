@@ -1,1 +1,32 @@
-/* Partner cafes: cafe. */
+/* Partner cafes, the guest side: the table bar and sheet, the scan page. Colours come from the page, so any look fits. */
+.table-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.table-bar button { flex: 1 1 auto; min-height: 44px; padding: 8px 16px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; background: none; color: inherit; font-size: 15px; overflow-wrap: anywhere; cursor: pointer; }
+.table-bar b, .table-code strong { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.table-bar .table-bar-go { font-weight: 700; }
+.table-bar button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+/* Between games: a row of its own above the finished table, in front of the game-over panel, which starts below it. */
+.table-bar.over { position: relative; z-index: 31; max-width: 440px; margin: 0 auto; padding: calc(8px + var(--safe-t)) 16px 8px; }
+/* One row at any width: a long table name takes two short lines. */
+.table-bar.over { flex-wrap: nowrap; }
+.table-bar.over button { flex: 1 1 0; padding: 4px 10px; font-size: 14px; line-height: 1.15; }
+body:has(.table-bar.over) .overlay:has(.over-box) { padding-top: calc(76px + var(--safe-t)); }
+body:has(.table-bar.over) .over-box { max-height: calc(100dvh - 92px - var(--safe-t)); }
+.table-code { margin: 14px 0; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; }
+.table-code p { margin: 0; font-weight: 600; }
+.table-code strong { display: block; font-size: 52px; line-height: 1.15; letter-spacing: 0.16em; margin-right: -0.16em; }
+.table-wifi { margin: 4px 0 14px; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, currentColor 10%, transparent); overflow-wrap: anywhere; }
+.table-wifi p { margin: 0 0 8px; }
+.table-wifi-pass { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.table-wifi .btn { flex: none; min-height: 44px; }
+.table-wifi strong { user-select: text; -webkit-user-select: text; }
+.table-wifi small { display: block; margin-bottom: 8px; }
+.table-scan h1 { overflow-wrap: anywhere; }
+.table-scan > .primary, .table-scan > .secondary { width: 100%; margin-top: 12px; }
+.table-scan .code-input { font-size: 28px; letter-spacing: 0.3em; text-align: center; }
+.table-scan .linkish { min-height: 44px; }
+.table-scan .setup > p { margin: 0; }
+.table-sheet > .secondary { width: 100%; }
+.table-just-play a { display: inline-flex; align-items: center; min-height: 44px; }
+.cafe-logo { width: 32px; height: 32px; object-fit: contain; border-radius: 6px; flex: none; }
+.cafe-welcome { margin: 0 0 14px; }
+.powered-by { margin: 16px 0; text-align: center; font-size: 13px; opacity: 0.75; }

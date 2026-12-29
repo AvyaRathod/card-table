@@ -3,6 +3,7 @@ import type { GameDef } from '@cardtable/schema';
 import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { track } from '../analytics';
+import { useCafe } from '../cafe/look';
 import { getPrefs, getProfile, setName as saveName, setPref, usePrefs } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
@@ -21,7 +22,8 @@ import { useSeatHeld } from './useSeatHeld';
 export function Create({ onCreated, game, room }: { onCreated: (code: string) => void; game?: string; room?: string }) {
   // Games anyone can start a room for, in home-page order, minus those switched off in /admin.
   const off = usePrefs()?.offGames ?? [];
-  const online = ALL_GAMES.filter((g) => g.online && !off.includes(g.id));
+  const hidden = useCafe()?.games.hidden ?? [];
+  const online = ALL_GAMES.filter((g) => g.online && !off.includes(g.id) && !hidden.includes(g.id));
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const content = useContent();
   useSeatHeld(room);
