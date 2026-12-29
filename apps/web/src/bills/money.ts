@@ -1,10 +1,8 @@
-import { minorUnits } from '@cardtable/schema';
+import { BILL_MAX, minorUnits } from '@cardtable/schema';
 
 // Amounts are whole minor units (paise, cents). They are read and written as text, by moving the point: never divided.
 
 const digitsOf = (currency: string) => String(minorUnits(currency)).length - 1;
-/** The most the server takes. */
-const MAX = 1_000_000_000;
 
 /** 124050 → "₹1,240.50", in the reader's own way of writing. */
 export function money(minor: number, currency: string): string {
@@ -46,5 +44,5 @@ export function parseMoney(text: string, currency: string): number | { error: st
   const all = front !== null ? front + after.padEnd(digits, '0') : grouped !== null ? grouped + '0'.repeat(digits) : null;
   if (all === null) return { error: digits ? `That can’t be read as an amount with ${digits} decimals. Type it like ${example}.` : `${currency} has no decimals. Type it like ${example}.` };
   const minor = all.replace(/^0+(?=\d)/, '');
-  return minor.length > 10 || Number(minor) > MAX ? { error: 'That is more than a bill can be here. Check the number.' } : Number(minor);
+  return minor.length > 10 || Number(minor) > BILL_MAX ? { error: 'That is more than a bill can be here. Check the number.' } : Number(minor);
 }

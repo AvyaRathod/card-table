@@ -132,7 +132,7 @@ describe('a bill', () => {
   it('only the cafe’s own people, and only whole amounts', async () => {
     await open();
     for (const [who, table, cafe] of [[PLAYER_ID, A1.id, CAFE_A], [OWNER_B, A1.id, CAFE_A], [OWNER_B, A1.id, CAFE_B]] as const) expect((await staff({ status: 'paid', amount: 1 }, who, table, cafe)).status).toBe(404);
-    for (const amount of [1.5, -1, '100', 2_000_000_000, undefined]) expect((await staff({ status: 'ready', amount })).status).toBe(400);
+    for (const amount of [1.5, -1, '100', 200_000_000_000, undefined]) expect((await staff({ status: 'ready', amount })).status).toBe(400);
     expect((await staff({ status: 'requested' })).status).toBe(400);
     expect((await staff({ status: 'ready', amount: 1 }, STAFF_A, A2.id)).status).toBe(409); // nobody is there
     expect((await staff({ status: 'ready', amount: null }, ADMIN_ID)).session!.bill).toMatchObject({ status: 'ready', amount: null });

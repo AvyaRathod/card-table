@@ -157,4 +157,5 @@ function parseAction(what: string, body: unknown, by: string): StaffAction | nul
 export async function cleanUp(sql: Sql): Promise<void> {
   await sql`DELETE FROM session_phones WHERE joined_at < now() - interval '12 months'`;
   await sql`DELETE FROM session_games WHERE started_at < now() - interval '12 months'`;
+  await sql`DELETE FROM promotion_events WHERE at < now() - interval '12 months'`;
 }

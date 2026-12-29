@@ -16,7 +16,7 @@ import { z } from 'zod';
 // Super    GET /admin/api/cafes/numbers?from&to → {cafes: (Numbers & {id, name})[]}
 
 const Uuid = z.uuid();
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date');
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(Date.parse(d) || 0).toISOString().startsWith(d), 'not a date');
 /** Minutes after midnight in the cafe's time zone. */
 const Minute = z.number().int().min(0).max(1439);
 
@@ -63,15 +63,21 @@ export const RedeemCode = z.strictObject({ code: z.string().trim().toUpperCase()
 /** `redeemed`: when this answers a redeem that worked. */
 export type RedeemView = { headline: string; text: string; terms: string; table: string; phones: number; partySize: number | null; until: string; redeemed: boolean };
 
-const Amount = z.number().int().min(0).max(1_000_000_000);
+/** The largest bill, in minor units: room for currencies with small units, such as 10 million rupiah and up. */
+export const BILL_MAX = 100_000_000_000;
+const Amount = z.number().int().min(0).max(BILL_MAX);
 /** `ready`: the guests are told. `paid`: ends the session; `amount` may come here instead. In minor units. */
 export const BillEdit = z.discriminatedUnion('status', [z.strictObject({ status: z.literal('ready'), amount: Amount.nullable() }), z.strictObject({ status: z.literal('paid'), amount: Amount.nullable().optional() })]);
 export type BillEdit = z.infer<typeof BillEdit>;
 export const BillFix = z.strictObject({ amount: Amount });
 export type RecentBill = { sessionId: string; table: string; paidAt: string; amount: number | null; currency: string };
 
-/** How many minor units make one: 100 for INR and EUR, 1 for JPY, 1000 for KWD. */
-export const minorUnits = (currency: string) => 10 ** (new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2);
+/**
+ * How many minor units make one: 100 for INR and EUR, 1 for JPY, 1000 for KWD (ISO 4217). A fixed list, not Intl: phones
+ * disagree there on some (IDR), and the same bill must never read 100 times bigger on one of them.
+ */
+export const minorUnits = (currency: string) =>
+  /^(BIF|CLP|DJF|GNF|ISK|JPY|KMF|KRW|PYG|RWF|UGX|UYI|VND|VUV|XAF|XOF|XPF)$/.test(currency) ? 1 : /^(BHD|IQD|JOD|KWD|LYD|OMR|TND)$/.test(currency) ? 1000 : 100;
 
 type Side = { sessions: number; averageStaySeconds: number; averageBill: number; perTableHour: number };
 export type Numbers = {
