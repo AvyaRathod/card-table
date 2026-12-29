@@ -83,7 +83,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   };
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form setup" onSubmit={submit}>
       <h1>{room ? `Next game${game ? `: ${findGame(id)!.game.name}` : ''}` : game ? `New ${findGame(id)!.game.name} room` : 'New game'}</h1>
       {game ? (
         <p className="muted">
@@ -133,11 +133,14 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
           <input type="number" inputMode="numeric" min={5} max={3600} placeholder="off" value={timer} onChange={(e) => setTimer(e.target.value)} />
         </label>
       )}
-      {error && <p role="alert">{error}</p>}
       {rules && <RulesSheet def={rules} onClose={() => setRules(null)} />}
-      <button type="submit" className="primary" disabled={busy || (!room && !name.trim()) || !setup.ok || !!blocked}>
-        {room ? (busy ? 'One moment…' : 'Play this next') : busy ? 'Creating…' : 'Create room'}
-      </button>
+      {/* Pinned to the bottom, with what went wrong above it, in view. */}
+      <div className="start-bar">
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" className="primary" disabled={busy || (!room && !name.trim()) || !setup.ok || !!blocked}>
+          {room ? (busy ? 'One moment…' : 'Play this next') : busy ? 'Creating…' : 'Create room'}
+        </button>
+      </div>
     </form>
   );
 }

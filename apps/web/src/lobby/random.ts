@@ -4,7 +4,7 @@ import { getPrefs } from '../profile';
 import { startingInput } from './config';
 import { getContent } from './content';
 
-export type Pick = { game: GameId; options: unknown };
+export type Pick = { game: GameId; options: unknown; turnSeconds?: number };
 
 /**
  * A random online game that `players` people can start right now, with the options it was last played with here. Prefers

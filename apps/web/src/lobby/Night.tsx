@@ -34,7 +34,7 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
     }
   };
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form setup" onSubmit={submit}>
       <span className="gn-moon" aria-hidden="true">
         🌙
       </span>
@@ -56,10 +56,12 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
         <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
       </label>
       <AutoAccept />
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary" disabled={busy || !name.trim()}>
-        {busy ? 'One moment…' : 'Make the room'}
-      </button>
+      <div className="start-bar">
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" className="primary" disabled={busy || !name.trim()}>
+          {busy ? 'One moment…' : 'Make the room'}
+        </button>
+      </div>
     </form>
   );
 }

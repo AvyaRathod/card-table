@@ -1931,7 +1931,7 @@ body:has(.xp-award) .over-box { max-height: calc(100dvh - 206px); }
 
 /* ===== Touch: what is on top is what moves, and every tap answers ===== */
 /* A sheet or dialog is open: the page behind it stays put (it used to scroll under the finger). */
-html:has(.sheet-backdrop, .overlay, .bt-scan):not(:has(.over-look)) { overflow: hidden; }
+html:has(.sheet-backdrop, .overlay, .bt-scan, .room-picker-full):not(:has(.over-look)) { overflow: hidden; }
 /* A game just won: its winner sits above the table, and the XP panel waits with the game-over one. */
 .over-look { position: sticky; top: calc(4px + var(--safe-t)); z-index: 29; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
 .over-look .btn { flex: none; background: var(--accent-ink); color: var(--accent); }
@@ -2573,3 +2573,13 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 @media (min-height: 501px) and (max-width: 999px) {
   .table.fb:not(.seated) > .thumb:not(:empty) { margin-inline: -20px; margin-bottom: -16px; padding-inline: 20px; padding-bottom: calc(16px + var(--safe-b)); }
 }
+
+/* The in-room picker: the home page's list, full screen, under a banner naming the room. */
+.room-picker-full { position: fixed; inset: 0; z-index: 39; overflow-y: auto; display: flex; flex-direction: column; background: var(--felt-edge); }
+.room-picker-full > * { flex: none; }
+.room-picker-banner { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(4px + var(--safe-t)) max(12px, var(--safe-r)) 4px max(12px, var(--safe-l)); background: #d5f25b; color: #17302b; font-size: 14px; }
+.room-picker-banner button { min-height: 34px; padding: 0 12px; border: 1px solid #17302b; border-radius: 999px; background: none; color: inherit; font: 600 13px/1 inherit; }
+.room-picker-error { margin: 8px 16px 0; }
+.room-picker-full .bt-search { scroll-margin-top: 56px; }
+.room-picker-full > .room-picker-setup { flex: 1; width: 100%; box-sizing: border-box; padding-bottom: 0; }
+.room-picker-go { position: sticky; bottom: 0; margin-top: auto; display: grid; gap: 8px; padding: 10px 0 calc(12px + var(--safe-b)); background: var(--felt-edge); }

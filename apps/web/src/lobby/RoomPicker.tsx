@@ -1,32 +1,27 @@
 'use client';
-import { ALL_GAMES } from '@cardtable/templates';
-import { useState } from 'react';
+import { type GameId, findGame, resolveGame } from '@cardtable/templates';
+import { useEffect, useState } from 'react';
 import { useDismiss } from '../dismiss';
+import { GAME_UI } from '../games/registry';
+import { Home } from '../home/Home';
 import { playersText } from '../home/catalog';
-import { usePrefs } from '../profile';
-import { backdrop } from '../table/backdrop';
-import { type Pick, randomGame, readyGame } from './random';
+import { getPrefs, setPref } from '../profile';
+import { cardsApi } from './api';
+import { startingInput } from './config';
+import { getContent } from './content';
+import { type Pick, readyGame } from './random';
 
 /**
  * The host picks the room's next game without leaving the room: the room's socket stays open, so players never see the
- * host as away. Games that can start now come first, the ones made for a group this size at the top. The rest are dimmed
- * at the bottom with how many they need, the nearest to starting first.
+ * host as away. It is the home page's game list, full screen, under a banner naming the room.
  */
-export function RoomPicker({ playing, current, played, onPick, onClose }: { playing: number; current?: string; played?: string[]; onPick: (pick: Pick) => Promise<void>; onClose: () => void }) {
+export function RoomPicker({ code, playing, onPick, onClose }: { code: string; playing: number; onPick: (pick: Pick) => Promise<void>; onClose: () => void }) {
   useDismiss(onClose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const off = usePrefs()?.offGames ?? [];
-  const games = ALL_GAMES.filter((g) => g.online && !off.includes(g.id))
-    .map((g) => {
-      const { min, max } = g.def.players;
-      const fits = !!readyGame(g.id, playing) && g.id !== current;
-      // Playable: fewest seats first (a 2-player game before a 2-20 one, for two). Dimmed: how many people too few or too many.
-      return { g, fits, rank: fits ? max : Math.max(min - playing, playing - max, 0) };
-    })
-    .sort((a, b) => Number(b.fits) - Number(a.fits) || a.rank - b.rank);
-  const choose = (pick: Pick | null) => {
-    if (!pick) return setError(`No game fits ${playing} ${playing === 1 ? 'player' : 'players'}.`);
+  /** A game that has something to choose first (Mafia's roles, a pack), or can't start: shown before it is picked. */
+  const [setting, setSetting] = useState<GameId | null>(null);
+  const choose = (pick: Pick) => {
     setBusy(true);
     setError(null);
     onPick(pick).catch((e: Error) => {
@@ -34,31 +29,76 @@ export function RoomPicker({ playing, current, played, onPick, onClose }: { play
       setBusy(false);
     });
   };
+  const onGame = (g: { id: GameId }) => {
+    if (busy) return;
+    setError(null);
+    const ready = !GAME_UI[g.id].setup && readyGame(g.id, playing);
+    if (ready) choose(ready);
+    else setSetting(g.id);
+  };
   return (
-    <div className="sheet-backdrop" {...backdrop(onClose)}>
-      <div className="sheet room-picker" role="dialog" aria-modal="true" aria-label="Pick the next game">
-        <h2>Pick the next game</h2>
-        <p className="muted">
-          {playing} {playing === 1 ? 'person' : 'people'} at the table. Everyone stays; the game starts when you tap Start.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <button type="button" className="btn primary-btn room-picker-random" disabled={busy} onClick={() => choose(randomGame(playing, played, current))}>
-          🎲 Random game
-        </button>
-        <ul className="room-picker-list">
-          {games.map(({ g, fits }) => (
-            <li key={g.id}>
-              <button type="button" className="room-picker-game" disabled={!fits || busy} onClick={() => choose(readyGame(g.id, playing))}>
-                <strong>{g.def.name}</strong>
-                <small>{fits ? playersText(g.def) : `${g.id === current ? 'Just played' : `Needs ${playersText(g.def)}`}`}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="btn room-picker-close" onClick={onClose}>
-          Cancel
+    <div className="room-picker-full" role="dialog" aria-modal="true" aria-label="Pick the next game">
+      <div className="room-picker-banner">
+        <span>
+          You’re still in room <strong>{code}</strong>
+        </span>
+        <button type="button" onClick={onClose}>
+          Back to room
         </button>
       </div>
+      {error && !setting && (
+        <p className="room-picker-error" role="alert">
+          {error}
+        </p>
+      )}
+      {/* The list stays mounted under a game's setup, so search and filters are still there on the way back. */}
+      <div hidden={!!setting}>
+        <Home pick={{ playing, onGame }} />
+      </div>
+      {setting && <Setup key={setting} id={setting} playing={playing} busy={busy} error={error} onBack={() => (setSetting(null), setError(null))} onPlay={choose} />}
     </div>
+  );
+}
+
+/** The chosen game's options and turn timer, as on the "New room" screen. */
+function Setup({ id, playing, busy, error, onBack, onPlay }: { id: GameId; playing: number; busy: boolean; error: string | null; onBack: () => void; onPlay: (pick: Pick) => void }) {
+  const ui = GAME_UI[id];
+  const game = findGame(id)!.game;
+  const [input, setInput] = useState<Record<string, unknown>>(() => startingInput(id, 'create', new URLSearchParams()).input);
+  const [timer, setTimer] = useState(() => getPrefs().create?.[id]?.timer ?? '');
+  const [shared, setShared] = useState<number | null>(null);
+  useEffect(() => {
+    if (game.sharedCards) cardsApi().then((c) => setShared(c.length), () => setShared(null));
+  }, [game.sharedCards]);
+  useDismiss(onBack);
+  const r = resolveGame(id, input, 'online', getContent());
+  const blocked = ui.blocked(input, shared);
+  const n = Math.max(2, playing);
+  const wrong = !r.ok ? r.error : n < r.def.players.min || n > r.def.players.max ? `${game.name} is for ${playersText(r.def)}. You have ${playing}.` : blocked;
+  const play = () => {
+    if (!r.ok || wrong) return;
+    setPref('create', { ...getPrefs().create, [id]: { options: input, timer, plays: getPrefs().create?.[id]?.plays ?? true } });
+    onPlay({ game: id, options: r.options, ...(timer && !ui.ownClock ? { turnSeconds: Number(timer) } : {}) });
+  };
+  return (
+    <form className="home form room-picker-setup" onSubmit={(e) => (e.preventDefault(), play())}>
+      <h2>{game.name}</h2>
+      <ui.Options value={input} onChange={setInput} {...(game.sharedCards ? { shared } : {})} />
+      {!ui.ownClock && (
+        <label>
+          Turn timer, seconds (optional)
+          <input type="number" inputMode="numeric" min={5} max={3600} placeholder="off" value={timer} onChange={(e) => setTimer(e.target.value)} />
+        </label>
+      )}
+      <div className="room-picker-go">
+        {(error || wrong) && <p role="alert">{error || wrong}</p>}
+        <button type="submit" className="btn primary-btn" disabled={busy || !!wrong}>
+          Play this next
+        </button>
+        <button type="button" className="btn" onClick={onBack}>
+          Back to games
+        </button>
+      </div>
+    </form>
   );
 }

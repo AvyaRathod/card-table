@@ -489,7 +489,7 @@ type Theme = 'light' | 'dark';
 const LAST_ROOM_MS = 6 * 3_600_000;
 
 /** Landing page: name and join ticket, search, group size, Pick for us, categories, Popular, then every game. */
-export function Home() {
+export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<GameId>) => void } } = {}) {
   const router = useRouter();
   const profile = useProfile();
   const prefs = usePrefs();
@@ -508,9 +508,10 @@ export function Home() {
   // For a room, the group is who is at its table, unless the host asks to see other sizes.
   const [roomPlayers, setRoomPlayers] = useState<number | null>();
   const here = seated?.filter((s) => s.plays).length ?? 0;
-  const players = room ? (roomPlayers === undefined ? (here > 1 ? here : null) : roomPlayers) : typeof prefs?.players === 'number' ? prefs.players : null;
-  const setPlayers = (n: number | null) => (room ? setRoomPlayers(n) : setPref('players', n));
-  const lastRoom = !room && prefs?.lastRoom && Date.now() - prefs.lastRoom.at < LAST_ROOM_MS ? prefs.lastRoom.code : null;
+  const inRoom = pick ? pick.playing : here;
+  const players = room || pick ? (roomPlayers === undefined ? (inRoom > 1 ? inRoom : null) : roomPlayers) : typeof prefs?.players === 'number' ? prefs.players : null;
+  const setPlayers = (n: number | null) => (room || pick ? setRoomPlayers(n) : setPref('players', n));
+  const lastRoom = !room && !pick && prefs?.lastRoom && Date.now() - prefs.lastRoom.at < LAST_ROOM_MS ? prefs.lastRoom.code : null;
   const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
   // The cookie banner covers the bottom of the screen: one question at a time.
   const [cookiesOpen, setCookiesOpen] = useState(true);
@@ -520,19 +521,20 @@ export function Home() {
     return onConsent(read);
   }, []);
   // Asked once on a first visit; skipping counts as answered.
-  const askName = !cookiesOpen && !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
+  const askName = !pick && !cookiesOpen && !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {
     setSheet(null);
+    track('game_opened', { game_id: g.id, from, for_room: !!room || !!pick });
+    if (pick) return pick.onGame(g);
     setGame(g);
-    track('game_opened', { game_id: g.id, from, for_room: !!room });
   };
   const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
 
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
   const off = prefs?.offGames ?? [];
-  const available = ALL_GAMES.filter((g) => !off.includes(g.id) && (!room || g.online));
+  const available = ALL_GAMES.filter((g) => !off.includes(g.id) && ((!room && !pick) || g.online));
   const forGroup = available.filter((g) => (players === null || fits(g, players)));
   const q = query.trim().toLowerCase();
   const shown = forGroup.filter(
@@ -546,23 +548,25 @@ export function Home() {
   return (
     <div className="bt" data-theme={theme}>
       <main className="home landing bt-home">
-        <header className="landing-head">
-          <span className="brand">
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
-              <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
-              <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
-            </svg>
-            Card Table
-          </span>
-          <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
-            🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
-          </button>
-          <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
-            <Avatar name={profile?.name ?? ''} small />
-            <span>{profile?.name || 'Add your name'}</span>
-          </button>
-        </header>
-        {room ? (
+        {!pick && (
+          <header className="landing-head">
+            <span className="brand">
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
+                <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
+                <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
+              </svg>
+              Card Table
+            </span>
+            <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
+              🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
+            </button>
+            <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
+              <Avatar name={profile?.name ?? ''} small />
+              <span>{profile?.name || 'Add your name'}</span>
+            </button>
+          </header>
+        )}
+        {pick ? null : room ? (
           <section className="bt-ticket" aria-label="Next game">
             <p>Pick the next game for room {room}. Everyone there stays at the table.</p>
             <a className="bt-scanbtn bt-toroom" href={`/room#${room}`}>
@@ -586,7 +590,7 @@ export function Home() {
             <span className="bt-go">Go back ›</span>
           </a>
         )}
-        {!room && (
+        {!room && !pick && (
           <a className="bt-night" href="/night">
             <span>
               <strong>Game night</strong>
@@ -666,25 +670,27 @@ export function Home() {
             </ul>
           </>
         )}
-        <footer className="bt-foot">
-          <nav aria-label="More">
-            {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
-            <a href="/about">About</a>
-            <a href="/about#ask">Ask for a game</a>
-            <a href="/venues">For cafes and bars</a>
-            <a href="/privacy">Privacy</a>
-          </nav>
-          <details>
-            <summary className="bt-more">How to play every game</summary>
-            <ul>
-              {ALL_GAMES.map((g) => (
-                <li key={g.id}>
-                  <a href={`/games/${g.id}`}>{g.name}</a>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </footer>
+        {!pick && (
+          <footer className="bt-foot">
+            <nav aria-label="More">
+              {prefs && <a href={isSignedIn() ? '/profile' : '/signin'}>{isSignedIn() ? 'Your profile' : 'Sign in'}</a>}
+              <a href="/about">About</a>
+              <a href="/about#ask">Ask for a game</a>
+              <a href="/venues">For cafes and bars</a>
+              <a href="/privacy">Privacy</a>
+            </nav>
+            <details>
+              <summary className="bt-more">How to play every game</summary>
+              <ul>
+                {ALL_GAMES.map((g) => (
+                  <li key={g.id}>
+                    <a href={`/games/${g.id}`}>{g.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </footer>
+        )}
         {game && <GameSheet game={game} room={room} onClose={() => setGame(null)} />}
         {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
         {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}

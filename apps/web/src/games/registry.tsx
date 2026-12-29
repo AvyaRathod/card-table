@@ -92,11 +92,14 @@ interface GameUi<O> {
 export interface RegisteredUi extends Omit<GameUi<unknown>, 'Options' | 'blocked'> {
   Options: (p: OptionsProps<Record<string, unknown>>) => ReactNode;
   blocked: (input: Record<string, unknown>, shared: number | null) => string | null;
+  /** The game has something to choose before it starts (options or a pack). */
+  setup: boolean;
 }
 
 function ui<O extends Record<string, unknown>>(game: Game<GameId, O>, { Options, blocked, ...rest }: GameUi<O>): RegisteredUi {
   return {
     ...rest,
+    setup: !!Options || isContentGame(game.id),
     Options({ value, onChange, shared }) {
       const p = game.parseOptions(value);
       return (

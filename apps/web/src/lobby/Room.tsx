@@ -139,9 +139,8 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   const seatsNow = room.lobby?.seats ?? room.snapshot?.seats ?? [];
   const picker = picking && gm && (
     <RoomPicker
+      code={code}
       playing={seatsNow.filter((s) => s.plays).length}
-      current={room.lobby?.game?.id ?? room.snapshot?.def.id}
-      played={night?.games.map((g) => g.name)}
       onPick={pickGame}
       onClose={() => setPicking(false)}
     />
