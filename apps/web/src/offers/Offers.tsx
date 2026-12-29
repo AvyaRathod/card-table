@@ -61,7 +61,7 @@ export function Offers({ cafe }: { cafe: CafeSettings }) {
       return 'Deleted.';
     });
   return (
-    <div className="setup">
+    <div className="setup offer-setup">
       <p className="lead">An offer fills the phones at a table for a moment, between games. A guest claims it, gets a code, and your staff type that code on their page.</p>
       {offers.length ? (
         <>

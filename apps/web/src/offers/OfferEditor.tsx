@@ -1,8 +1,9 @@
 'use client';
 import type { CafeSettings, Offer, OfferEdit, OfferTrigger } from '@cardtable/schema';
-import { type FormEvent, useState } from 'react';
+import { type CSSProperties, type FormEvent, useState } from 'react';
 import { cafeApi, imageUrl, uploadImage } from '../partner/lib';
 import { NoteLine, useAction, useUnsaved } from '../partner/parts';
+import { deriveTheme } from '../theme/theme';
 import { ClaimBar, OfferCard } from './OfferCard';
 import { DAYS, fromTime, offerText, toTime } from './words';
 
@@ -12,6 +13,12 @@ const TRIGGERS: Record<OfferTrigger['on'], { label: string; start: OfferTrigger 
   open: { label: 'As soon as the table opens', start: { on: 'open' } },
   minutes: { label: 'After some minutes of play', start: { on: 'minutes', minutes: 30 } },
   games: { label: 'After some finished games', start: { on: 'games', games: 2 } },
+};
+/** The cafe's colours for the preview alone: this page keeps Card Table's look. The same pairs as a page in theme.css. */
+const inColours = (theme: CafeSettings['theme']): CSSProperties => {
+  if (!theme) return {};
+  const t = deriveTheme(theme);
+  return { '--felt-2': t['--t-card'], '--felt-3': t['--t-raise-2'], '--ink': t['--t-page-text'], '--muted': t['--t-page-muted'], '--line': t['--t-page-line'], '--button': t['--t-page-button'], '--button-ink': t['--t-page-button-ink'] } as CSSProperties;
 };
 const left = (max: number, s: string) => `${max - s.length} letters left.`;
 
@@ -53,7 +60,7 @@ export function OfferEditor({ cafe, offer, onSaved, onClose }: { cafe: CafeSetti
       <div className="pc-look-cols">
         <section className="offer-preview" aria-label="Preview">
           <p className="muted pc-tight">On a guest’s phone, in your cafe’s colours:</p>
-          <div className="offer-phone">
+          <div className="offer-phone" style={inColours(cafe.theme)}>
             <div inert>
               <OfferCard headline={d.headline || 'Your headline'} text={d.text} terms={d.terms} image={image}>
                 <ClaimBar offer={{ claim: null, redeemed: false }} now={0} />
@@ -78,7 +85,7 @@ export function OfferEditor({ cafe, offer, onSaved, onClose }: { cafe: CafeSetti
             <small className="muted">{left(300, d.terms)}</small>
           </label>
           <div className="pc-logo">
-            {image ? <img src={image} alt="The offer’s photo" /> : <span className="muted">No photo yet (optional)</span>}
+            {image ? <img className="offer-thumb" src={image} alt="The offer’s photo" /> : <span className="muted">No photo yet (optional)</span>}
             <label className="btn">
               {picture.busy ? 'Sending…' : image ? 'Change photo' : 'Add a photo'}
               <input

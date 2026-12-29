@@ -1,18 +1,19 @@
 /* Partner cafes: offers. On a guest's phone: over sheets (40) and toasts (50-55), under the leave check (60). */
-.offer-full { position: fixed; inset: 0; z-index: 58; display: flex; justify-content: center; overflow-y: auto; overscroll-behavior: contain; background: var(--felt-2); color: var(--ink); text-align: left; }
+/* A `sheet` too, for its colours: the cafe's own over any game, as the editor's preview shows. */
+.sheet.offer-full { position: fixed; inset: 0; max-width: none; max-height: none; padding: 0; border-radius: 0 !important; z-index: 58; display: flex; justify-content: center; overflow-y: auto; overscroll-behavior: contain; background: var(--felt-2); color: var(--ink); text-align: left; }
 .offer-full:focus { outline: none; }
 html:has(.offer-full) { overflow: hidden; }
 body:has(.offer-full) .cookie-banner { display: none; }
 .offer-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 520px; min-height: 100%; height: max-content; }
 /* In view however far the text scrolls. */
-.offer-x { position: sticky; top: calc(10px + var(--safe-t)); z-index: 6; align-self: flex-end; flex: none; width: 48px; height: 48px; margin: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) -58px 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 20px; cursor: pointer; }
+.offer-x { position: sticky; top: calc(10px + var(--safe-t)); z-index: 6; align-self: flex-end; flex: none; width: 48px; height: 48px; margin: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) -58px 0; border: 0; border-radius: 50%; background: var(--felt-2); color: var(--ink); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); font-size: 20px; cursor: pointer; }
 .offer-x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* The photo's room is kept before it loads. */
 .offer-photo { flex: none; width: 100%; aspect-ratio: 4 / 3; max-height: 45dvh; background: var(--felt-3); }
 .offer-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .offer-words { padding: 20px max(20px, var(--safe-r)) 20px max(20px, var(--safe-l)); overflow-wrap: anywhere; }
 .offer-card > .offer-words:nth-child(2) { margin: auto 0; padding-top: 76px; } /* no photo: the words take the middle */
-.offer-words h2 { margin: 0 0 10px; font-size: 30px; line-height: 1.12; text-wrap: balance; }
+.offer-words h2 { margin: 0 0 10px; font-family: var(--head); font-size: 30px; line-height: 1.12; text-wrap: balance; }
 .offer-words p { margin: 0 0 12px; font-size: 18px; white-space: pre-line; }
 .offer-words small { display: block; color: var(--muted); font-size: 14px; white-space: pre-line; }
 .offer-card > .start-bar { margin: auto 0 0; padding: 18px max(20px, var(--safe-r)) calc(16px + var(--safe-b)) max(20px, var(--safe-l)); background: linear-gradient(transparent, var(--felt-2) 14px); text-align: center; }
@@ -36,6 +37,7 @@ body:has(.offer-full) .cookie-banner { display: none; }
 .offer-list > button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* The cafe's list and editor */
+.offer-setup { display: flex; flex-direction: column; } /* a short list still has its button at the bottom */
 .offer-rows img { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
 .offer-rows .admin-game { flex: 1 1 200px; overflow-wrap: anywhere; }
 .offer-rows .pc-buttons .btn { min-height: 44px; }
@@ -48,20 +50,22 @@ body:has(.offer-full) .cookie-banner { display: none; }
 .offer-days .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .offer-sum { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
 .offer-preview { display: grid; justify-items: center; align-content: start; gap: 8px; }
-.offer-phone { width: min(300px, 100%); height: 560px; overflow-y: auto; border: 6px solid #111; border-radius: 30px; background: var(--felt-2); --safe-t: 0px; --safe-b: 0px; }
+.offer-phone { width: min(300px, 100%); height: 610px; overflow-y: auto; border: 6px solid var(--line); border-radius: 30px; background: var(--felt-2); color: var(--ink); --safe-t: 0px; --safe-b: 0px; }
 .offer-phone > div { height: 100%; }
 @media (max-width: 899px) { .offer-preview { order: 2; } }
 @media (min-width: 900px) { .offer-preview { order: 2; position: sticky; top: 0; } }
 
+.partner .pc-logo .offer-thumb { object-fit: cover; }
+
 /* Staff */
-.offer-redeem { margin: 8px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.24); }
+.offer-redeem { margin: 8px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(var(--shade), 0.24); }
 .offer-redeem h2 { margin: 0 0 8px; }
 .offer-redeem form { display: flex; gap: 8px; }
 .offer-redeem input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: 700 20px ui-monospace, monospace; letter-spacing: 1px; }
 .offer-redeem input::placeholder { font: 400 15px system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
 .offer-redeem input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .offer-redeem form .btn { min-width: 84px; }
-.offer-found { padding: 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); overflow-wrap: anywhere; }
+.offer-found { padding: 14px; border-radius: 14px; background: rgba(var(--shade), 0.28); overflow-wrap: anywhere; }
 .offer-found strong { font-size: 20px; }
 .offer-found p { margin: 6px 0; white-space: pre-line; }
 .offer-found small { color: var(--muted); white-space: pre-line; }

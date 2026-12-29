@@ -118,7 +118,9 @@ function OfferFull({ offer, onClose }: { offer: OfferView; onClose: () => void }
   const [error, setError] = useState<string | null>(null);
   const hadCode = useRef(false);
   if (offer.claim) hadCode.current = true;
-  useDismiss(onClose);
+  // A pop-up that just stepped aside takes its history entry along, and that "back" may arrive here: it is no wish to close this one for good.
+  const from = useRef(Date.now());
+  useDismiss(() => void (Date.now() - from.current > 500 && onClose()));
   useTick(!!offer.claim, 1000);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -150,7 +152,7 @@ function OfferFull({ offer, onClose }: { offer: OfferView; onClose: () => void }
     }
   };
   return (
-    <div className="offer-full" role="dialog" aria-modal="true" aria-labelledby={title} tabIndex={-1} ref={box} onKeyDown={keep}>
+    <div className="sheet offer-full" role="dialog" aria-modal="true" aria-labelledby={title} tabIndex={-1} ref={box} onKeyDown={keep}>
       <OfferCard {...offer} image={offer.image && imageUrl(offer.image)} titleId={title} onClose={onClose}>
         {error && <p role="alert">{error}</p>}
         <ClaimBar offer={offer} now={Date.now()} busy={busy} ranOut={hadCode.current} onClaim={() => void claim()} />

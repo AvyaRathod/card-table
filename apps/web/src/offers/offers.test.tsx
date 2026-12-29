@@ -77,6 +77,10 @@ describe('on a guest’s phone', () => {
     claim.focus();
     fireEvent.keyDown(claim, { key: 'Tab' });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close this offer' }));
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate'))); // left over from a pop-up before this one
+    fireEvent.popState(window, { state: null });
+    expect(dialog()).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 550));
     act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }));
     expect(dialog()).toBeNull();
   });
