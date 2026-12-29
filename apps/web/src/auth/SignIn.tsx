@@ -15,8 +15,9 @@ function BackToSignIn({ onBack }: { onBack: () => void }) {
   return null;
 }
 
-export function SignIn({ onSignedIn, refused }: { onSignedIn: () => void; refused?: string }) {
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in');
+/** `create`: starts on "Create account" (an invite to a cafe's team). */
+export function SignIn({ onSignedIn, refused, create }: { onSignedIn: () => void; refused?: string; create?: boolean }) {
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(create ? 'up' : 'in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
