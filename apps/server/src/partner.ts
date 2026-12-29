@@ -7,6 +7,7 @@ import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail } from './content';
 import type { Env } from './index';
 import { cancelInvite, invite, people, removeMember } from './people';
+import { offersApi } from './offers';
 import { addNetwork, addTables, archiveTable, editTable, floorOf, networks, newQr, removeNetwork, tables } from './places';
 import { floorApi } from './tables';
 
@@ -91,6 +92,7 @@ const STAFF_MAY = ['GET ', 'GET /tables', 'GET /networks', 'POST /networks'];
 export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL): Promise<Response> {
   const [, cafeId = '', path = ''] = /^\/partner\/api\/([^/]+)(\/.*)?$/.exec(url.pathname) ?? [];
   if (path.startsWith('/floor/')) return floorApi(req, env, db, cafeId, path.slice('/floor'.length));
+  if (/^\/(offers|redeem)(\/|$)/.test(path)) return offersApi(req, env, db, cafeId, path);
   const route = `${req.method} ${path}`;
   const me = await memberOf(req, env, db, cafeId, STAFF_MAY.includes(route) ? 'staff' : 'admin');
   if (isFail(me)) return reply(me);

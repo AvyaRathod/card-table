@@ -118,6 +118,12 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     const floor = floorOf(env, ask.data.cafeId);
     return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone));
   }
+
+  const [, offer, what] = /^\/offers\/([^/]+)\/(shown|closed|claim)$/.exec(path) ?? [];
+  if (offer && UUID.test(offer)) {
+    const ask = PhoneAuth.safeParse(body);
+    return ask.success ? answer(await floorOf(env, ask.data.cafeId).offer(ask.data.phone, offer, what === 'claim' ? 'claimed' : (what as 'shown' | 'closed'))) : bad();
+  }
   return reply(fail(404, 'not found'));
 }
 
@@ -152,4 +158,7 @@ function parseAction(what: string, body: unknown): StaffAction | null {
 export async function cleanUp(sql: Sql): Promise<void> {
   await sql`DELETE FROM session_phones WHERE joined_at < now() - interval '12 months'`;
   await sql`DELETE FROM session_games WHERE started_at < now() - interval '12 months'`;
+  await sql`DELETE FROM promotion_events WHERE at < now() - interval '12 months'`;
+  // Photos no offer uses. A day's grace: one may just have been added to an offer that isn't saved yet.
+  await sql`DELETE FROM cafe_images i WHERE kind = 'promo' AND created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM promotions p WHERE p.cafe_id = i.cafe_id AND p.image_id = i.id)`;
 }

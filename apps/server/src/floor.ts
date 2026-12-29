@@ -1,12 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type EndReason, GuestClientMsg, type GuestMsg, type OpenedBy, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
+import { type EndReason, GuestClientMsg, type GuestMsg, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
 import { findGame } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { newToken } from './cafe-help';
 import { type Fail, isFail } from './content';
 import { reportError } from './errors';
 import { type Env, newCode } from './index';
+import { liveOffers } from './offers';
 import type { RoomReport } from './room';
+import { CLAIM_MS, type LiveOffer, type OfferWrite, type TableOffer, dueOffer, give, liveClaim, nextOffer, offerViews, redeemClaim, redeemView, usedUp, writeOffer } from './table-offers';
 
 const MIN = 60_000;
 /** A table with no connected phone for this long ends by itself; one staff opened that nobody joined gets longer. */
@@ -21,6 +23,8 @@ const PHONE_TRIES = { max: 5, ms: 5 * MIN };
 const NETWORK_TRIES = { max: 10, ms: 10 * MIN };
 const TABLE_TRIES = 30;
 const OPENING_TRIES = 5;
+/** Wrong offer codes, for each member of staff. */
+const CLAIM_TRIES = { max: 10, ms: MIN };
 const MAX_PHONES = 40;
 /** The cafe's settings are read again when older than this, should a `tablesChanged` ever get lost. */
 const FRESH_MS = MIN;
@@ -51,6 +55,9 @@ type Session = {
   /** Play clock: time so far, and since when it runs (absent = stopped). */
   playMs: number;
   playingSince?: number;
+  /** Games played to their end in the room, and the offers this table was given. */
+  finished: number;
+  offers: TableOffer[];
   /** Since when no phone is connected (absent while one is); `checkAt` = when to make sure that one still is. */
   quietSince?: number;
   checkAt: number;
@@ -60,12 +67,13 @@ type Session = {
 /** Everything live about one table: storage key `t:<tableId>`. `tries` = times of wrong table codes, by phone and by network. */
 type Table = { lockedUntil?: number; opening?: { code: string; until: number; wrong: number }; session?: Session; tries?: Record<string, number[]> };
 /** What the cafe set. Its place and networks are not here: tables.ts reads those from the database for each phone it checks. */
-type Config = { active: boolean; wifi: Wifi | null; currency: string; showBill: boolean; tables: { id: string; label: string; seats: number | null }[] };
+type Config = { active: boolean; wifi: Wifi | null; currency: string; showBill: boolean; timezone: string; offers: LiveOffer[]; tables: { id: string; label: string; seats: number | null }[] };
 
 /** Rows for Postgres. Each write carries the whole row, so sending one twice does no harm. */
 type Write =
   | { row: 'session'; id: string; tableId: string; roomCode: string | null; since: number; endedAt: number | null; reason: EndReason | null; openedBy: OpenedBy; phones: number; peak: number; remote: number; party: number | null; playSeconds: number }
   | { row: 'phone'; sessionId: string; id: string; joinedAt: number; leftAt: number | null; removed: boolean }
+  | OfferWrite
   | ({ row: 'game'; sessionId: string; endedAt: number | null; finished: boolean } & Game);
 
 type GuestAtt = { kind: 'guest'; phone?: string; tableId?: string; sessionId?: string };
@@ -98,7 +106,7 @@ const isRejected = (err: unknown) => /^2[23]/.test(String((err as { code?: unkno
 const isLocked = (t: Table) => !t.session && (t.lockedUntil ?? 0) > Date.now();
 const newOpening = () => ({ code: digits(6), until: Date.now() + OPENING_MS, wrong: 0 });
 const newSession = (openedBy: OpenedBy): Session => ({
-  id: crypto.randomUUID(), since: Date.now(), openedBy, code: tableCode(), roomCode: null, phones: [], joined: 0, peak: 0, remote: 0, party: null, solo: {}, playMs: 0, checkAt: 0, wrong: 0,
+  id: crypto.randomUUID(), since: Date.now(), openedBy, code: tableCode(), roomCode: null, phones: [], joined: 0, peak: 0, remote: 0, party: null, solo: {}, playMs: 0, finished: 0, offers: [], checkAt: 0, wrong: 0,
 });
 const playedMs = (s: Session, now: number) => s.playMs + (s.playingSince === undefined ? 0 : Math.max(0, now - s.playingSince));
 const idleAt = (s: Session) => (s.quietSince === undefined ? s.checkAt : s.quietSince + (s.joined ? IDLE_MS : UNJOINED_MS));
@@ -114,7 +122,7 @@ const waitFor = (tries: number[] | undefined, limit: { max: number; ms: number }
  * One per partner cafe, named by its id: the only writer of who is at which table.
  *
  * Storage: `t:<tableId>` Table · `config` Config · `q:<n>` a Write still to be sent, in order · `ticket:<hash>` a staff
- * socket's way in · `gone:<hash>` why a phone's table ended.
+ * socket's way in · `gone:<hash>` why a phone's table ended · `redeem:<user>` times of wrong offer codes.
  *
  * Everything that changes a table goes through `at(tableId, …)`, one thing at a time: a Durable Object can otherwise start
  * the next request at every await on a room or the database, and two phones could both open a free table. Inside, take a
@@ -122,7 +130,7 @@ const waitFor = (tries: number[] | undefined, limit: { max: number; ms: number }
  */
 export class Floor extends DurableObject<Env> {
   private tables = new Map<string, Table>();
-  private config: Config = { active: false, wifi: null, currency: '', showBill: false, tables: [] };
+  private config: Config = { active: false, wifi: null, currency: '', showBill: false, timezone: 'UTC', offers: [], tables: [] };
   private readAt = 0;
   private lines = new Map<string, Promise<unknown>>();
   private nextWrite = 0;
@@ -158,7 +166,7 @@ export class Floor extends DurableObject<Env> {
   /** The cafe's tables, settings or status changed: read them again and tell everyone. */
   async tablesChanged(): Promise<void> {
     await this.read();
-    for (const id of this.tables.keys()) this.tellGuests(id);
+    for (const id of [...this.tables.keys()]) await this.touch(id); // an offer switched on may be due
     this.tellStaff();
   }
 
@@ -242,7 +250,92 @@ export class Floor extends DurableObject<Env> {
     });
   }
 
-  // ---- Staff (tables.ts has checked that they work here)
+  /** An offer was seen, closed or claimed on a phone. One claim a table: whoever else asks gets the same code. */
+  async offer(token: string, id: string, what: 'shown' | 'closed' | 'claimed'): Promise<{ ok: true } | Refusal> {
+    return this.withPhone(token, async (tableId, t, s, phone) => {
+      const now = Date.now();
+      const o = s.offers.find((x) => x.id === id);
+      if (!o) return refuse(409, 'This offer is over.');
+      const rows: Write[] = [];
+      const tell = (kind: typeof what) => {
+        if (o.told.includes(kind)) return;
+        o.told.push(kind);
+        rows.push({ row: 'offer', promotionId: id, sessionId: s.id, kind, at: now });
+      };
+      if (what === 'claimed') {
+        if (o.redeemed) return refuse(409, 'Your table has used this offer.');
+        if (liveClaim(o, now)) return { ok: true };
+        if (!this.config.active || !this.config.offers.some((x) => x.id === id && !usedUp(x))) return refuse(409, 'This offer is over.');
+        o.claim = { id: crypto.randomUUID(), code: this.claimCode(), at: now, until: now + CLAIM_MS };
+        tell('shown');
+        rows.push(await this.claimRow(s.id, o));
+      } else if (what === 'closed') {
+        if (o.closedBy.includes(phone.id)) return { ok: true };
+        o.closedBy.push(phone.id);
+        if (o.claim) return this.save(tableId, t).then(() => ({ ok: true })); // put away, not turned down
+      }
+      tell(what);
+      if (rows.length || what === 'closed') await this.save(tableId, t, rows);
+      return { ok: true };
+    });
+  }
+
+  /** 6 symbols that no table here holds now. */
+  private claimCode(): string {
+    const code = newCode();
+    return this.claimOf(code) ? this.claimCode() : code;
+  }
+
+  private claimOf(code: string) {
+    for (const [tableId, { session: s }] of this.tables) {
+      const o = s?.offers.find((x) => x.claim?.code === code);
+      if (o) return { tableId, s: s!, o };
+    }
+  }
+
+  private async claimRow(sessionId: string, o: TableOffer) {
+    const { id, code, at, until } = o.claim!;
+    return { row: 'claim' as const, id, promotionId: o.id, sessionId, codeHash: await hash(`${this.cafeId}:${id}:${code}`), at, until };
+  }
+
+  // ---- Staff (tables.ts and offers.ts have checked that they work here)
+
+  /** What a guest's code is for; with `use`, uses it. The database decides, so it works once and never past the offer's limit. */
+  async redeem(code: string, user: { id: string; email: string }, use: boolean): Promise<RedeemView | Refusal> {
+    const key = `redeem:${user.id}`;
+    const now = Date.now();
+    const tries = ((await this.ctx.storage.get<number[]>(key)) ?? []).filter((at) => now - at < CLAIM_TRIES.ms);
+    if (waitFor(tries, CLAIM_TRIES)) return refuse(429, 'Too many wrong codes. Wait a minute, then try again.');
+    const found = this.claimOf(code);
+    if (!found || (!found.o.redeemed && !liveClaim(found.o, now))) {
+      await this.ctx.storage.put(key, [...tries, now]);
+      return refuse(404, 'That code isn’t right, or has run out. Ask the guests to open the offer again and read you the code they see now.');
+    }
+    const { tableId, s, o } = found;
+    const usedAlready = () => refuse(409, 'This code has been used already.');
+    const allGone = () => refuse(409, 'This offer has been used as often as the cafe allows. Nothing was changed.');
+    if (o.redeemed) return usedAlready();
+    await this.fresh();
+    if (this.config.offers.some((x) => x.id === o.id && usedUp(x))) return allGone();
+    const view = redeemView(o, this.label(tableId), s.phones.length, s.party);
+    if (!use) return view;
+
+    const sql = this.openDb();
+    const count = await redeemClaim(sql, this.cafeId, await this.claimRow(s.id, o), user.email).finally(() => sql.end({ timeout: 0 }));
+    if (count !== 'used up')
+      await this.at(tableId, async () => {
+        const t = this.draft(tableId);
+        const mine = t.session?.offers.find((x) => x.claim?.id === o.claim!.id);
+        if (!mine || mine.redeemed) return;
+        mine.redeemed = true;
+        mine.used++;
+        await this.save(tableId, t);
+      });
+    if (typeof count === 'number') for (const x of this.config.offers) if (x.id === o.id) x.redeemed = Math.max(x.redeemed, count);
+    // The last one went: every table's phones stop offering it.
+    if (count === 'used up' || this.config.offers.some((x) => x.id === o.id && usedUp(x))) this.ctx.waitUntil(this.tablesChanged());
+    return count === 'used' ? usedAlready() : count === 'used up' ? allGone() : { ...view, redeemed: true };
+  }
 
   /** One use, soon: what a staff page opens its socket with. */
   async ticket(user: string): Promise<string> {
@@ -319,7 +412,9 @@ export class Floor extends DurableObject<Env> {
     s.remote = Math.max(s.remote, r.remote);
     const over = r.game?.state === 'ended';
     if (s.game && (over || s.game.id !== r.game?.id)) {
-      rows.push(gameRow(s, s.game, Date.now(), over && s.game.id === r.game?.id));
+      const finished = over && s.game.id === r.game?.id;
+      rows.push(gameRow(s, s.game, Date.now(), finished));
+      if (finished) s.finished++;
       s.game = undefined;
     }
     if (r.game && !over && !s.game) {
@@ -362,6 +457,7 @@ export class Floor extends DurableObject<Env> {
   /** Keep a draft together with its rows, then tell everyone. */
   private async save(tableId: string, t: Table, rows: Write[] = [], more: Record<string, unknown> = {}) {
     if (t.session) this.settle(t.session);
+    if (t.session) this.giveOffer(t.session);
     this.tables.set(tableId, t);
     const writes = rows.map((w) => [`q:${String(this.nextWrite++).padStart(12, '0')}`, w]);
     if (writes.length) this.waiting = true;
@@ -388,6 +484,17 @@ export class Floor extends DurableObject<Env> {
       s.playMs = playedMs(s, now);
       s.playingSince = undefined;
     }
+  }
+
+  /** The offer whose moment has come, if any. */
+  private giveOffer(s: Session) {
+    const now = Date.now();
+    const due = this.config.active && dueOffer(this.config.offers, this.offerFacts(s, now), now, this.config.timezone);
+    if (due) s.offers = give(s.offers, due, now);
+  }
+
+  private offerFacts(s: Session, now: number) {
+    return { phones: s.phones.length, playMs: playedMs(s, now), playing: s.playingSince !== undefined, finished: s.finished, offers: s.offers };
   }
 
   /** A phone sits down: a seat in the room, a token to come back with, a place in the session (`t.session`). */
@@ -595,7 +702,7 @@ export class Floor extends DurableObject<Env> {
     const s = this.tables.get(tableId)?.session;
     if (!s) return;
     const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: null, offers: [] };
-    for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) send(ws, msg);
+    for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) send(ws, { ...msg, offers: offerViews(s.offers, this.config.offers, att.phone!, Date.now()) });
   }
 
   private tellStaff() {
@@ -679,12 +786,12 @@ export class Floor extends DurableObject<Env> {
     this.readAt = Date.now();
     const sql = this.openDb();
     try {
-      const [cafe] = await sql<{ status: string; wifi: string | null; password: string; currency: string; showBill: boolean }[]>`
-        SELECT status, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill" FROM cafes WHERE id = ${this.cafeId}::uuid`;
+      const [cafe] = await sql<{ status: string; wifi: string | null; password: string; currency: string; showBill: boolean; timezone: string }[]>`
+        SELECT status, timezone, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill" FROM cafes WHERE id = ${this.cafeId}::uuid`;
       if (!cafe && !this.tables.size) return; // nobody's cafe: keep nothing
       const rows = await sql<Config['tables']>`SELECT id, label, seats FROM cafe_tables WHERE cafe_id = ${this.cafeId}::uuid AND archived_at IS NULL ORDER BY position, created_at, label`;
       const active = cafe?.status === 'active';
-      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, tables: rows.map((r) => ({ ...r })) };
+      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, timezone: cafe?.timezone ?? 'UTC', offers: await liveOffers(sql, this.cafeId), tables: rows.map((r) => ({ ...r })) };
       await this.ctx.storage.put('config', this.config);
       this.ctx.waitUntil(this.endArchived());
     } catch (err) {
@@ -709,7 +816,9 @@ export class Floor extends DurableObject<Env> {
 
   /** The one alarm: the earliest thing that happens by itself. */
   private async schedule() {
+    const now = Date.now();
     const due = [...this.tables.values()].flatMap((t) => [t.session && idleAt(t.session), t.lockedUntil, t.opening?.until]);
+    if (this.config.active) for (const { session: s } of this.tables.values()) due.push((s && nextOffer(this.config.offers, this.offerFacts(s, now), now, this.config.timezone)) ?? undefined);
     if (this.waiting) due.push(Math.max(this.retryAt, Date.now() + 30_000));
     const next = Math.min(...due.filter((d) => d !== undefined));
     if (next < Infinity) await this.ctx.storage.setAlarm(next);
@@ -738,7 +847,10 @@ export class Floor extends DurableObject<Env> {
       if (ran(t.opening?.until)) t.opening = undefined;
       return this.save(tableId, t);
     }
-    if (idleAt(s) > now) return;
+    if (idleAt(s) > now) {
+      if (this.config.active && dueOffer(this.config.offers, this.offerFacts(s, now), now, this.config.timezone)) await this.save(tableId, t);
+      return;
+    }
     // Only the room says someone is here: ask it, in case its last word got lost.
     const rows = s.roomCode && s.room?.phones.length ? this.take(s, (await this.room(s.roomCode).reportTo(s.id)) ?? { at: now, phones: [], remote: 0, game: null }) : [];
     await this.save(tableId, t, rows);
@@ -747,6 +859,7 @@ export class Floor extends DurableObject<Env> {
 
   private async forgetGone(now: number) {
     const old = [...(await this.ctx.storage.list<Gone>({ prefix: 'gone:' }))].filter(([, g]) => now - g.at > GONE_MS).map(([key]) => key);
+    old.push(...[...(await this.ctx.storage.list<number[]>({ prefix: 'redeem:' }))].filter(([, tries]) => now - tries.at(-1)! > CLAIM_TRIES.ms).map(([key]) => key));
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128)); // 128 keys a call at most
   }
 
@@ -798,6 +911,7 @@ export class Floor extends DurableObject<Env> {
         VALUES (${w.id}, ${this.cafeId}, ${w.tableId}, ${w.roomCode}, ${time(w.since)}, ${time(w.endedAt)}, ${w.reason}, ${w.reason === 'idle'}, ${w.openedBy}, ${w.phones}, ${w.peak}, ${w.remote}, ${w.party}, ${w.playSeconds})
         ON CONFLICT (id) DO UPDATE SET room_code = excluded.room_code, ended_at = excluded.ended_at, end_reason = excluded.end_reason, end_estimated = excluded.end_estimated, phones = excluded.phones,
           peak_group = excluded.peak_group, remote_players = excluded.remote_players, party_size = excluded.party_size, play_seconds = excluded.play_seconds`;
+    else if (w.row === 'offer' || w.row === 'claim') await writeOffer(sql, this.cafeId, w);
     else if (w.row === 'phone')
       await sql`
         INSERT INTO session_phones (session_id, phone_id, joined_at, left_at, removed) VALUES (${w.sessionId}, ${w.id}, ${time(w.joinedAt)}, ${time(w.leftAt)}, ${w.removed})

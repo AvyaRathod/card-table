@@ -41,7 +41,7 @@ export function imageMime(b: Uint8Array): 'image/png' | 'image/jpeg' | 'image/we
 }
 
 /** POST /partner/api/:cafeId/images: keeps a picture for this cafe. */
-// shortcut: stored in Postgres and never deleted; fine for hundreds of cafes, move to object storage if the table passes about 1 GB.
+// shortcut: stored in Postgres (tables.ts cleanUp deletes unused offer photos, not old logos); fine for hundreds of cafes, move to object storage if the table passes about 1 GB.
 export async function addImage(sql: Sql, cafeId: string, req: Request, kind: string | null): Promise<{ id: string } | Fail> {
   if (kind !== 'logo' && kind !== 'promo') return fail(400, 'kind is logo or promo');
   const tooBig = fail(413, `a picture is at most ${IMAGE_MAX_BYTES / 1000} KB`);
