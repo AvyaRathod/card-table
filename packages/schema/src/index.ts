@@ -11,3 +11,4 @@ export * from './versus';
 export * from './theme';
 export * from './cafe';
 export * from './floor';
+export * from './offers';
