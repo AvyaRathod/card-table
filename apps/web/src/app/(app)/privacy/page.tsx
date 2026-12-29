@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Privacy | Card Table', description: 'What Card Table keeps, where, and for how long.' };
 
-/** `/privacy`: what the code really stores. Keep it in step with consent.ts, analytics.ts, progress.ts and room.ts. */
+/** `/privacy`: what the code really stores. Keep it in step with consent.ts, analytics.ts, progress.ts, room.ts and floor.ts.
+ * TODO before the first partner cafe goes live: an address to write to about your data (the owner has to choose it). */
 export default function PrivacyPage() {
   return (
     <div className="bt">
@@ -34,6 +35,23 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
+        <h2>At a partner cafe’s table</h2>
+        <ul>
+          <li>
+            When you scan the QR code on a table and join it, we keep a record of that table’s stay for the cafe: when it began and ended, how many phones joined and when, which games were played and for how
+            long, offers shown and used, and the bill amount if the cafe enters it.
+          </li>
+          <li>That record has no names. Each phone gets a new random number for every stay, so it can’t be followed from one visit to the next.</li>
+          <li>While you are at the table, the cafe’s staff can see the name you typed, so they can help the right person. It is not kept with the record.</li>
+          <li>
+            To open a table, we may check that you are at the cafe: by its Wi-Fi, by a code from staff, or, only if you say yes, by your phone’s location. The location is compared once and
+            thrown away. We keep only which of the three it was.
+          </li>
+          <li>The cafe and we can see these records. We may use totals over many tables, never one table’s, to show other cafes how game nights work.</li>
+          <li>After 12 months we delete the details (phones, games and offers). Each stay’s totals and bill stay.</li>
+          <li>If you work for a partner cafe, its admins and we can see your email in its team list.</li>
+        </ul>
+
         <h2>If you make an account</h2>
         <ul>
           <li>We keep your email, your display name, the games you finished, your XP and your friends.</li>
@@ -58,7 +76,7 @@ export default function PrivacyPage() {
         <h2>Who runs it for us</h2>
         <ul>
           <li>Cloudflare: the website and game rooms.</li>
-          <li>Supabase: accounts, results, friends and what you send in our forms.</li>
+          <li>Supabase: accounts, results, friends, partner cafes’ records and what you send in our forms.</li>
           <li>PostHog: analytics, screen recordings and crash reports.</li>
           <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
         </ul>

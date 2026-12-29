@@ -101,7 +101,7 @@ body:has(main[data-skin='party']):has(.tod) {
 /* Spin and the other primary actions: heavy text. */
 .tod .thumb .btn.primary-btn { font-weight: 900; }
 /* Neck and base key: a little more colour and weight, still calm. */
-.tod .tod-key { font: 800 15px/1.2 var(--b-font); color: #17302b; }
+.tod .tod-key { font: 800 15px/1.2 var(--b-font); color: var(--ink); }
 .tod .tod-key b { color: #1f7a4d; font-weight: 900; }
 .tod .tod-key b.base { color: #b93a2e; }
 /* Pass counts: a white number on a dark pill, so it reads on the wood. */

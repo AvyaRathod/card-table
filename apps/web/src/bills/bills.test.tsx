@@ -6,7 +6,7 @@ import { TableBar } from '../cafe/TableBar';
 import { writeSeat } from '../cafe/seat';
 import { BillBox, RecentBills } from './StaffBill';
 
-vi.mock('../theme/theme', () => ({ setTheme() {} }));
+vi.mock('../theme/theme', async (real) => ({ ...(await real<object>()), setTheme() {} }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
 type Call = { method: string; url: string; body: unknown };
