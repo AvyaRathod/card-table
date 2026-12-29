@@ -10,9 +10,9 @@ import { clock, lasting, phonesText, spaced } from './words';
 
 type Who = { admin: boolean; cafes: { id: string; name: string }[]; cafe: string | null };
 
-/** What needs someone first: the bill asked for, then a bill to be paid, then whoever has been here longest; then locked and free tables, in the cafe's own order. */
+/** What needs someone first: the bill asked for, then a bill to be paid, then whoever has been here longest; then tables waiting for a code, then free ones, in the cafe's own order. */
 export function inOrder(tables: readonly StaffTable[]): StaffTable[] {
-  const rank = (t: StaffTable) => (t.session?.bill?.status === 'requested' ? 0 : t.session?.bill?.status === 'ready' ? 1 : t.session ? 2 : t.state === 'locked' ? 3 : 4);
+  const rank = (t: StaffTable) => (t.session?.bill?.status === 'requested' ? 0 : t.session?.bill?.status === 'ready' ? 1 : t.session ? 2 : t.state === 'locked' || t.openingCode ? 3 : 4);
   return [...tables].sort((a, b) => rank(a) - rank(b) || (a.session && b.session ? Date.parse(a.session.since) - Date.parse(b.session.since) : 0));
 }
 
@@ -88,12 +88,12 @@ export function Staff() {
     );
 
   const tables = floor.tables && inOrder(floor.tables);
-  const busy = tables?.filter((t) => t.state !== 'free') ?? [];
-  const free = tables?.filter((t) => t.state === 'free') ?? [];
+  const busy = tables?.filter((t) => t.state !== 'free' || t.openingCode) ?? [];
+  const free = tables?.filter((t) => !busy.includes(t)) ?? [];
   const open = tables?.find((t) => t.id === picked);
   return (
     <main className="home staff ph-no-capture">
-      <header className="st-head">
+      <header className="staff-head">
         <h1>{who.cafes.length > 1 ? 'Tables' : who.cafes[0]!.name}</h1>
         {out}
       </header>
@@ -119,9 +119,9 @@ export function Staff() {
       )}
       {!!tables?.length && (
         <>
-          <h2>{busy.length ? `In use (${busy.length})` : 'No table is in use'}</h2>
+          <h2>{busy.length ? `Busy (${busy.length})` : 'No table is busy'}</h2>
           {!busy.length && <p className="muted">A table moves up here when a guest scans its QR. Tap a table below to open it yourself.</p>}
-          <ul className="st-busy">
+          <ul className="staff-busy">
             {busy.map((t) => (
               <li key={t.id}>
                 <BusyTable table={t} onOpen={() => setPicked(t.id)} />
@@ -129,12 +129,12 @@ export function Staff() {
             ))}
           </ul>
           {!!free.length && <h2>Free ({free.length})</h2>}
-          <ul className="st-free">
+          <ul className="staff-free">
             {free.map((t) => (
               <li key={t.id}>
-                <button type="button" className="st-table" onClick={() => setPicked(t.id)}>
+                <button type="button" className="staff-table" onClick={() => setPicked(t.id)}>
                   <strong>{t.label}</strong>
-                  <small>{t.openingCode ? `Code ${spaced(t.openingCode.code)}` : t.seats ? `${t.seats} seats` : 'Free'}</small>
+                  <small>{t.seats ? `${t.seats} seats` : 'Free'}</small>
                 </button>
               </li>
             ))}
@@ -149,7 +149,7 @@ export function Staff() {
 /** Whether what is on the screen is true right now. */
 function Line({ live, loaded, error }: { live: boolean; loaded: boolean; error: string | null }) {
   return (
-    <p className={live ? 'st-line live' : 'st-line'} role="status">
+    <p className={live ? 'staff-line live' : 'staff-line'} role="status">
       {live ? 'Live' : loaded ? 'Reconnecting… This list may be out of date.' : error ? 'Trying again…' : 'Loading the tables…'}
       {!live && error && ` ${error}`}
     </p>
@@ -160,8 +160,8 @@ function BusyTable({ table: t, onOpen }: { table: StaffTable; onOpen: () => void
   const s = t.session;
   const bill = s?.bill?.status;
   return (
-    <button type="button" className={`st-table${bill === 'requested' ? ' wants' : ''}`} onClick={onOpen}>
-      <span className="st-what">
+    <button type="button" className={`staff-table${bill === 'requested' ? ' wants' : ''}`} onClick={onOpen}>
+      <span className="staff-what">
         <strong>{t.label}</strong>
         {bill === 'requested' && <b className="badge">Wants the bill</b>}
         {bill === 'ready' && <b className="badge">Bill ready</b>}
@@ -173,11 +173,11 @@ function BusyTable({ table: t, onOpen }: { table: StaffTable; onOpen: () => void
             {s.game && <span>Playing {nameOfGame(s.game) ?? 'a game'}</span>}
           </>
         ) : (
-          <span>Locked until {clock(t.lockedUntil!)}</span>
+          <span>{t.lockedUntil ? `Locked until ${clock(t.lockedUntil)}` : 'Waiting for guests'}</span>
         )}
       </span>
       {(s || t.openingCode) && (
-        <span className="st-code">
+        <span className="staff-code">
           <small>{s ? 'Table code' : 'Opening code'}</small>
           {spaced(s ? s.code : t.openingCode!.code)}
         </span>

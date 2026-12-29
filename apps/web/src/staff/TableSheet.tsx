@@ -6,7 +6,7 @@ import { userApi } from '../lobby/api';
 import { backdrop } from '../table/backdrop';
 import { clock, lasting, phonesText, spaced } from './words';
 
-const OPENED: Record<OpenedBy, string> = { wifi: 'by a guest on your Wi-Fi', location: 'by a guest, with their phone’s location', staff_code: 'by a guest, with a code from staff', staff: 'by staff' };
+const OPENED: Record<OpenedBy, string> = { wifi: 'by a guest on your Wi-Fi', location: 'by a guest with their phone’s location', staff_code: 'by a guest with a code from staff', staff: 'by staff' };
 /** Something that can't be undone: asked once, saying what will happen. `session` = the group it is about. */
 type Ask = { title: string; text: string; yes: string; path: string; body?: object; session: string };
 
@@ -40,14 +40,14 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
 
   return (
     <div className="sheet-backdrop" {...backdrop(onClose)}>
-      <div className="sheet st-sheet" role="dialog" aria-modal="true" aria-label={ask ? ask.title : t.label} tabIndex={-1} ref={box}>
+      <div className="sheet staff-sheet" role="dialog" aria-modal="true" aria-label={ask ? ask.title : t.label} tabIndex={-1} ref={box}>
         <div className="sheet-head">
           <h2>{ask ? ask.title : t.label}</h2>
           <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
         </div>
-        {!live && <p className="st-line">Reconnecting… You can change things again when this is back.</p>}
+        {!live && <p className="staff-line">Reconnecting… You can change things again when this is back.</p>}
         {error && <p role="alert">{error}</p>}
         {ask ? (
           <>
@@ -67,12 +67,12 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
               Guests who scan the table’s QR type this to join.
             </Code>
             <p>
-              Open since {clock(s.since)}, {OPENED[s.openedBy]}. {s.game && `Playing ${nameOfGame(s.game) ?? 'a game'}. `}
+              Opened at {clock(s.since)} {OPENED[s.openedBy]}. {s.game && `Playing ${nameOfGame(s.game) ?? 'a game'}. `}
               {s.game || s.playSeconds >= 60 ? `Played ${lasting(s.playSeconds * 1000 + (s.game ? Date.now() - at : 0))} so far.` : 'No game played yet.'}
             </p>
             {/* Round 2: the bill goes here. */}
             <h3>{s.phones.length ? phonesText(s.phones.length) : 'Nobody has joined yet'}</h3>
-            <ul className="st-phones">
+            <ul className="staff-phones">
               {s.phones.map((p) => (
                 <li key={p.id}>
                   <span>
@@ -103,7 +103,7 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
                 ))}
               </select>
             </label>
-            <div className="st-actions">
+            <div className="staff-actions">
               <button
                 type="button"
                 className="btn"
@@ -133,7 +133,7 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
               </Code>
             )}
             <p>{t.state === 'locked' ? `Locked until ${clock(t.lockedUntil!)}. Until then it opens only with a code from you.` : 'This table is free. Guests open it by scanning its QR.'}</p>
-            <div className="st-actions">
+            <div className="staff-actions">
               <button type="button" className="primary" disabled={off} onClick={() => void send('seat')}>
                 Seat guests now
               </button>
@@ -152,7 +152,7 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
 
 function Code({ label, code, children }: { label: string; code: string; children: ReactNode }) {
   return (
-    <div className="st-big">
+    <div className="staff-big">
       <span>{label}</span>
       <strong>{spaced(code)}</strong>
       <small>{children}</small>
