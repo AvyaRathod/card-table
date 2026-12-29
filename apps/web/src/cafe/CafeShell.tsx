@@ -1,6 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { BillBanner } from '../bills/GuestBill';
 import { setTheme } from '../theme/theme';
 import { getCafe, imageUrl, refreshCafe, useCafe } from './look';
 import { changed, closeOver, useTable } from './seat';
@@ -29,6 +30,7 @@ export function CafeShell({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
+      <BillBanner />
       {text && (
         <div className="invite-toast" role="status">
           <p>

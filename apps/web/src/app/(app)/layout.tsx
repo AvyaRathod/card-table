@@ -13,6 +13,7 @@ import './cafe.css';
 import './partner.css';
 import './staff.css';
 import './offers.css';
+import './bills.css';
 import { CafeShell } from '../../cafe/CafeShell';
 import { ThemeBoot } from '../../theme/ThemeBoot';
 

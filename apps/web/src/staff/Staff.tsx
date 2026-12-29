@@ -3,6 +3,7 @@ import type { StaffTable } from '@cardtable/schema';
 import { nameOfGame } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
+import { RecentBills } from '../bills/StaffBill';
 import { me, userApi } from '../lobby/api';
 import { TableSheet } from './TableSheet';
 import { toSignIn, useFloor } from './useFloor';
@@ -141,6 +142,7 @@ export function Staff() {
           </ul>
         </>
       )}
+      <RecentBills key={cafe} cafeId={cafe} />
       {open && <TableSheet key={open.id} cafeId={cafe} table={open} at={floor.at} live={floor.live} onClose={() => setPicked(null)} />}
     </main>
   );
