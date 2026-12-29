@@ -4,6 +4,7 @@ declare namespace Cloudflare {
     NEARBY: DurableObjectNamespace<import('../src/nearby').Nearby>;
     CARDS: DurableObjectNamespace<import('../src/cards').Cards>;
     CHALLENGE: DurableObjectNamespace<import('../src/challenge').Challenge>;
+    FLOOR: DurableObjectNamespace<import('../src/floor').Floor>;
     HYPERDRIVE: Hyperdrive;
     SUPABASE_URL?: string;
     SUPABASE_JWKS?: string;

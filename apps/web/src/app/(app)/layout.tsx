@@ -9,6 +9,12 @@ import './globals.css';
 import './refresh.css';
 import './bluff.css';
 import './night.css';
+import './cafe.css';
+import './partner.css';
+import './staff.css';
+import './offers.css';
+import { CafeShell } from '../../cafe/CafeShell';
+import { ThemeBoot } from '../../theme/ThemeBoot';
 
 const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
 export const metadata: Metadata = {
@@ -40,7 +46,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" />
       </head>
       <body>
-        {children}
+        <ThemeBoot />
+        <CafeShell>{children}</CafeShell>
         <InviteToast />
         <RegisterSW />
         <XpAward />

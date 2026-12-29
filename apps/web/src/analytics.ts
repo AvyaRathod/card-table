@@ -78,9 +78,9 @@ export function labelTap(e: CaptureResult | null): CaptureResult | null {
   return tap ? { ...e, properties: { ...e.properties, tap } } : e;
 }
 
-const hideCodes = (s: string) => s.replace(/([?&](?:room|next|ask)=|\/room#)[^&#\s"]*/g, '$1hidden');
+const hideCodes = (s: string) => s.replace(/([?&](?:room|next|ask)=|\/(?:room|t|c|invite)#)[^&#\s"]*/g, '$1hidden');
 
-/** A room code lets anyone ask to join, so none leaves in an address (`?room=CODE`, `?next=/room#CODE`, a link to `/room#CODE`), nor what someone typed (`?ask=`). */
+/** A room code lets anyone ask to join, so none leaves in an address (`?room=CODE`, `?next=/room#CODE`, a link to `/room#CODE`, a table's `/t#…`, an `/invite#…`), nor what someone typed (`?ask=`). */
 export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
   const clean = (v: unknown): unknown =>
     typeof v === 'string'

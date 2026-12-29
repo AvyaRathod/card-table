@@ -89,13 +89,13 @@ export async function editChecks(sql: Sql, gameId: string, edit: ChecksEdit, by:
 }
 
 /** A game in an online room, as counted for the admin. `rounds` so far, the one being played included. */
-export type Play = { id: string; gameId: string; players: number; rounds: number; startedAt: number };
+export type Play = { id: string; gameId: string; players: number; rounds: number; startedAt: number; /** The partner cafe whose table it was played at. */ cafeId?: string };
 
 /** Save a play's count so far. Each save carries the whole row, so one that got lost is made good by the next. */
 export async function savePlay(sql: Sql, p: Play, ended: boolean): Promise<void> {
   await sql`
-    INSERT INTO game_plays (id, game_id, players, rounds, started_at, ended_at)
-    VALUES (${p.id}, ${p.gameId}, ${p.players}, ${p.rounds}, ${new Date(p.startedAt)}, ${ended ? new Date() : null})
+    INSERT INTO game_plays (id, game_id, players, rounds, started_at, ended_at, cafe_id)
+    VALUES (${p.id}, ${p.gameId}, ${p.players}, ${p.rounds}, ${new Date(p.startedAt)}, ${ended ? new Date() : null}, ${p.cafeId ?? null})
     ON CONFLICT (id) DO UPDATE SET rounds = greatest(game_plays.rounds, excluded.rounds), ended_at = coalesce(game_plays.ended_at, excluded.ended_at)`;
 }
 

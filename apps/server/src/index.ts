@@ -4,15 +4,20 @@ import postgres, { type Sql } from 'postgres';
 import { reportError } from './errors';
 import { STAGES, type Stage, currentUser, editChecks, gameChecks, gameSettings, gameStage, parseChecksEdit, setGame, stats } from './admin';
 import type { Cards } from './cards';
+import { cafeHides, cafesApi } from './cafes';
 import type { Challenge } from './challenge';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
+import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
 import { type Nearby, networkHash } from './nearby';
+import { adminCafes, cafesOf, partnerApi } from './partner';
 import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } from './progress';
 import type { Room } from './room';
+import { cleanUp, tablesApi } from './tables';
 
 export { Cards } from './cards';
 export { Challenge } from './challenge';
+export { Floor } from './floor';
 export { Nearby } from './nearby';
 export { Room } from './room';
 
@@ -22,6 +27,8 @@ export interface Env {
   CARDS: DurableObjectNamespace<Cards>;
   /** One per Solitaire versus challenge. */
   CHALLENGE: DurableObjectNamespace<Challenge>;
+  /** One per partner cafe: its tables, live. */
+  FLOOR: DurableObjectNamespace<Floor>;
   /** Supabase Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
   HYPERDRIVE: Hyperdrive;
   /** The Supabase project that signs admins in (https://<ref>.supabase.co); unset = admin refused. */
@@ -57,6 +64,18 @@ export default {
       if (pg) ctx.waitUntil(pg.end());
     }
   },
+  /** Once a day (wrangler.jsonc `triggers`): old details of table sessions are deleted. */
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1 });
+    try {
+      await cleanUp(sql);
+    } catch (err) {
+      await reportError(env, err, { where: 'worker.scheduled' });
+      throw err;
+    } finally {
+      await sql.end();
+    }
+  },
 } satisfies ExportedHandler<Env>;
 
 /** An optional whole number of seconds up to an hour; undefined = invalid. */
@@ -65,20 +84,22 @@ const seconds = (v: unknown, min: number, dflt: number | null) =>
 
 /**
  * {game, options?, turnSeconds?} → the definition to play. The server builds it from the game registry: a client can only
- * start a registered game that is switched on (`isAdmin`: or in testing), with valid options.
+ * start a registered game that is switched on (`isAdmin`: or in testing), with valid options. `cafe`: the room is at a
+ * partner cafe's table, so the cafe's hidden games are out and its own packs are in.
  */
-async function gameSetup(body: Record<string, unknown> | null, db: () => Sql, isAdmin: () => Promise<boolean>): Promise<{ ok: true; def: GameDef; turnSeconds: number | null } | { ok: false; status: number; error: string }> {
+async function gameSetup(body: Record<string, unknown> | null, db: () => Sql, isAdmin: () => Promise<boolean>, cafe?: string): Promise<{ ok: true; def: GameDef; turnSeconds: number | null } | { ok: false; status: number; error: string }> {
   const fail = (status: number, error: string) => ({ ok: false as const, status, error });
   if (typeof body?.game !== 'string') return fail(400, 'missing game');
   const turnSeconds = seconds(body.turnSeconds, 5, null); // null = no turn timer
   if (turnSeconds === undefined) return fail(400, 'turnSeconds must be 5-3600');
   const gameId = findGame(body.game)?.game.id;
   // Games with text in the database are built from it (and carry their pack's text).
-  const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId) : undefined;
+  const content = gameId && isContentGame(gameId) ? await loadContent(db(), gameId, cafe) : undefined;
   const r = resolveGame(body.game, body.options, 'online', content);
   if (!r.ok) return fail(400, r.error);
   const stage = await gameStage(db(), r.game.id);
   if (stage === 'off' || (stage === 'testing' && !(await isAdmin()))) return fail(403, 'this game is switched off');
+  if (cafe && (await cafeHides(db(), cafe, r.game.id))) return fail(403, 'this game is switched off here');
   if (!r.sharedAnswers || r.sharedAnswers === 'pack') return { ok: true, def: r.def, turnSeconds };
   // Fill the Blank with the shared cards: snapshot today's list into the def, so the game stays stable and everyone renders the same text.
   const withShared = GameDef.safeParse(withCustomAnswers(r.def, r.sharedAnswers, content?.[SHARED_PACK]?.answers ?? []));
@@ -100,6 +121,14 @@ async function posthogProxy(req: Request, url: URL, host: string): Promise<Respo
   headers.set('X-Forwarded-For', req.headers.get('CF-Connecting-IP') ?? '');
   return fetch(to, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? null : await req.arrayBuffer(), redirect: 'manual' });
 }
+
+/** The partner cafe modules answer without CORS headers (a socket upgrade can't be copied, and needs none). */
+const withCors = (res: Response, cors: Record<string, string>) => {
+  if (res.webSocket) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+};
 
 async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> {
   const cors = {
@@ -163,9 +192,10 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (req.method === 'POST' && next) {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (typeof body?.gmToken !== 'string' || !body.gmToken) return json({ error: 'missing gmToken' }, 400);
-    const setup = body.game === undefined ? undefined : await gameSetup(body, db, isAdmin);
+    const room = env.ROOM.get(env.ROOM.idFromName(next[1]!));
+    const setup = body.game === undefined ? undefined : await gameSetup(body, db, isAdmin, (await room.tableOf())?.cafeId);
     if (setup && !setup.ok) return json({ error: setup.error }, setup.status);
-    const r = await env.ROOM.get(env.ROOM.idFromName(next[1]!)).nextGame(body.gmToken, setup && { def: setup.def, turnSeconds: setup.turnSeconds });
+    const r = await room.nextGame(body.gmToken, setup && { def: setup.def, turnSeconds: setup.turnSeconds });
     return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status);
   }
 
@@ -178,9 +208,9 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   }
 
   // GET /content (public) → {packs}: the switched-on packs and items the question-and-answer games are built from,
-  // for games on one phone and offline. Short cache: an edit shows within a minute.
+  // for games on one phone and offline. ?cafe=<id>: with that partner cafe's own. Short cache: an edit shows within a minute.
   if (req.method === 'GET' && url.pathname === '/content') {
-    const packs = Object.values(await loadContent(db()));
+    const packs = Object.values(await loadContent(db(), undefined, /^[0-9a-f-]{36}$/.exec(url.searchParams.get('cafe') ?? '')?.[0]));
     return Response.json({ packs }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60' } });
   }
 
@@ -198,10 +228,18 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     return r.ok ? json(r, 201) : json({ error: r.error }, r.status);
   }
 
-  // GET /me → {id, email, role}: who the Supabase token belongs to, so the app knows where to send them.
+  // Partner cafes. /cafes/api: public; /tables/api: a table's QR and the phones at it; /partner/api: a cafe's admins and staff.
+  if (url.pathname.startsWith('/cafes/api/')) return withCors(await cafesApi(req, env, db, url), cors);
+  if (url.pathname.startsWith('/tables/api/')) return withCors(await tablesApi(req, env, db, url), cors);
+  if (url.pathname.startsWith('/partner/api/')) return withCors(await partnerApi(req, env, db, url), cors);
+  // /c/<slug>, the address a cafe gives out: the page reads the cafe from the hash (static export has no dynamic routes).
+  const cafe = /^\/c\/([a-z0-9-]{3,40})\/?$/.exec(url.pathname);
+  if (req.method === 'GET' && cafe) return Response.redirect(`${url.origin}/c#${cafe[1]}`, 302);
+
+  // GET /me → {id, email, role, cafes}: who the Supabase token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
     const user = await currentUser(req, env, db);
-    return user ? json(user) : json({ error: 'sign in' }, 401);
+    return user ? json({ ...user, cafes: await cafesOf(db(), user.id) }) : json({ error: 'sign in' }, 401);
   }
 
   // /me/*: the signed-in player's own progress and friends (see progress.ts). Every route here needs a Supabase sign-in.
@@ -227,6 +265,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (!user) return json({ error: 'sign in as an admin' }, 401);
     if (user.role !== 'admin') return json({ error: 'this account is not an admin' }, 403);
     const admin = user.email;
+    if (/^\/admin\/api\/cafes(\/|$)/.test(url.pathname)) return withCors(await adminCafes(req, db, url, user), cors);
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
     if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));
     if (req.method === 'GET' && url.pathname === '/admin/api/inbox') return json(await inbox(db()));

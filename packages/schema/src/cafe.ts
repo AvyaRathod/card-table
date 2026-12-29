@@ -1,0 +1,102 @@
+import { z } from 'zod';
+import { Theme } from './theme';
+
+// Partner cafes: what the API takes and gives. The plan is docs/partner-cafes/BUILD-PROMPT.md.
+//
+// Public            GET  /cafes/api/by-slug/:slug            CafePublic (404 when unknown or paused)
+//                   GET  /cafes/api/by-id/:id                CafePublic
+//                   GET  /cafes/api/of-room/:CODE            {cafe: CafePublic | null}: whose look a room wears
+//                   GET  /cafes/api/images/:id               the picture
+//                   POST /cafes/api/invites/look   {token}   InviteView
+//                   POST /cafes/api/invites/accept {token}   CafeMembership (signed in)
+// Super admin       GET  /admin/api/cafes                    {cafes: CafeRow[]}
+//                   POST /admin/api/cafes   CafeCreate       CafeRow
+//                   PATCH /admin/api/cafes/:id {status}      CafeRow
+// Members           /partner/api/:cafeId + (staff may use the ones marked *)
+//                   GET* '' CafeSettings | PATCH '' CafeEdit → CafeSettings
+//                   GET /games, PUT /games CafeGames → CafeGames
+//                   /packs, /packs/:id, /packs/:id/items, /items/:id: exactly like /admin/api, for the cafe's own packs
+//                   GET* /tables {tables: CafeTable[]} | POST /tables {labels} → {tables} (the whole list)
+//                   PATCH /tables/:id CafeTableEdit → CafeTable | POST /tables/:id/new-qr → CafeTable | DELETE /tables/:id → {ok}
+//                   GET* /networks {networks: CafeNetwork[], here: boolean} | POST* /networks {label} → same | DELETE /networks/:id → same
+//                   POST /images?kind=logo|promo (raw bytes) → {id}
+//                   GET /people CafePeople | DELETE /people/:userId → CafePeople
+//                   POST /invites {role} → {token, expiresAt} | DELETE /invites/:id → CafePeople
+//                   /floor/*: see floor.ts
+
+export const CafeRole = z.enum(['admin', 'staff']);
+export type CafeRole = z.infer<typeof CafeRole>;
+export type CafeMembership = { id: string; name: string; role: CafeRole };
+
+export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small letters, numbers and dashes');
+const Uuid = z.uuid();
+const text = (max: number) => z.string().trim().max(max);
+const Name = z.string().trim().min(1).max(40);
+const Timezone = z.string().max(64).refine((tz) => {
+  try {
+    return !!new Intl.DateTimeFormat('en', { timeZone: tz });
+  } catch {
+    return false;
+  }
+}, 'not a time zone');
+const Currency = z.string().regex(/^[A-Z]{3}$/, 'a currency code like INR');
+
+export const CafeGames = z.strictObject({
+  hidden: z.array(z.string().max(64)).max(500),
+  /** Shown first, in this order. */
+  featured: z.array(z.string().max(64)).max(12),
+});
+export type CafeGames = z.infer<typeof CafeGames>;
+
+/** All that anyone may know about a cafe. Never its Wi-Fi, place, contact, people or numbers. */
+export type CafePublic = { id: string; slug: string; name: string; /** Image id. */ logo: string | null; theme: Theme | null; welcome: string; games: CafeGames };
+
+export const CafeCreate = z.strictObject({ name: Name, slug: CafeSlug, timezone: Timezone, currency: Currency });
+export type CafeCreate = z.infer<typeof CafeCreate>;
+export type CafeStatus = 'active' | 'paused';
+export type CafeRow = { id: string; slug: string; name: string; status: CafeStatus; tables: number; admins: number; createdAt: string };
+
+/** Length in UTF-8. */
+const bytes = (s: string) => encodeURIComponent(s).replace(/%../g, 'x').length;
+/** What a cafe admin may change; only the fields sent are changed. `theme` null = Card Table's look. Slug and status are the super admin's. */
+export const CafeEdit = z
+  .strictObject({
+    name: Name,
+    timezone: Timezone,
+    currency: Currency,
+    welcome: text(160),
+    website: z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(200)]),
+    contact: text(120),
+    theme: Theme.nullable(),
+    logoId: Uuid.nullable(),
+    showBillAmount: z.boolean(),
+    place: z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable(),
+    radiusM: z.number().int().min(50).max(1000),
+    /** The guest network; null = none to show. An empty password is an open network. */
+    wifi: z.strictObject({
+      name: z.string().min(1).refine((s) => bytes(s) <= 32, 'a Wi-Fi name is at most 32 characters'),
+      password: z.string().refine((s) => s === '' || (s.length >= 8 && s.length <= 63), 'a Wi-Fi password is 8 to 63 characters'),
+    }).nullable(),
+    /** Print a "Join our Wi-Fi" code on the table cards. */
+    wifiOnCard: z.boolean(),
+  })
+  .partial();
+export type CafeEdit = z.infer<typeof CafeEdit>;
+/** For staff, `contact`, `place` and `wifi` are null/''. */
+export type CafeSettings = Required<CafeEdit> & { id: string; slug: string; status: CafeStatus; role: CafeRole };
+
+export const TableLabel = z.string().trim().min(1).max(20);
+export const CafeTablesAdd = z.strictObject({ labels: z.array(TableLabel).min(1).max(60) });
+export const CafeTableEdit = z.strictObject({ label: TableLabel, seats: z.number().int().min(1).max(40).nullable(), position: z.number().int().min(0).max(1000) }).partial();
+export type CafeTableEdit = z.infer<typeof CafeTableEdit>;
+/** `token` (what the QR holds) only for cafe admins; null for staff. */
+export type CafeTable = { id: string; label: string; seats: number | null; position: number; token: string | null };
+
+export type CafeNetwork = { id: string; label: string; addedAt: string };
+export type CafePeople = {
+  members: { userId: string; email: string; role: CafeRole; you: boolean }[];
+  invites: { id: string; role: CafeRole; expiresAt: string }[];
+};
+/** `state`: only `open` can be accepted. */
+export type InviteView = { cafe: string; role: CafeRole; state: 'open' | 'used' | 'expired' };
+export const IMAGE_MAX_BYTES = 300_000;

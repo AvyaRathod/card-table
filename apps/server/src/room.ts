@@ -59,7 +59,9 @@ export const ROOM_TTL_MS = 30 * 86_400_000;
  * (absent = the first), so a phone that slept through a new game can't apply the old one's events to it; `def` = absent
  * until a game night's host picks the first game.
  */
-type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[] };
+type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[]; table?: TableRef };
+/** The partner cafe's table this room belongs to; absent for every other room. */
+export type TableRef = { cafeId: string; tableId: string; sessionId: string };
 /** Past this many seats the host is asked again, whatever `autoJoin` says: no game seats more. */
 const AUTO_SEATS = 40;
 const nameKey = (name: string) => name.trim().toLowerCase();
@@ -199,6 +201,11 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put({ meta: this.meta, [`tok:${token}`]: 's1', emptyAt: this.emptyAt });
     await this.schedule();
     return token;
+  }
+
+  /** RPC: the cafe's table this room belongs to, if any. */
+  tableOf(): TableRef | null {
+    return this.meta?.table ?? null;
   }
 
   /**

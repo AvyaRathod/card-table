@@ -29,9 +29,9 @@ const PACK = (sql: Sql, t = 'content_packs') =>
 const ITEM = (sql: Sql, t = 'content_items') =>
   sql.unsafe(`${t}.id, ${t}.pack_id AS "packId", ${t}.kind, ${t}.text, ${t}.enabled, ${t}.position, ${t}.updated_at AS "updatedAt", ${t}.updated_by AS "updatedBy"`);
 
-/** The switched-on packs and their switched-on items, in order: what games are built from. `game`: only its packs. */
-export async function loadContent(sql: Sql, game?: string): Promise<Content> {
-  const onlyGame = game ? sql`AND p.game_id = ${game}` : sql``;
+/** The switched-on packs and their switched-on items, in order: what games are built from. `game`: only its packs. Shared packs only, plus `cafe`'s own when given. */
+export async function loadContent(sql: Sql, game?: string, cafe?: string): Promise<Content> {
+  const onlyGame = sql`AND (p.cafe_id IS NULL ${cafe ? sql`OR p.cafe_id = ${cafe}::uuid` : sql``}) ${game ? sql`AND p.game_id = ${game}` : sql``}`;
   const [packs, items] = await Promise.all([
     sql<PackRow[]>`SELECT ${PACK(sql, 'p')} FROM content_packs p WHERE p.enabled ${onlyGame} ORDER BY p.position`,
     sql<{ packId: string; kind: ItemKind; text: string }[]>`

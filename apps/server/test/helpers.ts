@@ -143,3 +143,36 @@ export async function accessToken(sub = ADMIN_ID, claims: { aud?: string; iss?: 
     .sign(await importJWK(jwk, 'RS256'));
 }
 export const asAdmin = async (sub?: string) => ({ Authorization: `Bearer ${await accessToken(sub)}` });
+
+/** Partner cafes: cafe A has an owner and staff, cafe B only an owner. `twoCafes` puts them in the database. */
+export const OWNER_A = '00000000-0000-4000-8000-00000000c001';
+export const STAFF_A = '00000000-0000-4000-8000-00000000c002';
+export const OWNER_B = '00000000-0000-4000-8000-00000000c003';
+export const CAFE_A = '00000000-0000-4000-8000-0000000ca00a';
+export const CAFE_B = '00000000-0000-4000-8000-0000000ca00b';
+/** Two tables a cafe. The tokens are what their QR codes hold. */
+export const TABLES = {
+  A1: { id: '00000000-0000-4000-8000-00000ca0a001', token: 'tableA1-0123456789abcd' },
+  A2: { id: '00000000-0000-4000-8000-00000ca0a002', token: 'tableA2-0123456789abcd' },
+  B1: { id: '00000000-0000-4000-8000-00000ca0b001', token: 'tableB1-0123456789abcd' },
+  B2: { id: '00000000-0000-4000-8000-00000ca0b002', token: 'tableB2-0123456789abcd' },
+};
+
+/** A direct line to the test database; end it when done. */
+export const testDb = async () => (await import('postgres')).default(env.HYPERDRIVE.connectionString, { max: 1, onnotice: () => {} });
+
+/** Fresh cafes A (Hop House, INR, Asia/Kolkata) and B (Blue Door, EUR, Europe/Berlin), whatever was there before. */
+export async function twoCafes() {
+  const sql = await testDb();
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM cafes WHERE id IN (${CAFE_A}::uuid, ${CAFE_B}::uuid)`;
+    await tx`INSERT INTO cafes (id, slug, name, timezone, currency, lat, lng, wifi_name, wifi_password, updated_by) VALUES
+      (${CAFE_A}::uuid, 'hop-house', 'Hop House', 'Asia/Kolkata', 'INR', 12.9716, 77.5946, 'HopHouse-Guest', 'hops-and-malt', 'test'),
+      (${CAFE_B}::uuid, 'blue-door', 'Blue Door', 'Europe/Berlin', 'EUR', 52.52, 13.405, null, '', 'test')`;
+    await tx`INSERT INTO cafe_members (cafe_id, user_id, role) VALUES
+      (${CAFE_A}::uuid, ${OWNER_A}::uuid, 'admin'), (${CAFE_A}::uuid, ${STAFF_A}::uuid, 'staff'), (${CAFE_B}::uuid, ${OWNER_B}::uuid, 'admin')`;
+    for (const [name, t] of Object.entries(TABLES))
+      await tx`INSERT INTO cafe_tables (id, cafe_id, label, token, position) VALUES (${t.id}::uuid, ${name[0] === 'A' ? CAFE_A : CAFE_B}::uuid, ${`Table ${name[1]}`}, ${t.token}, ${Number(name[1])})`;
+  });
+  await sql.end();
+}
