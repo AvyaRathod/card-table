@@ -1,9 +1,10 @@
-import { GameDef } from '@cardtable/schema';
+import { GameDef, VersusCreate, VersusSubmit } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { reportError } from './errors';
 import { STAGES, type Stage, currentUser, editChecks, gameChecks, gameSettings, gameStage, parseChecksEdit, setGame, stats } from './admin';
 import type { Cards } from './cards';
+import type { Challenge } from './challenge';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import { addEnquiry, addGameRequest, inbox } from './forms';
 import { type Nearby, networkHash } from './nearby';
@@ -11,6 +12,7 @@ import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } f
 import type { Room } from './room';
 
 export { Cards } from './cards';
+export { Challenge } from './challenge';
 export { Nearby } from './nearby';
 export { Room } from './room';
 
@@ -18,6 +20,8 @@ export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   NEARBY: DurableObjectNamespace<Nearby>;
   CARDS: DurableObjectNamespace<Cards>;
+  /** One per Solitaire versus challenge. */
+  CHALLENGE: DurableObjectNamespace<Challenge>;
   /** Supabase Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
   HYPERDRIVE: Hyperdrive;
   /** The Supabase project that signs admins in (https://<ref>.supabase.co); unset = admin refused. */
@@ -129,6 +133,28 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
       if (gmToken) return json({ code, gmToken }, 201);
     }
     return json({ error: 'could not allocate a room code' }, 503);
+  }
+
+  // Solitaire versus. POST /challenges {seed, level, version, name, player} → {code}; POST /challenges/CODE {player} → the
+  // view for that player; POST /challenges/CODE/result {player, name, result} → the view with the leaderboard.
+  if (req.method === 'POST' && url.pathname === '/challenges') {
+    const body = VersusCreate.safeParse(await req.json().catch(() => null));
+    if (!body.success) return json({ error: 'bad challenge' }, 400);
+    for (let i = 0; i < 5; i++) {
+      const code = newCode();
+      if (await env.CHALLENGE.get(env.CHALLENGE.idFromName(code)).create(body.data)) return json({ code }, 201);
+    }
+    return json({ error: 'could not allocate a code' }, 503);
+  }
+  const versus = /^\/challenges\/([A-HJ-NP-Z2-9]{6})(\/result)?$/.exec(url.pathname);
+  if (req.method === 'POST' && versus) {
+    const stub = env.CHALLENGE.get(env.CHALLENGE.idFromName(versus[1]!));
+    const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    const sent = versus[2] ? VersusSubmit.safeParse(raw) : null;
+    if (sent && !sent.success) return json({ error: 'bad result' }, 400);
+    const view = sent ? await stub.submit(sent.data.player, sent.data.name, sent.data.result) : await stub.view(String(raw?.player ?? ''));
+    if (view === 'full') return json({ error: 'this challenge already has its 20 players' }, 409);
+    return view ? json(view) : json({ error: 'this challenge does not exist, or is older than 30 days' }, 404);
   }
 
   // POST /rooms/CODE/next {gmToken, game?, options?, turnSeconds?} → {ok}: the host's next game with the same people, back

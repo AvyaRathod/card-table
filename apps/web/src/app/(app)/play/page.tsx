@@ -4,6 +4,7 @@ import type { GameDef, Seat } from '@cardtable/schema';
 import { type GameId, findGame, linkOptions, resolveGame } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { track } from '../../../analytics';
+import { BOT_GAMES, type BotLevel, makeBot } from '../../../bots';
 import { PlaySetup } from '../../../lobby/PlaySetup';
 import { getPrefs } from '../../../profile';
 import { InProcessTransport } from '../../../net/inProcess';
@@ -33,18 +34,23 @@ export default function Play() {
   /** A saved game of it is on this device. */
   const [hasSave, setHasSave] = useState(false);
   const room = useRoom(transport, engine);
+  /** `&vs=bot`: the other player is the computer. */
+  const [vsBot, setVsBot] = useState(false);
+  const [level, setLevel] = useState<BotLevel>();
 
-  const open = (id: GameId, t: InProcessTransport) => {
+  const open = (id: GameId, t: InProcessTransport, level?: BotLevel) => {
     if (GAME_UI[id].saves) t.onChange = () => writeSaved(id, t);
-    if (TEST_MODE) t.enableBots(pickCpuIntent); // test mode only: every other seat is a CPU player
+    const bot = level && makeBot(level);
+    if (bot) t.enableBots(bot.pick, bot.delay);
+    else if (TEST_MODE) t.enableBots(pickCpuIntent); // test mode only: every other seat is a CPU player
     setGame(id);
     setSetupFor(null);
     setTransport(t);
   };
-  const start = (id: GameId, def: GameDef, names: string[]) => {
+  const start = (id: GameId, def: GameDef, names: string[], level?: BotLevel) => {
     const seats: Seat[] = names.map((name, i) => ({ id: `s${i + 1}`, name, role: i ? 'player' : 'gm', plays: true }));
     clearSaved(id);
-    open(id, new InProcessTransport(engine, def, seats, GAME_UI[id].dealRng?.(def, seats)));
+    open(id, new InProcessTransport(engine, def, seats, GAME_UI[id].dealRng?.(def, seats)), level);
   };
   const setup = (id: GameId) => {
     setGame(id);
@@ -66,6 +72,7 @@ export default function Play() {
     const found = findGame(asked);
     if (!found) return setProblem(`Unknown game “${asked}”.`);
     if (getPrefs().offGames?.includes(found.game.id)) return setProblem(`${found.game.name} is switched off for now.`);
+    setVsBot(q.get('vs') === 'bot' && BOT_GAMES.has(found.game.id));
     if (!q.has('p')) return setup(found.game.id);
     // Old links with a player count start straight away, with the link's options (`o=`, or the game's old parameters).
     const link = linkOptions(found.game, q);
@@ -97,10 +104,12 @@ export default function Play() {
       <main className="home" data-skin={skinOf(setupFor)}>
         <PlaySetup
           game={setupFor}
-          onStart={(def, names) => {
+          computer={vsBot}
+          onStart={(def, names, level) => {
             if (hasSave && !confirm('Start a new game? Your saved game will be lost.')) return;
-            track('local_game_started', { game_id: setupFor, player_count: names.length, replaced_saved_game: hasSave });
-            start(setupFor, def, names);
+            track('local_game_started', { game_id: setupFor, player_count: names.length, replaced_saved_game: hasSave, ...(level && { bot: level }) });
+            setLevel(level);
+            start(setupFor, def, names, level);
           }}
           {...(hasSave && { onResume: () => resume(setupFor) })}
         />
@@ -110,16 +119,18 @@ export default function Play() {
   const local: LocalControls = {
     undoCount: transport.undoCount,
     undo: (n) => transport.undo(n),
-    restart: () => transport.restart(),
+    // Against the computer, "Play again" is a new deal.
+    restart: level ? () => start(game, snapshot.def, snapshot.seats.map((s) => s.name), level) : () => transport.restart(),
+    bot: !!level,
     newGame: (options) => {
       const r = resolveGame(game, options, playModeFor(game), getContent());
-      if (r.ok) start(game, r.def, snapshot.seats.map((s) => s.name));
+      if (r.ok) start(game, r.def, snapshot.seats.map((s) => s.name), level);
     },
     home: () => setup(game),
   };
   return (
     <main className="play" data-skin={skinOf(game)}>
-      {snapshot.seats.length > 1 && (
+      {snapshot.seats.length > 1 && !level && (
         <nav className="seats" aria-label="Pass and play">
           <span className="seats-label">Phone is with:</span>
           {snapshot.seats.map((s) => {

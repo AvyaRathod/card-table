@@ -2,6 +2,7 @@
 import type { GameDef } from '@cardtable/schema';
 import { type GameId, gameById, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
+import { BOT_LEVELS, type BotLevel } from '../bots';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
@@ -18,7 +19,10 @@ const clamp = (n: number, def: GameDef) => Math.min(def.players.max, Math.max(de
  * Pass-and-play setup on one phone: how many players, their names (player 1 = your profile name), the game's options.
  * The whole setup is remembered on this device and comes back next time for the same game.
  */
-export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: (def: GameDef, names: string[]) => void; onResume?: () => void }) {
+export function PlaySetup({ game, computer = false, onStart, onResume }: { game: GameId; computer?: boolean; onStart: (def: GameDef, names: string[], level?: BotLevel) => void; onResume?: () => void }) {
+  const [level, setLevel] = useState<BotLevel>('medium');
+  // The computer games' rules are the online ones: several of them have no pass-and-play form.
+  const mode = computer ? 'online' : playModeFor(game);
   const [input, setInput] = useState<Record<string, unknown>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
@@ -32,8 +36,14 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const start = startingInput(game, 'local', new URLSearchParams(location.search), p);
     setInput(start.input);
     setLinkError(start.error);
-    const r = resolveGame(game, start.input, playModeFor(game), getContent());
+    const r = resolveGame(game, start.input, mode, getContent());
     const me = getProfile().name;
+    if (computer) {
+      setLevel((localStorage.getItem('cardtable.botLevel') as BotLevel) || 'medium');
+      setCount(2);
+      setNames([me || 'You']);
+      return;
+    }
     if (TEST_MODE && r.ok) {
       // Test mode: the full table is seated with filled-in names; only your own name is asked for.
       // A realistic group to start with: near the game's minimum, not its maximum.
@@ -49,9 +59,9 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
   }, [game]);
   // Kept as it is typed, so a reload does not lose the names.
   useEffect(() => {
-    if (count && !TEST_MODE) setPref('local', { game, players: count, names, options: input });
+    if (count && !TEST_MODE && !computer) setPref('local', { game, players: count, names, options: input });
   }, [count, names]);
-  const setup = resolveGame(game, input, playModeFor(game), content);
+  const setup = resolveGame(game, input, mode, content);
   // Options that can't be played (e.g. a pack switched off) keep the form, so another can be picked.
   if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
   const def = setup.ok ? setup.def : gameById(game).def;
@@ -65,6 +75,10 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
     const all = Array.from({ length: n }, (_, i) => nameOf(i));
     if (names[0]?.trim()) setName(names[0]);
     setPref('lastGame', game);
+    if (computer) {
+      localStorage.setItem('cardtable.botLevel', level);
+      return onStart(def, [all[0]!, 'Computer'], level);
+    }
     setPref('local', { game, players: n, names: names.slice(0, Math.max(n, names.length)), options: input });
     onStart(def, all);
   };
@@ -74,16 +88,29 @@ export function PlaySetup({ game, onStart, onResume }: { game: GameId; onStart: 
       <a href="/" className="back-link">
         ← All games
       </a>
-      <h1>{def.name} on this phone</h1>
-      {TEST_MODE && <p className="muted">Test mode: the other seats are filled in for you.</p>}
+      <h1>{computer ? `${def.name} vs the computer` : `${def.name} on this phone`}</h1>
+      {TEST_MODE && !computer && <p className="muted">Test mode: the other seats are filled in for you.</p>}
       <p className="muted">
-        {def.players.max > 1 ? 'Pass the phone to whoever’s turn it is. ' : ''}
+        {def.players.max > 1 && !computer ? 'Pass the phone to whoever’s turn it is. ' : ''}
         {rulesFor(def)?.summary}{' '}
         <button type="button" className="linkish inline" onClick={() => setRules(true)}>
           How to play
         </button>
       </p>
-      {def.players.max > 1 && (
+      {computer && (
+        <fieldset>
+          <legend>How good is the computer?</legend>
+          {BOT_LEVELS.map((l) => (
+            <label key={l.id} className="bot-level">
+              <input type="radio" name="level" checked={level === l.id} onChange={() => setLevel(l.id)} />
+              <span>
+                <strong>{l.name}</strong> <small>{l.about}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {def.players.max > 1 && !computer && (
         <fieldset>
           <legend>Players</legend>
           <div className="rounds-step" role="group" aria-label="Number of players">

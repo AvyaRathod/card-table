@@ -380,6 +380,13 @@ export function Solitaire({ snap, sendRules, local }: ScreenProps) {
       )}
 
       <nav className="sol-nav" aria-label="Game">
+        {local?.versus ? (
+          <button type="button" onClick={() => confirm('Finish now? Your result is sent as it stands, and you can’t play this deal again.') && local.versus?.finish()}>
+            <Icon name="spark" />
+            Finish now
+          </button>
+        ) : (
+          <>
         <button type="button" onClick={() => (moves === 0 || confirm('Start a new game? Your current game will be lost.')) && local?.newGame({ level })}>
           <Icon name="plus" />
           New
@@ -396,6 +403,8 @@ export function Solitaire({ snap, sendRules, local }: ScreenProps) {
           <Icon name="lay" />
           {SOLITAIRE_LEVELS[level].name}
         </button>
+          </>
+        )}
         <button type="button" onClick={showHint}>
           <Icon name="bulb" />
           Hint
@@ -410,7 +419,7 @@ export function Solitaire({ snap, sendRules, local }: ScreenProps) {
         </button>
       </nav>
 
-      {k.won && (
+      {k.won && !local?.versus && (
         <div className="sol-win" role="dialog" aria-label="You won">
           <div>
             <h2>You won!</h2>

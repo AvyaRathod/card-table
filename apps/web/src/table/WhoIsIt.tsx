@@ -22,7 +22,7 @@ const Portrait = ({ n, note }: { n: number; note: string }) => (
 );
 
 /** Your turn: a listed question, your own, or naming them. */
-function Ask({ asked, naming, onNaming, send }: { asked: readonly number[]; naming: boolean; onNaming: (on: boolean) => void; send: NonNullable<ScreenProps['sendRules']> }) {
+function Ask({ asked, naming, bot = false, onNaming, send }: { asked: readonly number[]; naming: boolean; bot?: boolean; onNaming: (on: boolean) => void; send: NonNullable<ScreenProps['sendRules']> }) {
   const [text, setText] = useState('');
   return (
     <section className="who-ask" aria-label="Ask a question">
@@ -39,6 +39,7 @@ function Ask({ asked, naming, onNaming, send }: { asked: readonly number[]; nami
               ),
             )}
           </ul>
+          {!bot && ( // the computer can only answer the listed questions
           <form
             className="who-own"
             onSubmit={(e) => {
@@ -52,6 +53,7 @@ function Ask({ asked, naming, onNaming, send }: { asked: readonly number[]; nami
               {text.trim() ? 'Ask' : 'Ask out loud'}
             </button>
           </form>
+          )}
         </>
       )}
       <button type="button" className={`btn${naming ? '' : ' primary-btn'}`} onClick={() => onNaming(!naming)}>
@@ -68,7 +70,7 @@ export function WhoIsIt(props: ScreenProps) {
   return w ? <Round key={props.snap.rules!.round} {...props} w={w} /> : null;
 }
 
-function Round({ snap, viewer, sendRules, hostMenu, turnAt = null, w }: ScreenProps & { w: Who }) {
+function Round({ snap, viewer, sendRules, hostMenu, turnAt = null, local, w }: ScreenProps & { w: Who }) {
   const [naming, setNaming] = useState(false);
   const [guess, setGuess] = useState<number | null>(null);
   const send = sendRules ?? (() => {});
@@ -151,7 +153,7 @@ function Round({ snap, viewer, sendRules, hostMenu, turnAt = null, w }: ScreenPr
           })}
         </ul>
       )}
-      {myTurn && <Ask asked={mine.flatMap((q) => (q.trait === null ? [] : [q.trait]))} naming={naming} onNaming={(on) => (setNaming(on), setGuess(null))} send={send} />}
+      {myTurn && <Ask asked={mine.flatMap((q) => (q.trait === null ? [] : [q.trait]))} naming={naming} bot={local?.bot} onNaming={(on) => (setNaming(on), setGuess(null))} send={send} />}
       {pick && guess !== null && (
         <ActionDock>
           <button type="button" className="btn primary-btn" onClick={() => send({ type: 'who', act: 'guess', n: guess })}>

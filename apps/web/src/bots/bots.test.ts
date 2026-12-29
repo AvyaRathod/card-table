@@ -1,0 +1,68 @@
+import { cryptoRng, engine } from '@cardtable/engine';
+import { type Seat, ServerMsg } from '@cardtable/schema';
+import { gameById, resolveGame } from '@cardtable/templates';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InProcessTransport } from '../net/inProcess';
+import { BOT_GAMES, BOT_LEVELS, type BotLevel, fourMove, makeBot, seaShots } from '.';
+
+afterEach(() => vi.useRealTimers());
+
+/** One game between two bots (the phone's seat only watches). Returns the winners' seats. */
+function play(id: string, levels: [BotLevel, BotLevel]): string[] {
+  vi.useFakeTimers();
+  const r = resolveGame(gameById(id as 'speed').id, {}, 'online');
+  if (!r.ok) throw new Error(r.error);
+  const seats: Seat[] = [
+    { id: 's0', name: 'You', role: 'gm', plays: false },
+    { id: 's1', name: 'A', role: 'player', plays: true },
+    { id: 's2', name: 'B', role: 'player', plays: true },
+  ];
+  const t = new InProcessTransport(engine, r.def, seats, cryptoRng());
+  let winners: string[] = [];
+  let rejects = 0;
+  t.onMessage((m: ServerMsg) => {
+    if (m.type === 'reject') rejects++;
+    if (m.type === 'event' && m.event.kind === 'rules') winners = m.event.view.winners;
+    if (m.type === 'snapshot') winners = m.snapshot.rules?.winners ?? winners;
+  });
+  const bots = { s1: makeBot(levels[0]), s2: makeBot(levels[1]) };
+  t.enableBots(
+    (def, state, rs, seat, rng, memory) => {
+      // Between rounds a person taps on; here the first bot does.
+      if (seat === 's1' && (rs?.four?.step === 'reveal' || rs?.who?.step === 'reveal')) return { type: 'done' };
+      return bots[seat as 's1'].pick(def, state, rs, seat, rng, memory);
+    },
+    bots.s1.delay,
+  );
+  for (let i = 0; i < 20000 && !winners.length; i++) vi.advanceTimersByTime(1000);
+  t.close();
+  expect(rejects, `${id}: a bot's move was refused`).toBe(0);
+  return winners;
+}
+
+describe('the computer opponent', () => {
+  for (const id of BOT_GAMES)
+    it(`${id}: every level plays a game to the end, only with legal moves`, () => {
+      // Against Easy: two Hard players of Four in a Row can draw for ever.
+      for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(0);
+    }, 60_000);
+
+  it.each(['german-whist', 'speed', 'ten-rush', 'who-is-it'])('%s: hard beats easy far more often than not', (id) => {
+    let wins = 0;
+    for (let i = 0; i < 20; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
+    expect(wins).toBeGreaterThanOrEqual(13);
+  }, 120_000);
+
+  it('four in a row: takes a win, else blocks', () => {
+    const cells = Array<string | null>(42).fill(null);
+    cells[35] = cells[36] = cells[37] = 'b';
+    for (const level of ['medium', 'hard'] as const) {
+      expect(fourMove(level, cells, 'b', 'a')).toBe(3);
+      expect(fourMove(level, cells, 'a', 'b')).toBe(3);
+    }
+  });
+
+  it('sea battle: follows a line of hits', () => {
+    for (const level of ['medium', 'hard'] as const) expect([43, 46]).toContain(seaShots(level, new Set([44, 45]), new Set([44, 45]), new Set(), [0, 1, 2], 1)[0]);
+  });
+});

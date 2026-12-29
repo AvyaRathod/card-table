@@ -7,3 +7,4 @@ export * from './protocol';
 export * from './nearby';
 export type * from './interfaces';
 export * from './rules';
+export * from './versus';

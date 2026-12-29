@@ -65,7 +65,7 @@ export type ScreenProps = {
   /** Local play only (/play): undo, restart, a new deal (with these options), back to the setup screen. */
   local?: LocalControls;
 };
-export type LocalControls = { undoCount: number; undo: (n: number) => void; restart: () => void; newGame: (options: Record<string, unknown>) => void; home: () => void };
+export type LocalControls = { undoCount: number; undo: (n: number) => void; restart: () => void; newGame: (options: Record<string, unknown>) => void; home: () => void; /** The other player is the computer. */ bot?: boolean; /** Solitaire versus: one fixed deal, so no new game, restart or level; `finish` ends it as it stands. */ versus?: { finish: () => void } };
 export type ResultProps = { snap: Snapshot; viewer: SeatId };
 
 interface GameUi<O> {

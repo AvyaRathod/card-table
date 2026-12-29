@@ -45,6 +45,7 @@ export class InProcessTransport implements Transport {
   /** The seat the phone shows (its redaction); it changes only by actAs, and never while CPU seats are on. */
   private screen: SeatId;
   private picker?: BotPicker;
+  private botDelay?: (rs: RulesState | null) => number;
   private botTimer?: ReturnType<typeof setTimeout>;
   /** The state (by seq) at which the CPU seats last found nothing legal, so they don't loop on it. */
   private botStalledAt?: number;
@@ -118,11 +119,12 @@ export class InProcessTransport implements Transport {
   }
 
   /**
-   * Test mode only: every seat except the phone's own is played by `picker`, one legal move at a time, each after a
-   * short pause. The moves go through the same send() path as a player's, so the rules and the screens see nothing new.
+   * Computer players (the bots of the two-player games, and test mode): every seat except the phone's own is played by
+   * `picker`, one legal move at a time, each after a short pause (`delay`). The moves go through the same send() path as a player's, so the rules and the screens see nothing new.
    */
-  enableBots(picker: BotPicker): void {
+  enableBots(picker: BotPicker, delay?: (rs: RulesState | null) => number): void {
     this.picker = picker;
+    this.botDelay = delay;
     this.kickBots();
   }
 
@@ -131,7 +133,7 @@ export class InProcessTransport implements Transport {
     this.botTimer = setTimeout(() => {
       this.botTimer = undefined;
       this.botTurn();
-    }, BOT_DELAY_MIN_MS + Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
+    }, this.botDelay?.(this.rs) ?? BOT_DELAY_MIN_MS + Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
   }
 
   /** One CPU move: the first CPU seat with a legal move makes it, acting as that seat and then back as the phone's owner. */
@@ -157,11 +159,12 @@ export class InProcessTransport implements Transport {
       this.kickBots();
       return;
     }
-    if (this.rs?.same) this.kickBots(); // a race: nobody has seen it yet, so they look again
+    if (this.rs?.same || this.rs?.speed || this.rs?.ten) this.kickBots(); // a race: nobody has seen it yet, so they look again
   }
 
   /** Remember the game before a player's change, so Undo can go back to it. */
   private checkpoint() {
+    if (this.viewer !== this.screen) return; // a computer player's move: Undo goes back to before the person's own
     this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), this.frame()];
   }
 

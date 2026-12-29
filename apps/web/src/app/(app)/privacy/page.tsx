@@ -21,6 +21,7 @@ export default function PrivacyPage() {
           <li>If you said no to “Experience”, we send only crash reports: no analytics, no screen recording.</li>
         </ul>
         <p>Clearing this site’s data in your browser removes all of it.</p>
+        <p>In a Solitaire versus, we keep the name you type and the summary of your game (time, moves, cards home) for 30 days. Anyone with the link who has finished the deal can see them.</p>
 
         <h2>When you play online</h2>
         <ul>

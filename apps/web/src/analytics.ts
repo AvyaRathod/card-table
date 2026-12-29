@@ -134,7 +134,9 @@ export type Events = {
   // Rooms (the host's phone, unless it says otherwise)
   room_created: { game_id: string; host_plays: boolean; has_turn_timer: boolean; from_game_page: boolean };
   room_create_failed: { game_id: string | null; night: boolean };
-  invite_link_shared: { method: 'copy' | 'share' };
+  invite_link_shared: { method: 'copy' | 'share' | 'versus' };
+  versus_created: { level: string };
+  versus_finished: { won: boolean };
   nearby_invite_sent: Record<string, never>;
   room_join_requested: { rejoining: boolean; compact_form: boolean }; // the joiner's phone
   join_request_decided: { decision: 'approved' | 'denied'; game_id: string | null };

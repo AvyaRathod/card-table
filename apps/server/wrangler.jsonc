@@ -8,12 +8,14 @@
   "durable_objects": { "bindings": [
     { "name": "ROOM", "class_name": "Room" },
     { "name": "NEARBY", "class_name": "Nearby" },
-    { "name": "CARDS", "class_name": "Cards" }
+    { "name": "CARDS", "class_name": "Cards" },
+    { "name": "CHALLENGE", "class_name": "Challenge" }
   ] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Nearby"] },
-    { "tag": "v3", "new_sqlite_classes": ["Cards"] }
+    { "tag": "v3", "new_sqlite_classes": ["Cards"] },
+    { "tag": "v4", "new_sqlite_classes": ["Challenge"] }
   ],
   // Supabase Postgres (session pooler, caching off). Local dev and tests use `supabase start` on this machine.
   "hyperdrive": [

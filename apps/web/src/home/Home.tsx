@@ -11,6 +11,7 @@ import { useSeatHeld } from '../lobby/useSeatHeld';
 import { type Events, track } from '../analytics';
 import { VariantPicker } from '../lobby/GameOptions';
 import { lastVariant, setupLink } from '../lobby/config';
+import { BOT_GAMES } from '../bots';
 import { isSignedIn } from '../auth/auth';
 import { consentPending, onConsent, reopenConsent } from '../consent/consent';
 import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
@@ -208,6 +209,18 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
           <a href={setupLink('/play', game, options)} className="choice" onClick={pick}>
             <strong>{multi ? 'Play on this phone' : 'Play now'}</strong>
             <span>{multi ? 'Pass the phone around. No internet needed.' : 'Just you. Works offline.'}</span>
+          </a>
+        )}
+        {BOT_GAMES.has(game.id) && !room && (
+          <a href={`${setupLink('/play', game, options)}&vs=bot`} className="choice" onClick={pick}>
+            <strong>Play against the computer</strong>
+            <span>Easy, medium or hard. Just you, on this phone.</span>
+          </a>
+        )}
+        {game.id === 'klondike' && !room && (
+          <a href="/versus" className="choice" onClick={pick}>
+            <strong>Versus a friend</strong>
+            <span>Same deal, each on your own phone, whenever you like.</span>
           </a>
         )}
         {multi && game.online && (

@@ -2583,3 +2583,16 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 .room-picker-full .bt-search { scroll-margin-top: 56px; }
 .room-picker-full > .room-picker-setup { flex: 1; width: 100%; box-sizing: border-box; padding-bottom: 0; }
 .room-picker-go { position: sticky; bottom: 0; margin-top: auto; display: grid; gap: 8px; padding: 10px 0 calc(12px + var(--safe-b)); background: var(--felt-edge); }
+
+/* The computer's level: the radio beside its name and what it does. */
+.form .bot-level { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 48px; text-align: left; }
+.form .bot-level input { flex: none; width: auto; margin: 0; }
+.bot-level small { display: block; font-weight: 400; }
+
+/* Solitaire versus: the pages round the game, and its timer. */
+.versus-link { text-align: center; overflow-wrap: anywhere; }
+.versus-board { list-style: none; padding: 0; display: grid; gap: 8px; }
+.versus-board li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 14px; }
+.versus-board li.you { border-color: #d5f25b; }
+.versus-timer { position: fixed; z-index: 20; left: 50%; bottom: calc(76px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.versus > button { width: 100%; }

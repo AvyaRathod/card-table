@@ -12,13 +12,16 @@ export function dealt(def: GameDef, seats: Seat[], seed: number): GameState {
   return events.reduce((s, body, i) => engine.reduce(s, { ...body, seq: i + 1, at: 0, actor: null } as Event), state);
 }
 
-/**
- * Easy Solitaire (`winnable`): a seed whose deal the hints play out to a win, as an rng for the room to deal from.
- * Other deals: undefined (the room shuffles at random).
- */
-export function winnableRng(def: GameDef, seats: Seat[]): Rng | undefined {
-  if (typeof def.turn !== 'object' || def.turn.pattern !== 'klondike' || !def.turn.winnable) return undefined;
+const winnable = (def: GameDef) => typeof def.turn === 'object' && def.turn.pattern === 'klondike' && !!def.turn.winnable;
+
+/** A seed to deal `def` from; on Easy, one whose deal the hints play out to a win. */
+export function dealSeed(def: GameDef, seats: Seat[]): number {
   let seed = randomSeed();
-  for (let n = 0; n < TRIES && !Klondike.playOut(Klondike.fromZones(dealt(def, seats, seed).zones), 1, 4000); n++) seed = randomSeed();
-  return seededRng(seed);
+  if (winnable(def)) for (let n = 0; n < TRIES && !Klondike.playOut(Klondike.fromZones(dealt(def, seats, seed).zones), 1, 4000); n++) seed = randomSeed();
+  return seed;
+}
+
+/** Easy Solitaire: a winnable deal, as an rng for the room to deal from. Other deals: undefined (shuffled at random). */
+export function winnableRng(def: GameDef, seats: Seat[]): Rng | undefined {
+  return winnable(def) ? seededRng(dealSeed(def, seats)) : undefined;
 }
