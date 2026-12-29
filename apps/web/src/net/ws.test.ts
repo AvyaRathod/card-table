@@ -41,8 +41,11 @@ const turn = (seq: number): RedactedEvent => ({ seq, at: 0, actor: null, kind: '
 const welcome = (snapshot: Snapshot | null): ServerMsg => ({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok2', snapshot });
 const last = () => MockWS.all.at(-1)!;
 
+/** Closed after each test: every open one answers the window's `online`. */
+const made: WsTransport[] = [];
 function make(opts: Partial<ConstructorParameters<typeof WsTransport>[0]> = {}) {
   const t = new WsTransport({ code: 'ABCDEF', seatToken: 'tok', server: 'http://srv', WebSocket: MockWS as unknown as typeof WebSocket, random: () => 1, ...opts });
+  made.push(t);
   const got: ServerMsg[] = [];
   const statuses: string[] = [];
   t.onMessage((m) => got.push(m));
@@ -62,7 +65,7 @@ beforeEach(() => {
   MockWS.all = [];
   vi.useFakeTimers();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => (made.splice(0).forEach((t) => t.close()), vi.useRealTimers()));
 
 describe('WsTransport', () => {
   it('reports a message it cannot read once, without its contents, and keeps going', () => {
@@ -260,6 +263,15 @@ describe('WsTransport', () => {
     last().drop();
     last().drop();
     window.dispatchEvent(new Event('online'));
+    expect(MockWS.all).toHaveLength(2);
+  });
+
+  it('on another network, a socket that still looks open is replaced', () => {
+    const { t } = seated(5);
+    window.dispatchEvent(new Event('online'));
+    expect(MockWS.all).toHaveLength(2);
+    expect(t.status).toBe('connecting');
+    document.dispatchEvent(new Event('visibilitychange')); // back in front: nothing to replace
     expect(MockWS.all).toHaveLength(2);
   });
 });

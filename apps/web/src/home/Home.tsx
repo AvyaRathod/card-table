@@ -1,5 +1,8 @@
 'use client';
 import { useDismiss } from '../dismiss';
+import { imageUrl, useCafe } from '../cafe/look';
+import { goToRoom, nav, useTable } from '../cafe/seat';
+import { PoweredBy, TableBar, useAsk } from '../cafe/TableBar';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -89,6 +92,7 @@ function ThemeRow() {
 
 /** Edit the name; `first` = the one-time "What should we call you?" ask, otherwise the full profile with remembered choices. */
 export function ProfileSheet({ first = false, onClose }: { first?: boolean; onClose: () => void }) {
+  const cafeLook = !!useCafe()?.theme; // one fixed look, light or dark
   const profile = useProfile();
   const prefs = usePrefs();
   const [name, setDraft] = useState('');
@@ -120,7 +124,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </label>
         </div>
         {!first && <GuestXp />}
-        {!first && <ThemeRow />}
+        {!first && !cafeLook && <ThemeRow />}
         {!first && <InstallRow />}
         {!first && prefs?.upright && (
           <div className="pref-row">
@@ -183,6 +187,11 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
   const def = r.ok ? r.def : game.def;
   const multi = def.players.max > 1;
   const pick = () => setPref('lastGame', game.id);
+  const cafe = useCafe();
+  // At a cafe's table, everyone plays in the table's room: its host picks there.
+  const { seat, table } = useTable();
+  const tableRoom = !room && seat ? (table?.roomCode ?? seat.room) : null;
+  const { busy, error, ask } = useAsk();
   return (
     <Sheet label={game.name} onClose={onClose} className="game-sheet" skin={skinOf(game.id)}>
       <div className="gs-hero">
@@ -193,6 +202,7 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
       </div>
       <header className="gs-head">
         <h2>{game.name}</h2>
+        {cafe?.games.featured.includes(game.id) && <p className="players-pill">Picked by {cafe.name}</p>}
       </header>
       <div className="game-sheet-top">
         <div>
@@ -223,7 +233,20 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
             <span>Same deal, each on your own phone, whenever you like.</span>
           </a>
         )}
-        {multi && game.online && (
+        {multi && game.online && tableRoom && !seat?.host && (
+          <button type="button" className="choice primary-choice" disabled={busy} onClick={ask(goToRoom)}>
+            <strong>Play at your table</strong>
+            <span>Everyone at {seat!.label} on their own phone. The host picks the game there.</span>
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {multi && game.online && tableRoom && seat?.host && (
+          <a href={`${setupLink('/create', game, options)}&room=${tableRoom}`} className="choice primary-choice" onClick={pick}>
+            <strong>Play at your table</strong>
+            <span>Everyone at {seat.label} on their own phone.</span>
+          </a>
+        )}
+        {multi && game.online && !tableRoom && (
           <a href={`${setupLink('/create', game, options)}${room ? `&room=${room}` : ''}`} className="choice primary-choice" onClick={pick}>
             <strong>{room ? 'Play this next' : 'Play online with friends'}</strong>
             <span>{room ? `Everyone in room ${room} stays. No new code needed.` : 'Everyone on their own phone. Invite with a link, QR or code.'}</span>
@@ -446,6 +469,8 @@ function PickSheet({ games, players, onPlay, onClose }: { games: readonly Game<G
   );
 }
 
+/** A cafe table's QR, `/t#TOKEN`. */
+const tableFromScan = (text: string) => text.match(/\/t\/?#([\w-]{22})$/)?.[1];
 /** The room code in a scanned link: `/join#CODE` (our QR) or a bare code. */
 const codeFromScan = (text: string) => normalizeCode(text.includes('#') ? text.slice(text.lastIndexOf('#') + 1) : text);
 
@@ -474,6 +499,8 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
         await video.current.play();
         while (!stop) {
           const found = await detector.detect(video.current).catch(() => []);
+          const table = found.map((f) => tableFromScan(f.rawValue)).find(Boolean);
+          if (table) return nav.go(`/t#${table}`);
           const code = found.map((f) => codeFromScan(f.rawValue)).find(Boolean);
           if (code) return onCode(code);
           await new Promise((r) => setTimeout(r, 250));
@@ -546,15 +573,20 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
   const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
 
   useEffect(() => void (refreshOffGames(), refreshContent()), []);
-  const off = prefs?.offGames ?? [];
-  const available = ALL_GAMES.filter((g) => !off.includes(g.id) && ((!room && !pick) || g.online));
+  const cafe = useCafe();
+  const { seat } = useTable();
+  const hidden = cafe?.games.hidden ?? [];
+  const featured = (cafe?.games.featured ?? []) as GameId[];
+  const off = [...(prefs?.offGames ?? []), ...hidden];
+  const listed = ALL_GAMES.filter((g) => !off.includes(g.id) && ((!room && !pick) || g.online));
+  const available = featured.length ? [...featured.flatMap((id) => listed.find((g) => g.id === id) ?? []), ...listed.filter((g) => !featured.includes(g.id))] : listed;
   const forGroup = available.filter((g) => (players === null || fits(g, players)));
   const q = query.trim().toLowerCase();
   const shown = forGroup.filter(
     (g) => (cat === 'All' || CATALOG[g.id].cat === cat) && (sub === 'All' || CATALOG[g.id].sub === sub) && (!q || g.name.toLowerCase().includes(q) || g.id.includes(q) || CATALOG[g.id].cat.toLowerCase().includes(q)),
   );
   const subs = cat === 'All' ? [] : ['All', ...new Set(ALL_GAMES.filter((g) => CATALOG[g.id].cat === cat).map((g) => CATALOG[g.id].sub))];
-  const popular = cat === 'All' && sub === 'All' && !q ? POPULAR.map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
+  const popular = cat === 'All' && sub === 'All' && !q ? (featured.length ? featured : POPULAR).map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
   // Once prefs are read (in the browser): the page is built once, the week moves on.
   const week = prefs && cat === 'All' && !q ? shown.find((g) => g.id === gameOfTheWeek(off)) : undefined;
 
@@ -564,11 +596,15 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
         {!pick && (
           <header className="landing-head">
             <span className="brand">
+              {cafe?.logo ? (
+                <img className="cafe-logo" src={imageUrl(cafe.logo)} alt="" />
+              ) : (
               <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
                 <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8 12)" />
                 <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
               </svg>
-              Card Table
+              )}
+              {cafe?.name ?? 'Card Table'}
             </span>
             <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
               🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
@@ -579,6 +615,8 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             </button>
           </header>
         )}
+        {!pick && !room && <TableBar back />}
+        {!pick && cafe?.welcome && <p className="cafe-welcome">{cafe.welcome}</p>}
         {pick ? null : room ? (
           <section className="bt-ticket" aria-label="Next game">
             <p>Pick the next game for room {room}. Everyone there stays at the table.</p>
@@ -595,7 +633,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
           </button>
         </section>
         )}
-        {lastRoom && (
+        {lastRoom && lastRoom !== seat?.room && (
           <a className="bt-back-room" href={`/room#${lastRoom}`}>
             <span>
               You were in room <strong>{lastRoom}</strong>
@@ -603,7 +641,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             <span className="bt-go">Go back ›</span>
           </a>
         )}
-        {!room && !pick && (
+        {!room && !pick && !seat && (
           <a className="bt-night" href="/night">
             <span>
               <strong>Game night</strong>
@@ -665,7 +703,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             )}
             {popular.length > 0 && (
               <>
-                <h2 className="bt-sec-title">Popular right now</h2>
+                <h2 className="bt-sec-title">{cafe && featured.length ? `Picked by ${cafe.name}` : 'Popular right now'}</h2>
                 <div className="bt-pop">
                   {popular.map((g) => (
                     <Tile key={g.id} g={g} last={false} onPick={open('popular')} />
@@ -695,13 +733,14 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             <details>
               <summary className="bt-more">How to play every game</summary>
               <ul>
-                {ALL_GAMES.map((g) => (
+                {ALL_GAMES.filter((g) => !hidden.includes(g.id)).map((g) => (
                   <li key={g.id}>
                     <a href={`/games/${g.id}`}>{g.name}</a>
                   </li>
                 ))}
               </ul>
             </details>
+            <PoweredBy />
           </footer>
         )}
         {game && <GameSheet game={game} room={room} onClose={() => setGame(null)} />}

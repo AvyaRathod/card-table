@@ -1,6 +1,7 @@
 'use client';
 import { type FormEvent, useEffect, useState } from 'react';
 import { track } from '../analytics';
+import { getCafe } from '../cafe/look';
 import { setName as saveName, useProfile } from '../profile';
 import { normalizeCode } from './api';
 import { getSeat, NO_STORAGE, saveSeat } from './db';
@@ -27,6 +28,7 @@ export function Join({ onJoin, initialCode = '', compact = false }: { onJoin: (c
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const code = normalizeCode(raw);
+    if (!code && getCafe() && /^\d{4}$/.test(raw.trim())) return setError('That looks like a table code. Scan the QR on the table first, then type it there.');
     if (!code) return setError('Codes are 6 letters and digits (no 0, O, 1 or I).');
     saveName(name);
     let rejoining: boolean;

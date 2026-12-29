@@ -1,0 +1,234 @@
+'use client';
+import type { CafePublic, GuestClientMsg, GuestMsg, TableLook, TableSeat } from '@cardtable/schema';
+import { useSyncExternalStore } from 'react';
+import { saveSeat } from '../lobby/db';
+import { SERVER_URL, WsTransport } from '../net/ws';
+import { getProfile } from '../profile';
+
+// This phone's place at a cafe's table, and the live link to it.
+//
+//   const { seat, table, online, over } = useTable();
+//     seat    where this phone sits (kept on the phone, 12 hours at most); null = not at a table
+//     table   the newest GuestMsg 'table' (code, phones, Wi-Fi, bill, offers…); null until the first one after a page load
+//     online  the link is up; it comes back by itself after sleep or a change of network
+//     over    the table has just ended for this phone, and why; CafeShell shows it, closeOver() puts it away
+//   sendTable(msg)          over the socket (dropped while offline; `solo` is sent again after every reconnect)
+//   tableCall(path, body)   POST /tables/api/<path> as this phone, for things that must be checked or answered
+//
+// Every user of the hook on a page shares one socket. A phone without a seat opens none and asks for nothing.
+
+export type Seat = { cafeId: string; tableId: string; label: string; phone: string; code: string; room: string; host: boolean; cafe: CafePublic; at: number };
+type TableMsg = Extract<GuestMsg, { type: 'table' }>;
+type Over = { why: Extract<GuestMsg, { type: 'over' }>['why']; label: string; cafe: string };
+type State = { seat: Seat | null; table: TableMsg | null; online: boolean; over: Over | null };
+
+/** A cafe's look and a table seat last this long at most. */
+export const VISIT_MS = 12 * 3_600_000;
+const KEY = 'cardtable.table';
+/** The cafe page or table QR last opened (look.ts). */
+export const PAGE = 'cardtable.cafe';
+const EVENT = 'cardtable:cafe';
+const EMPTY: State = { seat: null, table: null, online: false, over: null };
+
+/** `status` 0 = the server could not be reached. */
+export class TableError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public waitSeconds?: number,
+  ) {
+    super(message);
+  }
+}
+/** What to tell a guest when something failed for no reason of theirs. */
+export const troubleText = (e: unknown) => (e instanceof TableError && e.status === 0 ? 'Could not reach the server. Check your internet and try again.' : 'That didn’t work. Try again, or ask a member of staff.');
+
+async function post<T>(path: string, body: object): Promise<T> {
+  const res = await fetch(`${SERVER_URL}/tables/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  if (!res) throw new TableError(0, 'offline');
+  const r = (await res.json().catch(() => ({}))) as T & { error?: string; waitSeconds?: number };
+  if (!res.ok) throw new TableError(res.status, r.error ?? `server error ${res.status}`, r.waitSeconds);
+  return r;
+}
+export const lookAtTable = (token: string) => {
+  const phone = tableSeat()?.phone;
+  return post<TableLook>('look', { token, ...(phone && { phone }) });
+};
+export const openTable = (body: object) => post<TableSeat>('open', body);
+export const joinTable = (body: object) => post<TableSeat>('join', body);
+export async function tableCall<T>(path: string, body: object = {}): Promise<T> {
+  const seat = tableSeat();
+  if (!seat) throw new TableError(403, 'not at a table');
+  return post<T>(path, { cafeId: seat.cafeId, phone: seat.phone, ...body });
+}
+
+/** Going to another page. Same page and hash (a new seat in the same room) needs a reload to start again. */
+export const nav = {
+  go(url: string, replace = false) {
+    if (location.pathname + location.hash === url) location.reload();
+    else if (replace) location.replace(url);
+    else location.assign(url);
+  },
+};
+
+// ---- The seat, as kept on the phone ----
+
+let memo: { raw: string; seat: Seat } | null = null;
+export function tableSeat(): Seat | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    if (memo?.raw !== raw) memo = { raw, seat: JSON.parse(raw) as Seat };
+    return Date.now() - memo.seat.at < VISIT_MS ? memo.seat : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The seat or the cafe's look changed (look.ts listens too). */
+export const changed = () => window.dispatchEvent(new Event(EVENT));
+export function onCafeChange(cb: () => void) {
+  window.addEventListener(EVENT, cb);
+  window.addEventListener('storage', cb); // another tab
+  return () => {
+    window.removeEventListener(EVENT, cb);
+    window.removeEventListener('storage', cb);
+  };
+}
+
+export function writeSeat(seat: Seat | null) {
+  try {
+    if (seat) localStorage.setItem(KEY, JSON.stringify(seat));
+    else for (const k of [KEY, PAGE]) localStorage.removeItem(k); // leaving the table takes the cafe's look along
+  } catch {
+    // Storage blocked: rooms can't work either, and the scan page has said so.
+  }
+  changed();
+}
+
+/** Sit down: remember the table, and the room seat that came with it, then go to the room. */
+export async function sit(t: TableSeat, cafe: CafePublic) {
+  await saveSeat({ code: t.room.code, name: getProfile().name, token: t.room.seatToken });
+  writeSeat({ cafeId: t.cafeId, tableId: t.tableId, label: t.label, phone: t.phone, code: t.code, room: t.room.code, host: t.room.host, cafe, at: Date.now() });
+  nav.go(`/room#${t.room.code}`, true);
+}
+
+/** To the group's room, with a new seat in it: the room this phone knew may be over, or another one by now. */
+export async function goToRoom(replace = false) {
+  const { room } = await tableCall<Pick<TableSeat, 'room'>>('room');
+  await saveSeat({ code: room.code, name: getProfile().name, token: room.seatToken });
+  const seat = tableSeat();
+  if (seat) writeSeat({ ...seat, room: room.code, host: room.host });
+  nav.go(`/room#${room.code}`, replace);
+}
+
+export async function leaveTable() {
+  await tableCall('leave').catch((e: TableError) => {
+    if (e.status !== 403 && e.status !== 404) throw e; // those two: not at the table any more, which is what was asked
+  });
+  writeSeat(null);
+}
+
+// ---- The live link ----
+
+let state = EMPTY;
+const subs = new Set<() => void>();
+let ws: WebSocket | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let attempt = 0;
+let hiddenAt = 0;
+/** The one-phone game being played. */
+let solo: string | null = null;
+
+const set = (s: Partial<State>) => {
+  state = { ...state, ...s };
+  subs.forEach((cb) => cb());
+};
+
+function drop() {
+  clearTimeout(timer);
+  const old = ws;
+  ws = null; // first, so its close is not taken for a lost connection
+  if (!old) return;
+  old.onopen = old.onmessage = null;
+  old.close();
+}
+
+function connect() {
+  drop();
+  const { seat } = state;
+  if (!seat) return;
+  const s = new WebSocket(`${SERVER_URL.replace(/^http/, 'ws')}/tables/api/ws?cafe=${seat.cafeId}`);
+  ws = s;
+  s.onopen = () => {
+    s.send(JSON.stringify({ type: 'hello', phone: seat.phone } satisfies GuestClientMsg));
+    if (solo) s.send(JSON.stringify({ type: 'solo', game: solo } satisfies GuestClientMsg));
+  };
+  s.onmessage = (e) => {
+    let m: GuestMsg;
+    try {
+      m = JSON.parse(String(e.data)) as GuestMsg;
+    } catch {
+      return;
+    }
+    if (m.type === 'table') {
+      attempt = 0;
+      set({ table: m, online: true });
+    } else if (m.type === 'over') {
+      const over = { why: m.why, label: state.table?.label ?? seat.label, cafe: seat.cafe.name };
+      writeSeat(null);
+      if (m.why !== 'left') set({ over });
+    }
+  };
+  s.onclose = () => {
+    if (ws !== s) return;
+    ws = null;
+    set({ online: false });
+    timer = setTimeout(connect, WsTransport.delay(attempt++, Math.random));
+  };
+}
+
+/** The seat on the phone changed (sat down, left, another tab): follow it. */
+function sync() {
+  const seat = tableSeat();
+  const other = seat?.phone !== state.seat?.phone;
+  if (seat === state.seat) return;
+  set({ seat, ...(other && { table: null, online: false, ...(seat && { over: null }) }) });
+  if (other) connect();
+}
+
+/** Back in front or on another network: the old socket may be dead without knowing it, so start a new one. */
+function wake(e: Event) {
+  if (document.visibilityState === 'hidden') return void (hiddenAt = Date.now());
+  if (e.type === 'online' || !ws || Date.now() - hiddenAt > 5000) {
+    attempt = 0;
+    connect();
+  }
+}
+
+let stopFollowing = () => {};
+function subscribe(cb: () => void) {
+  subs.add(cb);
+  if (subs.size === 1) {
+    state = { ...EMPTY, seat: tableSeat() };
+    stopFollowing = onCafeChange(sync);
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+    connect();
+  }
+  return () => {
+    subs.delete(cb);
+    if (subs.size) return;
+    stopFollowing();
+    window.removeEventListener('online', wake);
+    document.removeEventListener('visibilitychange', wake);
+    drop();
+  };
+}
+
+export const useTable = () => useSyncExternalStore(subscribe, () => state, () => EMPTY);
+export const closeOver = () => set({ over: null });
+export function sendTable(msg: GuestClientMsg) {
+  if (msg.type === 'solo') solo = msg.game;
+  if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
+}

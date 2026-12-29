@@ -1,6 +1,6 @@
 import { ALL_GAMES, type GameId, resolveGame } from '@cardtable/templates';
 import { GAME_UI } from '../games/registry';
-import { getPrefs } from '../profile';
+import { offGames } from '../cafe/look';
 import { startingInput } from './config';
 import { getContent } from './content';
 
@@ -11,7 +11,7 @@ export type Pick = { game: GameId; options: unknown; turnSeconds?: number };
  * one not in `played` (game names, e.g. tonight's), and never `current` again unless nothing else fits.
  */
 export function randomGame(players: number, played: readonly string[] = [], current?: string, random = Math.random): Pick | null {
-  const off = getPrefs().offGames ?? [];
+  const off = offGames();
   const n = Math.max(2, players); // alone in the room: friends are still on their way
   const fit = ALL_GAMES.flatMap((g) => {
     if (!g.online || off.includes(g.id)) return [];
@@ -28,7 +28,7 @@ export function randomGame(players: number, played: readonly string[] = [], curr
 
 /** One online game, ready to start for `players` people with the options it was last played with here; null if it can't start. */
 export function readyGame(id: GameId, players: number): Pick | null {
-  if (getPrefs().offGames?.includes(id)) return null;
+  if (offGames().includes(id)) return null;
   const g = ALL_GAMES.find((x) => x.id === id);
   if (!g?.online) return null;
   const { input } = startingInput(id, 'create', new URLSearchParams());
