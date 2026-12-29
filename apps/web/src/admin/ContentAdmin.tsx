@@ -1,7 +1,7 @@
 'use client';
 import { CONTENT, type ContentGame, type ItemFormat, type ItemKind, ITEM_MAX, PACK_ABOUT_MAX, PACK_NAME_MAX, SHARED_PACK, cleanItem, formatOf, gameById, itemProblem } from '@cardtable/templates';
-import { type FormEvent, useEffect, useState } from 'react';
-import { adminApi } from '../lobby/api';
+import { type FormEvent, createContext, useContext, useEffect, useState } from 'react';
+import { userApi } from '../lobby/api';
 
 export type AdminPack = { id: string; gameId: string; name: string; about: string; builtin: boolean; enabled: boolean; items: number; on: number; updatedAt: string; updatedBy: string };
 export type AdminItem = { id: number; packId: string; kind: ItemKind; text: string; enabled: boolean };
@@ -9,20 +9,37 @@ type Note = { ok: boolean; text: string } | null;
 
 const GAMES = Object.keys(CONTENT) as ContentGame[];
 const kindsOf = (game: ContentGame): ItemKind[] => (formatOf(game, 'answer') ? ['prompt', 'answer'] : ['prompt']);
+/** Where the packs live: the shared ones, or one cafe's own (`/partner/api/:cafeId`). */
+const Base = createContext('/admin/api');
+const useApi = () => {
+  const base = useContext(Base);
+  return <T,>(method: Parameters<typeof userApi>[0], path: string, body?: unknown) => userApi<T>(method, `${base}${path}`, body);
+};
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * The question-and-answer games' text: pick a game, then a pack; switch packs and items on and off, edit, add and
  * delete them. Every change saves straight away; games started afterwards use it (phones pick it up within a minute).
  */
-export function ContentAdmin() {
+export function ContentAdmin({ api: base }: { api?: string }) {
+  return base ? (
+    <Base value={base}>
+      <Packs own />
+    </Base>
+  ) : (
+    <Packs />
+  );
+}
+
+function Packs({ own }: { own?: boolean }) {
+  const api = useApi();
   const [packs, setPacks] = useState<AdminPack[] | null>(null);
   const [game, setGame] = useState<ContentGame>(GAMES[0]!);
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
 
   useEffect(() => {
-    adminApi<{ packs: AdminPack[] }>('GET', '/packs').then(
+    api<{ packs: AdminPack[] }>('GET', '/packs').then(
       (r) => setPacks(r.packs),
       (e) => setNote({ ok: false, text: errorText(e) }),
     );
@@ -44,6 +61,7 @@ export function ContentAdmin() {
           <PackList
             game={game}
             onGame={setGame}
+            own={own}
             packs={packs.filter((p) => p.gameId === game)}
             onOpen={(id) => (setNote(null), setOpen(id))}
             onPack={replace}
@@ -60,6 +78,7 @@ export function ContentAdmin() {
 function PackList({
   game,
   onGame,
+  own,
   packs,
   onOpen,
   onPack,
@@ -69,6 +88,7 @@ function PackList({
 }: {
   game: ContentGame;
   onGame: (g: ContentGame) => void;
+  own?: boolean;
   packs: AdminPack[];
   onOpen: (id: string) => void;
   onPack: (p: AdminPack) => void;
@@ -76,6 +96,7 @@ function PackList({
   onDeleted: (id: string) => void;
   onNote: (n: Note) => void;
 }) {
+  const api = useApi();
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
   const [busy, setBusy] = useState(false);
@@ -93,7 +114,7 @@ function PackList({
   const add = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const p = await adminApi<AdminPack>('POST', '/packs', { game, name, about });
+      const p = await api<AdminPack>('POST', '/packs', { game, name, about });
       setName('');
       setAbout('');
       onAdded({ ...p, items: 0, on: 0 });
@@ -111,6 +132,7 @@ function PackList({
           ))}
         </select>
       </label>
+      {own && !packs.length && <p className="muted">No packs of your own for {gameById(game).name} yet. Make one below, then add to it.</p>}
       <ul className="admin-games">
         {packs.map((p) => (
           <li key={p.id} className={p.enabled ? undefined : 'off'}>
@@ -135,7 +157,7 @@ function PackList({
                 onClick={() =>
                   confirm(`Delete the ${p.name} pack and its ${p.items} items? This can't be undone.`) &&
                   void run(async () => {
-                    await adminApi('DELETE', `/packs/${p.id}`);
+                    await api('DELETE', `/packs/${p.id}`);
                     onDeleted(p.id);
                     onNote({ ok: true, text: `${p.name} deleted.` });
                   })
@@ -150,7 +172,7 @@ function PackList({
               disabled={busy}
               onChange={(enabled) =>
                 void run(async () => {
-                  onPack(await adminApi<AdminPack>('PATCH', `/packs/${p.id}`, { enabled }));
+                  onPack(await api<AdminPack>('PATCH', `/packs/${p.id}`, { enabled }));
                   onNote({ ok: true, text: `${p.name} is ${enabled ? 'on' : 'off'}.${enabled ? '' : ' Players can’t pick it.'}` });
                 })
               }
@@ -177,6 +199,7 @@ function PackList({
 }
 
 function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack: () => void; onPack: (p: AdminPack) => void; onNote: (n: Note) => void }) {
+  const api = useApi();
   const game = pack.gameId as ContentGame;
   const kinds = pack.id === SHARED_PACK ? (['answer'] as ItemKind[]) : kindsOf(game);
   const [kind, setKind] = useState<ItemKind>(kinds[0]!);
@@ -187,7 +210,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
   const format = formatOf(game, kind)!;
 
   const load = () =>
-    adminApi<{ items: AdminItem[] }>('GET', `/packs/${pack.id}/items`).then(
+    api<{ items: AdminItem[] }>('GET', `/packs/${pack.id}/items`).then(
       (r) => setItems(r.items),
       (e) => onNote({ ok: false, text: errorText(e) }),
     );
@@ -197,7 +220,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
 
   const savePack = async (patch: { name?: string; about?: string }) => {
     try {
-      onPack(await adminApi<AdminPack>('PATCH', `/packs/${pack.id}`, patch));
+      onPack(await api<AdminPack>('PATCH', `/packs/${pack.id}`, patch));
       onNote({ ok: true, text: 'Saved.' });
     } catch (e) {
       onNote({ ok: false, text: errorText(e) });
@@ -236,9 +259,9 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
         kind={kind}
         onAdd={async (texts) => {
           try {
-            const r = await adminApi<{ added: number; skipped: number }>('POST', `/packs/${pack.id}/items`, { kind, texts });
+            const r = await api<{ added: number; skipped: number }>('POST', `/packs/${pack.id}/items`, { kind, texts });
             onNote({ ok: true, text: `Added ${r.added}.${r.skipped ? ` ${r.skipped} already there.` : ''}` });
-            const all = await adminApi<{ items: AdminItem[] }>('GET', `/packs/${pack.id}/items`);
+            const all = await api<{ items: AdminItem[] }>('GET', `/packs/${pack.id}/items`);
             recount(all.items);
             return true;
           } catch (e) {
@@ -316,13 +339,14 @@ function AddItems({ format, game, kind, onAdd }: { format: ItemFormat; game: Con
 }
 
 function ItemRow({ item, format, game, onSaved, onDeleted, onNote }: { item: AdminItem; format: ItemFormat; game: ContentGame; onSaved: (i: AdminItem) => void; onDeleted: () => void; onNote: (n: Note) => void }) {
+  const api = useApi();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const split = (t: string) => (format.parts ? t.split('|') : [t]);
   const save = async (patch: { text?: string; enabled?: boolean }) => {
     setBusy(true);
     try {
-      onSaved(await adminApi<AdminItem>('PATCH', `/items/${item.id}`, patch));
+      onSaved(await api<AdminItem>('PATCH', `/items/${item.id}`, patch));
       setDraft(null);
     } catch (e) {
       onNote({ ok: false, text: errorText(e) });
@@ -370,7 +394,7 @@ function ItemRow({ item, format, game, onSaved, onDeleted, onNote }: { item: Adm
           if (!confirm(`Delete “${shown}”? This can't be undone. To keep it for later, switch it off instead.`)) return;
           setBusy(true);
           try {
-            await adminApi('DELETE', `/items/${item.id}`);
+            await api('DELETE', `/items/${item.id}`);
             onDeleted();
           } catch (e) {
             onNote({ ok: false, text: errorText(e) });
