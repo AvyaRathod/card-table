@@ -265,7 +265,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (!user) return json({ error: 'sign in as an admin' }, 401);
     if (user.role !== 'admin') return json({ error: 'this account is not an admin' }, 403);
     const admin = user.email;
-    if (/^\/admin\/api\/cafes(\/|$)/.test(url.pathname)) return withCors(await adminCafes(req, db, url, user), cors);
+    if (/^\/admin\/api\/cafes(\/|$)/.test(url.pathname)) return withCors(await adminCafes(req, env, db, url, user), cors);
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
     if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));
     if (req.method === 'GET' && url.pathname === '/admin/api/inbox') return json(await inbox(db()));

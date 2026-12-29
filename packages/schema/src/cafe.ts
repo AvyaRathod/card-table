@@ -32,7 +32,8 @@ export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small le
 const Uuid = z.uuid();
 const text = (max: number) => z.string().trim().max(max);
 const Name = z.string().trim().min(1).max(40);
-const Timezone = z.string().max(64).refine((tz) => {
+/** Named zones only: Postgres reads an offset like +05:30 the other way round. */
+const Timezone = z.string().max(64).regex(/^[A-Za-z]/, 'not a time zone').refine((tz) => {
   try {
     return !!new Intl.DateTimeFormat('en', { timeZone: tz });
   } catch {

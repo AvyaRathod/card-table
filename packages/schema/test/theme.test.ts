@@ -31,6 +31,7 @@ describe('cafe settings', () => {
     expect(ok({ wifi: { name: 'é'.repeat(17), password: '' } })).toBe(false);
     expect(ok({ website: 'javascript:alert(1)' })).toBe(false);
     expect(ok({ timezone: 'Mars/Base' })).toBe(false);
+    expect(ok({ timezone: '+05:30' })).toBe(false);
     expect(ok({ status: 'active' })).toBe(false);
   });
 });

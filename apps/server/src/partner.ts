@@ -104,7 +104,10 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
     case 'GET ':
       return reply(await settings(sql, cafeId, me.role));
     case 'PATCH ':
-      return after(await editCafe(sql, cafeId, await bodyOf(req), by), () => settings(sql, cafeId, me.role));
+      return after(await editCafe(sql, cafeId, await bodyOf(req), by), async () => {
+        await floorOf(env, cafeId).tablesChanged(); // phones at the tables see the Wi-Fi
+        return settings(sql, cafeId, me.role);
+      });
     case 'GET /games':
       return reply(await cafeGames(sql, cafeId));
     case 'PUT /games':
@@ -176,7 +179,7 @@ const cafeRows = (sql: Sql, id?: string) => sql<(Omit<CafeRow, 'createdAt'> & { 
   FROM cafes c ${id ? sql`WHERE id = ${id}::uuid` : sql``} ORDER BY name, id`;
 
 /** /admin/api/cafes*: the super admin's list. The caller has checked the role. */
-export async function adminCafes(req: Request, db: () => Sql, url: URL, user: User): Promise<Response> {
+export async function adminCafes(req: Request, env: Env, db: () => Sql, url: URL, user: User): Promise<Response> {
   const sql = db();
   const id = url.pathname.slice('/admin/api/cafes/'.length);
   if (!id && req.method === 'GET') return reply({ cafes: await cafeRows(sql) });
@@ -190,7 +193,9 @@ export async function adminCafes(req: Request, db: () => Sql, url: URL, user: Us
     const status = ((await bodyOf(req)) as { status?: unknown } | null)?.status;
     if (status !== 'active' && status !== 'paused') return reply(fail(400, 'status is active or paused'));
     const r = UUID.test(id) ? await sql`UPDATE cafes SET status = ${status}, updated_at = now(), updated_by = ${user.email} WHERE id = ${id}::uuid` : { count: 0 };
-    return reply(r.count ? (await cafeRows(sql, id))[0]! : fail(404, 'no such cafe'));
+    if (!r.count) return reply(fail(404, 'no such cafe'));
+    await floorOf(env, id).tablesChanged();
+    return reply((await cafeRows(sql, id))[0]!);
   }
   return reply(fail(404, 'not found'));
 }
