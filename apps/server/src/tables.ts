@@ -1,4 +1,4 @@
-import { type CafePublic, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
+import { BillEdit, type CafePublic, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
 import type { Sql } from 'postgres';
 import { UUID, bodyOf, fail, reply } from './cafe-help';
 import { cafePublic } from './cafes';
@@ -109,13 +109,14 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     return answer(await floorOf(env, at.cafe.id).join(at.tableId, ask.data.name, ask.data.code, ask.data.device, await network()));
   }
 
-  if (path === '/leave' || path === '/room') {
+  if (path === '/leave' || path === '/room' || path === '/bill' || path === '/bill/cancel') {
     const ask = PhoneAuth.safeParse(body);
     if (!ask.success) return bad();
     // The database being away must not cut off a group that is already sitting there.
     const active = await db()`SELECT 1 FROM cafes WHERE id = ${ask.data.cafeId}::uuid AND status = 'active'`.then((r) => r.length > 0, () => true);
     if (!active) return notActive();
     const floor = floorOf(env, ask.data.cafeId);
+    if (path.startsWith('/bill')) return answer(await floor.bill(ask.data.phone, path === '/bill'));
     return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone));
   }
   return reply(fail(404, 'not found'));
@@ -129,13 +130,13 @@ export async function floorApi(req: Request, env: Env, db: () => Sql, cafeId: st
   if (req.method === 'POST' && path === '/ticket') return reply({ ticket: await floor.ticket(me.user.id) });
   const [, tableId = '', what = ''] = /^\/tables\/([^/]+)\/([a-z-]+)$/.exec(path) ?? [];
   if (req.method !== 'POST' || !UUID.test(tableId)) return reply(fail(404, 'not found'));
-  const action = parseAction(what, await bodyOf(req));
+  const action = parseAction(what, await bodyOf(req), me.user.email);
   return action ? answer(await floor.staff(tableId, action)) : reply(fail(400, 'not something staff can do here'));
 }
 
 const PLAIN = ['seat', 'opening-code', 'new-code', 'restart', 'clear'] as const;
 
-function parseAction(what: string, body: unknown): StaffAction | null {
+function parseAction(what: string, body: unknown, by: string): StaffAction | null {
   if (what === 'remove') {
     const r = StaffRemove.safeParse(body);
     return r.success ? { do: what, phone: r.data.phone } : null;
@@ -143,6 +144,10 @@ function parseAction(what: string, body: unknown): StaffAction | null {
   if (what === 'party') {
     const r = StaffParty.safeParse(body);
     return r.success ? { do: what, size: r.data.size } : null;
+  }
+  if (what === 'bill') {
+    const r = BillEdit.safeParse(body);
+    return r.success ? { do: what, edit: r.data, by } : null;
   }
   const plain = PLAIN.find((a) => a === what);
   return plain ? { do: plain } : null;
