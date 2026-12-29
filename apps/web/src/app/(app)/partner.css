@@ -1,1 +1,84 @@
-/* Partner cafes: partner. */
+/* Partner cafes: a cafe admin's settings (/partner), invites, and the cards that print. */
+@media (min-width: 900px) { .home.partner { max-width: 1040px; } .partner > .setup:not(.pc-look), .partner > :is(.lead, section, .admin-items, .admin-games, .form) { width: 100%; max-width: 680px; } }
+.pc-who { margin: 0 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.partner h1 { overflow-wrap: anywhere; }
+.partner .admin-tabs { flex-shrink: 0; }
+.partner .admin-tabs button { min-height: 44px; }
+.partner .link { min-height: 44px; }
+.partner .btn.small, .pc-buttons .btn.small { min-width: 44px; }
+.partner textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; resize: vertical; }
+.partner :is(input, select, textarea, summary, a, .link):focus-visible, .pc-look-pick:focus-visible, .pc-invite input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.partner summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.partner details[open] { display: grid; gap: 10px; }
+.partner details > .btn { margin-top: 10px; }
+.partner .form fieldset { display: grid; gap: 12px; }
+:is(.partner, .admin-add) label small { font-weight: 400; }
+.partner .pc-tight > a { display: inline-flex; align-items: center; min-height: 44px; }
+/* A finger's worth of room round the switch. */
+.partner .switch::after { content: ''; position: absolute; inset: -5px 0; }
+.pc-grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pc-tight { margin: 0; }
+.pc-block { display: block; }
+.pc-row { display: flex; gap: 8px; }
+.pc-row input { flex: 1; }
+@media (max-width: 600px) { .pc-buttons { flex: 1 1 100%; } }
+.pc-email { overflow-wrap: anywhere; }
+.pc-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-warn { margin: 0; padding: 10px 12px; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--panel-2); font-size: 15px; }
+.pc-invite { flex: 1 1 100%; display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--panel-2); }
+.pc-invite label { display: grid; gap: 4px; }
+.pc-invite input { width: 100%; font: 14px ui-monospace, monospace; }
+
+.pc-tick { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); font-weight: 800; }
+.pc-tick.done { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+
+.pc-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pc-logo img { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; background: #fff; }
+.form .pc-logo label.btn { position: relative; flex-direction: row; }
+.pc-logo input[type='file'] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pc-logo label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Look: the preview stays in view while colours change under it; beside them on a laptop. */
+.pc-look-cols { display: grid; gap: 16px; }
+.pc-look-cols > * { min-width: 0; }
+.pc-preview { overflow: auto; border-radius: 14px; }
+@media (max-width: 899px) and (min-height: 600px) { .pc-preview { position: sticky; top: 0; z-index: 4; max-height: 38dvh; background: var(--felt); } }
+@media (min-width: 900px) { .pc-look-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: start; } .pc-preview { order: 2; position: sticky; top: 0; max-height: 80dvh; } }
+.pc-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.pc-look-pick { display: grid; gap: 6px; min-height: 44px; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; cursor: pointer; }
+.pc-look-pick[aria-pressed='true'] { border-color: var(--accent); }
+.pc-look-pick span { display: flex; height: 32px; border-radius: 6px; overflow: hidden; }
+.pc-look-pick i { flex: 1; }
+.pc-colour { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.pc-colour span { flex: 1; min-width: 0; }
+.pc-colour input[type='color'] { flex: none; width: 48px; padding: 4px; cursor: pointer; }
+.pc-colour .pc-hex { flex: none; width: 104px; font-family: ui-monospace, monospace; }
+.pc-problem { margin: 4px 0 8px; padding: 10px 12px; border-left: 4px solid var(--danger); border-radius: 8px; background: var(--panel-2); font-size: 15px; }
+.pc-problem i { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; }
+
+/* The table cards: white paper on the screen too. `break-after` keeps six whole cards on an A4 and on a Letter page. */
+.qr-print { position: fixed; inset: 0; z-index: 61; overflow: auto; padding: 0 12px 24px; background: #fff; color: #111; }
+body:has(> .qr-print) .cookie-banner { display: none; }
+.qr-print:focus { outline: none; }
+.qr-print-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -12px 12px; padding: calc(10px + var(--safe-t)) 12px 10px; background: #1b1b1b; color: #fff; }
+.qr-print-bar p { flex: 1 1 220px; margin: 0; font-size: 14px; }
+.qr-print-bar .btn:not(.primary-btn) { color: #fff; }
+.qr-page { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 92mm)); justify-content: center; gap: 3mm; margin-bottom: 3mm; }
+.qr-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 80mm; padding: 4mm; border: 1px dashed #999; background: #fff; text-align: center; break-inside: avoid; }
+.qr-card header { display: flex; align-items: center; justify-content: center; gap: 3mm; min-width: 0; max-width: 100%; font-size: 13pt; font-weight: 600; overflow-wrap: anywhere; }
+.qr-card header img { flex: none; width: 11mm; height: 11mm; object-fit: contain; }
+.qr-card h2 { margin: 0; font-size: 20pt; line-height: 1.1; overflow-wrap: anywhere; }
+.qr-codes { display: flex; align-items: flex-end; justify-content: center; gap: 8mm; }
+.qr-codes figure { margin: 0; }
+.qr-codes img { display: block; width: 38mm; height: 38mm; margin: 0 auto; }
+.qr-codes .qr-wifi img { width: 26mm; height: 26mm; }
+.qr-codes figcaption { font-size: 13pt; font-weight: 700; }
+.qr-codes .qr-wifi figcaption { font-size: 9pt; font-weight: 600; }
+@media print {
+  @page { margin: 10mm; }
+  html:has(.qr-print), body:has(> .qr-print) { min-height: 0; padding: 0; background: #fff; }
+  body:has(> .qr-print) > :not(.qr-print), .qr-print-bar { display: none !important; }
+  .qr-print { position: static; overflow: visible; padding: 0; }
+  .qr-page { grid-template-columns: repeat(2, 92mm); margin: 0; break-after: page; }
+  .qr-page:last-child { break-after: auto; }
+}

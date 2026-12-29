@@ -4,6 +4,8 @@ import { NewPassword, SignIn } from '../../../auth/SignIn';
 import { isSignedIn, linkError, takeSessionFromUrl } from '../../../auth/auth';
 import { identifySession } from '../../../analytics';
 import { me } from '../../../lobby/api';
+import { pendingInvite } from '../../../partner/lib';
+import { homeOf } from '../../../auth/homeOf';
 import { sync } from '../../../progress';
 
 /** Only paths on this site, so `?next=` can't send anyone elsewhere. */
@@ -14,7 +16,7 @@ const nextPath = () => {
 
 /**
  * `/signin[?next=…]`: one sign-in for everyone. XP earned on this device while signed out joins the account first.
- * Admins go on to /admin (or `next`); players to their profile (or `next`).
+ * Then on to a waiting invite, `next`, or the account's own page (auth/homeOf.ts). `?new=1` starts on "Create account".
  */
 export default function SignInPage() {
   const [refused, setRefused] = useState<string>();
@@ -26,8 +28,7 @@ export default function SignInPage() {
     if (!user) return (setRefused(isSignedIn() ? 'Could not reach the server. Try again.' : undefined), setReady(true));
     await sync();
     identifySession({ email: user.email, role: user.role });
-    const next = nextPath();
-    location.replace(user.role === 'admin' ? (next ?? '/admin') : next && next !== '/admin' ? next : '/profile');
+    location.replace(pendingInvite() ? '/invite' : homeOf(user, nextPath()));
   }, []);
 
   useEffect(() => {
@@ -44,7 +45,8 @@ export default function SignInPage() {
         ← All games
       </a>
       {resetting && <NewPassword onDone={() => void route()} />}
-      {ready && <SignIn onSignedIn={() => void route()} refused={refused} />}
+      {ready && pendingInvite() && <p className="lead">Sign in or create an account to join the cafe that invited you.</p>}
+      {ready && <SignIn create={new URLSearchParams(location.search).has('new')} onSignedIn={() => void route()} refused={refused} />}
     </main>
   );
 }
