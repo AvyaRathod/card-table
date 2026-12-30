@@ -3,7 +3,7 @@ import { nameOfGame, levelOf } from '@cardtable/templates';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { Avatar } from '../avatar/Avatar';
-import { ProfileSheet } from '../home/Home';
+import { ProfileSheet, ThemeRow } from '../home/Home';
 import { type Me, me, userApi } from '../lobby/api';
 import { clearAccountXp, setAccountXp, sync, useXp } from '../progress';
 import { useProfile } from '../profile';
@@ -92,6 +92,11 @@ export function ProfilePage() {
           Settings
         </button>
       </header>
+
+      {/* `form`: the same on/off switch as in the settings and the lobby. */}
+      <div className="form">
+        <ThemeRow />
+      </div>
 
       {cafes.length > 0 && (
         <section aria-labelledby="work-title" className="profile-card">
