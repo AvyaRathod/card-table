@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="#dfe9cf"/>
+<circle cx="256" cy="104" r="50" fill="#f28c28"/><path d="M256 56q30-30 58-14q-20 28-58 14z" fill="#4d7a3a"/>
+<ellipse cx="142" cy="176" rx="34" ry="30" fill="#6f4426"/><ellipse cx="370" cy="176" rx="34" ry="30" fill="#6f4426"/>
+<path d="M130 210Q132 146 256 146T382 210Q400 300 388 366Q374 430 256 430T124 366Q112 300 130 210z" fill="#96623a"/>
+<path d="M166 318Q170 262 256 262T346 318Q356 404 256 408T166 318z" fill="#7a4c2b"/>
+<path d="M150 246q24 16 48 0M314 246q24 16 48 0" stroke="#2c1a0e" stroke-width="12" stroke-linecap="round" fill="none"/>
+<ellipse cx="226" cy="304" rx="12" ry="16" fill="#2c1a0e"/><ellipse cx="286" cy="304" rx="12" ry="16" fill="#2c1a0e"/>
+<path d="M256 336v24M222 370q34 22 68 0" stroke="#2c1a0e" stroke-width="10" stroke-linecap="round" fill="none"/>
+<path d="M40 420q36-22 72 0t72 0 72 0 72 0 72 0 72 0v92H40z" fill="#7fb7b0" clip-path="url(#c)"/><clipPath id="c"><circle cx="256" cy="256" r="256"/></clipPath></svg>
