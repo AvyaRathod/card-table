@@ -44,8 +44,6 @@ async function offers(sql: Sql, cafeId: string, id?: string): Promise<Offer[]> {
 /** What one field alone can't tell. */
 async function wrong(sql: Sql, cafeId: string, o: OfferEdit, redeemed = 0): Promise<Fail | null> {
   if (o.minGroup && o.maxGroup && o.minGroup > o.maxGroup) return fail(400, 'The smallest group is larger than the largest one.');
-  // The schema lets 31 February through.
-  if ([o.from, o.until].some((d) => d && new Date(d).toISOString().slice(0, 10) !== d)) return fail(400, 'That date does not exist.');
   if (o.from && o.until && o.from > o.until) return fail(400, 'The last day is before the first one.');
   if (o.hours && o.hours.start === o.hours.end) return fail(400, 'The hours start and end at the same time. Pick another time, or choose all day.');
   if (o.totalCap !== null && o.totalCap < redeemed) return fail(400, `This offer has been used ${redeemed} times already, so the total can’t be lower.`);

@@ -2,10 +2,12 @@ import { CafeCreate, CafeEdit, CafeGames, type CafeMembership, type CafeRole, ty
 import { findGame } from '@cardtable/templates';
 import type { Sql } from 'postgres';
 import { type User, currentUser } from './admin';
+import { billsApi } from './bills';
 import { UUID, bodyOf, fail, locked, orClash, problem, reply } from './cafe-help';
 import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail } from './content';
 import type { Env } from './index';
+import { allNumbers, numbersApi } from './numbers';
 import { cancelInvite, invite, people, removeMember } from './people';
 import { offersApi } from './offers';
 import { addNetwork, addTables, archiveTable, editTable, floorOf, networks, newQr, removeNetwork, tables } from './places';
@@ -93,6 +95,8 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
   const [, cafeId = '', path = ''] = /^\/partner\/api\/([^/]+)(\/.*)?$/.exec(url.pathname) ?? [];
   if (path.startsWith('/floor/')) return floorApi(req, env, db, cafeId, path.slice('/floor'.length));
   if (/^\/(offers|redeem)(\/|$)/.test(path)) return offersApi(req, env, db, cafeId, path);
+  if (path.startsWith('/bills/')) return billsApi(req, env, db, cafeId, path);
+  if (path === '/numbers' || path === '/numbers.csv') return numbersApi(req, env, db, cafeId, path, url);
   const route = `${req.method} ${path}`;
   const me = await memberOf(req, env, db, cafeId, STAFF_MAY.includes(route) ? 'staff' : 'admin');
   if (isFail(me)) return reply(me);
@@ -185,6 +189,7 @@ export async function adminCafes(req: Request, env: Env, db: () => Sql, url: URL
   const sql = db();
   const id = url.pathname.slice('/admin/api/cafes/'.length);
   if (!id && req.method === 'GET') return reply({ cafes: await cafeRows(sql) });
+  if (id === 'numbers' && req.method === 'GET') return allNumbers(sql, url);
   if (!id && req.method === 'POST') {
     const b = CafeCreate.safeParse(await bodyOf(req));
     if (!b.success) return reply(problem(b.error));

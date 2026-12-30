@@ -4,6 +4,7 @@ import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { ContentAdmin } from '../admin/ContentAdmin';
 import { isSignedIn, signOut } from '../auth/auth';
 import { type Me, me as whoAmI } from '../lobby/api';
+import { Numbers } from '../numbers/Numbers';
 import { Offers } from '../offers/Offers';
 import { Details } from './Details';
 import { Games } from './Games';
@@ -15,7 +16,7 @@ import { Wifi } from './Wifi';
 import { cafeApi } from './lib';
 import { Unsaved } from './parts';
 
-export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'details' | 'wifi' | 'people';
+export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'details' | 'wifi' | 'people' | 'numbers';
 const TABS: [Tab, string][] = [
   ['setup', 'Setup'],
   ['look', 'Look'],
@@ -26,7 +27,7 @@ const TABS: [Tab, string][] = [
   ['details', 'Cafe details'],
   ['wifi', 'Wi-Fi'],
   ['people', 'People'],
-  // Round 2: Numbers goes here.
+  ['numbers', 'Numbers'],
 ];
 const hashCafe = () => decodeURIComponent(location.hash.slice(1));
 const toSignIn = () => location.replace(`/signin?next=${encodeURIComponent(`/partner${location.hash}`)}`);
@@ -224,6 +225,7 @@ function Cafe({ id, mayLeave, onLink }: { id: string; mayLeave: () => boolean; o
       {tab === 'details' && <Details cafe={cafe} onCafe={setCafe} />}
       {tab === 'wifi' && <Wifi cafe={cafe} onCafe={setCafe} />}
       {tab === 'people' && <People cafe={cafe} />}
+      {tab === 'numbers' && <Numbers cafeId={id} slug={cafe.slug} timezone={cafe.timezone} />}
     </>
   );
 }

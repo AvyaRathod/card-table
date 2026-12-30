@@ -1,0 +1,56 @@
+/* Partner cafes: bills (guest and staff) and numbers. */
+.guest-bill { display: grid; justify-items: center; gap: 6px; margin: 4px 0 14px; text-align: center; }
+.guest-bill:has(small) { padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, currentColor 10%, transparent); }
+.guest-bill p { margin: 0; font-weight: 600; }
+.guest-bill strong { max-width: 100%; font-size: 34px; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.guest-bill > button { width: 100%; }
+
+.bill-box { margin: 14px 0; padding: 14px; border-radius: 16px; background: rgba(var(--shade), 0.2); }
+.bill-box h3 { margin: 0 0 6px; }
+.bill-box > p { margin: 0 0 10px; }
+.bill-box .btn, .bill-recent .btn { min-height: 48px; }
+.bill-wants { font-weight: 700; }
+.bill-field { display: grid; gap: 4px; margin-bottom: 12px; font-weight: 600; }
+.bill-field > small { min-height: 1.4em; font-weight: 400; font-size: 15px; }
+.bill-input { display: flex; align-items: center; gap: 8px; }
+.bill-input b { font-size: 24px; }
+.bill-input input { flex: 1; min-width: 0; width: 100%; min-height: 52px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bill-input input:focus-visible, .bill-recent summary:focus-visible, .numbers :is(summary, a, input):focus-visible, .all-numbers > summary:focus-visible, .num-wide:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bill-check { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.bill-check:focus { outline: none; }
+.bill-check p { margin: 0; font-weight: 600; }
+.bill-check strong { max-width: 100%; font: 700 clamp(30px, 11vw, 48px)/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bill-check small { font-size: 15px; }
+.bill-check .sheet-buttons { width: 100%; margin-top: 8px; }
+.bill-recent { margin-top: 24px; }
+.bill-recent summary, .numbers summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bill-recent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bill-recent li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; border-radius: 14px; background: rgba(var(--shade), 0.2); }
+.bill-recent li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bill-recent li small { font-size: 14px; }
+.bill-recent li > strong { font-variant-numeric: tabular-nums; }
+.bill-correct { flex: 1 1 100%; padding: 8px 0; }
+
+.partner > .numbers { width: 100%; max-width: 680px; }
+.numbers section { margin-top: 24px; }
+.numbers h2 { margin: 0 0 8px; font-size: 20px; }
+.numbers section p { margin: 8px 0; font-size: 15px; }
+.numbers .admin-periods { margin: 12px 0; }
+.numbers .admin-periods button { min-height: 44px; padding: 0 6px; }
+/* Money is longer than a count. */
+.numbers .admin-tiles { grid-template-columns: 1fr 1fr; }
+.numbers .admin-tiles dd { font-size: clamp(20px, 6.4vw, 28px); overflow-wrap: anywhere; }
+.num-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.num-days label { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
+.num-days input { width: 100%; min-width: 0; min-height: 44px; }
+/* Fixed columns: every bar is measured against the same length. */
+.num-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.num-bars li { display: grid; grid-template-columns: 30% 1fr 7.6em; align-items: center; gap: 10px; }
+.num-bars span:first-child { overflow-wrap: anywhere; }
+.num-bars span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.num-bars i { height: 12px; border-radius: 6px; background: rgba(var(--tint), 0.16); overflow: hidden; }
+.num-bars b { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.num-wide { overflow-x: auto; }
+.num-wide .admin-table { min-width: 640px; }
+.all-numbers { margin: 20px 0; }
+.all-numbers a { display: inline-flex; align-items: center; min-height: 44px; }

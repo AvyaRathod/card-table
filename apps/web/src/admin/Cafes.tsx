@@ -2,6 +2,7 @@
 import type { CafeRow } from '@cardtable/schema';
 import { type FormEvent, useEffect, useState } from 'react';
 import { adminApi } from '../lobby/api';
+import { AllNumbers } from '../numbers/AllNumbers';
 import { cafeApi } from '../partner/lib';
 import { CurrencySelect, InviteLink, NoteLine, TimezoneSelect, useAction } from '../partner/parts';
 
@@ -100,6 +101,7 @@ export function Cafes() {
           </li>
         ))}
       </ul>
+      {cafes.length > 0 && <AllNumbers />}
       <form className="form admin-add" aria-labelledby="add-cafe" onSubmit={add}>
         <h2 id="add-cafe">Add a cafe</h2>
         <label>

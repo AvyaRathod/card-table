@@ -1,6 +1,7 @@
 import type { OpenedBy, StaffTable } from '@cardtable/schema';
 import { nameOfGame } from '@cardtable/templates';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { BillBox } from '../bills/StaffBill';
 import { useDismiss } from '../dismiss';
 import { userApi } from '../lobby/api';
 import { backdrop } from '../table/backdrop';
@@ -70,7 +71,7 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
               Opened at {clock(s.since)} {OPENED[s.openedBy]}. {s.game && `Playing ${nameOfGame(s.game) ?? 'a game'}. `}
               {s.game || s.playSeconds >= 60 ? `Played ${lasting(s.playSeconds * 1000 + (s.game ? Date.now() - at : 0))} so far.` : 'No game played yet.'}
             </p>
-            {/* Round 2: the bill goes here. */}
+            <BillBox key={s.id} cafeId={cafeId} tableId={t.id} session={s} off={off} />
             <h3>{s.phones.length ? phonesText(s.phones.length) : 'Nobody has joined yet'}</h3>
             <ul className="staff-phones">
               {s.phones.map((p) => (

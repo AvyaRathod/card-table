@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type EndReason, GuestClientMsg, type GuestMsg, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
+import { type BillEdit, type EndReason, GuestClientMsg, type GuestMsg, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
 import { findGame } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
+import { type Bill, type BillWrite, askedBill, billView, staffBill, writeBill } from './bills';
 import { newToken } from './cafe-help';
 import { type Fail, isFail } from './content';
 import { reportError } from './errors';
@@ -11,7 +12,7 @@ import type { RoomReport } from './room';
 import { CLAIM_MS, type LiveOffer, type OfferWrite, type TableOffer, dueOffer, give, liveClaim, nextOffer, offerViews, redeemClaim, redeemView, usedUp, writeOffer } from './table-offers';
 
 const MIN = 60_000;
-/** A table with no connected phone for this long ends by itself; one staff opened that nobody joined gets longer. */
+/** A table with no connected phone for this long ends by itself; one with an open bill, or that staff opened and nobody joined, gets longer. */
 export const IDLE_MS = 45 * MIN;
 export const UNJOINED_MS = 4 * 60 * MIN;
 /** After a restart only a code from staff opens the table. */
@@ -47,6 +48,8 @@ type Session = {
   peak: number;
   remote: number;
   party: number | null;
+  /** Asked for or ready; a paid one ends the session. */
+  bill?: Bill;
   /** The room as it last reported itself, and its game being played. */
   room?: RoomReport;
   game?: Game;
@@ -73,14 +76,15 @@ type Config = { active: boolean; wifi: Wifi | null; currency: string; showBill: 
 type Write =
   | { row: 'session'; id: string; tableId: string; roomCode: string | null; since: number; endedAt: number | null; reason: EndReason | null; openedBy: OpenedBy; phones: number; peak: number; remote: number; party: number | null; playSeconds: number }
   | { row: 'phone'; sessionId: string; id: string; joinedAt: number; leftAt: number | null; removed: boolean }
-  | OfferWrite
-  | ({ row: 'game'; sessionId: string; endedAt: number | null; finished: boolean } & Game);
+  | ({ row: 'game'; sessionId: string; endedAt: number | null; finished: boolean } & Game)
+  | BillWrite
+  | OfferWrite;
 
 type GuestAtt = { kind: 'guest'; phone?: string; tableId?: string; sessionId?: string };
 /** Who a socket is; survives hibernation. Before its hello only `kind`. */
 type Att = { kind: 'staff'; user?: string } | GuestAtt;
 type Gone = { why: EndReason | 'removed' | 'left'; at: number };
-export type StaffAction = { do: 'seat' | 'opening-code' | 'new-code' | 'restart' | 'clear' } | { do: 'remove'; phone: string } | { do: 'party'; size: number | null };
+export type StaffAction = { do: 'seat' | 'opening-code' | 'new-code' | 'restart' | 'clear' } | { do: 'remove'; phone: string } | { do: 'party'; size: number | null } | { do: 'bill'; edit: BillEdit; by: string };
 export type Refusal = Fail & { need?: 'presence'; waitSeconds?: number };
 
 const refuse = (status: number, error: string, more: Pick<Refusal, 'need' | 'waitSeconds'> = {}): Refusal => ({ ok: false, status, error, ...more });
@@ -109,7 +113,9 @@ const newSession = (openedBy: OpenedBy): Session => ({
   id: crypto.randomUUID(), since: Date.now(), openedBy, code: tableCode(), roomCode: null, phones: [], joined: 0, peak: 0, remote: 0, party: null, solo: {}, playMs: 0, finished: 0, offers: [], checkAt: 0, wrong: 0,
 });
 const playedMs = (s: Session, now: number) => s.playMs + (s.playingSince === undefined ? 0 : Math.max(0, now - s.playingSince));
-const idleAt = (s: Session) => (s.quietSince === undefined ? s.checkAt : s.quietSince + (s.joined ? IDLE_MS : UNJOINED_MS));
+/** The last sign of life at a quiet table: its last phone went, or somebody did something about the bill. */
+const lastSeen = (s: Session, quiet: number) => Math.max(quiet, s.bill?.at ?? 0);
+const idleAt = (s: Session) => (s.quietSince === undefined ? s.checkAt : lastSeen(s, s.quietSince) + (s.joined && !s.bill ? IDLE_MS : UNJOINED_MS));
 const gameRow = (s: Session, g: Game, endedAt: number | null = null, finished = false): Write => ({ row: 'game', sessionId: s.id, ...g, endedAt, finished });
 const phoneRow = (s: Session, p: Phone, leftAt: number | null = null, removed = false): Write => ({ row: 'phone', sessionId: s.id, id: p.id, joinedAt: p.joinedAt, leftAt, removed });
 /** How long until this phone or network may try a code again; 0 = now. */
@@ -280,6 +286,17 @@ export class Floor extends DurableObject<Env> {
     });
   }
 
+  /** Asks for the bill, or takes that back. However many phones ask, there is one bill. */
+  async bill(token: string, ask: boolean): Promise<{ ok: true } | Refusal> {
+    return this.withPhone(token, async (tableId, t, s) => {
+      if (ask === !!s.bill) return { ok: true };
+      if (s.bill && s.bill.status !== 'requested') return refuse(409, 'Your bill is ready already.');
+      s.bill = ask ? askedBill(this.config.currency) : undefined;
+      await this.save(tableId, t, [{ row: 'bill', sessionId: s.id, bill: s.bill ?? null }]);
+      return { ok: true };
+    });
+  }
+
   /** 6 symbols that no table here holds now. */
   private claimCode(): string {
     const code = newCode();
@@ -381,6 +398,13 @@ export class Floor extends DurableObject<Env> {
       case 'party':
         s.party = action.size;
         return this.save(tableId, t, [this.sessionRow(tableId, s)]);
+      case 'bill': {
+        const bill = staffBill(s.bill, action.edit, this.config.currency, action.by);
+        const row: BillWrite = { row: 'bill', sessionId: s.id, bill };
+        if (bill.status === 'paid') return this.end(tableId, 'paid', [row]);
+        s.bill = bill;
+        return this.save(tableId, t, [row]);
+      }
       case 'remove': {
         const phone = s.phones.find((p) => p.id === action.phone);
         if (!phone) return refuse(409, 'That phone has left already.');
@@ -545,10 +569,10 @@ export class Floor extends DurableObject<Env> {
    * The group's stay is over, for whatever reason. After a restart the room is closed and the table locked; otherwise the
    * room, and any game in it, goes on without the table. Ended by itself: it ended when its last phone went (estimated).
    */
-  private async end(tableId: string, reason: EndReason) {
+  private async end(tableId: string, reason: EndReason, more: Write[] = []) {
     const s = this.draft(tableId).session!;
     const now = Date.now();
-    const endedAt = reason === 'idle' ? (s.quietSince ?? now) : now;
+    const endedAt = reason === 'idle' ? lastSeen(s, s.quietSince ?? now) : now;
     if (s.roomCode) {
       const room = this.room(s.roomCode);
       if (reason === 'restarted') await room.closeForTable(s.id); // must have worked before staff are told so
@@ -558,6 +582,7 @@ export class Floor extends DurableObject<Env> {
       ...[...(s.game ? [s.game] : []), ...Object.values(s.solo)].map((g) => gameRow(s, g, endedAt)),
       ...s.phones.map((p) => phoneRow(s, p, endedAt)),
       this.sessionRow(tableId, s, { endedAt, reason }),
+      ...more,
     ];
     const gone = Object.fromEntries(s.phones.map((p) => [`gone:${p.hash}`, { why: reason, at: now } satisfies Gone]));
     this.sayOver((att) => att.sessionId === s.id, reason);
@@ -701,7 +726,7 @@ export class Floor extends DurableObject<Env> {
   private tellGuests(tableId: string) {
     const s = this.tables.get(tableId)?.session;
     if (!s) return;
-    const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: null, offers: [] };
+    const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: billView(s.bill, this.config.showBill), offers: [] };
     for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) send(ws, { ...msg, offers: offerViews(s.offers, this.config.offers, att.phone!, Date.now()) });
   }
 
@@ -749,7 +774,7 @@ export class Floor extends DurableObject<Env> {
             game: s.game?.gameId ?? Object.values(s.solo)[0]?.gameId ?? null,
             playSeconds: Math.round(playedMs(s, now) / 1000),
             partySize: s.party,
-            bill: null,
+            bill: billView(s.bill, true),
           }
         : null,
     };
@@ -916,6 +941,7 @@ export class Floor extends DurableObject<Env> {
       await sql`
         INSERT INTO session_phones (session_id, phone_id, joined_at, left_at, removed) VALUES (${w.sessionId}, ${w.id}, ${time(w.joinedAt)}, ${time(w.leftAt)}, ${w.removed})
         ON CONFLICT (session_id, phone_id) DO UPDATE SET left_at = excluded.left_at, removed = excluded.removed`;
+    else if (w.row === 'bill') await writeBill(sql, this.cafeId, w);
     else
       await sql`
         INSERT INTO session_games (id, session_id, play_id, game_id, players, at_table, started_at, ended_at, finished)

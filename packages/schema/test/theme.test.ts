@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CafeEdit, Theme, contrast, themeProblems } from '../src';
+import { CafeEdit, OfferPatch, Theme, contrast, minorUnits, themeProblems } from '../src';
 
 const base: Theme = {
   v: 1, page: '#ffffff', card: '#f4f4f4', text: '#111111', button: '#0b5d3b', accent: '#c8f26a', table: '#0b5d3b', tableText: '#ffffff',
@@ -33,5 +33,15 @@ describe('cafe settings', () => {
     expect(ok({ timezone: 'Mars/Base' })).toBe(false);
     expect(ok({ timezone: '+05:30' })).toBe(false);
     expect(ok({ status: 'active' })).toBe(false);
+  });
+});
+
+describe('offers and bills', () => {
+  it('takes real days only', () => {
+    expect(OfferPatch.safeParse({ from: '2028-02-29' }).success).toBe(true);
+    for (const from of ['2026-02-30', '2026-13-01', '2026-1-1', '0000-00-00']) expect(OfferPatch.safeParse({ from }).success).toBe(false);
+  });
+  it('knows how many minor units a currency has', () => {
+    expect(['INR', 'EUR', 'IDR', 'JPY', 'KWD'].map(minorUnits)).toEqual([100, 100, 100, 1, 1000]);
   });
 });

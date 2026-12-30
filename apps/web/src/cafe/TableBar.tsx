@@ -1,6 +1,7 @@
 'use client';
 import type { Wifi } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
+import { BillAsk } from '../bills/GuestBill';
 import { useDismiss } from '../dismiss';
 import { OfferList, OfferSpot } from '../offers/OfferSpot';
 import { backdrop } from '../table/backdrop';
@@ -92,6 +93,7 @@ function TableSheet({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <OfferList />
+        <BillAsk />
         {table?.wifi && <WifiBox wifi={table.wifi} />}
         {error && <p role="alert">{error}</p>}
         <button type="button" className="secondary" disabled={busy} onClick={ask(leave)}>
