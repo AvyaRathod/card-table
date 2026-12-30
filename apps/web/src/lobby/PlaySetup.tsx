@@ -63,7 +63,7 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
   }, [count, names]);
   const setup = resolveGame(game, input, mode, content);
   // Options that can't be played (e.g. a pack switched off) keep the form, so another can be picked.
-  if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a href="/">Pick a game</a></p>;
+  if (!setup.ok && !gameById(game).parseOptions(input).ok) return <p role="alert">{setup.error} <a className="btn small" href="/">Pick a game</a></p>;
   const def = setup.ok ? setup.def : gameById(game).def;
   const n = clamp(count, def);
   const nameOf = (i: number) => names[i]?.trim() || (TEST_MODE && i > 0 ? CPU_NAMES[(i - 1) % CPU_NAMES.length]! : `Player ${i + 1}`);

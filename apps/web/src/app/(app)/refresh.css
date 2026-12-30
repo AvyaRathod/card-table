@@ -1,12 +1,8 @@
 /* Truth or Dare's look. Loaded after globals.css; every rule is scoped to that screen (`.tod`). */
 
-/* ===== Truth or Dare, redesigned: cream and ink like the home screen, a flick-to-spin bottle, a calmer question list. ===== */
-/* Scoped to this screen only: the other party games keep their own felt. */
-body:has(main[data-skin='party']):has(.tod) {
-  --felt: #eef1ea; --felt-2: #e1e7de; --felt-3: #d5dcd2; --felt-glow: #fbfcf8; --felt-edge: #dde4da;
-  --ink: #17302b; --muted: #5e6f6a; --line: rgba(23, 48, 43, 0.14); --panel: rgba(23, 48, 43, 0.06); --panel-2: rgba(23, 48, 43, 0.1);
-  --accent: #17302b; --accent-ink: #ffffff; --glass: rgba(255, 255, 255, 0.97);
-}
+/* ===== Truth or Dare, redesigned: the party games' colours, a flick-to-spin bottle, a calmer question list. ===== */
+:where(html[data-mode='dark']) .tod .tod-key b:not(.base) { color: #7ee0a1; }
+:where(html[data-mode='dark']) .tod .tod-key b.base { color: #ff8f70; }
 /* The table: a round wooden top with grain, a darker rim and a soft shadow underneath. */
 .tod-circle {
   background:
@@ -40,10 +36,10 @@ body:has(main[data-skin='party']):has(.tod) {
 
 /* Picking, matched to the mockup: a larger ring with clear seats, a bold question line, lime for the asker, big option cards. */
 .tod.picking .tod-circle { width: min(100%, 168px); margin-top: 0; }
-.tod.picking .tod-seat .avatar { width: 40px; height: 40px; font-size: 15px; }
+.tod.picking .tod-seat .avatar { width: 40px; height: 40px; }
 .tod.picking .tod-name { font-size: 12px; }
 .tod.picking .tod-status { font: 800 24px/1.1 var(--b-font); letter-spacing: -0.02em; margin-top: 34px; }
-.tod-seat.asks .avatar { background: #d5f25b; color: #17302b; }
+.tod-seat.asks .avatar { box-shadow: 0 0 0 4px #d5f25b, 0 2px 6px rgba(0, 0, 0, 0.45); }
 .tod .tod-options { gap: 6px; }
 .tod .tod-options .fb-answer { min-height: 54px; padding: 12px 14px; border-radius: 16px; font-size: 15px; font-weight: 700; }
 .tod .tod-options .fb-answer.picked { background: #d5f25b; }
@@ -70,7 +66,7 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod .thumb .btn.tod-dare::before { content: 'Do it, on camera'; }
 /* Action buttons: white rounded buttons with a thin edge; the main action is ink. */
 .tod .thumb .btn { min-height: 56px; border-radius: 16px; font: 800 17px/1 var(--b-font); background: #ffffff; color: #17302b; border: 0; box-shadow: inset 0 0 0 1px rgba(23, 48, 43, 0.14); }
-.tod .thumb .btn.primary-btn { background: #17302b; color: #ffffff; box-shadow: none; }
+.tod .thumb .btn.primary-btn { background: var(--button, var(--accent)); color: var(--button-ink, var(--accent-ink)); box-shadow: none; }
 .tod .thumb .btn:disabled { opacity: 0.45; }
 /* The picking options: separate white cards with real gaps; the chosen one is lime with an ink ring. */
 .tod .tod-options { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; background: none; border: 0; border-radius: 0; overflow: visible; }
@@ -115,7 +111,7 @@ body:has(main[data-skin='party']):has(.tod) {
 @media (orientation: portrait) {
   /* Picking: the same table, scaled to about half and pulled up so the list gets the room. */
   .tod.picking .tod-circle { width: min(100%, 52dvh); transform: scale(0.55); margin-bottom: calc(min(100%, 52dvh) * -0.45); }
-  .tod.picking .tod-seat .avatar { width: 64px; height: 64px; font-size: 22px; }
+  .tod.picking .tod-seat .avatar { width: 64px; height: 64px; }
 }
 /* The question banner: space above it, a clear label pill, and a gentle rise when it appears. */
 .tod .tod-prompt, .tod .tod-prompt.dare {

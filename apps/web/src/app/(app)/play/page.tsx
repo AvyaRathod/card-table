@@ -13,6 +13,8 @@ import { getPrefs } from '../../../profile';
 import { InProcessTransport } from '../../../net/inProcess';
 import { clearSaved, loadSaved, writeSaved } from '../../../net/saved';
 import { getContent } from '../../../lobby/content';
+import { TableFaces } from '../../../avatar/Avatar';
+import { useFollow } from '../../../table/party';
 import { LiveTable } from '../../../table/LiveTable';
 import { claimPattern, ordinal } from '../../../table/model';
 import { GAME_UI, type LocalControls, uiOfDef } from '../../../games/registry';
@@ -102,11 +104,13 @@ export default function Play() {
   useEffect(() => {
     if (follow && follow !== seat) transport?.actAs(follow);
   }, [follow]);
+  // A long table scrolls: the phone's holder stays in view.
+  const holder = useFollow<HTMLElement>('[aria-pressed="true"]');
   if (problem)
     return (
       <main className="home">
         <p role="alert">
-          {problem} <a href="/">Pick a game</a>
+          {problem} <a className="btn small" href="/">Pick a game</a>
         </p>
       </main>
     );
@@ -141,11 +145,11 @@ export default function Play() {
     home: () => setup(game),
   };
   return (
-    <>
+    <TableFaces people={snapshot.seats}>
     {over && <TableBar back offers={false} className="over" />}
     <main className="play" data-skin={skinOf(game)}>
       {snapshot.seats.length > 1 && !level && !uiOfDef(snapshot.def)?.ownPass && (
-        <nav className="seats" aria-label="Pass and play">
+        <nav className="seats" aria-label="Pass and play" ref={holder}>
           <span className="seats-label">Phone is with:</span>
           {snapshot.seats.map((s) => {
             // Bluff: finished players have nothing left to do; their chip shows the place and is skipped.
@@ -161,6 +165,6 @@ export default function Play() {
       )}
       <LiveTable room={room} local={local} />
     </main>
-    </>
+    </TableFaces>
   );
 }

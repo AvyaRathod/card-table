@@ -1,28 +1,26 @@
 /* ===== Bluff: a card-room table. Loaded after globals.css; every rule is scoped to `.bluff` (the Table while Bluff is played).
    Gold = your move, rose = calling a bluff, mint = the truth. ===== */
 .table.bluff {
-  --gold: #ffd54f; --rose: #ff5d73; --rose-2: #d92f4b; --mint: #7ee0a1; --night: rgba(7, 24, 17, 0.92);
+  --gold: #ffd54f; --rose: #ff5d73; --rose-2: #d92f4b; --mint: #7ee0a1;
   --display: var(--head);
 }
+/* What lies on the baize is written in light, in both modes; round the table it is the page's own ink. */
+.bluff .stage { --ink: var(--baize-ink, #f4f7f5); --line: rgba(255, 255, 255, 0.28); --shade: 0, 0, 0; --tint: 255, 255, 255; color: var(--ink); }
 
 /* The table itself: a wooden rail, baize inside it, a stitched line. The seats sit on the rail. */
 .bluff .stage::before {
   content: ''; position: absolute; z-index: 0; inset: 34px 14px 30px; border-radius: 46% / 40%; pointer-events: none;
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 50% 45%, var(--baize-glow, #39a06d) 0%, var(--baize, #24774f) 48%, var(--baize-edge, #165339) 100%);
+  background: var(--baize, #336b53);
   border: 11px solid #4a2c17;
   box-shadow:
-    inset 0 0 0 2px rgba(0, 0, 0, 0.35), inset 0 0 44px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.2),
     0 0 0 1.5px #8a5a33, 0 18px 34px rgba(0, 0, 0, 0.45);
 }
 .bluff .stage::after {
   content: ''; position: absolute; z-index: 0; inset: 60px 40px 56px; border-radius: 46% / 40%; pointer-events: none;
   border: 1.5px dashed rgba(var(--halo), 0.24);
 }
-@media (prefers-color-scheme: dark) {
-  .bluff .stage::before { background: radial-gradient(ellipse at 50% 45%, var(--baize-glow, #22684a) 0%, var(--baize, #164834) 50%, var(--baize-edge, #0d3022) 100%); border-color: #35200f; box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.5), 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
-}
+:where(html[data-mode='dark']) .bluff .stage::before { background: var(--baize, #1d3a2e); border-color: #35200f; box-shadow: 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
 .bluff .turn-ring { display: none; } /* the seat glows and the bar says it */
 
 /* ---- Seats ---- */
@@ -30,7 +28,6 @@
 .bluff .opponents .opponent {
   left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); transform: translate(-50%, calc(var(--y) * -100%)); width: 88px; min-width: 0; max-width: 88px;
 }
-.bluff .avatar { font-family: var(--display); }
 .bluff .opponent .avatar { width: 46px; height: 46px; transition: box-shadow 0.2s ease-out, transform 0.2s ease-out; }
 .bluff .opponent.turn .avatar { transform: scale(1.08); }
 .bluff .opp-fan, .bluff .opponent.at-right .opp-fan { left: calc(50% + 12px); right: auto; top: 10px; }
@@ -46,6 +43,9 @@
 .bluff .bf-ok { background: rgba(0, 0, 0, 0.42); color: var(--mint); }
 .bluff .bf-last { background: var(--rose-2); color: #fff; }
 .bluff .opponent:has(.bf-last) .avatar { box-shadow: 0 0 0 3px var(--rose), 0 0 22px 6px rgba(255, 93, 115, 0.55); }
+
+/* A name sits half on the rail, half off the table: it brings its own ground. */
+.bluff .opponents .opponent .opp-label { padding: 0 6px; border-radius: 999px; background: rgba(7, 24, 17, 0.72); color: #f4f7f5; text-shadow: none; }
 
 /* What they said, in a bubble hanging under their seat, where nobody else's tag is. It stays, quieter, until the next play. */
 .bf-says {
@@ -81,46 +81,46 @@
 .bluff .bf-dock { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-end; gap: 8px; min-height: 136px; padding: 0 6px 22px; position: relative; }
 .bf-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-height: 54px; padding: 7px 14px; border-radius: 16px;
-  background: var(--night); color: #f4f7f5; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: background-color 0.2s ease-out;
+  background: var(--glass); color: var(--ink); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), inset 0 0 0 1px var(--line); transition: background-color 0.2s ease-out;
 }
 .bf-bar-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .bf-bar-text strong { font: 700 17px/1.2 var(--display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .bf-bar-text small { font-size: 13px; opacity: 0.88; }
-.bf-bar-text small.bf-secret { color: #ffb3bf; opacity: 1; }
-.bf-follow .bf-bar, .bf-lead .bf-bar { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 2px var(--gold); }
-.bf-follow .bf-bar strong, .bf-lead .bf-bar strong { color: var(--gold); }
-.bf-judge .bf-bar { background: #a81f3a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
-.bf-idle .bf-bar { align-self: center; justify-content: center; text-align: center; min-height: 44px; border-radius: 999px; padding: 5px 20px; background: rgba(7, 24, 17, 0.62); box-shadow: none; }
+.bf-bar-text small.bf-secret { color: var(--suit-red); opacity: 1; }
+.bf-follow .bf-bar, .bf-lead .bf-bar { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), inset 0 0 0 2px var(--accent); }
+.bf-follow .bf-bar strong, .bf-lead .bf-bar strong { color: var(--accent); }
+.bf-judge .bf-bar { --ink: #fff; --tint: 255, 255, 255; --suit-red: #ffb3bf; background: #a81f3a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.bf-idle .bf-bar { align-self: center; justify-content: center; text-align: center; min-height: 44px; border-radius: 999px; padding: 5px 20px; background: var(--panel); box-shadow: none; }
 .bf-wait .bf-bar { min-height: 50px; }
 .bf-clock { display: flex; align-items: center; gap: 8px; flex: none; width: 104px; }
-.bf-clock .cd-bar { background: rgba(255, 255, 255, 0.25); }
-.bf-clock .cd-bar > span { background: #fff; }
+.bf-clock .cd-bar { background: rgba(var(--tint), 0.2); }
+.bf-clock .cd-bar > span { background: var(--ink); }
 .bf-clock .cd-left { min-width: 3ch; }
 .bf-clock.low .cd-left { color: var(--gold); }
 .bf-turn-clock { font: 700 19px/1 var(--display); font-variant-numeric: tabular-nums; }
 .bf-buttons { display: flex; gap: 8px; flex: none; }
 .bf-buttons .btn { flex: 1 1 0; min-height: 52px; border: 0; border-radius: 16px; font: 700 18px/1.1 var(--display); white-space: normal; touch-action: manipulation; transition: transform 0.12s ease-out, opacity 0.15s ease-out; }
 .bf-buttons .btn:active:not(:disabled) { transform: scale(0.97); }
-.bf-buttons .bf-quiet { background: rgba(7, 24, 17, 0.72); color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28); }
-.bf-buttons .bf-play { flex-grow: 2; background: var(--gold); color: #1f1a00; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16); }
-.bf-buttons .bf-play:disabled { background: rgba(7, 24, 17, 0.5); color: #dfeae3; box-shadow: none; opacity: 1; }
+.bf-buttons .bf-quiet { background: var(--glass); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.bf-buttons .bf-play { flex-grow: 2; background: var(--button, var(--accent)); color: var(--button-ink, var(--accent-ink)); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16); }
+.bf-buttons .bf-play:disabled { background: var(--panel-2); color: var(--muted); box-shadow: none; opacity: 1; }
 .bf-buttons .bf-call { flex-grow: 1.35; background: var(--rose); color: #2b0008; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
 /* Leading a round: what are they? One row, slides sideways. */
 .bf-ranks { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0 -6px; padding: 2px 6px; scrollbar-width: none; overscroll-behavior-x: contain; position: relative; }
 .bf-ranks::-webkit-scrollbar { display: none; }
-.bf-rank { flex: 1 0 44px; height: 44px; border: 0; border-radius: 12px; background: rgba(7, 24, 17, 0.72); color: #fff; font: 700 18px/1 var(--display); cursor: pointer; touch-action: manipulation; }
-.bf-rank[aria-pressed='true'] { background: var(--gold); color: #1f1a00; }
+.bf-rank { flex: 1 0 44px; height: 44px; border: 0; border-radius: 12px; background: var(--glass); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font: 700 18px/1 var(--display); cursor: pointer; touch-action: manipulation; }
+.bf-rank[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .bf-ranks.ask { animation: bf-ask 0.4s ease-out; }
-.bf-ranks.ask .bf-rank:not([aria-pressed='true']) { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.bf-ranks.ask .bf-rank:not([aria-pressed='true']) { box-shadow: inset 0 0 0 1.5px var(--accent); }
 @keyframes bf-ask { 25% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
-.bf-dock :is(button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.bf-dock :is(button):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* ---- Your hand: held at the bottom edge; a picked card pops well out of it ---- */
 .bluff .me-bar { bottom: calc(100% + 6px); padding: 0 8px; align-items: center; }
 .bluff .me-seat { display: none; }
 .bluff .me-bar { justify-content: flex-end; }
-.bluff .hand-tools .btn { background: rgba(7, 24, 17, 0.62); }
-.bluff .hand-tools .btn[aria-pressed='true'] { background: #fff; color: #17302b; }
+.bluff .hand-tools .btn { background: var(--glass); }
+.bluff .hand-tools .btn[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .table.seated.bluff .mine .layout-fan { --cw: 60px; }
 .bluff .mine .card { transition: transform 0.16s cubic-bezier(0.2, 1.4, 0.4, 1); touch-action: none; }
 .bluff .hand-fan .card.selected { transform: translateY(calc(var(--behind) * -1 * var(--row))) rotate(var(--a)) translateY(-26px); }
@@ -178,15 +178,7 @@
   100% { opacity: 0; transform: translate(calc(var(--vx) * 38vw), calc(var(--vy) * 30vh)) rotate(calc(var(--i) * 30deg)) scale(0.7); }
 }
 
-/* ---- Game over ---- */
-.bluff .standings { width: min(400px, calc(100vw - 32px)); }
-.bluff .standings h2 { margin: 4px 0 14px; font: 700 30px/1.1 var(--display); letter-spacing: -0.02em; }
-.bluff .standings-list { gap: 6px; }
-.bluff .standings-list li { align-items: center; min-height: 46px; padding: 8px 14px; border-radius: 14px; animation: bf-place 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i) * 90ms); }
-.bluff .standings-list li.me { box-shadow: inset 0 0 0 2px var(--gold); }
-.bluff .standings-list .first { background: var(--gold); color: #1f1a00; }
-.bluff .standings-list .first .tag { color: inherit; background: rgba(0, 0, 0, 0.12); }
-@keyframes bf-place { from { opacity: 0; translate: 0 10px; } }
+/* ---- Game over (the leaderboard page) ---- */
 .moments { list-style: none; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: rgba(var(--tint), 0.07); display: grid; gap: 7px; text-align: left; font-size: 14px; }
 
 /* Messages stay off your cards. */
@@ -225,7 +217,7 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .bluff .stage::before { inset: 16px 26px 4px; border-width: 8px; }
   .bluff .stage::after { inset: 34px 48px 22px; }
-  .bluff .opponent .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .bluff .opponent .avatar { width: 34px; height: 34px; }
   .bluff .opp-fan, .bluff .opponent.at-right .opp-fan { top: 2px; left: calc(50% + 8px); }
   .bluff .opponent .opp-name, .bluff .opponent:has(.opp-badges:not(:empty)) .opp-name { font-size: 12px; margin-top: 1px; }
   .table.seated.bluff .stage .table-area { inset: 26% 100px 0; --cw: 34px; }
@@ -240,7 +232,7 @@
   .bluff .stage { max-width: 860px; width: 100%; margin-left: auto; margin-right: auto; }
   .bluff .bf-dock { width: min(560px, 100%); margin: 0 auto; }
   .bluff .opponents .opponent { width: 120px; max-width: 120px; }
-  .bluff .opponent .avatar { width: 58px; height: 58px; font-size: 19px; }
+  .bluff .opponent .avatar { width: 58px; height: 58px; }
   .bluff .opponent .opp-name, .bluff .opponent:has(.opp-badges:not(:empty)) .opp-name { font-size: 15px; max-width: 120px; }
   .table.seated.bluff .stage .table-area { --cw: 68px; }
   .table.seated.bluff .mine .layout-fan { --cw: 84px; }
@@ -253,7 +245,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bluff .mine .card, .bluff .opponent .avatar { transition: none; }
-  .bluff .card.tossed.thrown, .bluff .mine .card.fresh, .bluff .hand-fan.deal .card, .bf-says.now, .bf-flip, .bf-stamp, .bluff .standings-list li { animation-name: bf-fade; }
+  .bluff .card.tossed.thrown, .bluff .mine .card.fresh, .bluff .hand-fan.deal .card, .bf-says.now, .bf-flip, .bf-stamp { animation-name: bf-fade; }
   .bf-sweep { display: none; }
   .bf-ranks.ask, .bf-reveal { animation: none; }
 }

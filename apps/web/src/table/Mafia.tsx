@@ -3,7 +3,7 @@ import type { MafiaRole, RulesIntent, SeatId, Snapshot } from '@cardtable/schema
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
 import { Flash, Trio, VoteGrid } from './Stage';
-import { PartyTop, waitingOn, PlayerChip, Recap, Standings, StatusLine } from './party';
+import { PartyTop, waitingOn, PlayerChip, PlayerStrip, Recap, Standings, StatusLine } from './party';
 
 const ROLE: Record<MafiaRole, { name: string; plural: string; job: string }> = {
   mafia: { name: 'Mafia', plural: 'Mafia', job: 'Each night, agree with the other mafia on one player to kill. By day, blend in.' },
@@ -73,13 +73,13 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
         <Flash key={`${m.step}:${m.night}`} icon={m.step === 'night' ? '🌙' : '☀️'} title={m.step === 'night' ? 'Night falls' : 'The sun is up'} />
       )}
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players">
+        <PlayerStrip label="Players">
           {players.map((s) => {
             const out = !m.alive.includes(s);
             const r = roleOf(s);
-            return <PlayerChip key={s} name={name(s)} me={s === viewer} out={out} badge={out && r && ROLE[r].name} done={m.step === 'day' && m.voted.includes(s) && 'voted'} />;
+            return <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} out={out} badge={out && r && ROLE[r].name} done={m.step === 'day' && m.voted.includes(s) && 'voted'} />;
           })}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       <header className="mf-phase">

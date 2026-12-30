@@ -97,7 +97,7 @@ export const GameIntent = z.discriminatedUnion('type', [
 ]);
 export type GameIntent = z.infer<typeof GameIntent>;
 
-/** GM intents handled by the room itself, never passed to the engine. `start` calls Engine.init. They emit no events, so no `event` with their reqId comes back; the `lobby` update is the acknowledgement. The GameDef is sent in the `POST /rooms` body, not on `start`. */
+/** GM intents (and `leave`, for everyone else) handled by the room itself, never passed to the engine. `start` calls Engine.init. They emit no events, so no `event` with their reqId comes back; the `lobby` update is the acknowledgement. The GameDef is sent in the `POST /rooms` body, not on `start`. */
 export const RoomIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start') }),
   /** Seat a pending joiner; during a game, once it ends. `plays` defaults to true. */
@@ -109,6 +109,8 @@ export const RoomIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('setSuccessor'), seat: SeatId.nullable() }),
   /** Game night: no more games; everyone sees the final leaderboard. Only between games. */
   z.strictObject({ type: z.literal('endNight') }),
+  /** A player gives up their own seat, during a game or between games. Not the GM: they end the night or hand over first. */
+  z.strictObject({ type: z.literal('leave') }),
 ]);
 export type RoomIntent = z.infer<typeof RoomIntent>;
 

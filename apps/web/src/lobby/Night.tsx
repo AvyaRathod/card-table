@@ -4,7 +4,8 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { getProfile, setName as saveName } from '../profile';
 import { Confetti } from '../table/Confetti';
-import { hueOf, initials } from '../table/model';
+import { Podium, barsOf } from '../table/Result';
+import { Avatar } from '../avatar/Avatar';
 import { createNight } from './api';
 import { saveSeat } from './db';
 import { AutoAccept } from './JoinRequests';
@@ -66,11 +67,6 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
   );
 }
 
-const Avatar = ({ name }: { name: string }) => (
-  <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name) }}>
-    {initials(name)}
-  </span>
-);
 /** Equal wins share a place. */
 const placeIn = (night: Night, wins: number) => 1 + night.scores.filter((x) => x.wins > wins).length;
 const nameIn = (night: Night, seat: SeatId) => night.scores.find((s) => s.seat === seat)?.name ?? 'Someone';
@@ -88,7 +84,7 @@ export function NightScores({ night, me, title = 'Tonight so far' }: { night: Ni
         {night.scores.map((s) => (
           <li key={s.seat} className={[s.seat === me && 'me', s.wins > 0 && s.wins === night.scores[0]!.wins && 'top'].filter(Boolean).join(' ') || undefined} style={{ ['--part' as string]: s.wins / most }}>
             <span className="night-place">{placeIn(night, s.wins)}</span>
-            <Avatar name={s.name} />
+            <Avatar name={s.name} seat={s.seat} small />
             <span className="night-name">
               {s.name}
               {s.seat === me && ' (you)'}
@@ -141,31 +137,6 @@ export function nightMoments(night: Night): { icon: string; text: string }[] {
   return out.slice(0, 3);
 }
 
-/** The top three on their steps: 2nd, 1st, 3rd. Ties stand on the same height; a longer list follows below. */
-function Podium({ night, me }: { night: Night; me: SeatId | null }) {
-  const top = night.scores.slice(0, 3);
-  return (
-    <ol className="gn-podium" aria-label="Podium">
-      {top.map((s, i) => {
-        const place = placeIn(night, s.wins);
-        return (
-          <li key={s.seat} className={`p${place}`} style={{ order: [1, 0, 2][i], ['--i' as string]: top.length - 1 - i }}>
-            <Avatar name={s.name} />
-            <strong>
-              {s.name}
-              {s.seat === me && ' (you)'}
-            </strong>
-            <span className="gn-step">
-              <b>{place}</b>
-              <small>{wins(s.wins)}</small>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** The host ended the night: who won it, on every phone. */
 export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
   const top = night.scores[0]?.wins ?? 0;
@@ -188,17 +159,14 @@ export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
   };
   return (
     <main className="home gn night-over">
-      {champs.length > 0 && <Confetti />}
-      <span className="over-icon" aria-hidden="true">
-        {champs.length ? '🏆' : '🌙'}
-      </span>
+      {champs.some((c) => c.seat === me) && <Confetti />}
       <h1>{title}</h1>
       {night.games.length ? (
         <>
           <p className="gn-lead">
             {night.games.length} {night.games.length === 1 ? 'game' : 'games'} · {night.scores.length} {night.scores.length === 1 ? 'player' : 'players'}
           </p>
-          {champs.length > 0 && night.scores.length > 1 && <Podium night={night} me={me} />}
+          {champs.length > 0 && night.scores.length > 1 && <Podium bars={barsOf(night.scores.filter((s) => s.wins > 0).map((s) => ({ who: [{ seat: s.seat, name: s.seat === me ? 'You' : s.name }], value: wins(s.wins) })))} />}
           {moments.length > 0 && (
             <section className="gn-moments" aria-label="Moments">
               <h2>Moments</h2>
@@ -226,7 +194,7 @@ export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
         <a className={`btn${night.games.length ? '' : ' primary-btn'}`} href="/night">
           Start another game night
         </a>
-        <a className="gn-link" href="/">
+        <a className="btn" href="/">
           Back to home
         </a>
       </div>

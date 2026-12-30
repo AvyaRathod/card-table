@@ -3,7 +3,7 @@ import type { CardId, SeatId } from '@cardtable/schema';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, PromptCard, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /** Charades team names, by team number. */
@@ -60,10 +60,11 @@ export function Forehead({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   return (
     <div className="table fb forehead">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label={teams ? 'Players (words acted)' : 'Players (words guessed)'}>
+        <PlayerStrip label={teams ? 'Players (words acted)' : 'Players (words guessed)'}>
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={s === t.guesser}
@@ -72,7 +73,7 @@ export function Forehead({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
               badge={s === t.guesser && t.step !== 'over' ? (teams ? (describe ? 'Describing' : 'Acting') : 'Guessing') : teams ? TEAM[teams[s] ?? 0] : false}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
       {teams && (
         <p className="ch-teams" aria-label="Team scores">
@@ -148,7 +149,7 @@ export function ForeheadStandings({ snap, viewer }: ResultProps) {
       .map((k) => {
         const on = players.filter((s) => teams[s.id] === k);
         const label = `${TEAM[k]}: ${on.map((s) => seatName(snap, viewer, s.id)).join(', ')}`;
-        return [TEAM[k], label, on.reduce((n, s) => n + (scores[s.id] ?? 0), 0)] as const;
+        return [TEAM[k], label, on.reduce((n, s) => n + (scores[s.id] ?? 0), 0), { name: TEAM[k], seats: on.map((s) => s.id) }] as const;
       })
       .sort((a, b) => b[2] - a[2]);
     return <Standings rows={rows} ranked />;

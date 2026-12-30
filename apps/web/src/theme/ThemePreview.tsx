@@ -2,7 +2,8 @@
 import type { GameDef, Snapshot, Theme, ViewCard } from '@cardtable/schema';
 import { type ReactNode, useCallback, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Avatar, GameArt } from '../home/Home';
+import { Avatar } from '../avatar/Avatar';
+import { GameArt } from '../home/Home';
 import { Table } from '../table/Table';
 import { applyLook, lookOf } from './theme';
 

@@ -17,7 +17,7 @@ export default function RoomPage() {
     return (
       <main className="home">
         <p>No room code in this link.</p>
-        <a href="/join">Join a game</a>
+        <a className="btn" href="/join">Join a game</a>
       </main>
     );
   return <Room key={code} code={code} />;

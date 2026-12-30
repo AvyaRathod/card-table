@@ -1,8 +1,9 @@
 'use client';
+import { barsOf, useChart } from './Result';
 import type { HousiePrize, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, Standings } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, Standings } from './party';
 
 export const PRIZE_NAME: Record<string, string> = {
   line1: 'First line', line2: 'Second line', line3: 'Third line', corners: 'Four corners', full1: 'Full house 1', full2: 'Full house 2', full3: 'Full house 3',
@@ -58,6 +59,10 @@ function Ticket({ ticket, marked = [], hit, need, onTap, label }: { ticket: numb
 /** Prize winners, for the game-over overlay. */
 export function HousieWinners({ snap, viewer }: { snap: Snapshot; viewer: SeatId }) {
   const h = snap.rules?.housie;
+  // The chart: who took the most prizes.
+  const won: Record<SeatId, number> = {};
+  for (const p of h?.prizes ?? []) if (p.winner) won[p.winner] = (won[p.winner] ?? 0) + 1;
+  useChart(barsOf(Object.entries(won).sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ who: [{ seat: s, name: seatName(snap, viewer, s) }], value: `${n} ${n === 1 ? 'prize' : 'prizes'}` }))));
   if (!h) return null;
   return (
     <Standings rows={h.prizes.map((p) => [p.prize, prizeName(h.prizes, p.prize), p.winner ? seatName(snap, viewer, p.winner) : '—'])} />
@@ -96,11 +101,11 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
   return (
     <div className="table fb housie">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Prizes">
+        <PlayerStrip label="Prizes">
           {h.prizes.map((p) => (
             <PlayerChip key={p.prize} name={prizeName(h.prizes, p.prize)} lead={!!p.winner} score={p.winner ? name(p.winner) : undefined} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {check && (

@@ -60,7 +60,7 @@ export const ROOM_TTL_MS = 30 * 86_400_000;
  * until a game night's host picks the first game; `phones` = which seats are phones at the cafe's table (`phone` '' = it
  * left), with their seat token; `asks` = staff took a phone out, so everyone who comes by the room's link needs the host's yes.
  */
-type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; autoJoin?: boolean; barred?: string[]; table?: TableRef; phones?: Record<SeatId, { phone: string; token: string }>; asks?: true };
+type Meta = { code: string; def?: GameDef; night?: NightLog; seats: Seat[]; nextSeat: number; closed: boolean; turnSeconds: number | null; gmTimeoutSeconds: number; successor?: SeatId | null; game?: number; late?: Seat[]; gone?: SeatId[]; autoJoin?: boolean; barred?: string[]; table?: TableRef; phones?: Record<SeatId, { phone: string; token: string }>; asks?: true };
 /** The partner cafe's table this room belongs to; absent for every other room. */
 export type TableRef = { cafeId: string; tableId: string; sessionId: string };
 /** What the cafe's Floor hears about its table's room, whole every time; `at` tells which of two is newer. Phones are the Floor's own ids. */
@@ -82,7 +82,7 @@ type NightLog = { games: { name: string; winners: SeatId[]; players: SeatId[] }[
 /** A game that ends sooner than this without a winner was a false start (wrong game picked): it isn't counted. */
 const FALSE_START_MS = 2 * 60_000;
 /** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby, `ok` = let in, seated when the game ends. */
-type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string; ok?: { plays: boolean } };
+type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string };
 /** Remembered outcome of one reqId: the events as the sender saw them, or the refusal. */
 type ReqResult = { reqId: string; events: RedactedEvent[]; reason?: string };
 /**
@@ -134,7 +134,8 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  * One game room. Storage (DO KV):
  *   meta           Meta (def, lobby seats, closed flag)
  *   tok:<token>    SeatId — seat tokens stored plain: storage already holds every hidden card, so a reader wins anyway
- *                  `late`: let in after a game ended, seated from the next one; `autoJoin`: seat people without asking the GM,
+ *                  `gone`: left after the game ended, whose own seat list is closed by then; cleared with the next game
+ *                  `late`: let in during or after a game, seated from the next one; `autoJoin`: seat people without asking the GM,
  *                  except the names in `barred`
  *   head           seq of the last committed event (present once started)
  *   ev:<seq>       committed Event (full log, never trimmed)
@@ -397,7 +398,7 @@ export class Room extends DurableObject<Env> {
     const old = ['head', 'rules', 'drawing', 'turnAt', 'votes'];
     for (const prefix of ['ev:', 'snap:', 'req:']) old.push(...(await this.ctx.storage.list({ prefix })).keys());
     // Seats as the finished game left them: removals and a new GM happened there, not in the lobby's list.
-    const meta: Meta = { ...this.meta!, seats: this.seats(), closed: false, ...change, late: undefined, game: (this.meta!.game ?? 1) + 1 };
+    const meta: Meta = { ...this.meta!, seats: this.seats(), closed: false, ...change, late: undefined, gone: undefined, game: (this.meta!.game ?? 1) + 1 };
     await this.ctx.storage.transaction(async (txn) => {
       for (let i = 0; i < old.length; i += 128) await txn.delete(old.slice(i, i + 128)); // 128 keys a call at most
       await txn.put('meta', meta);
@@ -548,7 +549,9 @@ export class Room extends DurableObject<Env> {
   }
 
   seats(): Seat[] {
-    return this.state ? [...this.state.seats, ...(this.meta!.late ?? [])] : this.meta!.seats;
+    if (!this.state) return this.meta!.seats;
+    const { gone, late } = this.meta!;
+    return [...(gone ? this.state.seats.filter((s) => !gone.includes(s.id)) : this.state.seats), ...(late ?? [])];
   }
 
   gm(): SeatId | undefined {
@@ -616,7 +619,7 @@ export class Room extends DurableObject<Env> {
   /** Seated without asking: the host wants that, and didn't just remove or refuse someone by this name. */
   welcomeIn(att: Att): boolean {
     const m = this.meta!;
-    return !!att.ok || (!!m.autoJoin && !m.asks && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS);
+    return !!m.autoJoin && !m.asks && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS;
   }
 
   /** A new seat and its token. Storage writes go into `puts`. */
@@ -639,10 +642,10 @@ export class Room extends DurableObject<Env> {
     after.push(() => send(ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
   }
 
-  /** Between games: seat everyone waiting who needs no answer from the host. */
+  /** Seat everyone waiting who needs no answer from the host; during a game too (`late`): they play from the next one. */
   seatWaiting(puts: Record<string, unknown>, after: (() => void)[]) {
-    if (this.running() || this.meta!.night?.ended) return;
-    for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, att.ok?.plays ?? true, puts, after);
+    if (this.meta!.night?.ended) return;
+    for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, true, puts, after);
   }
 
   /** seatWaiting, saved and answered here: for a new arrival or the end of a game. True if anyone got a seat. */
@@ -703,7 +706,7 @@ export class Room extends DurableObject<Env> {
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
       ...(this.meta!.def && { game: { id: this.meta!.def.id, name: this.meta!.def.name } }),
       ...(this.meta!.night && { night: nightView(this.meta!.night) }),
-      ...(this.state && this.state.phase !== 'ended' && { playing: true }),
+      ...(this.state && (this.running() ? { playing: true } : { over: true })),
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
     this.tellFloor(except);
@@ -717,7 +720,7 @@ export class Room extends DurableObject<Env> {
 
     const puts: Record<string, unknown> = {};
     const after: (() => void)[] = [];
-    let actor: SeatId | null = intent.type === 'start' ? null : seat;
+    let actor: SeatId | null = intent.type === 'start' || intent.type === 'leave' ? null : seat;
     let res: Result;
     try {
       if (isRoomIntent(intent)) res = await this.roomIntent(seat, intent, puts, after);
@@ -780,7 +783,8 @@ export class Room extends DurableObject<Env> {
       // A game night goes on: people arriving now wait for the next game instead of being turned away.
       if (e.kind === 'ended' && !this.meta!.night) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), closed: true };
       if ((e.kind === 'gmChanged' || e.kind === 'seatRemoved') && e.seat === this.meta!.successor) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), successor: null };
-      if (e.kind === 'seatRemoved') puts.meta = barName((puts.meta as Meta) ?? this.meta!, committed.at(-1)![1].seats.find((x) => x.id === e.seat)?.name ?? '');
+      // Someone who left by themselves may come back without the host's yes.
+      if (e.kind === 'seatRemoved' && e.seat !== req?.seat) puts.meta = barName((puts.meta as Meta) ?? this.meta!, committed.at(-1)![1].seats.find((x) => x.id === e.seat)?.name ?? '');
       if (rs && e.kind !== 'ruleFlag' && e.kind !== 'rules') take(afterEvent(s.def, s, rs, e), e.seq);
     };
     const note = (messages: string[], target?: number) => push({ kind: 'ruleFlag', verdict: 'note', ruleIds: [], messages, ...(target ? { target } : {}) }, null);
@@ -916,6 +920,26 @@ export class Room extends DurableObject<Env> {
     return { ok: true, events: [] };
   }
 
+  /** A player leaves for good: their seat is free, their wins of the night stay. */
+  leave(seat: SeatId, puts: Record<string, unknown>, after: (() => void)[]): Result {
+    const meta = this.meta!;
+    if (seat === this.gm()) return { ok: false, reason: 'the host can end the night or hand over first' };
+    if (this.running() && this.state!.seats.some((s) => s.id === seat)) return engine.apply(this.state!, null, { type: 'remove', seat }, cryptoRng);
+    const without = (list?: Seat[]) => list?.filter((s) => s.id !== seat);
+    this.meta = {
+      ...meta,
+      seats: without(meta.seats)!,
+      late: without(meta.late),
+      successor: meta.successor === seat ? null : meta.successor,
+      ...(this.state?.seats.some((s) => s.id === seat) && { gone: [...(meta.gone ?? []), seat] }),
+    };
+    puts.meta = this.meta;
+    after.push(() => {
+      for (const { ws, att } of this.sockets()) if (att.seat === seat) this.fail(ws, 'denied', 'left the room');
+    });
+    return { ok: true, events: [] };
+  }
+
   reply(seat: SeatId, reqId: string, r: ReqResult) {
     for (const { ws, att } of this.sockets()) {
       if (att.seat !== seat) continue;
@@ -926,6 +950,7 @@ export class Room extends DurableObject<Env> {
 
   /** Lobby/GM intents the room handles itself. Storage writes go into `puts` (committed with the reqId record), sends into `after`. */
   async roomIntent(seat: SeatId, intent: RoomIntent, puts: Record<string, unknown>, after: (() => void)[]): Promise<Result> {
+    if (intent.type === 'leave') return this.leave(seat, puts, after);
     const meta = this.meta!;
     if (this.seats().find((s) => s.id === seat)?.role !== 'gm') return { ok: false, reason: 'GM only' };
     if (intent.type === 'setSuccessor') {
@@ -976,10 +1001,8 @@ export class Room extends DurableObject<Env> {
       this.fail(pending.ws, 'denied');
       return { ok: true, events: [] };
     }
-    const plays = intent.plays ?? true;
-    // No seat joins a running game (the engine has no seat-added event yet): they get theirs when it ends.
-    if (this.running()) pending.ws.serializeAttachment({ ...pending.att, ok: { plays } } satisfies Att);
-    else this.seatJoiner(pending.ws, pending.att, plays, puts, after);
+    // During a game they get their seat beside it (`late`), so they are in the room at once and play from the next one.
+    this.seatJoiner(pending.ws, pending.att, intent.plays ?? true, puts, after);
     return { ok: true, events: [] };
   }
 }

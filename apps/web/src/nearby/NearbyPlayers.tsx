@@ -1,7 +1,7 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import { track } from '../analytics';
 import { getProfile, setPref, usePrefs } from '../profile';
-import { hueOf, initials } from '../table/model';
 import type { InviteState, NearbyClient } from './client';
 import { useNearby } from './useNearby';
 
@@ -31,9 +31,7 @@ export function NearbyPlayers({ code, gameName, from, client }: { code: string; 
             const s = sent[p.id];
             return (
               <li key={p.id}>
-                <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(p.name) }}>
-                  {initials(p.name)}
-                </span>
+                <Avatar name={p.name} small />
                 <span className="nearby-name">{p.name}</span>
                 {s && <span className={`nearby-state ${s}`}>{label(s, p.name)}</span>}
                 {s !== 'joining' && (

@@ -2,7 +2,8 @@
 import { nameOfGame, levelOf } from '@cardtable/templates';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
-import { Avatar, ProfileSheet } from '../home/Home';
+import { Avatar } from '../avatar/Avatar';
+import { ProfileSheet } from '../home/Home';
 import { type Me, me, userApi } from '../lobby/api';
 import { clearAccountXp, setAccountXp, sync, useXp } from '../progress';
 import { useProfile } from '../profile';

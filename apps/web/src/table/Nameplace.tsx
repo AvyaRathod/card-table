@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /** How long typing pauses before the answers are saved to the server (so the clock running out keeps them). */
@@ -60,11 +60,11 @@ export function Nameplace({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
   return (
     <div className="table fb npat">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (points)">
+        <PlayerStrip label="Players (points)">
           {players.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} score={t.scores[s] ?? 0} scoreTitle="Points" done={t.step === 'write' && t.done.includes(s) && 'done'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} score={t.scores[s] ?? 0} scoreTitle="Points" done={t.step === 'write' && t.done.includes(s) && 'done'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'write' && (

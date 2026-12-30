@@ -59,11 +59,10 @@ html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='mafi
   --baize-glow: var(--t-table); --baize: var(--t-table); --baize-edge: var(--t-table-2); --baize-ink: var(--t-table-text); --baize-mark: var(--t-table-mark);
   color: var(--ink); color-scheme: var(--t-table-scheme);
 }
-/* Bluff's bar and buttons stay dark; its gold is the cafe's accent, light enough for them. */
+/* Bluff’s gold is the cafe’s accent. */
 html[data-cafe] .table.bluff { --gold: var(--t-gold); }
 html[data-cafe] .bluff .tossed-zone header .claim-badge { color: #1f1a00; }
-html[data-cafe] .bluff :is(.hand-tools .btn:not([aria-pressed='true']), .tossed-zone header .count) { color: #f4f7f5; }
-html[data-cafe] .bluff .opponents .opponent .opp-label { padding: 0 6px; border-radius: 999px; background: rgba(7, 24, 17, 0.72); color: #f4f7f5; text-shadow: none; }
+html[data-cafe] .bluff .tossed-zone header .count { color: #f4f7f5; }
 html[data-cafe] .standings-list .loser .tag { color: inherit; }
 html[data-cafe='cafe'] .st-flash { background: var(--t-table-3); color: var(--t-table-text); }
 html[data-cafe='cafe'] .st-pick.picked { background: rgba(var(--halo), 0.3); }

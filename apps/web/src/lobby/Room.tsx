@@ -1,4 +1,5 @@
 'use client';
+import { Avatar, TableFaces } from '../avatar/Avatar';
 import { engine } from '@cardtable/engine';
 import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
@@ -12,12 +13,13 @@ import { getPrefs, setPref } from '../profile';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { HostAway, LiveTable, Successor } from '../table/LiveTable';
+import { LeaveNight } from '../table/party';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
-import { hueOf, initials } from '../table/model';
-import { playersText, skinOf } from '../home/catalog';
+import { type Skin, playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
+import { Between } from './Between';
 import { AutoAccept, JoinToasts, useAutoAccept } from './JoinRequests';
 import { NightGames, NightOver, NightScores } from './Night';
 import { type Pick, randomGame } from './random';
@@ -89,6 +91,25 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   }, [room.fatal, code]);
 
   const [picking, setPicking] = useState(false);
+  /** After a game: this phone's choice between its leaderboard and the lobby; `game` = which one, so the next one starts afresh. */
+  const [after, setAfter] = useState<{ game: string; view: 'lobby' | 'results'; ready: boolean } | null>(null);
+  const finished = room.snapshot?.phase === 'ended';
+  // Whoever saw the game end gets its leaderboard first; whoever comes back to the room later lands in the lobby.
+  const sawGame = useRef(false);
+  if (room.snapshot && !finished) sawGame.current = true;
+  useEffect(() => {
+    if (!finished) setAfter(null);
+  }, [finished]);
+  // Let in while a game is on: no table comes for this phone, so it waits in the lobby. Someone who saw the room before the
+  // start is only between the start and the table; if the table doesn't come (a cafe's mid-game seat), it's the lobby too.
+  const sawIdle = useRef(false);
+  const [noTable, setNoTable] = useState(false);
+  const playingNow = !!room.lobby?.playing;
+  useEffect(() => {
+    if (!room.lobby || playingNow) return;
+    sawIdle.current = !room.lobby.over;
+    setNoTable(false);
+  }, [room.lobby, playingNow]);
   /** The host's pick from the in-room picker: the room goes back to the lobby with that game; the sheet closes once it has. */
   const pickGame = async (pick: Pick) => {
     await nextGame(code, (await getSeat(code))?.token ?? '', pick);
@@ -105,6 +126,20 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     track('next_game_picked', { how, game_id: pick?.game ?? current ?? null });
   };
 
+  // Leaving for good: the room frees the seat and says so by closing this connection; without an answer the phone goes anyway.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const go = () => {
+      setPref('lastRoom', undefined);
+      void forgetSeat(code).finally(() => location.assign('/'));
+    };
+    if (room.fatal) return go();
+    const t = setTimeout(go, 2000);
+    return () => clearTimeout(t);
+  }, [leaving, room.fatal, code]);
+
+  if (leaving) return <main className="loading">Leaving…</main>;
   if (rec === undefined) return <main className="loading">Loading…</main>;
   if (rec === null || room.fatal)
     return (
@@ -137,7 +172,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
               <i />
             </span>
             <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
-            <p>{rec.token ? 'Getting you back to your seat.' : 'The host sees your name on their phone. If a game is already going, you join when it ends. This page moves on by itself.'}</p>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'The host sees your name on their phone. This page moves on by itself.'}</p>
             <p className="bt-wait-code">
               Room <b>{code}</b>
               {rec.name && (
@@ -152,12 +187,15 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         </main>
       </div>
     );
+  // Everyone keeps one picture from the lobby through the games to the last leaderboard, also who has left since.
+  const here = [...(room.lobby?.seats ?? []), ...(room.snapshot?.seats ?? [])];
+  const people = [...here, ...(night?.scores ?? []).map((s) => ({ id: s.seat, name: s.name }))];
   if (night?.ended)
     return (
-      <>
+      <TableFaces people={people}>
         <TableBar back className="over" />
         <NightOver night={night} me={room.seat} />
-      </>
+      </TableFaces>
     );
   const gm = room.role === 'gm';
   const seatsNow = room.lobby?.seats ?? room.snapshot?.seats ?? [];
@@ -170,56 +208,118 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     />
   );
   const toasts = gm && <JoinToasts room={room} gameId={room.lobby?.game?.id ?? null} />;
+  const snap = room.snapshot;
+  const show = (view: 'lobby' | 'results', ready = false) => {
+    if (snap) setAfter({ game: snap.deckHash ?? '', view, ready });
+    window.scrollTo(0, 0);
+  };
+  const toLobby = (ready: boolean) => show('lobby', ready);
+  const endNight = () => {
+    if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
+    room.sendRoom({ type: 'endNight' });
+    track('game_night_ended', { games: night?.games.length ?? 0, players: seatsNow.length });
+  };
+  const chosen = snap && after?.game === (snap.deckHash ?? '') ? after : null;
+  // At a cafe's table, leaving is done with the table itself.
+  const leave =
+    night && !gm && !ourTable
+      ? () => {
+          if (!confirm('Leave the game night? Your wins stay on the board, and you can join again with the code.')) return;
+          room.sendRoom({ type: 'leave' });
+          track('game_night_left', { games: night.games.length, playing: !!snap && snap.phase !== 'ended' });
+          setLeaving(true);
+        }
+      : undefined;
+  if (snap?.phase === 'ended' && (chosen ? chosen.view === 'lobby' : !sawGame.current))
+    return (
+      <TableFaces people={people}>
+        {toasts}
+        <Between
+          room={room}
+          ready={chosen?.ready}
+          game={gameOfDef(snap.def.id)?.name ?? snap.def.name}
+          winners={snap.rules?.winners}
+          onResults={() => show('results')}
+          onPick={() => setPicking(true)}
+          again={() => next('again')}
+          random={() => next('random')}
+          endNight={gm && night ? endNight : undefined}
+          leave={leave}
+          atTable={!!ourTable}
+        />
+        {picker}
+      </TableFaces>
+    );
   if (room.snapshot)
     return (
-      <>
+      <TableFaces people={people}>
         {toasts}
         {room.snapshot.phase === 'ended' && <TableBar offers={false} className="over" />}
-        <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-          <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
-        </main>
+        <LeaveNight value={leave}>
+          <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
+            <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => {
+                // The list opens over the lobby, so closing it leaves the host where everyone waits.
+                toLobby(false);
+                setPicking(true);
+              }} toLobby={toLobby} />
+          </main>
+        </LeaveNight>
         {picker}
-      </>
+      </TableFaces>
+    );
+  // In the room, but not in the game that is on or has just ended.
+  if (room.lobby?.over || (playingNow && (noTable || !sawIdle.current)))
+    return (
+      <TableFaces people={people}>
+        {toasts}
+        <Between
+          room={room}
+          now={playingNow ? (room.lobby?.game?.name ?? 'A game') : undefined}
+          onPick={() => setPicking(true)}
+          again={() => next('again')}
+          random={() => next('random')}
+          endNight={gm && night && !playingNow ? endNight : undefined}
+          leave={leave}
+          atTable={!!ourTable}
+        />
+        {picker}
+      </TableFaces>
     );
   // The host started it: everyone sees that, until the table arrives (the snapshot takes a moment after the start).
-  if (room.lobby?.playing) return <Starting name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
+  if (playingNow) return <Starting onStuck={() => setNoTable(true)} skin={skinOf(findGame(room.lobby?.game?.id ?? '')?.game.id)} name={room.lobby?.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
-    <>
+    <TableFaces people={people}>
       {toasts}
-      <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} />
+      <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} leave={leave} />
       {picker}
-    </>
+    </TableFaces>
   );
 }
 
 /** Between the host's Start and the table: the same card as the join wait, so the flow reads as one thing. */
-function Starting({ name, players }: { name?: string; players: string[] }) {
-  // Someone who joined a cafe's table mid-game has a seat but no part in this game: no table comes until it ends.
-  const [late, setLate] = useState(false);
+function Starting({ name, players, skin, onStuck }: { skin: Skin; name?: string; players: string[]; /** No table came. */ onStuck: () => void }) {
   useEffect(() => {
-    const t = setTimeout(() => setLate(true), 4000);
+    const t = setTimeout(onStuck, 4000);
     return () => clearTimeout(t);
   }, []);
   return (
     <div className="bt">
-      <main className="home bt-home bt-wait">
+      <main className="home bt-home bt-wait" data-skin={skin}>
         <section className="bt-wait-card" role="status" aria-live="polite">
           <span className="bt-pulse" aria-hidden="true">
             <i />
             <i />
             <i />
           </span>
-          <h1>{late ? `They’re playing ${name ?? 'a game'}` : `Starting ${name ?? 'the game'}…`}</h1>
-          {late && <p>You’re in from the next game. This page moves on by itself when this one ends.</p>}
+          <h1>Starting {name ?? 'the game'}…</h1>
           <p>At the table: {players.length ? players.join(", ") : "everyone"}.</p>
         </section>
-        {late && <TableBar />}
       </main>
     </div>
   );
 }
 
-function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; room: ReturnType<typeof useRoom>; game?: string; /** This is the room of the cafe table this phone is at. */ tableCode: string | null; random: () => Promise<void>; onPick: () => void }) {
+function Lobby({ code, room, game, tableCode, random, onPick, leave }: { /** For everyone but the host of a game night. */ leave?: () => void; code: string; room: ReturnType<typeof useRoom>; game?: string; /** This is the room of the cafe table this phone is at. */ tableCode: string | null; random: () => Promise<void>; onPick: () => void }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
   const playing = seats.filter((s) => s.plays).length;
@@ -269,7 +369,7 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
   const wrongCount = !!known && (short > 0 || playing > max);
   const gameNo = (night?.games.length ?? 0) + 1;
   return (
-    <main className={`home lobby${night ? ' gn' : ''}`} data-skin={night ? undefined : skinOf(id ? findGame(id)?.game.id : null)}>
+    <main className={`home lobby${night ? ' gn' : ''}`} data-skin={unpicked ? undefined : skinOf(id ? findGame(id)?.game.id : null)}>
       <header className="lb-top">
         <a href="/" className="back-link">
           ← All games
@@ -277,6 +377,11 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         {gm && night && (
           <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
             End night
+          </button>
+        )}
+        {leave && (
+          <button type="button" className="btn small night-end" aria-label="Leave game night" onClick={leave}>
+            Leave night
           </button>
         )}
       </header>
@@ -317,9 +422,7 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         <ul>
           {seats.map((s) => (
             <li key={s.id} className={`lb-person${s.connected ? '' : ' off'}`}>
-              <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(s.name) }}>
-                {initials(s.name)}
-              </span>
+              <Avatar name={s.name} seat={s.id} small host={s.role === 'gm'} />
               <span className="lb-name">
                 <strong>
                   {s.name}

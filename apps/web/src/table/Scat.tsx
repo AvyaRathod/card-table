@@ -1,11 +1,13 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import type { CardId, RulesView, SeatId } from '@cardtable/schema';
 import { SCAT_REVEAL_SECONDS, scatBest, scatPoints } from '@cardtable/rules';
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
-import { ActionDock, PartyTop, Standings, StatusLine } from './party';
+import { PointsKey } from './PointsKey';
+import { ActionDock, PartyTop, Standings, StatusLine, useFollow } from './party';
 import { Countdown, TurnClock } from './Rounds';
 import { turnChime, unlockAudio } from './sound';
 
@@ -87,6 +89,7 @@ function Shown({ g, name }: { g: Game; name: (s: SeatId) => string }) {
       {rows.map(({ s, cards, best }) => (
         <li key={s} className={lost.includes(s) ? 'lost' : ''}>
           <p className="sc-line">
+            <Avatar name={name(s)} seat={s} />
             <strong className="sc-name">{name(s)}</strong>
             <Lives g={g} seat={s} />
           </p>
@@ -115,6 +118,7 @@ export function Scat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
   const g = snap.rules?.scat;
   const root = useRef<HTMLDivElement>(null);
   /** The turn in which Knock was tapped: it asks once more before it counts. */
+  const row = useFollow<HTMLUListElement>('.turn');
   const [asking, setAsking] = useState<number | null>(null);
   const live = snap.phase === 'playing';
   const myTurn = live && g?.step === 'play' && g.turn === viewer;
@@ -180,12 +184,18 @@ export function Scat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
   return (
     <div className="table fb scat" ref={root}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="sc-key">Round {snap.rules!.round} · Get closest to 31 in one suit (A = 11, K Q J = 10). Three of a kind = 30½. Dots are lives. Draw from either pile.</p>
+        <div className="sc-key">
+          <p>
+            Round {snap.rules!.round} · <strong>Aim for 31 in one suit</strong>
+          </p>
+          <PointsKey label="Ace 11. King, queen and jack 10 each. Three of a kind 30½" items={[[['A'], '11'], [['K', 'Q', 'J'], '10'], [['7', '7', '7'], '30½']]} />
+        </div>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
-      <ul className="sc-others" aria-label="Other players">
+      <ul className="sc-others" aria-label="Other players" ref={row}>
         {others.map((s) => (
           <li key={s} data-seat={s} className={g.turn === s ? 'turn' : g.lives[s] ? '' : 'out'}>
+            <Avatar name={name(s)} seat={s} />
             <strong className="sc-name">{name(s)}</strong>
             <Lives g={g} seat={s} />
             <small>{!g.lives[s] ? 'Out' : g.knocker === s ? 'Knocked' : g.turn === s ? (g.knocker ? 'Last turn' : 'Playing') : g.left.includes(s) ? 'To play' : g.knocker ? 'Done' : 'Waiting'}</small>

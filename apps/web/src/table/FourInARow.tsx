@@ -3,7 +3,7 @@ import type { SeatId } from '@cardtable/schema';
 import { FOUR_COLS, FOUR_ROWS } from '@cardtable/rules';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, Standings, StatusLine } from './party';
 import { TurnClock } from './Rounds';
 
 /** Four in a Row (four pattern): tap a column to drop a disc. The two colours also differ by their mark (ring or dot). */
@@ -26,11 +26,11 @@ export function FourInARow({ snap, viewer, sendRules, hostMenu, turnAt = null }:
   return (
     <div className="table fb four">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label={`Rounds won, first to ${f.target}`}>
+        <PlayerStrip label={`Rounds won, first to ${f.target}`}>
           {f.order.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={f.turn === s} score={f.wins[s] ?? 0} scoreTitle="Rounds won" badge={<i className={`four-key${side(s)}`} aria-hidden="true" />} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={f.turn === s} score={f.wins[s] ?? 0} scoreTitle="Rounds won" badge={<i className={`four-key${side(s)}`} aria-hidden="true" />} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <StatusLine>{status}</StatusLine>

@@ -1,21 +1,12 @@
 // Colours that are written straight into a stylesheet or a screen on purpose: Card Table's own look (the first values of the variables and the
 // game skins), card faces, boards, role and answer colours, dimming, and words on something that is always dark. Checked by colours.test.ts.
 // file | selector | its colours, or: file | drawing
-app/(app)/bluff.css | .bf-bar | #f4f7f5
-app/(app)/bluff.css | .bf-bar-text small.bf-secret | #ffb3bf
+app/(app)/admin/layout.tsx | drawing
+app/(app)/ballot.css | .lobbyist | #f1e7d2 #211a14 #64574a rgba(33,26,20,0.22) #1f6644 #a33025 #24507a
 app/(app)/bluff.css | .bf-buttons .bf-call | #2b0008
-app/(app)/bluff.css | .bf-buttons .bf-play | #1f1a00
-app/(app)/bluff.css | .bf-buttons .bf-play:disabled | rgba(7,24,17,0.5) #dfeae3
-app/(app)/bluff.css | .bf-buttons .bf-quiet | rgba(7,24,17,0.72) #fff
-app/(app)/bluff.css | .bf-clock .cd-bar > span | #fff
-app/(app)/bluff.css | .bf-clock .cd-bar | rgba(255,255,255,0.25)
-app/(app)/bluff.css | .bf-dock :is(button):focus-visible | #fff
 app/(app)/bluff.css | .bf-flip i | #06301a
 app/(app)/bluff.css | .bf-flip.no i | #2b0008
-app/(app)/bluff.css | .bf-idle .bf-bar | rgba(7,24,17,0.62)
-app/(app)/bluff.css | .bf-judge .bf-bar | #a81f3a
-app/(app)/bluff.css | .bf-rank | rgba(7,24,17,0.72) #fff
-app/(app)/bluff.css | .bf-rank[aria-pressed='true'] | #1f1a00
+app/(app)/bluff.css | .bf-judge .bf-bar | #fff #ffb3bf #a81f3a
 app/(app)/bluff.css | .bf-reveal | rgba(5,20,14,0.94)
 app/(app)/bluff.css | .bf-said | #cfe3d7
 app/(app)/bluff.css | .bf-says | #fffdf4 #17302b
@@ -25,35 +16,31 @@ app/(app)/bluff.css | .bluff .bf-last | #fff
 app/(app)/bluff.css | .bluff .bf-next | rgba(0,0,0,0.42) #fff
 app/(app)/bluff.css | .bluff .bf-now | #1f1a00
 app/(app)/bluff.css | .bluff .bf-ok | rgba(0,0,0,0.42)
-app/(app)/bluff.css | .bluff .hand-tools .btn | rgba(7,24,17,0.62)
-app/(app)/bluff.css | .bluff .hand-tools .btn[aria-pressed='true'] | #fff #17302b
 app/(app)/bluff.css | .bluff .mine .card.fresh:not(.selected) | #ffb3bf
 app/(app)/bluff.css | .bluff .mine .card.selected::after | #1f1a00
-app/(app)/bluff.css | .bluff .stage::before | #35200f
-app/(app)/bluff.css | .bluff .stage::before | rgba(255,255,255,0.02) #4a2c17
-app/(app)/bluff.css | .bluff .standings-list .first .tag | rgba(0,0,0,0.12)
-app/(app)/bluff.css | .bluff .standings-list .first | #1f1a00
+app/(app)/bluff.css | .bluff .opponents .opponent .opp-label | rgba(7,24,17,0.72) #f4f7f5
+app/(app)/bluff.css | .bluff .stage | rgba(255,255,255,0.28)
+app/(app)/bluff.css | .bluff .stage::before | #4a2c17
 app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
-app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1 rgba(7,24,17,0.92)
-app/(app)/globals.css | :root | #10261c #0c1e16 #08150f #e6efe9 #a9c2b4 rgba(255,255,255,0.06) rgba(255,255,255,0.1) #f1f0ea #8a8a8a #d84343 #1d5a3d #06140e
-app/(app)/globals.css | :root | #2f6b4f #234f3b #1a3d2d #f4f7f5 #d3e4da rgba(0,0,0,0.18) rgba(0,0,0,0.3) rgba(255,255,255,0.28) #ffd54f #1f1a00 #e5484d #7ee0a1 #fff #c9c9c9 #c62828 #1b1b1b #26306b #323d82 #d9b765 #2f8a5c #0d2e20 rgba(10,30,21,0.96)
-app/(app)/globals.css | .avatar | #fff
+app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1
+app/(app)/bluff.css | :where(html[data-mode='dark']) .bluff .stage::before | #35200f
+app/(app)/globals.css | .avatar.ring | #e08a00
 app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)
 app/(app)/globals.css | .banner.vote select | rgba(255,255,255,0.5)
 app/(app)/globals.css | .bt | #eef1ea #fff #17302b #5e6f6a rgba(23,48,43,0.14) #d5f25b #e1e7de
-app/(app)/globals.css | .bt-die | #fff
 app/(app)/globals.css | .bt-die i.p | #17302b
-app/(app)/globals.css | .bt-night | #4b2e6b #f7f2ff
+app/(app)/globals.css | .bt-die | #fff
 app/(app)/globals.css | .bt-night small | #d9cdef
+app/(app)/globals.css | .bt-night | #4b2e6b #f7f2ff
 app/(app)/globals.css | .bt-scan .bt-sec | rgba(255,255,255,0.14) #fff rgba(255,255,255,0.3)
 app/(app)/globals.css | .bt-scan | #0b1310 #fff
 app/(app)/globals.css | .bt-ticket input | rgba(255,255,255,0.55)
 app/(app)/globals.css | .bt-ticket input::placeholder | rgba(23,48,43,0.5)
 app/(app)/globals.css | .bt-vf | #d5f25b
-app/(app)/globals.css | .bt:not([data-theme='light']) | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
-app/(app)/globals.css | .bt[data-theme='dark'] | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
 app/(app)/globals.css | .btn.cb-cabo | #fff
 app/(app)/globals.css | .btn.danger | #fff
+app/(app)/globals.css | .card-worth i | rgba(0,0,0,0.25) #fff #1a1a1a
+app/(app)/globals.css | .card-worth i.red | #c62828
 app/(app)/globals.css | .cb-called | #fff
 app/(app)/globals.css | .cc | #2a2d3a
 app/(app)/globals.css | .cc-back-bg | #1d2030 rgba(255,255,255,0.85)
@@ -87,9 +74,9 @@ app/(app)/globals.css | .dg-color | rgba(255,255,255,0.4)
 app/(app)/globals.css | .dot | #999
 app/(app)/globals.css | .fb-yours | #666
 app/(app)/globals.css | .float-note, .toast.float | rgba(0,0,0,0.82) #fff
-app/(app)/globals.css | .four-board | #143f78
+app/(app)/globals.css | .four-board | #3f6f94
 app/(app)/globals.css | .four-board.mine .four-col:not(:disabled):is(:hover, :focus-visible) | rgba(255,255,255,0.16)
-app/(app)/globals.css | .four-hole | #0b2645
+app/(app)/globals.css | .four-hole | #2b5270
 app/(app)/globals.css | .four-key.a, .four-hole.a::after | #ffd54f #b98500
 app/(app)/globals.css | .four-key.b, .four-hole.b::after | #fff #e5484d
 app/(app)/globals.css | .gb-boom | #fff
@@ -106,8 +93,8 @@ app/(app)/globals.css | .join-toast-name small | #c3d2cb
 app/(app)/globals.css | .join-toasts .join-all | #17302b
 app/(app)/globals.css | .join-toasts .join-no | #fff
 app/(app)/globals.css | .join-toasts .join-yes, .join-toasts .join-all | #d5f25b #17302b
-app/(app)/globals.css | .join-toasts | #fff
 app/(app)/globals.css | .join-toasts button:focus-visible | #fff
+app/(app)/globals.css | .join-toasts | #fff
 app/(app)/globals.css | .k1 | #b73a66
 app/(app)/globals.css | .k2 | #a8501c
 app/(app)/globals.css | .k3 | #4b2e6b
@@ -128,10 +115,11 @@ app/(app)/globals.css | .mf-role.shown.civilian | #4a566b
 app/(app)/globals.css | .mf-role.shown.doctor | #1e8a5b
 app/(app)/globals.css | .mf-role.shown.mafia | #b8323a
 app/(app)/globals.css | .mf-role.shown.police | #2e5fb8
+app/(app)/globals.css | .mf-sky | #232e43
 app/(app)/globals.css | .mini-back | rgba(255,255,255,0.85)
 app/(app)/globals.css | .nhie .thumb .nhie-have | #2a1500
 app/(app)/globals.css | .nhie .thumb .nhie-havenot | #00213a
-app/(app)/globals.css | .nhie | #ffb15c #7ec8ff
+app/(app)/globals.css | .nhie | #f3cfa2 #bfd9ea
 app/(app)/globals.css | .nhie-side.have | #2a1500
 app/(app)/globals.css | .nhie-side.havenot | #00213a
 app/(app)/globals.css | .opp-count | #fff #17301f
@@ -141,15 +129,15 @@ app/(app)/globals.css | .overlay:has(.over-box) | rgba(0,0,0,0.6)
 app/(app)/globals.css | .qr | #fff
 app/(app)/globals.css | .reveal-backdrop | rgba(0,0,0,0.35)
 app/(app)/globals.css | .reveal-backdrop | rgba(0,0,0,0.5)
-app/(app)/globals.css | .room-picker-banner | #d5f25b #17302b
 app/(app)/globals.css | .room-picker-banner button | #17302b
+app/(app)/globals.css | .room-picker-banner | #d5f25b #17302b
 app/(app)/globals.css | .rotate-tip | rgba(0,0,0,0.82) #fff
 app/(app)/globals.css | .sb-axis | #cfe6f7
-app/(app)/globals.css | .sb-board | #2f86c4 #0f4f86 #0a3761
+app/(app)/globals.css | .sb-board | #3d7396
 app/(app)/globals.css | .sb-cell | rgba(150,210,245,0.17)
-app/(app)/globals.css | .sb-cell:nth-child(3n) | rgba(150,210,245,0.22)
 app/(app)/globals.css | .sb-cell.miss | rgba(255,255,255,0.07)
 app/(app)/globals.css | .sb-cell.miss::after | #fff
+app/(app)/globals.css | .sb-cell:nth-child(3n) | rgba(150,210,245,0.22)
 app/(app)/globals.css | .sb-strike i | #e8f7ff
 app/(app)/globals.css | .sb-strike.boom i + i | #ffb74d
 app/(app)/globals.css | .sb-strike.boom i | #fff #ffe07a #ff8a1f rgba(214,40,20,0.7)
@@ -161,9 +149,9 @@ app/(app)/globals.css | .sol-toast | rgba(0,0,0,0.85) #fff
 app/(app)/globals.css | .sol-win | rgba(0,0,0,0.65)
 app/(app)/globals.css | .sp-count | rgba(0,0,0,0.8) #fff
 app/(app)/globals.css | .ss-disc | #fbf6e6
-app/(app)/globals.css | .ss-pic:focus-visible | #2f74c0
 app/(app)/globals.css | .ss-pic.match | #d5efdd
 app/(app)/globals.css | .ss-pic.wrong | #f8d5d3
+app/(app)/globals.css | .ss-pic:focus-visible | #2f74c0
 app/(app)/globals.css | .ss-status .ss-art | #fbf6e6
 app/(app)/globals.css | .ss-status.wait .fb-status | #fff
 app/(app)/globals.css | .ss-status.wait | #9c1f23
@@ -180,39 +168,47 @@ app/(app)/globals.css | .tod-prompt.dare | #2a0016
 app/(app)/globals.css | .tod-seat.answers .badge | #2a0016
 app/(app)/globals.css | .versus-board li.you | #d5f25b
 app/(app)/globals.css | .versus-timer | rgb(000/0.55) #fff
-app/(app)/globals.css | body:has(.bt:not([data-theme='light'])) | #0f1a17
+app/(app)/globals.css | :root | #eef1ea #ffffff #e1e7de #17302b #55665f rgba(23,48,43,0.14) rgba(23,48,43,0.06) #17803d #c62828 #d5f25b #e5484d #fff #c9c9c9 #1b1b1b #26306b #323d82 #d9b765
+app/(app)/globals.css | :where(html[data-mode='dark']) .avatar.ring | #ffc53d
+app/(app)/globals.css | :where(html[data-mode='dark']) .bt | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(.bt) | #0f1a17
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='ballot']), :where(html[data-mode='dark']) .sheet[data-skin='ballot'], :where(html[data-mode='dark']) .room-picker-full[data-skin='ballot'] | #1b1714 #27211c #322b25 #f3ead9 #b9ad9b rgba(243,234,217,0.16) rgba(243,234,217,0.06) rgba(243,234,217,0.1) #dfb566 #7ee0a1 #ff8a8a #453620
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='bluff']), :where(html[data-mode='dark']) .sheet[data-skin='bluff'], :where(html[data-mode='dark']) .room-picker-full[data-skin='bluff'] | #1a1821 #25222e #302c3b #f0edf6 #b4aec4 rgba(240,237,246,0.16) rgba(240,237,246,0.06) rgba(240,237,246,0.1) #c3b1ec #7ee0a1 #ff8a8a #3a3152
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='cards']), :where(html[data-mode='dark']) .sheet[data-skin='cards'], :where(html[data-mode='dark']) .room-picker-full[data-skin='cards'] | #14231c #1e3027 #293d32 #e8f1eb #a9c2b4 rgba(232,241,235,0.16) rgba(232,241,235,0.06) rgba(232,241,235,0.1) #9fd8b8 #7ee0a1 #ff8a8a #2b4a3a
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='guess']), :where(html[data-mode='dark']) .sheet[data-skin='guess'], :where(html[data-mode='dark']) .room-picker-full[data-skin='guess'] | #1d1a15 #29251e #342f26 #f4efe6 #bdb3a2 rgba(244,239,230,0.16) rgba(244,239,230,0.06) rgba(244,239,230,0.1) #e8bd7f #7ee0a1 #ff8a8a #47391f
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='imposter']), :where(html[data-mode='dark']) .sheet[data-skin='imposter'], :where(html[data-mode='dark']) .room-picker-full[data-skin='imposter'] | #162627 #203335 #2b4143 #eff8f6 #b0cdc9 rgba(239,248,246,0.16) rgba(239,248,246,0.06) rgba(239,248,246,0.1) #ffb08e #7ee0a1 #ff8a8a #2c4a4c
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='mafia']), :where(html[data-mode='dark']) .sheet[data-skin='mafia'], :where(html[data-mode='dark']) .room-picker-full[data-skin='mafia'] | #111826 #1a2334 #232e43 #eef1f7 #aab4c6 rgba(238,241,247,0.16) rgba(238,241,247,0.06) rgba(238,241,247,0.1) #f3a19c #7ee0a1 #ff8a8a #2c3852
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='party']), :where(html[data-mode='dark']) .sheet[data-skin='party'], :where(html[data-mode='dark']) .room-picker-full[data-skin='party'] | #1e1719 #2a2023 #35292d #f5ecee #c0adb2 rgba(245,236,238,0.16) rgba(245,236,238,0.06) rgba(245,236,238,0.1) #eaa5b7 #7ee0a1 #ff8a8a #4a3037
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='quiz']), :where(html[data-mode='dark']) .sheet[data-skin='quiz'], :where(html[data-mode='dark']) .room-picker-full[data-skin='quiz'] | #151b20 #1f272e #29333b #ebf1f5 #a6b4bf rgba(235,241,245,0.16) rgba(235,241,245,0.06) rgba(235,241,245,0.1) #9ac6e4 #7ee0a1 #ff8a8a #24425a
+app/(app)/globals.css | :where(html[data-mode='dark']):root | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #7ee0a1 #ff8a8a #17302b #f1f0ea #8a8a8a #d84343
 app/(app)/globals.css | body:has(.bt) | #eef1ea
-app/(app)/globals.css | body:has(.bt[data-theme='dark']) | #0f1a17
-app/(app)/globals.css | body:has(.play), body:has(.home) | rgba(255,255,255,0.018) rgba(0,0,0,0.05)
-app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] | #4b2e6b #3b2356 #2d1a43 #6a43a0 #1b0f29 #f7f2ff #d9cdef rgba(255,255,255,0.24) rgba(0,0,0,0.16) rgba(0,0,0,0.26) #d5f25b #17302b rgba(36,21,54,0.97)
-app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'] | #a8501c #8a3f14 #6c300e #c8682a #4a1f07 #fffaf4 #f7dcc8 rgba(255,255,255,0.28) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffe27a #2b1a00 rgba(78,35,9,0.97)
-app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'] | #8e2b53 #6e1f40 #551631 #b73a66 #3a0e22 #fff7fa #f6d3e0 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffd166 #3a1500 rgba(70,18,41,0.97)
-app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] | #1f5c9e #184a80 #123a66 #2e7bc8 #0b2645 #f4f9ff #cfe0f5 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.26) #ffd54f #1f1a00 rgba(14,44,78,0.97)
-app/(app)/globals.css | body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'] | #111826 #1a2334 #232e43 #eef1f7 #aab4c6 rgba(238,241,247,0.16) rgba(238,241,247,0.05) rgba(238,241,247,0.08) #c63a3f #fff #f3a19c rgba(17,24,38,0.97) #8fcfa8
-app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'] | #0f3739 #164548 #1d5356 #eff8f6 #b0cdc9 rgba(239,248,246,0.18) rgba(239,248,246,0.05) rgba(239,248,246,0.09) #ff9468 #2c1108 #ffb494 rgba(15,55,57,0.97) #9be0b8
+app/(app)/globals.css | body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-full[data-skin='ballot'] | #f5f0e6 #ffffff #ebe3d4 #2a2119 #675b4c rgba(42,33,25,0.14) rgba(42,33,25,0.06) #84590f #17803d #c62828 #ecdcb8
+app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'], .room-picker-full[data-skin='bluff'] | #f3f1f7 #ffffff #e8e4f0 #28233a #625b76 rgba(40,35,58,0.14) rgba(40,35,58,0.06) #66509a #17803d #c62828 #ddd4ee
+app/(app)/globals.css | body:has(main[data-skin='cards']), .sheet[data-skin='cards'], .room-picker-full[data-skin='cards'] | #e1ebe3 #ffffff #d3e0d6 #1a3328 #50665a rgba(26,51,40,0.14) rgba(26,51,40,0.06) #23664a #17803d #c62828 #c3dccb
+app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'], .room-picker-full[data-skin='guess'] | #f7f3eb #ffffff #efe8da #2e271d #6d6251 rgba(46,39,29,0.14) rgba(46,39,29,0.06) #97591f #17803d #c62828 #f3dfb9
+app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker-full[data-skin='imposter'] | #ebf3f2 #ffffff #dce8e6 #17302f #4f6665 rgba(23,48,47,0.14) rgba(23,48,47,0.06) #a84a22 #17803d #c62828 #cfe3e0
+app/(app)/globals.css | body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'], .room-picker-full[data-skin='mafia'] | #eff0f5 #ffffff #e2e4ec #1c2436 #575f73 rgba(28,36,54,0.14) rgba(28,36,54,0.06) #b3323a #17803d #c62828 #dadeea
+app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'], .room-picker-full[data-skin='party'] | #f7f1f1 #ffffff #f0e6e7 #2f2227 #70595f rgba(47,34,39,0.14) rgba(47,34,39,0.06) #a84a68 #17803d #c62828 #f2d3da
+app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'], .room-picker-full[data-skin='quiz'] | #eff3f6 #ffffff #e2e9ee #1d2a35 #546471 rgba(29,42,53,0.14) rgba(29,42,53,0.06) #2f6286 #17803d #c62828 #cfe0ec
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
+app/(app)/invite/layout.tsx | drawing
 app/(app)/layout.tsx | drawing
-app/(app)/night.css | .gn .lb-ticket-buttons .btn | rgba(23,48,43,0.4)
-app/(app)/night.css | .gn .lb-ticket-buttons .lb-invite | #17302b #fff
-app/(app)/night.css | .gn .night-scores li::before | rgba(23,48,43,0.07)
-app/(app)/night.css | .gn .night-scores li::before | rgba(234,241,236,0.07)
-app/(app)/night.css | .gn | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.18) #d5f25b #17302b #7ee0a1 rgba(234,241,236,0.1)
-app/(app)/night.css | .gn | #eef1ea #e1e7de #d5dcd2 #17302b #55665f rgba(23,48,43,0.16) #ffffff #f3f6f0 #d5f25b #17803d rgba(23,48,43,0.1)
-app/(app)/night.css | body:has(.gn) .room-picker | #18262a #eaf1ec #a5b8b0 #223330 #2b3e3a #d5f25b #17302b
-app/(app)/night.css | body:has(.gn) .room-picker | #18262a rgba(234,241,236,0.16)
-app/(app)/night.css | body:has(.gn) .room-picker | #fff #17302b #55665f #f3f6f0 #e8ede4
-app/(app)/night.css | body:has(.gn) .room-picker | #fff rgba(23,48,43,0.14)
-app/(app)/night.css | body:has(.gn) | #0f1a17 #eaf1ec rgba(234,241,236,0.18)
-app/(app)/night.css | body:has(.gn) | #eef1ea #17302b rgba(23,48,43,0.16)
+app/(app)/night.css | .gn | #d5f25b #17302b
+app/(app)/partner.css | .pc-logo img | #fff
+app/(app)/partner.css | .qr-card | #999 #fff
+app/(app)/partner.css | .qr-print | #fff #111
+app/(app)/partner.css | .qr-print-bar .btn:not(.primary-btn) | #fff
+app/(app)/partner.css | .qr-print-bar | #1b1b1b #fff
+app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
+app/(app)/partner/layout.tsx | drawing
 app/(app)/refresh.css | .tod .thumb .btn | #ffffff #17302b
-app/(app)/refresh.css | .tod .thumb .btn:disabled, .tod .thumb .btn.primary-btn:disabled | #cdd5cc #5a6a65
-app/(app)/refresh.css | .tod .thumb .btn.primary-btn | #17302b #ffffff
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-dare | #2a0b08
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-truth | #0b1f1a
 app/(app)/refresh.css | .tod .thumb .btn.tod-dare | #0b1f1a
 app/(app)/refresh.css | .tod .thumb .btn.tod-truth | #0b1f1a
+app/(app)/refresh.css | .tod .thumb .btn:disabled, .tod .thumb .btn.primary-btn:disabled | #cdd5cc #5a6a65
 app/(app)/refresh.css | .tod .thumb .tod-dare | #ff7a59 #17302b
 app/(app)/refresh.css | .tod .thumb .tod-truth | #8fd3ff #17302b
 app/(app)/refresh.css | .tod .tod-key b | #1f7a4d
@@ -228,15 +224,20 @@ app/(app)/refresh.css | .tod .tod-prompt small | #0b1f1a #ffffff
 app/(app)/refresh.css | .tod .tod-prompt, .tod .tod-prompt * | #0b1f1a
 app/(app)/refresh.css | .tod .tod-prompt, .tod .tod-prompt.dare | #0b1f1a
 app/(app)/refresh.css | .tod .tod-prompt.dare * | #2a0b08
-app/(app)/refresh.css | .tod .tod-prompt.dare | #2a0b08
 app/(app)/refresh.css | .tod .tod-prompt.dare small | #5a1410 #ffffff
+app/(app)/refresh.css | .tod .tod-prompt.dare | #2a0b08
 app/(app)/refresh.css | .tod .tod-seat .tod-passes | #17302b #ffffff
 app/(app)/refresh.css | .tod | #7ee0a1 #ff6b5b
 app/(app)/refresh.css | .tod-circle | rgba(255,236,200,0.22) rgba(60,32,10,0.10) rgba(255,220,160,0.06) rgba(40,20,5,0.07) #b8804a #9a6535 #7a4b25
 app/(app)/refresh.css | .tod-circle::after | rgba(255,236,200,0.28)
 app/(app)/refresh.css | .tod-key b.base | #c2410c
-app/(app)/refresh.css | .tod-seat.asks .avatar | #d5f25b #17302b
-app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #eef1ea #e1e7de #d5dcd2 #fbfcf8 #dde4da #17302b #5e6f6a rgba(23,48,43,0.14) rgba(23,48,43,0.06) rgba(23,48,43,0.1) #ffffff rgba(255,255,255,0.97)
+app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b.base | #ff8f70
+app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b:not(.base) | #7ee0a1
+app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
+app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
+app/(app)/staff/layout.tsx | drawing
+app/(app)/work.css | body:has(main.work) | #f3f3f1 #ffffff #15130f #5a5750 #cfcdc6 #ffc61a #c3271b #b9b5aa #2c2923
+partner/QrSheet.tsx | drawing
 table/DrawGuess.tsx | drawing
 table/Imposter.tsx | drawing
 table/LandCard.tsx | drawing
@@ -246,23 +247,5 @@ table/SeaShips.tsx | drawing
 table/Stage.tsx | drawing
 table/TruthOrDare.tsx | drawing
 table/WhoFace.tsx | drawing
-theme/theme.css | html[data-cafe] .bluff :is(.hand-tools .btn:not([aria-pressed='true']), .tossed-zone header .count) | #f4f7f5
-theme/theme.css | html[data-cafe] .bluff .opponents .opponent .opp-label | rgba(7,24,17,0.72) #f4f7f5
 theme/theme.css | html[data-cafe] .bluff .tossed-zone header .claim-badge | #1f1a00
-theme/theme.css | html[data-cafe] .sol-win | #f4f7f5
-app/(app)/partner.css | .pc-logo img | #fff
-app/(app)/partner.css | .qr-print | #fff #111
-app/(app)/partner.css | .qr-print-bar | #1b1b1b #fff
-app/(app)/partner.css | .qr-print-bar .btn:not(.primary-btn) | #fff
-app/(app)/partner.css | .qr-card | #999 #fff
-app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
-app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
-app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
-partner/QrSheet.tsx | drawing
-app/(app)/ballot.css | body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'] | #1b1714 #241f1b #2d2722 #f3ead9 #b9ad9b rgba(243,234,217,0.14) rgba(243,234,217,0.05) rgba(243,234,217,0.08) #d8a545 #20170a rgba(27,23,20,0.97) #9cc79a
-app/(app)/ballot.css | .lobbyist | #f1e7d2 #211a14 #64574a rgba(33,26,20,0.22) #1f6644 #a33025 #24507a
-app/(app)/work.css | body:has(main.work) | #f3f3f1 #ffffff #15130f #5a5750 #cfcdc6 #ffc61a #c3271b #b9b5aa #2c2923
-app/(app)/admin/layout.tsx | drawing
-app/(app)/invite/layout.tsx | drawing
-app/(app)/partner/layout.tsx | drawing
-app/(app)/staff/layout.tsx | drawing
+theme/theme.css | html[data-cafe] .bluff .tossed-zone header .count | #f4f7f5

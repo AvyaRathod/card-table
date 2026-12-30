@@ -1,9 +1,10 @@
 'use client';
 import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
+import { Avatar } from '../avatar/Avatar';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Recap, StatusLine } from './party';
 
 /**
  * Never Have I Ever: whose turn it is and everyone's "I have" count on top; the asker picks 1 of 5 secret options; then
@@ -21,6 +22,8 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
   const options = asker && t.step === 'pick' ? (snap.zones[`hand@${viewer}`]?.cards ?? []).filter(isVisible).map((c) => c.id) : [];
   const answering = t.step === 'answer' && players.includes(viewer) && !t.answered.includes(viewer);
   const send = (i: RulesIntent) => sendRules?.(i);
+  /** Someone else is picking: the last question and its answers get the screen, the wait one line. */
+  const watching = t.step === 'pick' && !asker && !!t.last;
   const text = (id: CardId) => cardText(def, id);
 
   const status =
@@ -29,12 +32,13 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
     : `Waiting for ${waitingOn(players.filter((s) => !t.answered.includes(s)), name)}…`;
 
   return (
-    <div className="table fb nhie">
+    <div className={`table fb nhie${watching ? ' watching' : ''}`}>
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (times they have)">
+        <PlayerStrip label="Players (times they have)">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={s === t.asker}
@@ -44,7 +48,7 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
               done={t.step === 'answer' && t.answered.includes(s) && 'answered'}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.last && t.step !== 'answer' && (
@@ -58,7 +62,17 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
               return (
                 <div key={String(yes)} className={`nhie-side ${yes ? 'have' : 'havenot'}`}>
                   <strong>{yes ? 'I have (take a sip!)' : 'I have not'}</strong>
-                  <span>{who.length ? who.map(name).join(', ') : 'Nobody'}</span>
+                  {watching && who.length > 0 ? (
+                    <ul>
+                      {who.map((s) => (
+                        <li key={s}>
+                          <Avatar name={name(s)} seat={s} small /> {name(s)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span>{who.length ? who.map(name).join(', ') : 'Nobody'}</span>
+                  )}
                 </div>
               );
             })}
@@ -73,14 +87,23 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
             <span className="nh-big">{text(t.prompt)}.</span>
           </PromptCard>
         )}
-        {t.step === 'pick' && !asker && (
+        {t.step === 'pick' && !asker && !watching && (
           <div className="nh-wait" aria-hidden="true">
             <svg viewBox="0 0 64 64" width="88" height="88">
               <path d="M22 34V14a4 4 0 0 1 8 0v16M30 30V10a4 4 0 0 1 8 0v20M38 30V13a4 4 0 0 1 8 0v23M22 34v-6a4 4 0 0 0-8 0v10c0 12 8 20 19 20s15-8 15-18V24a4 4 0 0 0-8 0" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
         )}
-        <StatusLine className="nh-status">{status}</StatusLine>
+        <StatusLine className="nh-status">
+          {watching && (
+            <span className="bt-pulse" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          {status}
+        </StatusLine>
         {t.step === 'answer' && !answering && (
           <ul className="nh-progress" aria-label="Who has answered">
             {players.map((s) => (

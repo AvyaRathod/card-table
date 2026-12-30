@@ -100,6 +100,8 @@ export const ServerMsg = z.discriminatedUnion('type', [
     night: Night.optional(),
     /** A game has started and is running: seats without the game yet show a "starting" screen, not the lobby. */
     playing: z.boolean().optional(),
+    /** The last game has ended and the host hasn't picked the next one yet. */
+    over: z.boolean().optional(),
   }),
   z.strictObject({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
   /** Draw & Guess: drawing steps for turn `turn`; `reset` = the whole drawing so far (on connect), else to append. */

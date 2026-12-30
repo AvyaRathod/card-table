@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, StatusLine, twoChoices } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Recap, StatusLine, twoChoices } from './party';
 
 /**
  * Would You Rather, on the nhie rules (Never Have I Ever's flow): the asker picks 1 of 5 secret questions; everyone taps
@@ -38,11 +38,11 @@ export function WouldYouRather({ snap, viewer, sendRules, hostMenu }: ScreenProp
   return (
     <div className="table fb nhie wyr">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players">
+        <PlayerStrip label="Players">
           {players.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={s === t.asker} badge={s === t.asker && 'Asks'} done={t.step === 'answer' && t.answered.includes(s) && 'picked'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={s === t.asker} badge={s === t.asker && 'Asks'} done={t.step === 'answer' && t.answered.includes(s) && 'picked'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'answer' && t.prompt && <PromptCard label="Question">{question(t.prompt)}</PromptCard>}

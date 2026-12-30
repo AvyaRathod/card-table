@@ -150,6 +150,8 @@ export type Events = {
   // Game night (the host's phone)
   game_night_started: Record<string, never>;
   game_night_ended: { games: number; players: number };
+  /** `playing`: in the middle of a game. */
+  game_night_left: { games: number; playing: boolean };
   // Marketing site
   venue_enquiry_sent: Record<string, never>;
   game_requested: Record<string, never>;

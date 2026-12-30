@@ -103,7 +103,7 @@ export function TableScan() {
 
 const JustPlay = () => (
   <p className="table-just-play">
-    <a href="/">Just play, without the table</a>
+    <a className="btn" href="/">Just play, without the table</a>
   </p>
 );
 

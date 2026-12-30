@@ -10,6 +10,7 @@ import './refresh.css';
 import './bluff.css';
 import './ballot.css';
 import './night.css';
+import './result.css';
 import './cafe.css';
 import './partner.css';
 import './staff.css';
@@ -17,7 +18,9 @@ import './offers.css';
 import './bills.css';
 import './loyalty.css';
 import './work.css';
+import './buttons.css';
 import { CafeShell } from '../../cafe/CafeShell';
+import { ThemeMode } from '../../theme/ThemeMode';
 import { ThemeBoot } from '../../theme/ThemeBoot';
 
 const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
@@ -37,8 +40,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#2f6b4f' },
-    { media: '(prefers-color-scheme: dark)', color: '#10261c' },
+    { media: '(prefers-color-scheme: light)', color: '#eef1ea' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1a17' },
   ],
 };
 
@@ -52,6 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ThemeBoot />
+        <ThemeMode />
         <CafeShell>{children}</CafeShell>
         <InviteToast />
         <RegisterSW />
