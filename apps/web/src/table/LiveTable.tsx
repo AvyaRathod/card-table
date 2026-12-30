@@ -3,7 +3,7 @@ import type { GameIntent, Night, SeatId, Snapshot } from '@cardtable/schema';
 import { BEATEN } from '@cardtable/rules';
 import { gameOfDef } from '@cardtable/templates';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
-import { FinalStandings, winLine } from './Rounds';
+import { FinalStandings, winLine, winnersOf } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
@@ -126,7 +126,7 @@ export function LiveTable({ room, online = false, local, again, random, pick, to
       {over ? (
         // One boundary for the whole page: the game's own scorecard loads lazily, so the page appears in one piece.
         <Suspense fallback={null}>
-          <ResultPage snap={snap} title={overTitle(snap, seat)} kicker={gameOfDef(snap.def.id)?.name ?? snap.def.name} foot={afterGame}>
+          <ResultPage snap={snap} cheer={local && !local.bot ? winnersOf(snap).length > 0 : winnersOf(snap).includes(seat)} title={overTitle(snap, seat)} kicker={gameOfDef(snap.def.id)?.name ?? snap.def.name} foot={afterGame}>
             {!!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
             {Result && <Result snap={snap} viewer={seat} />}
             {lobby?.night && <NightScores night={lobby.night} me={seat} />}

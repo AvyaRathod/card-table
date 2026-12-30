@@ -218,10 +218,15 @@ export function Scoreboard({ snap, viewer, onClose }: { snap: Snapshot; viewer: 
   );
 }
 
+/** Who won. Bluff lists every finisher, the winner first. */
+export const winnersOf = (snap: Snapshot): SeatId[] => {
+  const all = snap.rules?.winners ?? [];
+  return claimPattern(snap.def) ? all.slice(0, 1) : all;
+};
+
 /** "Asha wins!" */
 export function winLine(snap: Snapshot, viewer: SeatId): string {
-  const all = snap.rules?.winners ?? [];
-  const winners = claimPattern(snap.def) ? all.slice(0, 1) : all; // Bluff lists every finisher, the winner first
+  const winners = winnersOf(snap);
   if (winners.includes(viewer)) return winners.length > 1 ? 'You share the win!' : 'You win!';
   return `${winners.map((s) => seatName(snap, viewer, s)).join(' and ')} ${winners.length > 1 ? 'share the win' : 'wins'}!`;
 }

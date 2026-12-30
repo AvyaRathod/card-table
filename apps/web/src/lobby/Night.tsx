@@ -159,7 +159,7 @@ export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
   };
   return (
     <main className="home gn night-over">
-      {champs.length > 0 && <Confetti />}
+      {champs.some((c) => c.seat === me) && <Confetti />}
       <h1>{title}</h1>
       {night.games.length ? (
         <>

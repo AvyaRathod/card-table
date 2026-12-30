@@ -433,6 +433,21 @@ describe('room', () => {
     expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy();
   });
 
+  it('confetti only on the winner’s phone', async () => {
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'tok' });
+    const { container } = render(<Room code="ABCDEF" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    const base = fixtures[2]!.snapshot;
+    const [a, b] = base.seats;
+    const over = { ...base, phase: 'ended' as const, rules: { ...base.rules!, winners: [a!.id] } };
+    for (const [seat, pops] of [[a!, 1], [b!, 0]] as const) {
+      transport.emit({ type: 'welcome', seat: seat.id, role: seat.role, seatToken: 'tok', snapshot: { ...base, phase: 'playing' } });
+      transport.emit({ type: 'snapshot', snapshot: over });
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+      expect(container.querySelectorAll('.confetti')).toHaveLength(pops);
+    }
+  });
+
   it('the host changes the game from the leaderboard: the list opens over the lobby, and closing it stays there', async () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="ABCDEF" connect={connect} />);

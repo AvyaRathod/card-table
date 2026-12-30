@@ -44,7 +44,7 @@ import { AuctionResult, AuctionStrip, BidPanel, HandToast, PartnerPicker, Secret
 import { BidChips, BidsStrip, NextRound, bidLine, partnerOf } from './Judgement';
 import { WhistStrip } from './Whist';
 import { HeartsPass, HeartsStrip, passLine } from './Hearts';
-import { RoundSummary, Scoreboard, winLine } from './Rounds';
+import { RoundSummary, Scoreboard, winLine, winnersOf } from './Rounds';
 import { OrientationPrompt } from './Orientation';
 import { ResultPage } from './Result';
 import { RulesSheet } from './Rules';
@@ -1024,7 +1024,7 @@ function Standings({ snap, order, last, me, moments, onClose, afterGame, night }
   const name = (s: SeatId) => seatName(snap, me, s);
   const real = (s: SeatId) => snap.seats.find((x) => x.id === s)?.name ?? '';
   return (
-    <ResultPage snap={snap} label="Standings" title={winLine(snap, me)} kicker={snap.def.name} bars={order.map((s, i) => ({ place: i + 1, who: [{ seat: s, name: name(s) }] }))} foot={afterGame}>
+    <ResultPage snap={snap} cheer={winnersOf(snap).includes(me)} label="Standings" title={winLine(snap, me)} kicker={snap.def.name} bars={order.map((s, i) => ({ place: i + 1, who: [{ seat: s, name: name(s) }] }))} foot={afterGame}>
       <ol className="standings-list">
         {order.map((s, i) => (
           <li key={s} className={`${last.includes(s) ? 'loser' : i === 0 ? 'first' : ''}${s === me ? ' me' : ''}`}>
