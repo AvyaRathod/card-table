@@ -1805,7 +1805,9 @@ body:has(main[data-skin='stage']) :is(a, .linkish, .rules-body h3) { color: var(
 .over-box.over-box:has(.jd-final) { width: min(440px, 100%); }
 .over-box .jd-final { width: 100%; text-align: left; }
 .over-box .standings-list { width: 100%; box-sizing: border-box; }
-.over-box ol.fb-standings li::before { content: counter(list-item); font-weight: 800; color: var(--accent); margin-right: 8px; }
+.over-box ol.fb-standings { counter-reset: rank; }
+.over-box ol.fb-standings li { counter-increment: rank; } /* a flex row isn't counted as a list item */
+.over-box ol.fb-standings li::before { content: counter(rank); font-weight: 800; color: var(--accent); margin-right: 8px; }
 .over-box ol.fb-standings li.top { background: var(--accent); color: var(--accent-ink); }
 .over-box ol.fb-standings li.top::before { color: inherit; }
 .over-box > .btn.primary-btn { width: 100%; min-height: 52px; margin-top: 8px; }

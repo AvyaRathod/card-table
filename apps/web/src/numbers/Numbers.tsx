@@ -118,7 +118,7 @@ function Report({ n }: { n: Figures }) {
             ['Stays', n.sessions.toLocaleString()],
             ['Average stay', stay(n.averageStaySeconds)],
             ['Played a game', percent(n.playedShare)],
-            ['Phones per stay', count(n.averagePhones)],
+            ['Phones at once per stay', count(n.averagePhones)],
           ]}
         />
         {out && <p>Left out of all averages: {out}.</p>}
@@ -143,7 +143,7 @@ function Report({ n }: { n: Figures }) {
         />
         <p className="muted">
           {n.bills.paid
-            ? `Only bills marked paid, with an amount in ${n.currency}. Spend per person uses only the stays where staff entered how many people sat there. Spend per table and hour is all those bills together, divided by the hours their tables were taken.`
+            ? `Only bills marked paid, with an amount in ${n.currency}. Spend per person uses only the stays where staff entered how many people sat there. Spend per table and hour is all those bills together, divided by the hours their tables were taken; it shows once those add up to 5 hours.`
             : 'No bill in these days was marked paid with an amount. Staff do that on the live tables page.'}
         </p>
       </section>

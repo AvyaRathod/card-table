@@ -51,14 +51,17 @@ const report = (sql: Sql, range: Range, cafeId?: string) => sql<{ id: string; na
         COUNT(*) FILTER (WHERE end_reason IS DISTINCT FROM 'restarted' AND NOT counts) AS short,
         COUNT(*) FILTER (WHERE end_estimated) AS estimated,
         ROUND(AVG(seconds) FILTER (WHERE counts AND ended_at IS NOT NULL)) AS stay,
-        ROUND(AVG(phones) FILTER (WHERE counts), 2) AS phones,
+        -- The most at once: a phone that left and came back counts twice in phones.
+        ROUND(AVG(peak_group) FILTER (WHERE counts), 2) AS phones,
         ROUND(AVG(party_size) FILTER (WHERE counts), 2) AS people,
         COUNT(party_size) FILTER (WHERE counts) AS parties,
         ROUND(AVG(played::int) FILTER (WHERE counts), 4) AS played,
         COUNT(amount) FILTER (WHERE counts) AS paid,
         ROUND(AVG(amount) FILTER (WHERE counts)) AS bill,
         ROUND(SUM(amount) FILTER (WHERE counts AND party_size IS NOT NULL) / SUM(party_size) FILTER (WHERE counts AND amount IS NOT NULL)) AS per_person,
-        ROUND(SUM(amount) FILTER (WHERE counts) * 3600 / SUM(seconds) FILTER (WHERE counts AND amount IS NOT NULL)) AS per_hour
+        -- Not before there are 5 hours to go by: one bill after a few minutes would read as a fortune an hour.
+        CASE WHEN SUM(seconds) FILTER (WHERE counts AND amount IS NOT NULL) >= 5 * 3600 THEN
+          ROUND(SUM(amount) FILTER (WHERE counts) * 3600 / SUM(seconds) FILTER (WHERE counts AND amount IS NOT NULL)) END AS per_hour
       FROM visits WHERE mine
     ),
     sides AS (

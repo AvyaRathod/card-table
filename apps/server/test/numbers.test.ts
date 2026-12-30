@@ -102,6 +102,8 @@ describe('twenty stays, worked out by hand', () => {
   });
 
   it('one day ends at the cafe’s own midnight', async () => {
+    // Two bills over 4 hours: too little for an hourly figure.
+    expect((await numbers('2026-03-03', '2026-03-03')).bills).toMatchObject({ paid: 2, perTableHour: null });
     expect((await numbers('2026-03-02', '2026-03-02')).sessions).toBe(10);
     expect((await numbers('2026-03-03', '2026-03-03')).sessions).toBe(7);
     // Nothing at all: no made-up zeros.

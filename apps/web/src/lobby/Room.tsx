@@ -213,6 +213,7 @@ function Starting({ name, players }: { name?: string; players: string[] }) {
           {late && <p>You’re in from the next game. This page moves on by itself when this one ends.</p>}
           <p>At the table: {players.length ? players.join(", ") : "everyone"}.</p>
         </section>
+        {late && <TableBar />}
       </main>
     </div>
   );
@@ -286,11 +287,11 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         </div>
       )}
       {!gm && host && !host.connected && <HostAway room={room} name={host.name} />}
-      {night && !unpicked && <p className="lobby-kicker">Game night · game {gameNo}</p>}
+      {night && !unpicked && <p className="lobby-kicker">{tableCode ? `Game ${gameNo}` : `Game night · game ${gameNo}`}</p>}
       <h1 className="lobby-game" aria-live="polite">
-        {unpicked ? 'Game night' : gameName}
+        {unpicked ? (tableCode ? 'Let’s play' : 'Game night') : gameName}
       </h1>
-      {unpicked && <p className="lobby-hint">{gm ? (night.games.length ? 'Everyone stays. Pick what’s next.' : 'Invite everyone, then pick the first game. The same room works all night.') : `${host?.name ?? 'The host'} is picking ${night.games.length ? 'the next' : 'the first'} game.`}</p>}
+      {unpicked && <p className="lobby-hint">{gm ? (night.games.length ? 'Everyone stays. Pick what’s next.' : tableCode ? 'Once your friends are in, pick the first game. You all stay together for the next ones.' : 'Invite everyone, then pick the first game. The same room works all night.') : `${host?.name ?? 'The host'} is picking ${night.games.length ? 'the next' : 'the first'} game.`}</p>}
       {gm && !unpicked && (
         <p className="lobby-change">
           <button type="button" className="btn small" onClick={onPick}>
@@ -455,9 +456,8 @@ function Invite({ code, gm, open, remote }: { code: string; gm: boolean; open: b
   useEffect(() => {
     if (gm) QRCode.toString(link, { type: 'svg', margin: 1 }).then(setQr, () => setQr(null));
   }, [link, gm]);
-  return (
+  const ticket = (
     <section className={`lb-ticket${showQr ? ' open' : ''}`} aria-label="Invite">
-      {remote && <p>For friends who aren’t at the table:</p>}
       <div className="lb-ticket-code">
         <small>Room code</small>
         <p className="room-code" aria-label="Room code">
@@ -481,5 +481,14 @@ function Invite({ code, gm, open, remote }: { code: string; gm: boolean; open: b
         </p>
       )}
     </section>
+  );
+  // At a cafe's table the table code is the one to share; two big codes side by side confused people.
+  return remote ? (
+    <details className="table-invite">
+      <summary>Invite a friend who isn’t here</summary>
+      {ticket}
+    </details>
+  ) : (
+    ticket
   );
 }

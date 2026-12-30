@@ -40,8 +40,10 @@ export class TableError extends Error {
     super(message);
   }
 }
+/** The phone is at the table, but the host took it out of the room. */
+export const isOut = (e: unknown) => e instanceof TableError && e.status === 410;
 /** What to tell a guest when something failed for no reason of theirs. */
-export const troubleText = (e: unknown) => (e instanceof TableError && e.status === 0 ? 'Could not reach the server. Check your internet and try again.' : 'That didn’t work. Try again, or ask a member of staff.');
+export const troubleText = (e: unknown) => (isOut(e) ? 'The host took you out of the game. To sit down again, scan the QR on your table and ask your friends for the table code.' : e instanceof TableError && e.status === 0 ? 'Could not reach the server. Check your internet and try again.' : 'That didn’t work. Try again, or ask a member of staff.');
 
 async function post<T>(path: string, body: object): Promise<T> {
   const res = await fetch(`${SERVER_URL}/tables/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
@@ -206,6 +208,15 @@ function wake(e: Event) {
   }
 }
 
+/** Going to another page: the browser may keep this one, socket and all, for the Back button (see WsTransport.leave). */
+function leave() {
+  drop();
+  set({ online: false });
+}
+const back = (e: PageTransitionEvent) => {
+  if (e.persisted) connect();
+};
+
 let stopFollowing = () => {};
 function subscribe(cb: () => void) {
   subs.add(cb);
@@ -214,6 +225,8 @@ function subscribe(cb: () => void) {
     stopFollowing = onCafeChange(sync);
     window.addEventListener('online', wake);
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', back);
     connect();
   }
   return () => {
@@ -222,7 +235,10 @@ function subscribe(cb: () => void) {
     stopFollowing();
     window.removeEventListener('online', wake);
     document.removeEventListener('visibilitychange', wake);
+    window.removeEventListener('pagehide', leave);
+    window.removeEventListener('pageshow', back);
     drop();
+    state = EMPTY; // or the next screen's first frame shows a table that may be over
   };
 }
 

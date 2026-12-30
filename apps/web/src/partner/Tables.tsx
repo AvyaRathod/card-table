@@ -43,6 +43,7 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
   const first = nextNumber(tables);
   const numbered = Array.from({ length: n }, (_, i) => `Table ${first + i}`);
   const names = own.split('\n').map((s) => s.trim()).filter(Boolean);
+  const tooLong = names.find((s) => s.length > NAME_MAX);
   return (
     <div className="setup offer-setup">
       <p className="lead">Each table gets its own QR card. Guests scan the one on their table to play there.</p>
@@ -55,7 +56,7 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
               <li key={t.id}>
                 <span className="admin-game">
                   <strong>{t.label}</strong>
-                  {t.seats && <small>{t.seats} seats</small>}
+                  {t.seats && <small>{t.seats === 1 ? '1 seat' : `${t.seats} seats`}</small>}
                 </span>
                 <button type="button" className="btn small" aria-label={`Print the card for ${t.label}`} onClick={() => print([t])}>
                   Print
@@ -86,10 +87,11 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
         <details>
           <summary>Tables with names, like Window or Bar 1</summary>
           <label>
-            Table names, one per line
+            Table names, one per line, up to {NAME_MAX} letters each
             <textarea rows={4} value={own} onChange={(e) => setOwn(e.target.value)} placeholder={'Window\nBar 1\nTerrace'} />
           </label>
-          <button type="button" className="btn" disabled={busy || !names.length} onClick={() => void add(names)}>
+          {tooLong && <p role="alert">“{tooLong}” is too long: use {NAME_MAX} letters or fewer.</p>}
+          <button type="button" className="btn" disabled={busy || !names.length || !!tooLong} onClick={() => void add(names)}>
             Add {names.length > 1 ? `${names.length} tables` : 'this table'}
           </button>
         </details>
@@ -105,6 +107,9 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
   );
 }
 
+/** As the server has it (schema TableLabel). */
+const NAME_MAX = 20;
+
 function EditTable({ cafeId, table, onSaved, onDeleted, onClose, onPrint }: { cafeId: string; table: CafeTable; onSaved: (t: CafeTable) => void; onDeleted: () => void; onClose: () => void; onPrint: (t: CafeTable) => void }) {
   const [label, setLabel] = useState(table.label);
   const [seats, setSeats] = useState(String(table.seats ?? ''));
@@ -119,7 +124,7 @@ function EditTable({ cafeId, table, onSaved, onDeleted, onClose, onPrint }: { ca
       <form className="form pc-grow" aria-label={`Edit ${table.label}`} onSubmit={submit}>
         <label>
           Name
-          <input autoFocus required maxLength={20} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <input autoFocus required maxLength={NAME_MAX} value={label} onChange={(e) => setLabel(e.target.value)} />
         </label>
         <label>
           Seats (optional)

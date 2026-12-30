@@ -1,4 +1,5 @@
 'use client';
+import { tableSeat } from '../cafe/seat';
 import { XP, findGame, levelOf } from '@cardtable/templates';
 import { useEffect, useState } from 'react';
 import { isSignedIn } from '../auth/auth';
@@ -23,7 +24,8 @@ export function XpAward() {
     const off = onAward((a) => (setSignedIn(isSignedIn()), setAward(a)));
     return () => (off(), window.removeEventListener('online', online));
   }, []);
-  if (!award) return null;
+  // At a cafe's table it would cover the table bar and the next game; the XP is counted all the same.
+  if (!award || tableSeat()) return null;
   const { result, before, after } = award;
   const up = levelOf(after).level > levelOf(before).level;
   const close = () => setAward(null);

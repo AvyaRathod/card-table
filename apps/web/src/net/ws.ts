@@ -63,6 +63,8 @@ export class WsTransport implements Transport {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.wake);
       document.addEventListener('visibilitychange', this.wake);
+      window.addEventListener('pagehide', this.leave);
+      window.addEventListener('pageshow', this.wake);
     }
     this.connect();
   }
@@ -91,6 +93,8 @@ export class WsTransport implements Transport {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.wake);
       document.removeEventListener('visibilitychange', this.wake);
+      window.removeEventListener('pagehide', this.leave);
+      window.removeEventListener('pageshow', this.wake);
     }
     this.ws?.close();
     this.setStatus('closed');
@@ -135,6 +139,25 @@ export class WsTransport implements Transport {
     };
   }
 
+  private hangUp() {
+    const old = this.ws;
+    this.ws = null; // first, so its close is not taken for a lost connection
+    if (!old) return;
+    old.onopen = old.onmessage = null;
+    old.close();
+  }
+
+  /**
+   * Going to another page. Browsers keep the old page, socket and all, for the Back button: without this the room would
+   * think the player is still here, and wait for them. Coming Back (pageshow) connects again.
+   */
+  private leave = () => {
+    if (this.stopped) return;
+    clearTimeout(this.timer);
+    this.hangUp();
+    this.setStatus('connecting');
+  };
+
   /** Back online or back in front: retry now instead of waiting out the backoff. */
   // shortcut: a socket a suspended phone left half-dead still counts as connected until the browser fires close; add an app-level ping if resume feels slow.
   private wake = (e?: Event) => {
@@ -142,10 +165,7 @@ export class WsTransport implements Transport {
     if (this.ws) {
       // The phone was off the network and is on one again: the old socket belongs to the old network.
       if (e?.type !== 'online') return;
-      const old = this.ws;
-      this.ws = null; // first, so its close is not taken for a lost connection
-      old.onopen = old.onmessage = null;
-      old.close();
+      this.hangUp();
     }
     clearTimeout(this.timer);
     this.attempt = 0;

@@ -45,6 +45,12 @@ const CAFES = [
         'Which record does the capybara hold?|Largest living rodent|Fastest swimmer|Longest sleeper|Loudest mammal',
         'Which pet is a close cousin of the capybara?|Guinea pig|Hamster|Ferret|Hedgehog',
         'What helps a capybara swim?|Slightly webbed feet|Fins|A flat tail|Hollow bones',
+        'Where do capybaras like to be when they feel in danger?|In the water|Up a tree|In a burrow|On a cliff',
+        'How long can a capybara stay under water?|About five minutes|About five seconds|About an hour|About a day',
+        'What is a baby capybara called?|A pup|A cub|A kit|A foal',
+        'Where are a capybara’s eyes, ears and nose?|High on its head|Low on its head|Under its chin|On its sides only',
+        'How do capybaras like to live?|In groups|Always alone|Only in pairs|In flocks with birds',
+        'In which country do zoo capybaras famously take hot baths in winter?|Japan|Canada|Norway|Egypt',
       ],
     },
     offers: [

@@ -136,7 +136,7 @@ export function Staff() {
               <li key={t.id}>
                 <button type="button" className="staff-table" onClick={() => setPicked(t.id)}>
                   <strong>{t.label}</strong>
-                  <small>{t.seats ? `${t.seats} seats` : 'Free'}</small>
+                  <small>{t.seats ? (t.seats === 1 ? '1 seat' : `${t.seats} seats`) : 'Free'}</small>
                 </button>
               </li>
             ))}
@@ -171,7 +171,7 @@ function BusyTable({ table: t, onOpen }: { table: StaffTable; onOpen: () => void
         {s ? (
           <>
             <span>
-              {lasting(Date.now() - Date.parse(s.since))} · {s.phones.length ? phonesText(s.phones.length) : 'nobody has joined'}
+              {lasting(Date.now() - Date.parse(s.since))} · {s.phones.length ? phonesText(s.phones.length) : 'no phones now'}
             </span>
             {s.game && <span>Playing {nameOfGame(s.game) ?? 'a game'}</span>}
           </>

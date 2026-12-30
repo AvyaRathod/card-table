@@ -176,7 +176,7 @@ function Cafe({ id, mayLeave, onLink }: { id: string; mayLeave: () => boolean; o
   if (error) return <Failed text={error} onRetry={() => void load()} />;
   if (!cafe) return <p className="muted">Loading…</p>;
   const liveTables = (
-    <a href="/staff" className="btn small" onClick={onLink}>
+    <a href={`/staff?cafe=${cafe.id}`} className="btn small" onClick={onLink}>
       Live tables
     </a>
   );

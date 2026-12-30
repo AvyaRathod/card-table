@@ -280,6 +280,17 @@ describe('scanning a table', () => {
     expect(tableSeat()?.room).toBe('NEWRMS');
   });
 
+  it('taken out of the game by the host: says so, and the table code lets them sit down again', async () => {
+    writeSeat(seat());
+    answers = { '/look': looks({ state: 'yours' }), '/tables/api/room': () => refuse(410), '/leave': { ok: true } };
+    scan();
+    await screen.findByRole('heading', { name: 'The host took you out of the game' });
+    answers['/look'] = looks({ state: 'open' });
+    tap('Sit down again');
+    await screen.findByLabelText(/Table code/);
+    expect(tableSeat()).toBeNull();
+  });
+
   it('already at another table: leave it first', async () => {
     writeSeat(seat({ tableId: 't1', label: 'Table 1', cafeId: 'c2', cafe: other }));
     answers = { '/look': looks(), '/leave': { ok: true } };
@@ -366,6 +377,17 @@ describe('the live link of a table', () => {
     socket().open();
     sendTable({ type: 'solo', game: null });
     expect(socket().sent).toEqual([{ type: 'hello', phone: PHONE }, { type: 'solo', game: 'bluff' }, { type: 'solo', game: null }]);
+  });
+
+  it('going to another page hangs up; the Back button connects again', () => {
+    writeSeat(seat());
+    shell();
+    const old = socket();
+    old.open();
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect([Socket.all.length, old.readyState]).toEqual([1, 3]);
+    act(() => void window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+    expect(Socket.all).toHaveLength(2);
   });
 
   it.each([
@@ -484,8 +506,9 @@ describe('whose look and games', () => {
 
 describe('the room of a table', () => {
   let emit: (m: ServerMsg) => void;
+  let subs = new Set<(m: ServerMsg) => void>();
   const connect = () => {
-    const subs = new Set<(m: ServerMsg) => void>();
+    subs = new Set();
     emit = (m) => act(() => subs.forEach((cb) => cb(m)));
     return { status: 'open', send(_: ClientMsg) {}, close() {}, onMessage: (cb: (m: ServerMsg) => void) => (subs.add(cb), () => void subs.delete(cb)), onStatus: () => () => {} } as Transport;
   };
@@ -493,7 +516,7 @@ describe('the room of a table', () => {
     history.replaceState(null, '', '/room#XYZ234');
     await saveSeat({ code: 'XYZ234', name: 'Asha', token: 'tok' });
     render(<Room code="XYZ234" connect={connect} />);
-    await screen.findByText(/Connecting/);
+    await waitFor(() => expect(subs.size).toBeGreaterThan(0)); // "Connecting…" shows a moment before it listens
     emit({ type: 'welcome', seat: 's1', role: 'gm', seatToken: 'tok', snapshot: null });
     emit({ type: 'lobby', seats: [{ id: 's1', name: 'Asha', role: 'gm', plays: true, connected: true }], pending: [], ...(night && { night: { games: [], scores: [], ended: false } }) });
   };

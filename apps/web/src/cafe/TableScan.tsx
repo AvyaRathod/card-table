@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { NO_STORAGE, getSeat } from '../lobby/db';
 import { getProfile, newId, setName as saveName } from '../profile';
 import { rememberCafe } from './look';
-import { TableError, goToRoom, joinTable, leaveTable, lookAtTable, openTable, sit, tableSeat, troubleText, useTable, writeSeat } from './seat';
+import { TableError, goToRoom, isOut, joinTable, leaveTable, lookAtTable, openTable, sit, tableSeat, troubleText, useTable, writeSeat } from './seat';
 import { WifiBox, useAsk } from './TableBar';
 
 const TOKEN = 'cardtable.scan';
@@ -48,7 +48,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 /** `/t#TOKEN`: scanned the QR on a table. Opens a free table, joins one in use, or goes straight back in. */
 export function TableScan() {
   const [look, setLook] = useState<TableLook | null>(null);
-  const [problem, setProblem] = useState<'none' | 'inactive' | 'offline' | 'trouble' | null>(null);
+  const [problem, setProblem] = useState<keyof typeof PROBLEM | null>(null);
 
   /** `quiet`: the page is in use, so a failure leaves it as it is. */
   const load = async (quiet = false): Promise<TableLook | null> => {
@@ -58,7 +58,7 @@ export function TableScan() {
     try {
       const l = await lookAtTable(asked);
       if (asked !== token) return null; // another table was scanned meanwhile
-      if (l.state === 'yours') return await goToRoom(true).catch(() => setProblem('trouble')), null;
+      if (l.state === 'yours') return await goToRoom(true).catch((e: unknown) => setProblem(isOut(e) ? 'out' : 'trouble')), null;
       if (tableSeat()?.tableId === l.table.id) writeSeat(null); // that stay is over
       rememberCafe(l.cafe);
       setLook(l);
@@ -111,6 +111,7 @@ const PROBLEM = {
   none: ['Scan the QR on your table', 'Open your phone’s camera and point it at the QR code on the table.'],
   inactive: ['This table isn’t active right now', 'The QR code may be an old one, or the cafe has paused its tables. Ask a member of staff.'],
   offline: ['You seem to be offline', 'Check your internet. This page tries again by itself when you are back.'],
+  out: ['The host took you out of the game', 'If that wasn’t meant, you can sit down again: ask your friends for the table code.'],
   trouble: ['We couldn’t open this table', 'Something went wrong on our side. Wait a moment and try again.'],
 } as const;
 
@@ -124,6 +125,11 @@ function Problem({ kind, atTable, retry }: { kind: keyof typeof PROBLEM; atTable
       {(kind === 'offline' || kind === 'trouble') && (
         <button type="button" className="primary" onClick={retry}>
           Try again
+        </button>
+      )}
+      {kind === 'out' && (
+        <button type="button" className="primary" disabled={busy} onClick={ask(async () => (await leaveTable(), retry()))}>
+          Sit down again
         </button>
       )}
       {kind === 'none' && atTable && (

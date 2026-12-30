@@ -73,7 +73,7 @@ describe('who gets in', () => {
     cleanup();
     server({}, settings({ role: 'staff' }), { id: 'u', email: 's@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'staff' }] });
     render(<Partner />);
-    expect((await screen.findByRole('link', { name: 'Live tables' })).getAttribute('href')).toBe('/staff');
+    expect((await screen.findByRole('link', { name: 'Live tables' })).getAttribute('href')).toBe(`/staff?cafe=${A}`);
     expect(screen.queryByRole('tab')).toBeNull();
   });
   it('offline: says so, and Try again works', async () => {

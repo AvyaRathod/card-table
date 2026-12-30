@@ -56,7 +56,7 @@ export function OfferSpot({ rest = true }: { rest?: boolean }) {
     if (!rest) setOpen(null);
     else if (due) setOpen((now) => now ?? due.id);
   }, [rest, due?.id]);
-  useTick(!rest && !!(due || mine), 10_000);
+  useTick(offers.some(isLive) || (!rest && !!due), 10_000);
   const offer = offers.find((o) => o.id === open);
   if (offer)
     return (
@@ -69,13 +69,15 @@ export function OfferSpot({ rest = true }: { rest?: boolean }) {
         }}
       />
     );
-  if (rest) return null;
-  const banner = mine ?? (due && Date.now() - Date.parse(due.since) >= BANNER_MS ? due : null);
+  // At rest the whole table sees that a code is waiting; during a game only the phone that claimed it.
+  const waiting = rest ? offers.find((o) => !o.redeemed && isLive(o)) : mine;
+  if (rest && !waiting) return null;
+  const banner = waiting ?? (due && Date.now() - Date.parse(due.since) >= BANNER_MS ? due : null);
   return (
     banner && (
       <button type="button" className="offer-banner" onClick={() => setOpen(banner.id)}>
-        <span>{banner === mine ? 'Your offer code' : banner.headline}</span>
-        <b>{banner === mine ? 'Show' : 'See offer'}</b>
+        <span>{banner === waiting ? 'Your offer code' : banner.headline}</span>
+        <b>{banner === waiting ? 'Show' : 'See offer'}</b>
       </button>
     )
   );

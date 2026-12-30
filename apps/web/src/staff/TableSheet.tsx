@@ -69,10 +69,10 @@ export function TableSheet({ cafeId, table: t, at, live, onClose }: { cafeId: st
             </Code>
             <p>
               Opened at {clock(s.since)} {OPENED[s.openedBy]}. {s.game && `Playing ${nameOfGame(s.game) ?? 'a game'}. `}
-              {s.game || s.playSeconds >= 60 ? `Played ${lasting(s.playSeconds * 1000 + (s.game ? Date.now() - at : 0))} so far.` : 'No game played yet.'}
+              {!s.game && s.playSeconds > 0 && s.playSeconds < 60 ? 'Played less than a minute so far.' : s.game || s.playSeconds > 0 ? `Played ${lasting(s.playSeconds * 1000 + (s.game ? Date.now() - at : 0))} so far.` : 'No game played yet.'}
             </p>
             <BillBox key={s.id} cafeId={cafeId} tableId={t.id} session={s} off={off} />
-            <h3>{s.phones.length ? phonesText(s.phones.length) : 'Nobody has joined yet'}</h3>
+            <h3>{s.phones.length ? phonesText(s.phones.length) : 'No phones at the table now'}</h3>
             <ul className="staff-phones">
               {s.phones.map((p) => (
                 <li key={p.id}>

@@ -366,7 +366,7 @@ describe('phones', () => {
     const [host, two] = [await inRoom(asha.room), await inRoom(ben.room)];
     host.send(act('rm', { type: 'remove', seat: 's2' }));
     expect(await two.closed).toBe(4000);
-    expect((await guest('/room', { cafeId: CAFE_A, phone: ben.phone })).status).toBe(403);
+    expect((await guest('/room', { cafeId: CAFE_A, phone: ben.phone })).status).toBe(410);
   });
 
   it('come back after a dropped line, and after the Floor has slept', async () => {

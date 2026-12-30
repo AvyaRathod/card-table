@@ -82,3 +82,5 @@ body:has(> .qr-print) .cookie-banner { display: none; }
   .qr-page { grid-template-columns: repeat(2, 92mm); margin: 0; break-after: page; }
   .qr-page:last-child { break-after: auto; }
 }
+/* Room for them all: tabs wrap instead of hiding past the edge. */
+@media (min-width: 700px) { .admin-tabs { flex-wrap: wrap; } }

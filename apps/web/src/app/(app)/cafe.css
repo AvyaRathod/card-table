@@ -30,3 +30,9 @@ body:has(.table-bar.over) .over-box { max-height: calc(100dvh - 92px - var(--saf
 .cafe-logo { width: 32px; height: 32px; object-fit: contain; border-radius: 6px; flex: none; }
 .cafe-welcome { margin: 0 0 14px; }
 .powered-by { margin: 16px 0; text-align: center; font-size: 13px; opacity: 0.75; }
+/* A cafe's name may take two lines on the home page: it can be 40 letters long. */
+.bt-home .brand:has(.cafe-name) { display: flex; align-items: center; gap: 8px; }
+.cafe-name { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+.table-invite { margin: 14px 0; }
+.table-invite summary { min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.landing-head + .table-bar, .lobby header + .table-bar { margin-top: 10px; }

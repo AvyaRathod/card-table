@@ -274,6 +274,18 @@ describe('WsTransport', () => {
     document.dispatchEvent(new Event('visibilitychange')); // back in front: nothing to replace
     expect(MockWS.all).toHaveLength(2);
   });
+
+  it('leaving the page hangs up at once, so the others see it; the Back button connects again', () => {
+    const { t } = seated(5);
+    const old = last();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(old.readyState).toBe(3);
+    vi.advanceTimersByTime(60_000);
+    expect(MockWS.all).toHaveLength(1);
+    window.dispatchEvent(new Event('pageshow'));
+    expect(MockWS.all).toHaveLength(2);
+    expect(t.status).toBe('connecting');
+  });
 });
 
 describe('optimistic own moves (D2) over WsTransport', () => {

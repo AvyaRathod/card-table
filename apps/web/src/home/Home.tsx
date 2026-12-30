@@ -604,7 +604,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
                 <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
               </svg>
               )}
-              {cafe?.name ?? 'Card Table'}
+              {cafe ? <span className="cafe-name">{cafe.name}</span> : 'Card Table'}
             </span>
             <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
               🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}

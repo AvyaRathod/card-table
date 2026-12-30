@@ -542,7 +542,7 @@ export class Floor extends DurableObject<Env> {
   private async seat(tableId: string, s: Session, phone: Phone): Promise<TableSeat['room'] | Refusal> {
     if (s.roomCode) {
       const r = await this.room(s.roomCode).seatFromTable(s.id, phone.id, phone.name);
-      if (r === 'removed') return refuse(403, 'The host took you out of the game. Ask them, or the staff.');
+      if (r === 'removed') return refuse(410, 'The host took you out of the game. Ask them, or the staff.');
       if (r !== 'gone') return { code: s.roomCode, seatToken: r.token, host: r.host };
     }
     for (let i = 0; i < 5; i++) {
