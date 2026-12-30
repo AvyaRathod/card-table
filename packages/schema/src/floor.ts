@@ -75,7 +75,7 @@ export type OfferView = {
   image: string | null;
   /** When it came due (ISO). */
   since: string;
-  /** Already shown full screen and closed at this table: only listed in the table sheet. */
+  /** Closed on this phone: only listed in the table sheet. */
   closed: boolean;
   claim: { code: string; until: string } | null;
   redeemed: boolean;

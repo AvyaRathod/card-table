@@ -44,7 +44,7 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
   const numbered = Array.from({ length: n }, (_, i) => `Table ${first + i}`);
   const names = own.split('\n').map((s) => s.trim()).filter(Boolean);
   return (
-    <div className="setup">
+    <div className="setup offer-setup">
       <p className="lead">Each table gets its own QR card. Guests scan the one on their table to play there.</p>
       {tables.length > 0 && (
         <ul className="admin-games" aria-label="Your tables">
