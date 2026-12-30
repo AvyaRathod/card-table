@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CafePublic } from './cafe';
+import type { LoyaltyGain, LoyaltyShare, LoyaltyView } from './loyalty';
 
 // A cafe's tables, live: one Floor Durable Object a cafe. Things are done over HTTP (each call is checked);
 // the sockets only tell. Nobody is ever sent a table's QR token.
@@ -9,6 +10,7 @@ import type { CafePublic } from './cafe';
 //          POST /tables/api/join   TableJoin    → TableSeat (403 wrong code; 429 {error, waitSeconds})
 //          POST /tables/api/leave  PhoneAuth    → {ok}
 //          POST /tables/api/room   PhoneAuth    → {room} : a seat in the group's room again (the room was lost or replaced)
+//          POST /tables/api/loyalty/*: see loyalty.ts
 //          GET  /tables/api/ws?cafe=<id>        first message GuestHello; then GuestMsg
 // Staff    /partner/api/:cafeId/floor
 //          POST /ticket → {ticket}: one use, 30 seconds. GET /tables/api/staff-ws?cafe=<id>, first message {type:'hello', ticket}; then StaffMsg
@@ -62,9 +64,9 @@ export const GuestHello = z.strictObject({ type: z.literal('hello'), phone: Toke
 export const GuestClientMsg = z.discriminatedUnion('type', [GuestHello, z.strictObject({ type: z.literal('solo'), game: z.string().max(64).nullable() })]);
 export type GuestClientMsg = z.infer<typeof GuestClientMsg>;
 export type GuestMsg =
-  | { type: 'table'; label: string; since: string; code: string; phones: number; roomCode: string | null; wifi: Wifi | null; bill: BillView | null; offers: OfferView[] }
+  | { type: 'table'; label: string; since: string; code: string; phones: number; roomCode: string | null; wifi: Wifi | null; bill: BillView | null; offers: OfferView[]; loyalty: LoyaltyView | null }
   /** The phone is no longer at the table. */
-  | { type: 'over'; why: EndReason | 'removed' | 'left' };
+  | { type: 'over'; why: EndReason | 'removed' | 'left'; loyalty?: LoyaltyGain };
 
 /** An offer due at this table and not closed for good. `code`: claimed, to show to staff. */
 export type OfferView = {
@@ -101,6 +103,8 @@ export type StaffTable = {
     playSeconds: number;
     partySize: number | null;
     bill: BillView | null;
+    /** Members signed in at the table; null = the cafe has no programme. */
+    loyalty: { members: number; share: LoyaltyShare } | null;
   } | null;
 };
 export type StaffMsg = { type: 'floor'; tables: StaffTable[] };

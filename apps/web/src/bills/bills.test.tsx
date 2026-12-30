@@ -43,7 +43,7 @@ const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabe
 describe('at the table', () => {
   const cafe = { id: 'c1', slug: 'hop', name: 'Hop House', logo: null, theme: null, welcome: '', games: { hidden: [], featured: [] } } as CafePublic;
   type Bill = Extract<GuestMsg, { type: 'table' }>['bill'];
-  const say = (bill: Bill) => act(async () => Socket.last.onmessage!({ data: JSON.stringify({ type: 'table', label: 'Table 7', since: '2026-03-02T10:00:00.000Z', code: '4821', phones: 2, roomCode: 'XYZ234', wifi: null, bill, offers: [] } satisfies GuestMsg) }));
+  const say = (bill: Bill) => act(async () => Socket.last.onmessage!({ data: JSON.stringify({ type: 'table', label: 'Table 7', since: '2026-03-02T10:00:00.000Z', code: '4821', phones: 2, roomCode: 'XYZ234', wifi: null, bill, offers: [], loyalty: null } satisfies GuestMsg) }));
   const sit = async () => {
     answer = () => cafe;
     writeSeat({ cafeId: 'c1', tableId: 't7', label: 'Table 7', phone: 'p'.repeat(22), code: '4821', room: 'XYZ234', host: true, cafe, at: Date.now() });
@@ -84,7 +84,7 @@ describe('at the table', () => {
 });
 
 describe('on the staff page', () => {
-  const session = (bill: NonNullable<StaffTable['session']>['bill'] = null): NonNullable<StaffTable['session']> => ({ id: 's1', since: '2026-03-02T10:00:00.000Z', openedBy: 'staff', code: '4821', phones: [], remote: 0, game: null, playSeconds: 0, partySize: null, bill });
+  const session = (bill: NonNullable<StaffTable['session']>['bill'] = null): NonNullable<StaffTable['session']> => ({ id: 's1', since: '2026-03-02T10:00:00.000Z', openedBy: 'staff', code: '4821', phones: [], remote: 0, game: null, playSeconds: 0, partySize: null, loyalty: null, bill });
   const box = (bill?: NonNullable<StaffTable['session']>['bill'], off = false) => <BillBox cafeId="c1" tableId="t7" session={session(bill)} off={off} />;
   beforeEach(() => void (answer = (c) => (c.method === 'GET' ? { currency: 'INR', showBillAmount: true } : {})));
 

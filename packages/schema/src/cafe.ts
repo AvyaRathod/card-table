@@ -82,6 +82,9 @@ export const CafeEdit = z
     theme: Theme.nullable(),
     logoId: Uuid.nullable(),
     showBillAmount: z.boolean(),
+    loyaltyOn: z.boolean(),
+    /** What earns a guest one point, in minor units. */
+    loyaltySpend: z.number().int().min(1).max(100_000_000),
     place: z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable(),
     radiusM: z.number().int().min(50).max(1000),
     /** The guest network; null = none to show. An empty password is an open network. */

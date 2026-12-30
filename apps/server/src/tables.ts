@@ -1,4 +1,4 @@
-import { BillEdit, type CafePublic, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
+import { BillEdit, type CafePublic, LoyaltyCode, LoyaltyShareBy, LoyaltyVerify, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
 import type { Sql } from 'postgres';
 import { UUID, bodyOf, fail, reply } from './cafe-help';
 import { cafePublic } from './cafes';
@@ -118,6 +118,23 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     const floor = floorOf(env, ask.data.cafeId);
     if (path.startsWith('/bill')) return answer(await floor.bill(ask.data.phone, path === '/bill'));
     return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone));
+  }
+
+  if (path === '/loyalty/code') {
+    const ask = LoyaltyCode.safeParse(body);
+    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyCode(ask.data.phone, ask.data.number)) : bad();
+  }
+  if (path === '/loyalty/verify') {
+    const ask = LoyaltyVerify.safeParse(body);
+    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyVerify(ask.data.phone, ask.data.code, ask.data.name)) : bad();
+  }
+  if (path === '/loyalty/share') {
+    const ask = LoyaltyShareBy.safeParse(body);
+    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyShare(ask.data.phone, ask.data.how)) : bad();
+  }
+  if (path === '/loyalty/forget') {
+    const ask = PhoneAuth.safeParse(body);
+    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyForget(ask.data.phone)) : bad();
   }
 
   const [, offer, what] = /^\/offers\/([^/]+)\/(shown|closed|claim)$/.exec(path) ?? [];

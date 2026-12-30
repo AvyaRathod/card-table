@@ -2,6 +2,7 @@
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { BillBanner } from '../bills/GuestBill';
+import { gainText } from '../loyalty/Loyalty';
 import { WORK, setTheme } from '../theme/theme';
 import { getCafe, imageUrl, refreshCafe, useCafe } from './look';
 import { changed, closeOver, useTable } from './seat';
@@ -34,7 +35,7 @@ export function CafeShell({ children }: { children: ReactNode }) {
       {text && (
         <div className="invite-toast" role="status">
           <p>
-            <strong>{text.title}</strong> {over.label}, {over.cafe}. {text.text}
+            <strong>{text.title}</strong> {over.label}, {over.cafe}. {text.text} {over.loyalty && gainText(over.loyalty)}
           </p>
           <div className="invite-buttons">
             <button type="button" className="primary" onClick={closeOver}>

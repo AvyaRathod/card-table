@@ -89,6 +89,7 @@ export function BillBox({ cafeId, tableId, session, off }: { cafeId: string; tab
               ? 'Their phones will say that the bill is ready, without an amount.'
               : 'Their phones will show this amount.'}
           {check === 'paid' && amount === null && ' Without an amount, this table is missing from your average bill.'}
+          {check === 'paid' && !!session.loyalty?.members && (amount === null ? ' Without an amount, the loyalty members at this table get no points.' : ` ${session.loyalty.members === 1 ? 'The loyalty member' : `The ${session.loyalty.members} loyalty members`} at this table get their points.`)}
           {check === 'paid' && session.partySize === null && ' For the spend per person, go back and pick “People at the table” first.'}
         </Check>
       ) : (

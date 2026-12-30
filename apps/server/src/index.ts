@@ -42,6 +42,8 @@ export interface Env {
   /** PostHog error tracking (errors.ts); unset = off. */
   POSTHOG_PROJECT_TOKEN?: string;
   POSTHOG_HOST?: string;
+  /** '1' = loyalty codes are shown on screen instead of sent (loyalty.ts). Never on the live site: anyone could claim any number. */
+  LOYALTY_TEST_CODES?: string;
 }
 
 /** 32 symbols, no 0/O/1/I; 32 divides 256 so `byte & 31` is unbiased. */

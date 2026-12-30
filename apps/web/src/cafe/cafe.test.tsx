@@ -13,7 +13,7 @@ import { CafePage } from './CafePage';
 import { CafeShell } from './CafeShell';
 import { getCafe, rememberCafe } from './look';
 import { type Seat, VISIT_MS, leaveTable, nav, sendTable, tableSeat, writeSeat } from './seat';
-import { stayText } from './TableBar';
+import { TableBar, stayText } from './TableBar';
 import { TableScan } from './TableScan';
 
 const setTheme = vi.hoisted(() => vi.fn());
@@ -28,7 +28,7 @@ const wifi = { name: 'HopHouse-Guest', password: 'letmein99' };
 const looks = (l: Partial<TableLook> = {}): TableLook => ({ cafe, table: { id: 't7', label: 'Table 7' }, state: 'free', wifi: null, onWifi: false, canLocate: true, ...l });
 const seated: TableSeat = { cafeId: 'c1', tableId: 't7', label: 'Table 7', phone: PHONE, code: '4821', room: { code: 'XYZ234', seatToken: 'seat-tok', host: true } };
 const seat = (s: Partial<Seat> = {}): Seat => ({ cafeId: 'c1', tableId: 't7', label: 'Table 7', phone: PHONE, code: '4821', room: 'XYZ234', host: false, cafe, at: Date.now(), ...s });
-const live = (m: Partial<Extract<GuestMsg, { type: 'table' }>> = {}): GuestMsg => ({ type: 'table', label: 'Table 7', since: new Date(Date.now() - 65 * 60_000).toISOString(), code: '9034', phones: 3, roomCode: 'XYZ234', wifi, bill: null, offers: [], ...m });
+const live = (m: Partial<Extract<GuestMsg, { type: 'table' }>> = {}): GuestMsg => ({ type: 'table', label: 'Table 7', since: new Date(Date.now() - 65 * 60_000).toISOString(), code: '9034', phones: 3, roomCode: 'XYZ234', wifi, bill: null, offers: [], loyalty: null, ...m });
 
 type Answer = unknown | ((body: Record<string, unknown>) => unknown);
 /** The server's answers by the end of the path; a Response is sent as it is, 'offline' fails. Anything else is a 404. */
@@ -572,4 +572,78 @@ it('a game on one phone is counted while it is played at a table', async () => {
 it('says how long a table has been open', () => {
   const now = Date.parse('2026-12-30T20:00:00Z');
   expect(['2026-12-30T19:25:00Z', '2026-12-30T18:55:00Z', '2026-12-30T20:00:05Z'].map((s) => stayText(s, now))).toEqual(['35 min', '1 h 5 min', '0 min']);
+});
+
+describe('the loyalty programme', () => {
+  const loyalty = (l: object = {}) => ({ me: null, members: 0, share: 'split' as const, spend: 1000, currency: 'INR', ...l });
+  const at = (l: object = {}) => {
+    writeSeat(seat());
+    render(<TableBar />);
+    socket().open();
+    socket().say(live({ since: '2026-12-30T10:00:00.000Z', loyalty: loyalty(l) }));
+  };
+
+  it('asks once a stay: number and name, then the code', async () => {
+    answers = { '/loyalty/code': {}, '/loyalty/verify': { ok: true } };
+    at();
+    type('Mobile number', '98765 43210');
+    type('Your name', 'Asha');
+    tap('Send me a code');
+    type(await screen.findByLabelText('Code').then(() => 'Code'), '12 34 56');
+    tap('Confirm');
+    await screen.findByText(/This visit’s points/);
+    expect(bodies('/loyalty/code')).toMatchObject([{ number: '98765 43210', phone: PHONE }]);
+    expect(bodies('/loyalty/verify')).toMatchObject([{ code: '123456', name: 'Asha' }]);
+    tap('OK');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    socket().say(live({ since: '2026-12-30T10:00:00.000Z', loyalty: loyalty() }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('signs in by number alone, and asks a newcomer for a name', async () => {
+    answers = { '/loyalty/code': {}, '/loyalty/verify': (b: Record<string, unknown>) => (b.name ? { ok: true } : { needName: true }) };
+    at();
+    tap(/Already a member/);
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+    type('Mobile number', '9876543210');
+    tap('Send me a code');
+    await screen.findByLabelText('Code');
+    type('Code', '123456');
+    tap('Confirm');
+    await screen.findByLabelText('Your name');
+    type('Your name', 'Ben');
+    tap('Join');
+    await screen.findByText(/This visit’s points/);
+    expect(bodies('/loyalty/verify').map((b) => b.name)).toEqual([undefined, 'Ben']);
+  });
+
+  it('two members choose who gets the points; a lone one isn’t asked', () => {
+    answers['/loyalty/share'] = { ok: true };
+    at({ me: { name: 'Asha', points: 240 }, members: 1 });
+    tap(/Table 7/);
+    expect(screen.getByText('240 points')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    socket().say(live({ loyalty: loyalty({ me: { name: 'Asha', points: 240 }, members: 2 }) }));
+    fireEvent.click(screen.getByRole('radio', { name: /Lucky draw/ }));
+    expect(bodies('/loyalty/share')).toMatchObject([{ how: 'random' }]);
+  });
+
+  it('is not mentioned where the cafe has none', () => {
+    writeSeat(seat());
+    render(<TableBar />);
+    socket().open();
+    socket().say(live());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    tap(/Table 7/);
+    expect(screen.queryByText(/points/)).toBeNull();
+  });
+
+  it('a paid bill says what this phone got', () => {
+    writeSeat(seat());
+    render(<CafeShell>page</CafeShell>);
+    socket().open();
+    socket().say(live());
+    socket().say({ type: 'over', why: 'paid', loyalty: { mine: 0, drawn: 'Ben' } });
+    expect(screen.getByText(/Ben won the draw this time/)).toBeTruthy();
+  });
 });

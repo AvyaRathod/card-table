@@ -10,6 +10,7 @@ import { SignedLink } from './Agreement';
 import { Details } from './Details';
 import { Games } from './Games';
 import { Look } from './Look';
+import { Loyalty } from './Loyalty';
 import { People } from './People';
 import { type Step, Setup, setupSteps } from './Setup';
 import { Tables } from './Tables';
@@ -17,7 +18,7 @@ import { Wifi } from './Wifi';
 import { cafeApi } from './lib';
 import { Unsaved } from './parts';
 
-export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'details' | 'wifi' | 'people' | 'numbers';
+export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'loyalty' | 'details' | 'wifi' | 'people' | 'numbers';
 const TABS: [Tab, string][] = [
   ['setup', 'Setup'],
   ['look', 'Look'],
@@ -25,6 +26,7 @@ const TABS: [Tab, string][] = [
   ['questions', 'Questions'],
   ['tables', 'Tables'],
   ['offers', 'Offers'],
+  ['loyalty', 'Loyalty'],
   ['details', 'Cafe details'],
   ['wifi', 'Wi-Fi'],
   ['people', 'People'],
@@ -224,6 +226,7 @@ function Cafe({ id, mayLeave, onLink }: { id: string; mayLeave: () => boolean; o
       )}
       {tab === 'tables' && <Tables cafe={cafe} />}
       {tab === 'offers' && <Offers cafe={cafe} />}
+      {tab === 'loyalty' && <Loyalty cafe={cafe} onCafe={setCafe} />}
       {tab === 'details' && <Details cafe={cafe} onCafe={setCafe} />}
       {tab === 'wifi' && <Wifi cafe={cafe} onCafe={setCafe} />}
       {tab === 'people' && <People cafe={cafe} />}

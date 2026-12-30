@@ -1,0 +1,16 @@
+/* A cafe's loyalty programme on guests' phones. Colours come from the page, so any look fits. */
+.loyalty-box { display: grid; justify-items: center; gap: 6px; margin: 4px 0 14px; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; overflow-wrap: anywhere; }
+.loyalty-box p { margin: 0; font-weight: 600; }
+.loyalty-box > .secondary { width: 100%; margin-top: 6px; }
+.loyalty-box .linkish, .loyalty-sheet .linkish { min-height: 44px; }
+.loyalty-box fieldset { width: 100%; min-width: 0; margin: 10px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.loyalty-box legend { padding: 0 0 8px; font-weight: 600; }
+.loyalty-box label { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 14px; text-align: left; font-weight: 600; cursor: pointer; }
+.loyalty-box label:has(:checked) { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
+.loyalty-box label:has(:focus-visible) { outline: 3px solid currentColor; outline-offset: 2px; }
+.loyalty-box label input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.loyalty-box label small { display: block; font-weight: 400; }
+.loyalty-sheet { outline: none; } /* focused only so that a screen reader starts here */
+.loyalty-sheet h2 { overflow-wrap: anywhere; }
+.loyalty-sheet p { margin: 0; }
+.loyalty-sheet .code-input { font-size: 28px; letter-spacing: 0.3em; text-align: center; }

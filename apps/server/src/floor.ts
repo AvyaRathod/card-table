@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type BillEdit, type EndReason, GuestClientMsg, type GuestMsg, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
+import { type BillEdit, type EndReason, GuestClientMsg, type GuestMsg, type LoyaltyGain, type LoyaltyShare, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
 import { findGame } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { type Bill, type BillWrite, askedBill, billView, staffBill, writeBill } from './bills';
@@ -7,6 +7,7 @@ import { newToken } from './cafe-help';
 import { type Fail, isFail } from './content';
 import { reportError } from './errors';
 import { type Env, newCode } from './index';
+import { CODE_LIMITS, CODE_MS, CODE_TRIES, type Member, type Otp, type PointsWrite, award, canSendCodes, forget, membersOf, phoneNumber, sendCode, signIn, writePoints } from './loyalty';
 import { liveOffers } from './offers';
 import type { RoomReport } from './room';
 import { CLAIM_MS, type LiveOffer, type OfferWrite, type TableOffer, dueOffer, give, liveClaim, nextOffer, offerViews, redeemClaim, redeemView, usedUp, writeOffer } from './table-offers';
@@ -33,7 +34,7 @@ const FRESH_MS = MIN;
 const GONE_MS = 24 * 60 * MIN;
 
 /** A phone at a table. `id` is new for every session; `hash` is of the token the phone keeps. */
-type Phone = { id: string; hash: string; name: string; joinedAt: number };
+type Phone = { id: string; hash: string; name: string; joinedAt: number; /** Signed in to the cafe's loyalty programme. */ member?: Member };
 /** A row of session_games. For a game in the room `id` is its play id, so a report that comes twice counts once. */
 type Game = { id: string; playId: string | null; gameId: string; players: number; atTable: string[]; startedAt: number };
 type Session = {
@@ -50,6 +51,8 @@ type Session = {
   party: number | null;
   /** Asked for or ready; a paid one ends the session. */
   bill?: Bill;
+  /** How the members here share the points; absent = evenly. */
+  share?: LoyaltyShare;
   /** The room as it last reported itself, and its game being played. */
   room?: RoomReport;
   game?: Game;
@@ -70,7 +73,7 @@ type Session = {
 /** Everything live about one table: storage key `t:<tableId>`. `tries` = times of wrong table codes, by phone and by network. */
 type Table = { lockedUntil?: number; opening?: { code: string; until: number; wrong: number }; session?: Session; tries?: Record<string, number[]> };
 /** What the cafe set. Its place and networks are not here: tables.ts reads those from the database for each phone it checks. */
-type Config = { active: boolean; wifi: Wifi | null; currency: string; showBill: boolean; timezone: string; offers: LiveOffer[]; tables: { id: string; label: string; seats: number | null }[] };
+type Config = { active: boolean; wifi: Wifi | null; currency: string; showBill: boolean; timezone: string; /** Null = no loyalty programme. */ loyalty: { spend: number } | null; offers: LiveOffer[]; tables: { id: string; label: string; seats: number | null }[] };
 
 /** Rows for Postgres. Each write carries the whole row, so sending one twice does no harm. */
 type Write =
@@ -78,6 +81,7 @@ type Write =
   | { row: 'phone'; sessionId: string; id: string; joinedAt: number; leftAt: number | null; removed: boolean }
   | ({ row: 'game'; sessionId: string; endedAt: number | null; finished: boolean } & Game)
   | BillWrite
+  | PointsWrite
   | OfferWrite;
 
 /** `since`: when it connected; only until its hello. */
@@ -86,12 +90,13 @@ type GuestAtt = { kind: 'guest'; since?: number; phone?: string; tableId?: strin
 type Att = { kind: 'staff'; since?: number; user?: string } | GuestAtt;
 /** How long a socket has to say hello. */
 const HELLO_MS = 20_000;
-type Gone = { why: EndReason | 'removed' | 'left'; at: number };
+type Gone = { why: EndReason | 'removed' | 'left'; at: number; loyalty?: LoyaltyGain };
 export type StaffAction = { do: 'seat' | 'opening-code' | 'new-code' | 'restart' | 'clear' } | { do: 'remove'; phone: string } | { do: 'party'; size: number | null } | { do: 'bill'; edit: BillEdit; by: string };
 export type Refusal = Fail & { need?: 'presence'; waitSeconds?: number };
 
 const refuse = (status: number, error: string, more: Pick<Refusal, 'need' | 'waitSeconds'> = {}): Refusal => ({ ok: false, status, error, ...more });
 const noTable = () => refuse(404, 'This table isn’t active right now.');
+const noLoyalty = () => refuse(409, 'This cafe has no loyalty programme right now.');
 const notHere = () => refuse(404, 'This phone is not at a table any more.');
 
 const digits = (n: number) => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** n).padStart(n, '0');
@@ -131,7 +136,8 @@ const waitFor = (tries: number[] | undefined, limit: { max: number; ms: number }
  * One per partner cafe, named by its id: the only writer of who is at which table.
  *
  * Storage: `t:<tableId>` Table · `config` Config · `q:<n>` a Write still to be sent, in order · `ticket:<hash>` a staff
- * socket's way in · `gone:<hash>` why a phone's table ended · `redeem:<user>` times of wrong offer codes.
+ * socket's way in · `gone:<hash>` why a phone's table ended · `redeem:<user>` times of wrong offer codes
+ * · `otp:<phone id>` a loyalty code on its way · `sms:<phone id or hash of a number>` times codes were sent.
  *
  * Everything that changes a table goes through `at(tableId, …)`, one thing at a time: a Durable Object can otherwise start
  * the next request at every await on a room or the database, and two phones could both open a free table. Inside, take a
@@ -139,7 +145,7 @@ const waitFor = (tries: number[] | undefined, limit: { max: number; ms: number }
  */
 export class Floor extends DurableObject<Env> {
   private tables = new Map<string, Table>();
-  private config: Config = { active: false, wifi: null, currency: '', showBill: false, timezone: 'UTC', offers: [], tables: [] };
+  private config: Config = { active: false, wifi: null, currency: '', showBill: false, timezone: 'UTC', loyalty: null, offers: [], tables: [] };
   private readAt = 0;
   private lines = new Map<string, Promise<unknown>>();
   private nextWrite = 0;
@@ -300,6 +306,69 @@ export class Floor extends DurableObject<Env> {
     });
   }
 
+  // Loyalty: what each step does is in packages/schema/src/loyalty.ts
+
+  async loyaltyCode(token: string, typed: string): Promise<{ testCode?: string } | Refusal> {
+    return this.withPhone(token, async (_tableId, _t, _s, phone) => {
+      if (!this.config.loyalty) return noLoyalty();
+      const number = phoneNumber(typed, this.config.currency);
+      if (!number) return refuse(400, this.config.currency === 'INR' ? 'That doesn’t look like a mobile number. Type its 10 digits.' : 'That doesn’t look like a phone number. Start with + and the country code.');
+      const now = Date.now();
+      const keys = [`sms:${phone.id}`, `sms:${await hash(number)}`];
+      const sent = await Promise.all(keys.map(async (k) => (await this.ctx.storage.get<number[]>(k)) ?? []));
+      const wait = Math.max(...sent.flatMap((at) => CODE_LIMITS.map((limit) => waitFor(at, limit))));
+      if (wait > 0) return refuse(429, wait > MIN ? 'Too many codes were sent. Try again in an hour.' : 'A code was sent just now. Wait a moment before you ask for another.', { waitSeconds: Math.ceil(wait / 1000) });
+      const otp: Otp = { number, code: digits(6), until: now + CODE_MS, wrong: 0 };
+      await this.ctx.storage.put({ [`otp:${phone.id}`]: otp, ...Object.fromEntries(keys.map((k, i) => [k, [...sent[i]!, now].slice(-5)])) });
+      return sendCode(this.env, number, otp.code);
+    });
+  }
+
+  async loyaltyVerify(token: string, code: string, name?: string): Promise<{ ok: true } | { needName: true } | Refusal> {
+    return this.withPhone(token, async (tableId, t, _s, phone) => {
+      if (!this.config.loyalty) return noLoyalty();
+      const key = `otp:${phone.id}`;
+      const otp = await this.ctx.storage.get<Otp>(key);
+      if (!otp || otp.until < Date.now() || otp.wrong >= CODE_TRIES) return refuse(410, 'That code has run out. Ask for a new one.');
+      if (code !== otp.code) {
+        await this.ctx.storage.put(key, { ...otp, wrong: otp.wrong + 1 });
+        return refuse(403, 'That code isn’t right. Check the message and try again.');
+      }
+      const member = await this.inDb((sql) => signIn(sql, this.cafeId, otp.number, name));
+      if (!member) return { needName: true };
+      phone.member = member;
+      await this.save(tableId, t);
+      await this.ctx.storage.delete(key);
+      return { ok: true };
+    });
+  }
+
+  async loyaltyShare(token: string, how: LoyaltyShare): Promise<{ ok: true } | Refusal> {
+    return this.withPhone(token, async (tableId, t, s, phone) => {
+      if (!this.config.loyalty) return noLoyalty();
+      if (!phone.member) return refuse(403, 'Only members can choose how the points are shared.');
+      s.share = how;
+      await this.save(tableId, t);
+      return { ok: true };
+    });
+  }
+
+  async loyaltyForget(token: string): Promise<{ ok: true } | Refusal> {
+    return this.withPhone(token, async (tableId, t, s, phone) => {
+      const id = phone.member?.id;
+      if (!id) return { ok: true };
+      await this.inDb((sql) => forget(sql, this.cafeId, id));
+      for (const p of s.phones) if (p.member?.id === id) p.member = undefined;
+      await this.save(tableId, t);
+      return { ok: true };
+    });
+  }
+
+  private async inDb<T>(work: (sql: Sql) => Promise<T>): Promise<T> {
+    const sql = this.openDb();
+    return work(sql).finally(() => sql.end({ timeout: 0 }));
+  }
+
   /** 6 symbols that no table here holds now. */
   private claimCode(): string {
     const code = newCode();
@@ -404,7 +473,10 @@ export class Floor extends DurableObject<Env> {
       case 'bill': {
         const bill = staffBill(s.bill, action.edit, this.config.currency, action.by);
         const row: BillWrite = { row: 'bill', sessionId: s.id, bill };
-        if (bill.status === 'paid') return this.end(tableId, 'paid', [row]);
+        if (bill.status === 'paid') {
+          const points = this.config.loyalty && award(s.phones, s.share, this.config.loyalty.spend, bill.amount, s.id);
+          return this.end(tableId, 'paid', points ? [row, points.row] : [row], points?.told);
+        }
         s.bill = bill;
         return this.save(tableId, t, [row]);
       }
@@ -572,7 +644,7 @@ export class Floor extends DurableObject<Env> {
    * The group's stay is over, for whatever reason. After a restart the room is closed and the table locked; otherwise the
    * room, and any game in it, goes on without the table. Ended by itself: it ended when its last phone went (estimated).
    */
-  private async end(tableId: string, reason: EndReason, more: Write[] = []) {
+  private async end(tableId: string, reason: EndReason, more: Write[] = [], loyalty: Record<string, LoyaltyGain> = {}) {
     const s = this.draft(tableId).session!;
     const now = Date.now();
     const endedAt = reason === 'idle' ? lastSeen(s, s.quietSince ?? now) : now;
@@ -587,8 +659,8 @@ export class Floor extends DurableObject<Env> {
       this.sessionRow(tableId, s, { endedAt, reason }),
       ...more,
     ];
-    const gone = Object.fromEntries(s.phones.map((p) => [`gone:${p.hash}`, { why: reason, at: now } satisfies Gone]));
-    this.sayOver((att) => att.sessionId === s.id, reason);
+    const gone = Object.fromEntries(s.phones.map((p) => [`gone:${p.hash}`, { why: reason, at: now, loyalty: loyalty[p.id] } satisfies Gone]));
+    this.sayOver((att) => att.sessionId === s.id, reason, loyalty);
     await this.save(tableId, reason === 'restarted' ? { lockedUntil: now + LOCK_MS, opening: newOpening() } : {}, rows, gone);
     await this.forgetGone(now);
   }
@@ -673,7 +745,7 @@ export class Floor extends DurableObject<Env> {
     const tableId = this.tableOfPhone(h);
     const s = tableId && this.tables.get(tableId)!.session;
     if (!s) {
-      send(ws, { type: 'over', why: gone?.why ?? 'idle' });
+      send(ws, { type: 'over', why: gone?.why ?? 'idle', loyalty: gone?.loyalty });
       return ws.close(4000, 'over');
     }
     ws.serializeAttachment({ kind: 'guest', phone: s.phones.find((p) => p.hash === h)!.id, tableId, sessionId: s.id } satisfies Att);
@@ -731,8 +803,16 @@ export class Floor extends DurableObject<Env> {
   private tellGuests(tableId: string) {
     const s = this.tables.get(tableId)?.session;
     if (!s) return;
-    const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: billView(s.bill, this.config.showBill), offers: [] };
-    for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) send(ws, { ...msg, offers: offerViews(s.offers, this.config.offers, att.phone!, Date.now()) });
+    const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: billView(s.bill, this.config.showBill), offers: [], loyalty: null };
+    const { loyalty, currency } = this.config;
+    for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) {
+      const me = s.phones.find((p) => p.id === att.phone)?.member;
+      send(ws, {
+        ...msg,
+        offers: offerViews(s.offers, this.config.offers, att.phone!, Date.now()),
+        loyalty: loyalty ? { me: me ? { name: me.name, points: me.points } : null, members: membersOf(s.phones).length, share: s.share ?? 'split', spend: loyalty.spend, currency } : null,
+      });
+    }
   }
 
   private tellStaff() {
@@ -743,10 +823,10 @@ export class Floor extends DurableObject<Env> {
   }
 
   /** The last word to phones that are no longer at the table. */
-  private sayOver(who: (att: GuestAtt) => boolean, why: Gone['why']) {
+  private sayOver(who: (att: GuestAtt) => boolean, why: Gone['why'], loyalty: Record<string, LoyaltyGain> = {}) {
     for (const { ws, att } of this.sockets()) {
       if (att.kind !== 'guest' || !att.phone || !who(att)) continue;
-      send(ws, { type: 'over', why });
+      send(ws, { type: 'over', why, loyalty: loyalty[att.phone] });
       ws.close(4000, 'over');
     }
   }
@@ -780,6 +860,7 @@ export class Floor extends DurableObject<Env> {
             playSeconds: Math.round(playedMs(s, now) / 1000),
             partySize: s.party,
             bill: billView(s.bill, true),
+            loyalty: this.config.loyalty ? { members: membersOf(s.phones).length, share: s.share ?? 'split' } : null,
           }
         : null,
     };
@@ -816,12 +897,12 @@ export class Floor extends DurableObject<Env> {
     this.readAt = Date.now();
     const sql = this.openDb();
     try {
-      const [cafe] = await sql<{ status: string; wifi: string | null; password: string; currency: string; showBill: boolean; timezone: string }[]>`
-        SELECT status, timezone, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill" FROM cafes WHERE id = ${this.cafeId}::uuid`;
+      const [cafe] = await sql<{ status: string; wifi: string | null; password: string; currency: string; showBill: boolean; timezone: string; loyaltyOn: boolean; spend: number }[]>`
+        SELECT status, timezone, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill", loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS spend FROM cafes WHERE id = ${this.cafeId}::uuid`;
       if (!cafe && !this.tables.size) return; // nobody's cafe: keep nothing
       const rows = await sql<Config['tables']>`SELECT id, label, seats FROM cafe_tables WHERE cafe_id = ${this.cafeId}::uuid AND archived_at IS NULL ORDER BY position, created_at, label`;
       const active = cafe?.status === 'active';
-      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, timezone: cafe?.timezone ?? 'UTC', offers: await liveOffers(sql, this.cafeId), tables: rows.map((r) => ({ ...r })) };
+      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, timezone: cafe?.timezone ?? 'UTC', loyalty: active && cafe.loyaltyOn && canSendCodes(this.env) ? { spend: cafe.spend } : null, offers: await liveOffers(sql, this.cafeId), tables: rows.map((r) => ({ ...r })) };
       await this.ctx.storage.put('config', this.config);
       this.ctx.waitUntil(this.endArchived());
     } catch (err) {
@@ -890,6 +971,8 @@ export class Floor extends DurableObject<Env> {
   private async forgetGone(now: number) {
     const old = [...(await this.ctx.storage.list<Gone>({ prefix: 'gone:' }))].filter(([, g]) => now - g.at > GONE_MS).map(([key]) => key);
     old.push(...[...(await this.ctx.storage.list<number[]>({ prefix: 'redeem:' }))].filter(([, tries]) => now - tries.at(-1)! > CLAIM_TRIES.ms).map(([key]) => key));
+    old.push(...[...(await this.ctx.storage.list<Otp>({ prefix: 'otp:' }))].filter(([, o]) => o.until < now).map(([key]) => key));
+    old.push(...[...(await this.ctx.storage.list<number[]>({ prefix: 'sms:' }))].filter(([, at]) => now - at.at(-1)! > CODE_LIMITS[1]!.ms).map(([key]) => key));
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128)); // 128 keys a call at most
   }
 
@@ -947,6 +1030,7 @@ export class Floor extends DurableObject<Env> {
         INSERT INTO session_phones (session_id, phone_id, joined_at, left_at, removed) VALUES (${w.sessionId}, ${w.id}, ${time(w.joinedAt)}, ${time(w.leftAt)}, ${w.removed})
         ON CONFLICT (session_id, phone_id) DO UPDATE SET left_at = excluded.left_at, removed = excluded.removed`;
     else if (w.row === 'bill') await writeBill(sql, this.cafeId, w);
+    else if (w.row === 'points') await writePoints(sql, this.cafeId, w);
     else
       await sql`
         INSERT INTO session_games (id, session_id, play_id, game_id, players, at_table, started_at, ended_at, finished)

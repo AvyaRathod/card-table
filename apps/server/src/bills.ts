@@ -3,6 +3,7 @@ import type { Sql } from 'postgres';
 import { UUID, bodyOf, fail, problem, reply } from './cafe-help';
 import { type Fail, isFail } from './content';
 import type { Env } from './index';
+import { settlePoints } from './loyalty';
 import { memberOf } from './partner';
 
 // A table's bill. While its group is there it lives with the table in the Floor, which writes it to the `bills` table;
@@ -55,9 +56,13 @@ async function fix(sql: Sql, cafeId: string, sessionId: string, body: unknown, b
   if (!b.success) return problem(b.error);
   const none = fail(404, 'There is no such paid bill.');
   if (!UUID.test(sessionId)) return none;
-  const done = await sql`
+  const done = await sql.begin(async (tx) => {
+    const r = await tx`
     UPDATE bills b SET amount_minor = ${b.data.amount}, updated_at = GREATEST(now(), b.updated_at + interval '1 millisecond'), updated_by = ${by}
     FROM table_sessions s WHERE s.id = b.session_id AND b.session_id = ${sessionId}::uuid AND b.cafe_id = ${cafeId}::uuid AND b.status = 'paid' AND s.ended_at > now() - interval '24 hours'`;
+    if (r.count) await settlePoints(tx, cafeId, sessionId);
+    return r;
+  });
   if (done.count) return (await recent(sql, cafeId, sessionId))[0] ?? none;
   const late = await sql`SELECT 1 FROM bills WHERE session_id = ${sessionId}::uuid AND cafe_id = ${cafeId}::uuid AND status = 'paid'`;
   return late.length ? fail(409, 'This table closed more than 24 hours ago, so its bill can’t be changed any more.') : none;

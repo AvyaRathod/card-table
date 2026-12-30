@@ -24,7 +24,7 @@ class Socket {
   close() {}
 }
 const tell = (offers: OfferView[]) =>
-  act(async () => sockets.at(-1)!.onmessage!({ data: JSON.stringify({ type: 'table', label: 'Table 7', since: ago(60), code: '4821', phones: 3, roomCode: 'XYZ234', wifi: null, bill: null, offers } satisfies GuestMsg) }));
+  act(async () => sockets.at(-1)!.onmessage!({ data: JSON.stringify({ type: 'table', label: 'Table 7', since: ago(60), code: '4821', phones: 3, roomCode: 'XYZ234', wifi: null, bill: null, offers, loyalty: null } satisfies GuestMsg) }));
 
 type Call = { method: string; path: string; body: any };
 let calls: Call[];

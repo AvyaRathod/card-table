@@ -8,7 +8,7 @@ const free = (id: string): StaffTable => ({ id, label: `Table ${id}`, seats: nul
 const taken = (id: string, min: number, more: Partial<NonNullable<StaffTable['session']>> = {}): StaffTable => ({
   ...free(id),
   state: 'open',
-  session: { id: `s${id}`, since: ago(min), openedBy: 'wifi', code: '4821', phones: [{ id: 'p1', name: 'Asha', connected: true }, { id: 'p2', name: 'Ben', connected: false }], remote: 0, game: null, playSeconds: 0, partySize: null, bill: null, ...more },
+  session: { id: `s${id}`, since: ago(min), openedBy: 'wifi', code: '4821', phones: [{ id: 'p1', name: 'Asha', connected: true }, { id: 'p2', name: 'Ben', connected: false }], remote: 0, game: null, playSeconds: 0, partySize: null, bill: null, loyalty: null, ...more },
 });
 const locked = (id: string): StaffTable => ({ ...free(id), state: 'locked', lockedUntil: ago(-15), openingCode: { code: '482113', until: ago(-15) } });
 

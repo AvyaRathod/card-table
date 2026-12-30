@@ -3,6 +3,7 @@ import type { Wifi } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { BillAsk } from '../bills/GuestBill';
 import { useDismiss } from '../dismiss';
+import { LoyaltyBox, LoyaltySheet, useLoyaltyPrompt } from '../loyalty/Loyalty';
 import { OfferList, OfferSpot } from '../offers/OfferSpot';
 import { backdrop } from '../table/backdrop';
 import { useCafe } from './look';
@@ -38,6 +39,7 @@ export function TableBar({ back = false, offers = true, className = '' }: { back
   const { seat, table } = useTable();
   const [open, setOpen] = useState(false);
   const { busy, error, ask } = useAsk();
+  const [loyalty, loyaltyDone] = useLoyaltyPrompt();
   if (!seat) return null;
   return (
     <>
@@ -53,7 +55,7 @@ export function TableBar({ back = false, offers = true, className = '' }: { back
       </div>
       {error && <p role="alert">{error}</p>}
       {open && <TableSheet onClose={() => setOpen(false)} />}
-      {offers && <OfferSpot />}
+      {offers && (loyalty && !open ? <LoyaltySheet onClose={loyaltyDone} /> : <OfferSpot />)}
     </>
   );
 }
@@ -70,7 +72,7 @@ function TableSheet({ onClose }: { onClose: () => void }) {
   if (!seat) return null;
   const label = table?.label ?? seat.label;
   const leave = async () => {
-    if (!confirm(`Leave ${label}? To come back, you scan the QR and type the table code again.`)) return;
+    if (!confirm(`Leave ${label}? To come back, you scan the QR and type the table code again.${table?.loyalty?.me ? ' You won’t get points for this visit.' : ''}`)) return;
     await leaveTable();
     nav.go('/');
   };
@@ -93,6 +95,7 @@ function TableSheet({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <OfferList />
+        <LoyaltyBox />
         <BillAsk />
         {table?.wifi && <WifiBox wifi={table.wifi} />}
         {error && <p role="alert">{error}</p>}

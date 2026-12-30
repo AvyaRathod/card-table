@@ -1,5 +1,5 @@
 'use client';
-import type { CafePublic, GuestClientMsg, GuestMsg, TableLook, TableSeat } from '@cardtable/schema';
+import type { CafePublic, GuestClientMsg, GuestMsg, LoyaltyGain, TableLook, TableSeat } from '@cardtable/schema';
 import { useSyncExternalStore } from 'react';
 import { saveSeat } from '../lobby/db';
 import { SERVER_URL, WsTransport } from '../net/ws';
@@ -19,7 +19,7 @@ import { getProfile } from '../profile';
 
 export type Seat = { cafeId: string; tableId: string; label: string; phone: string; code: string; room: string; host: boolean; cafe: CafePublic; at: number };
 type TableMsg = Extract<GuestMsg, { type: 'table' }>;
-type Over = { why: Extract<GuestMsg, { type: 'over' }>['why']; label: string; cafe: string };
+type Over = { why: Extract<GuestMsg, { type: 'over' }>['why']; label: string; cafe: string; loyalty?: LoyaltyGain };
 type State = { seat: Seat | null; table: TableMsg | null; online: boolean; over: Over | null };
 
 /** A cafe's look and a table seat last this long at most. */
@@ -177,7 +177,7 @@ function connect() {
       attempt = 0;
       set({ table: m, online: true });
     } else if (m.type === 'over') {
-      const over = { why: m.why, label: state.table?.label ?? seat.label, cafe: seat.cafe.name };
+      const over = { why: m.why, label: state.table?.label ?? seat.label, cafe: seat.cafe.name, loyalty: m.loyalty };
       writeSeat(null);
       if (m.why !== 'left') set({ over });
     }

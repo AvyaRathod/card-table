@@ -13,7 +13,7 @@ import { LOOKS } from './looks';
 const A = '00000000-0000-4000-8000-0000000ca00a';
 const B = '00000000-0000-4000-8000-0000000ca00b';
 const settings = (more: Partial<CafeSettings> = {}): CafeSettings => ({
-  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, ...more,
+  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, loyaltyOn: false, loyaltySpend: 1000, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, ...more,
 });
 const table = (n: number) => ({ id: `t${n}`, label: `Table ${n}`, seats: null, position: n, token: `token-${n}` });
 

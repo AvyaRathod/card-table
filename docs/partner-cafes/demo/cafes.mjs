@@ -28,6 +28,7 @@ const CAFES = [
       wifi: { name: 'Capybara Guest', password: 'nohurry2026' },
       wifiOnCard: true,
       showBillAmount: true,
+      loyaltyOn: true, // needs LOYALTY_TEST_CODES=1 on the server
       radiusM: 150,
       theme: {
         v: 1, page: '#f4f1e1', card: '#fffdf5', text: '#33271c', button: '#3f6b3a', accent: '#b4540a', table: '#4c7a72', tableText: '#fbfdf6',

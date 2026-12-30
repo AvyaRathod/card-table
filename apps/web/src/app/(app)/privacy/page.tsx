@@ -40,7 +40,7 @@ export default function PrivacyPage() {
             When you scan the QR code on a table and join it, we keep a record of that table’s stay for the cafe: when it began and ended, how many phones joined and when, which games were played and for how
             long, offers shown and used, and the bill amount if the cafe enters it.
           </li>
-          <li>That record has no names. Each phone gets a new random number for every stay, so it can’t be followed from one visit to the next.</li>
+          <li>That record has no names, unless you join the cafe’s loyalty programme (below). Each phone gets a new random number for every stay, so it can’t be followed from one visit to the next.</li>
           <li>While you are at the table, the cafe’s staff can see the name you typed, so they can help the right person. It is not kept with the record.</li>
           <li>
             To open a table, we may check that you are at the cafe: by its Wi-Fi, by a code from staff, or, only if you say yes, by your phone’s location. The location is compared once and
@@ -48,6 +48,10 @@ export default function PrivacyPage() {
           </li>
           <li>The cafe and we can see these records. We may use totals over many tables, never one table’s, to show other cafes how game nights work.</li>
           <li>After 12 months we delete the details (phones, games and offers). Each stay’s totals and bill stay.</li>
+          <li>
+            If you join a cafe’s loyalty programme, we keep your mobile number, the name you give and the points of each visit, for that cafe only. That does link your visits there to you. You can leave
+            the programme on your phone while you are at a table: your number, name and points are then deleted.
+          </li>
           <li>If you work for a partner cafe, its admins and we can see your email in its team list. If you sign our agreement for a cafe, we keep your name, your email and when you signed; the cafe’s admins can see them.</li>
         </ul>
 

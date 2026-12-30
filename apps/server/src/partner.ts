@@ -7,6 +7,7 @@ import { UUID, bodyOf, fail, locked, orClash, problem, reply } from './cafe-help
 import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail } from './content';
 import type { Env } from './index';
+import { canSendCodes } from './loyalty';
 import { allNumbers, numbersApi } from './numbers';
 import { cancelInvite, invite, people, removeMember, signedAgreement } from './people';
 import { offersApi } from './offers';
@@ -40,6 +41,7 @@ async function settings(sql: Sql, cafeId: string, role: CafeRole): Promise<CafeS
   type Row = Omit<CafeSettings, 'role' | 'place' | 'wifi'> & { lat: number | null; lng: number | null; wifiName: string | null; wifiPassword: string };
   const [row] = await sql<Row[]>`
     SELECT id, slug, status, name, timezone, currency, welcome, website, contact, theme, logo_id AS "logoId", show_bill_amount AS "showBillAmount",
+      loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS "loyaltySpend",
       radius_m AS "radiusM", wifi_on_card AS "wifiOnCard", lat, lng, wifi_name AS "wifiName", wifi_password AS "wifiPassword"
     FROM cafes WHERE id = ${cafeId}::uuid`;
   const { lat, lng, wifiName, wifiPassword, ...rest } = row!;
@@ -48,10 +50,11 @@ async function settings(sql: Sql, cafeId: string, role: CafeRole): Promise<CafeS
 }
 
 /** Changes only what was sent. */
-async function editCafe(sql: Sql, cafeId: string, body: unknown, by: string): Promise<{ ok: true } | Fail> {
+async function editCafe(env: Env, sql: Sql, cafeId: string, body: unknown, by: string): Promise<{ ok: true } | Fail> {
   const b = CafeEdit.safeParse(body);
   if (!b.success) return problem(b.error);
-  const { theme, logoId, showBillAmount, place, radiusM, wifi, wifiOnCard, ...same } = b.data;
+  const { theme, logoId, showBillAmount, loyaltyOn, loyaltySpend, place, radiusM, wifi, wifiOnCard, ...same } = b.data;
+  if (loyaltyOn && !canSendCodes(env)) return fail(409, 'The loyalty programme can’t be switched on yet: there is no text message service to send guests their codes. Ask Card Table.');
   const hard = theme && themeProblems(theme);
   if (hard?.length) return fail(400, hard.map((p) => p.text).join(' '));
   if (logoId && !(await sql`SELECT 1 FROM cafe_images WHERE id = ${logoId}::uuid AND cafe_id = ${cafeId}::uuid AND kind = 'logo'`).length) return fail(400, 'upload the logo first');
@@ -60,6 +63,8 @@ async function editCafe(sql: Sql, cafeId: string, body: unknown, by: string): Pr
     ...(theme !== undefined && { theme: theme && sql.json(theme) }),
     ...(logoId !== undefined && { logo_id: logoId }),
     ...(showBillAmount !== undefined && { show_bill_amount: showBillAmount }),
+    ...(loyaltyOn !== undefined && { loyalty_on: loyaltyOn }),
+    ...(loyaltySpend !== undefined && { loyalty_spend_minor: loyaltySpend }),
     ...(place !== undefined && { lat: place?.lat ?? null, lng: place?.lng ?? null }),
     ...(radiusM !== undefined && { radius_m: radiusM }),
     ...(wifi !== undefined && { wifi_name: wifi?.name ?? null, wifi_password: wifi?.password ?? '' }),
@@ -110,7 +115,7 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
     case 'GET ':
       return reply(await settings(sql, cafeId, me.role));
     case 'PATCH ':
-      return after(await editCafe(sql, cafeId, await bodyOf(req), by), async () => {
+      return after(await editCafe(env, sql, cafeId, await bodyOf(req), by), async () => {
         await floorOf(env, cafeId).tablesChanged(); // phones at the tables see the Wi-Fi
         return settings(sql, cafeId, me.role);
       });
