@@ -8,12 +8,10 @@
 /* The table itself: a wooden rail, baize inside it, a stitched line. The seats sit on the rail. */
 .bluff .stage::before {
   content: ''; position: absolute; z-index: 0; inset: 34px 14px 30px; border-radius: 46% / 40%; pointer-events: none;
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 50% 45%, var(--baize-glow, #39a06d) 0%, var(--baize, #24774f) 48%, var(--baize-edge, #165339) 100%);
+  background: var(--baize, #336b53);
   border: 11px solid #4a2c17;
   box-shadow:
-    inset 0 0 0 2px rgba(0, 0, 0, 0.35), inset 0 0 44px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.2),
     0 0 0 1.5px #8a5a33, 0 18px 34px rgba(0, 0, 0, 0.45);
 }
 .bluff .stage::after {
@@ -21,7 +19,7 @@
   border: 1.5px dashed rgba(var(--halo), 0.24);
 }
 @media (prefers-color-scheme: dark) {
-  .bluff .stage::before { background: radial-gradient(ellipse at 50% 45%, var(--baize-glow, #22684a) 0%, var(--baize, #164834) 50%, var(--baize-edge, #0d3022) 100%); border-color: #35200f; box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.5), 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
+  .bluff .stage::before { background: var(--baize, #1d3a2e); border-color: #35200f; box-shadow: 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
 }
 .bluff .turn-ring { display: none; } /* the seat glows and the bar says it */
 
