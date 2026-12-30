@@ -2658,6 +2658,8 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 .gf-who { flex-wrap: wrap; }
 /* A status that wraps must not push the board down under your finger. */
 .sea .fb-status { min-height: 2.8em; }
+/* Opens a list. */
+.bt-more { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* Sideways, the picture leaves room for the name and the play buttons. */
 @media (orientation: landscape) and (max-height: 500px) {
   .game-sheet .gs-hero { max-height: 90px; overflow: hidden; }
