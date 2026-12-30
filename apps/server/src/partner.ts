@@ -5,7 +5,7 @@ import { type User, currentUser } from './admin';
 import { billsApi } from './bills';
 import { UUID, bodyOf, fail, locked, orClash, problem, reply } from './cafe-help';
 import { addImage, cafeGames } from './cafes';
-import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail } from './content';
+import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, showPack } from './content';
 import type { Env } from './index';
 import { canSendCodes } from './loyalty';
 import { allNumbers, numbersApi } from './numbers';
@@ -147,8 +147,12 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
 
   const [, what, id = '', more] = /^\/(packs|items|tables|networks|people|invites)\/([\w-]{1,64})(\/items|\/new-qr)?$/.exec(path) ?? [];
   switch (`${req.method} /${what}${more ?? ''}`) {
-    case 'PATCH /packs':
-      return reply(await editPack(sql, id, await bodyOf(req), by, cafeId));
+    case 'PATCH /packs': {
+      const body = await bodyOf(req);
+      const edited = await editPack(sql, id, body, by, cafeId);
+      // Not its own: of a shared pack, a cafe only decides whether its guests get it.
+      return reply(isFail(edited) && edited.status === 404 ? await showPack(sql, id, (body as { enabled?: unknown } | null)?.enabled, cafeId) : edited);
+    }
     case 'DELETE /packs':
       return reply(await deletePack(sql, id, cafeId));
     case 'GET /packs/items': {

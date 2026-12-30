@@ -15,7 +15,7 @@ import { Theme } from './theme';
 // Members           /partner/api/:cafeId + (staff may use the ones marked *)
 //                   GET* '' CafeSettings | PATCH '' CafeEdit → CafeSettings
 //                   GET /games, PUT /games CafeGames → CafeGames
-//                   /packs, /packs/:id, /packs/:id/items, /items/:id: exactly like /admin/api, for the cafe's own packs
+//                   /packs, /packs/:id, /packs/:id/items, /items/:id: like /admin/api, for the cafe's own packs; the shared ones are listed too, to read, copy (POST {copy: id}) and show or hide (PATCH {enabled})
 //                   GET* /tables {tables: CafeTable[]} | POST /tables {labels} → {tables} (the whole list)
 //                   PATCH /tables/:id CafeTableEdit → CafeTable | POST /tables/:id/new-qr → CafeTable | DELETE /tables/:id → {ok}
 //                   GET* /networks {networks: CafeNetwork[], here: boolean} | POST* /networks {label} → same | DELETE /networks/:id → same

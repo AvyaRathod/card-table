@@ -1,5 +1,7 @@
 import { CHARADES_PACKS } from './charades';
 import { FOREHEAD_PACKS } from './forehead';
+import { IMPOSTER_PACKS } from './imposter';
+import { LOBBYIST_PACKS } from './lobbyist';
 import { MLT_PACKS } from './mostLikelyTo';
 import { NHIE_PACKS } from './neverHaveIEver';
 import { NPAT_PACKS } from './npat';
@@ -46,6 +48,8 @@ export const CONTENT = {
   'secret-word': { prompt: { label: 'Words', one: 'word', parts: ['Word', 'Forbidden words (comma-separated)'], min: 10 } },
   trivia: { prompt: { label: 'Questions', one: 'question', parts: ['Question', 'Right answer', 'Wrong answer', 'Wrong answer', 'Wrong answer'], min: 5 } },
   'name-place-animal-thing': { prompt: { label: 'Letters', one: 'letter', hint: 'One capital letter each.', min: 3 }, answer: { label: 'Categories', one: 'category', min: 4 } },
+  imposter: { prompt: { label: 'Word pairs', one: 'word pair', hint: 'Two words that are easy to mix up, like Lion and Tiger.', parts: ['Word', 'Close word'], min: 10 } },
+  'the-lobbyist': { prompt: { label: 'Questions', one: 'question', hint: 'A yes or no question that people can argue about.', min: 10 } },
 } as const satisfies Record<string, ContentFormat>;
 export type ContentGame = keyof typeof CONTENT;
 export const isContentGame = (id: string): id is ContentGame => Object.hasOwn(CONTENT, id);
@@ -62,6 +66,10 @@ export type Content = Readonly<Record<string, ContentPack>>;
 export type PackSource = { id: string; pack: Pack };
 
 const builtin = (game: ContentGame, id: string, p: Pack, name = p.name, about = ''): ContentPack => ({ id, game, name, about, prompts: p.prompts, answers: p.answers.filter(Boolean) });
+
+/** These two shuffle a set of role cards that no player reads: the app's own, so a pack holds only its words. */
+const ROLE_CARDS: Partial<Record<ContentGame, string[]>> = { imposter: IMPOSTER_PACKS['imposter-mixed']!.answers, 'the-lobbyist': LOBBYIST_PACKS['lobbyist-questions']!.answers };
+const wordsOnly = (game: ContentGame, id: string, p: Pack, name = p.name, about = ''): ContentPack => ({ ...builtin(game, id, p, name, about), answers: [] });
 
 /** The packs built into the app, in the order pickers list them (the database's first contents). */
 export const BUILTIN_PACKS: readonly ContentPack[] = [
@@ -84,6 +92,11 @@ export const BUILTIN_PACKS: readonly ContentPack[] = [
   builtin('trivia', 'trivia-general', TRIVIA_PACKS['trivia-general']!, 'General knowledge'),
   builtin('name-place-animal-thing', 'npat-classic', NPAT_PACKS['npat-classic']!, 'Classic', 'Name, Place, Animal, Thing.'),
   builtin('name-place-animal-thing', 'npat-categories', NPAT_PACKS['npat-categories']!, 'Mixed categories', '6 different categories every round.'),
+  wordsOnly('imposter', 'imposter-mixed', IMPOSTER_PACKS['imposter-mixed']!, 'Everything', 'Animals, food and daily life.'),
+  wordsOnly('imposter', 'imposter-nature', IMPOSTER_PACKS['imposter-nature']!),
+  wordsOnly('imposter', 'imposter-food', IMPOSTER_PACKS['imposter-food']!),
+  wordsOnly('imposter', 'imposter-daily', IMPOSTER_PACKS['imposter-daily']!),
+  wordsOnly('the-lobbyist', 'lobbyist-questions', LOBBYIST_PACKS['lobbyist-questions']!, 'Everyday questions'),
 ];
 export const BUILTIN_CONTENT: Content = Object.fromEntries(BUILTIN_PACKS.map((p) => [p.id, p]));
 
@@ -100,11 +113,11 @@ const MODE_OF: Readonly<Record<string, string>> = {
 export const packChoice = (id: string): Record<string, string> => (MODE_OF[id] ? { mode: MODE_OF[id], pack: id } : { pack: id });
 
 /** A pack as a game deck reads it (a text deck needs at least one answer card, even when the game uses none). */
-export const toPack = (c: ContentPack): Pack => ({ name: c.name, prompts: c.prompts, answers: c.answers.length ? c.answers : [''] });
+export const toPack = (c: ContentPack): Pack => ({ name: c.name, prompts: c.prompts, answers: c.answers.length ? c.answers : (ROLE_CARDS[c.game] ?? ['']) });
 
-/** The packs a player can pick for a game: from the loaded list, else the built-in ones. */
+/** The packs a player can pick for a game: from the loaded list, else the built-in ones. Ones with too little in them wait. The first is played when none is picked and the game's usual one is gone. */
 export const packsFor = (game: string, content: Content = BUILTIN_CONTENT): ContentPack[] =>
-  Object.values(content).filter((p) => p.game === game && p.id !== SHARED_PACK);
+  Object.values(content).filter((p) => p.game === game && p.id !== SHARED_PACK && !packProblem(p));
 
 /** Why a pack can't be played (too few items switched on), or null. */
 export function packProblem(c: ContentPack): string | null {

@@ -31,7 +31,6 @@
 .bill-recent li > strong { font-variant-numeric: tabular-nums; }
 .bill-correct { flex: 1 1 100%; padding: 8px 0; }
 
-.partner > .numbers { width: 100%; max-width: 680px; }
 .numbers section { margin-top: 24px; }
 .numbers h2 { margin: 0 0 8px; font-size: 20px; }
 .numbers section p { margin: 8px 0; font-size: 15px; }

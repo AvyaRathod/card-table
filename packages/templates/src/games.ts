@@ -852,15 +852,15 @@ export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 18
 export const imposter = imposterDef();
 
 /** The Lobbyist: yes/no questions, one secret player arguing against their own answer (packages/rules `lobbyist` pattern). */
-export function lobbyistDef(rounds = 5, minutes = 2): GameDef {
-  const p = LOBBYIST_PACKS['lobbyist-questions']!;
+export function lobbyistDef(rounds = 5, minutes = 2, src?: PackSource): GameDef {
+  const { id: pack, pack: p } = src ?? { id: 'lobbyist-questions', pack: LOBBYIST_PACKS['lobbyist-questions']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
     schema: 1,
     id: 'the-lobbyist',
     name: 'The Lobbyist',
     players: { min: 3, max: 20 },
-    deck: { base: 'text', pack: 'lobbyist-questions', prompts: p.prompts.map(() => 1), answers: p.answers.length },
+    deck: { base: 'text', pack, prompts: p.prompts.map(() => 1), answers: p.answers.length },
     zones: [pile('box'), pile('questions'), pile('used'), { id: 'prompt', owner: 'table', layout: 'stack', visibility: 'all', perms: {} }],
     setup: [{ move: { from: 'box', to: 'questions', count: p.prompts.length } }, { shuffle: 'questions' }],
     turns: { order: 'clockwise', enforce: true },

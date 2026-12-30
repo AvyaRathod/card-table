@@ -51,7 +51,7 @@ import {
   klondikeDef,
   truthOrDareDef,
 } from './games';
-import { type Content, type PackSource, isContentGame, packProblem, toPack } from './content';
+import { type Content, type PackSource, isContentGame, packChoice, packProblem, packsFor, toPack } from './content';
 import { HELP, type HowToPlay } from './howToPlay';
 import { MLT_PACKS } from './mostLikelyTo';
 import { NHIE_PACKS } from './neverHaveIEver';
@@ -199,8 +199,14 @@ export function defineGame<const Id extends string, S extends z.ZodType<object>>
     parseOptions,
     build: spec.build,
     resolve(input, content) {
-      const p = parseOptions(input);
+      let p = parseOptions(input);
       if (!p.ok) return p;
+      // Nobody picked a pack, and the usual one is off (a cafe can hide it): the first one that is on.
+      if (content && isContentGame(spec.id) && !(isRecord(input) && input.pack !== undefined) && !content[spec.packOf?.(p.options) ?? '']) {
+        const first = packsFor(spec.id, content)[0];
+        if (first) p = parseOptions({ ...p.options, ...packChoice(first.id) });
+        if (!p.ok) return p;
+      }
       const packId = spec.packOf?.(p.options);
       let src: PackSource | undefined;
       if (packId !== undefined && content && isContentGame(spec.id)) {
@@ -739,8 +745,9 @@ export const GAMES = [
     category: 'party',
     online: true,
     local: false, // secret answers, sides and votes need one phone each
-    options: z.strictObject({ rounds: z.number().int().min(1).max(20).default(5), minutes: z.number().int().min(1).max(5).default(2) }),
-    build: ({ rounds, minutes }) => lobbyistDef(rounds, minutes),
+    options: z.strictObject({ rounds: z.number().int().min(1).max(20).default(5), minutes: z.number().int().min(1).max(5).default(2), pack }),
+    build: ({ rounds, minutes }, src) => lobbyistDef(rounds, minutes, src),
+    packOf: (o) => o.pack ?? 'lobbyist-questions',
     packs: LOBBYIST_PACKS,
     version: 1,
   }),

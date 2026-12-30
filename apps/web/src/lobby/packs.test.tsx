@@ -28,8 +28,10 @@ describe('packs from the server', () => {
     if (r.ok) expect([cardText(r.def, 'P1#0'), cardText(r.def, 'A4#0')]).toEqual(['t2', 'd5']);
   });
 
-  it('a game whose words are only in the app still starts once the server’s packs have loaded', () => {
-    localStorage.setItem('cardtable.content', JSON.stringify(BUILTIN_PACKS));
-    expect(resolveGame('imposter', {}, 'online', getContent()).ok).toBe(true);
+  it('a cafe that hides the usual pack: the picker starts on the one that will be played', () => {
+    localStorage.setItem('cardtable.content', JSON.stringify([...BUILTIN_PACKS.filter((p) => p.id !== 'tod-couples'), friends]));
+    render(<PackPicker game={gameById('truth-or-dare')} value={{ mode: 'couples' }} onChange={() => {}} />);
+    expect((screen.getByRole('radio', { name: /Singles/ }) as HTMLInputElement).checked).toBe(true);
+    expect(resolveGame('truth-or-dare', { mode: 'couples' }, 'online', getContent())).toMatchObject({ ok: true, options: { pack: 'tod-singles' } });
   });
 });

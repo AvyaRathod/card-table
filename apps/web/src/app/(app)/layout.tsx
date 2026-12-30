@@ -16,6 +16,7 @@ import './staff.css';
 import './offers.css';
 import './bills.css';
 import './loyalty.css';
+import './work.css';
 import { CafeShell } from '../../cafe/CafeShell';
 import { ThemeBoot } from '../../theme/ThemeBoot';
 

@@ -23,7 +23,9 @@ export function LastCardOptions({ value, onChange }: OptionsProps<OptionsOf<type
 export function PackPicker({ game, value, onChange }: { game: Game<GameId>; value: Record<string, unknown>; onChange: (o: Record<string, unknown>) => void }) {
   const packs = packsFor(game.id, useContent());
   const parsed = game.parseOptions(value);
-  const current = parsed.ok ? (game.packOf(parsed.options) ?? '') : '';
+  const asked = parsed.ok ? (game.packOf(parsed.options) ?? '') : '';
+  // As the game itself does: nothing picked and the usual pack is off, so the first one plays.
+  const current = value.pack === undefined && !packs.some((p) => p.id === asked) ? (packs[0]?.id ?? '') : asked;
   if (packs.length === 1 && packs[0]!.id === current) return null;
   return <Modes legend="Pack" name={`${game.id}-pack`} value={current} onChange={(id) => onChange({ ...value, ...packChoice(id) })} modes={packs.map((p) => [p.id, p.name, p.about] as const)} />;
 }

@@ -55,7 +55,7 @@ body:has(.offer-full) .cookie-banner { display: none; }
 @media (max-width: 899px) { .offer-preview { order: 2; } }
 @media (min-width: 900px) { .offer-preview { order: 2; position: sticky; top: 0; } }
 
-.partner .pc-logo .offer-thumb { object-fit: cover; }
+.work .pc-logo .offer-thumb { object-fit: cover; }
 
 /* Staff */
 .offer-redeem { margin: 8px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(var(--shade), 0.24); }

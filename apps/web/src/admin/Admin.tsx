@@ -9,9 +9,15 @@ import { ContentAdmin } from './ContentAdmin';
 import { GoLive } from './GoLive';
 import { Inbox } from './Inbox';
 import { Overview } from './Overview';
+import { type Section, Shell } from '../work/Shell';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+type Tab = 'overview' | 'games' | 'golive' | 'content' | 'cafes' | 'inbox';
+const SECTIONS: Section<Tab>[] = [
+  { title: 'Card Table', items: [['overview', 'Overview'], ['cafes', 'Cafes'], ['inbox', 'Inbox']] },
+  { title: 'Games', items: [['games', 'Games'], ['golive', 'Go live'], ['content', 'Question packs']] },
+];
 const STAGES: { stage: Stage; label: string; now: string }[] = [
   { stage: 'live', label: 'Rolled out', now: 'rolled out: everyone can play it' },
   { stage: 'testing', label: 'Testing', now: 'in testing: only admins see it' },
@@ -25,7 +31,7 @@ export function Admin() {
   const [settings, setSettings] = useState<Record<string, GameSetting>>({});
   const [busy, setBusy] = useState<GameId | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tab, setTab] = useState<'overview' | 'games' | 'golive' | 'content' | 'cafes' | 'inbox'>('overview');
+  const [tab, setTab] = useState<Tab>('overview');
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -56,47 +62,24 @@ export function Admin() {
     }
   };
 
+  const open = (t: Tab) => (setTab(t), setNote(null));
+  const foot = (
+    <>
+      <a href="/">← All games</a>
+      {admin && <small>Signed in as {admin}</small>}
+      <button type="button" className="link" onClick={() => void signOut().then(toSignIn)}>
+        Sign out
+      </button>
+    </>
+  );
   return (
-    <div className="admin">
-      <header className="admin-head">
-        <h1>Admin</h1>
-        {admin && (
-          <p className="muted">
-            Signed in as {admin} ·{' '}
-            <button type="button" className="link" onClick={() => void signOut().then(toSignIn)}>
-              Sign out
-            </button>
-          </p>
-        )}
-      </header>
+    <Shell name="Card Table" label="Admin" sections={admin ? SECTIONS : []} at={tab} onPick={open} foot={foot}>
       {!admin && note && (
         <p>
           <button type="button" className="btn" onClick={() => void signOut().then(toSignIn)}>
             Sign in with another account
           </button>
         </p>
-      )}
-      {admin && (
-        <div className="admin-tabs" role="tablist" aria-label="Admin">
-          <button type="button" role="tab" aria-selected={tab === 'overview'} onClick={() => (setTab('overview'), setNote(null))}>
-            Overview
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'games'} onClick={() => setTab('games')}>
-            Games
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'golive'} onClick={() => (setTab('golive'), setNote(null))}>
-            Go live
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => (setTab('content'), setNote(null))}>
-            Questions &amp; answers
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'cafes'} onClick={() => (setTab('cafes'), setNote(null))}>
-            Cafes
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => (setTab('inbox'), setNote(null))}>
-            Inbox
-          </button>
-        </div>
       )}
       {admin && tab === 'overview' && (stats ? <Overview stats={stats} /> : statsError ? <p role="alert">The counts did not load: {statsError}</p> : <p className="muted">Loading…</p>)}
       {admin && tab === 'cafes' && <Cafes />}
@@ -140,7 +123,7 @@ export function Admin() {
           })}
         </ul>
       )}
-    </div>
+    </Shell>
   );
 }
 

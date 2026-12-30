@@ -54,7 +54,7 @@ export function Invite() {
       location.replace(joined.role === 'admin' ? `/partner#${joined.id}` : '/staff');
     });
   return (
-    <main className="home">
+    <main className="home work">
       <a href="/" className="back-link">
         ← All games
       </a>

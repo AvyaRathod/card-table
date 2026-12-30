@@ -1,9 +1,11 @@
 'use client';
 import { CONTENT, type ContentGame, type ItemFormat, type ItemKind, ITEM_MAX, PACK_ABOUT_MAX, PACK_NAME_MAX, SHARED_PACK, cleanItem, formatOf, gameById, itemProblem } from '@cardtable/templates';
 import { type FormEvent, createContext, useContext, useEffect, useState } from 'react';
-import { userApi } from '../lobby/api';
+import { refreshOffGames, userApi } from '../lobby/api';
+import { usePrefs } from '../profile';
 
-export type AdminPack = { id: string; gameId: string; name: string; about: string; builtin: boolean; enabled: boolean; items: number; on: number; updatedAt: string; updatedBy: string };
+/** `own` false: one of Card Table's, in a cafe's list; `enabled` then says whether that cafe's guests get it. `answers`: how many of the ones that are on are answers. */
+export type AdminPack = { id: string; gameId: string; name: string; about: string; builtin: boolean; own: boolean; enabled: boolean; items: number; on: number; answers: number; updatedAt: string; updatedBy: string };
 export type AdminItem = { id: number; packId: string; kind: ItemKind; text: string; enabled: boolean };
 type Note = { ok: boolean; text: string } | null;
 
@@ -17,9 +19,22 @@ const useApi = () => {
 };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** What a pack still lacks before anyone can pick it, like "3 more truths and 5 more dares"; null when it is ready. */
+export function lacking(p: Pick<AdminPack, 'id' | 'gameId' | 'on' | 'answers'>): string | null {
+  if (p.id === SHARED_PACK) return null;
+  const game = p.gameId as ContentGame;
+  const need = kindsOf(game).flatMap((k) => {
+    const f = formatOf(game, k)!;
+    const n = f.min - (k === 'answer' ? p.answers : p.on - p.answers);
+    return n > 0 ? [`${n} more ${n === 1 ? f.one : f.label.toLowerCase()}`] : [];
+  });
+  return need.join(' and ') || null;
+}
+const plays = (p: AdminPack) => p.enabled && p.id !== SHARED_PACK && !lacking(p);
+
 /**
  * The question-and-answer games' text: pick a game, then a pack; switch packs and items on and off, edit, add and
- * delete them. Every change saves straight away; games started afterwards use it (phones pick it up within a minute).
+ * delete them. A cafe (`api`) also sees Card Table's packs, to look inside, copy, and show or hide. Every change saves straight away; games started afterwards use it (phones pick it up within a minute).
  */
 export function ContentAdmin({ api: base }: { api?: string }) {
   return base ? (
@@ -33,12 +48,14 @@ export function ContentAdmin({ api: base }: { api?: string }) {
 
 function Packs({ own }: { own?: boolean }) {
   const api = useApi();
+  const prefs = usePrefs();
   const [packs, setPacks] = useState<AdminPack[] | null>(null);
   const [game, setGame] = useState<ContentGame>(GAMES[0]!);
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
 
   useEffect(() => {
+    if (own) void refreshOffGames();
     api<{ packs: AdminPack[] }>('GET', '/packs').then(
       (r) => setPacks(r.packs),
       (e) => setNote({ ok: false, text: errorText(e) }),
@@ -46,39 +63,78 @@ function Packs({ own }: { own?: boolean }) {
   }, []);
   const replace = (p: AdminPack) => setPacks((all) => all?.map((x) => (x.id === p.id ? p : x)) ?? null);
   const pack = packs?.find((p) => p.id === open);
+  // A cafe isn't shown games that aren't open to everyone yet.
+  const away = own ? [...(prefs?.offGames ?? []), ...(prefs?.testingGames ?? [])] : [];
+  const games = GAMES.filter((g) => !away.includes(g));
+  const pick = (g: ContentGame) => (setGame(g), setOpen(null), setNote(null));
 
   return (
-    <section aria-label="Content">
-      {note && (
-        <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
-          {note.text}
-        </p>
-      )}
-      {packs && pack ? (
-        <PackEditor pack={pack} onBack={() => setOpen(null)} onPack={replace} onNote={setNote} />
+    <section aria-label="Content" className="pk">
+      {!packs ? (
+        note ? <NoteText note={note} /> : <p className="muted">Loading…</p>
       ) : (
-        packs && (
-          <PackList
-            game={game}
-            onGame={setGame}
-            own={own}
-            packs={packs.filter((p) => p.gameId === game)}
-            onOpen={(id) => (setNote(null), setOpen(id))}
-            onPack={replace}
-            onAdded={(p) => (setPacks((all) => [...(all ?? []), p]), setOpen(p.id))}
-            onDeleted={(id) => setPacks((all) => all?.filter((p) => p.id !== id) ?? null)}
-            onNote={setNote}
-          />
-        )
+        <>
+          <label className="admin-field pk-pick">
+            Game{' '}
+            <select value={game} onChange={(e) => pick(games.find((g) => g === e.target.value) ?? game)}>
+              {games.map((g) => (
+                <option key={g} value={g}>
+                  {gameById(g).name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ul className="pk-games" aria-label="All question games">
+            {games.map((g) => {
+              const on = packs.filter((p) => p.gameId === g && plays(p)).length;
+              return (
+                <li key={g}>
+                  <button type="button" aria-current={g === game} onClick={() => pick(g)}>
+                    {gameById(g).name}
+                    <small>{on ? `${on} on` : 'none on'}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="pk-main">
+            <NoteText note={note} />
+            {pack ? (
+              pack.own ? (
+                <PackEditor key={pack.id} pack={pack} cafe={own} onBack={() => (setNote(null), setOpen(null))} onPack={replace} onNote={setNote} />
+              ) : (
+                <PackInside key={pack.id} pack={pack} onBack={() => (setNote(null), setOpen(null))} />
+              )
+            ) : (
+              <PackList
+                key={game}
+                game={game}
+                cafe={own}
+                packs={packs.filter((p) => p.gameId === game)}
+                onOpen={(id) => (setNote(null), setOpen(id))}
+                onPack={replace}
+                onAdded={(p) => (setPacks([...packs, p]), setOpen(p.id))}
+                onDeleted={(id) => setPacks(packs.filter((p) => p.id !== id))}
+                onNote={setNote}
+              />
+            )}
+          </div>
+        </>
       )}
     </section>
   );
 }
 
+const NoteText = ({ note }: { note: Note }) =>
+  note && (
+    <p role={note.ok ? 'status' : 'alert'} className="toast">
+      {note.text}
+    </p>
+  );
+
 function PackList({
   game,
-  onGame,
-  own,
+  cafe,
   packs,
   onOpen,
   onPack,
@@ -87,8 +143,7 @@ function PackList({
   onNote,
 }: {
   game: ContentGame;
-  onGame: (g: ContentGame) => void;
-  own?: boolean;
+  cafe?: boolean;
   packs: AdminPack[];
   onOpen: (id: string) => void;
   onPack: (p: AdminPack) => void;
@@ -97,9 +152,13 @@ function PackList({
   onNote: (n: Note) => void;
 }) {
   const api = useApi();
+  /** The pack being made: what it starts from ('' = nothing). */
+  const [making, setMaking] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
   const [busy, setBusy] = useState(false);
+  const title = gameById(game).name;
+  const who = cafe ? 'Guests' : 'Players';
   const run = async (what: () => Promise<void>) => {
     setBusy(true);
     onNote(null);
@@ -113,87 +172,178 @@ function PackList({
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
-    void run(async () => {
-      const p = await api<AdminPack>('POST', '/packs', { game, name, about });
-      setName('');
-      setAbout('');
-      onAdded({ ...p, items: 0, on: 0 });
-    });
+    void run(async () => onAdded(await api<AdminPack>('POST', '/packs', { game, name, about, ...(making && { copy: making }) })));
   };
-  return (
-    <>
-      <label className="admin-field">
-        Game{' '}
-        <select value={game} onChange={(e) => onGame(GAMES.find((g) => g === e.target.value) ?? game)}>
-          {GAMES.map((g) => (
-            <option key={g} value={g}>
-              {gameById(g).name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {own && !packs.length && <p className="muted">No packs of your own for {gameById(game).name} yet. Make one below, then add to it.</p>}
-      <ul className="admin-games">
-        {packs.map((p) => (
-          <li key={p.id} className={p.enabled ? undefined : 'off'}>
-            <span className="admin-game">
-              <strong>
-                {p.name}
-                {p.builtin && <span className="badge">Built-in</span>}
-              </strong>
-              <small>
-                {p.on} of {p.items} items on{p.about ? ` · ${p.about}` : ''}
-              </small>
-            </span>
-            <button type="button" className="btn small" onClick={() => onOpen(p.id)}>
-              Edit
+  const copy = (p: AdminPack) => (onNote(null), setMaking(p.id), setName(''), setAbout(p.about));
+  const row = (p: AdminPack) => {
+    const short = lacking(p);
+    return (
+      <li key={p.id} className={p.enabled ? undefined : 'off'}>
+        <span className="admin-game">
+          <strong>
+            {p.name}
+            {!cafe && p.builtin && <span className="badge">Built-in</span>}
+          </strong>
+          {p.about && <small>{p.about}</small>}
+          <small>
+            {p.on === p.items ? `${p.items} in it` : `${p.on} of ${p.items} on`}
+            {!p.enabled && ` · ${who} don’t see it`}
+          </small>
+          {short && p.enabled && (
+            <small className="pk-short">
+              Not ready: add {short}, then {who.toLowerCase()} can pick it.
+            </small>
+          )}
+        </span>
+        <span className="pc-buttons">
+          <button type="button" className="btn small" aria-label={`${p.own ? 'Edit' : 'See inside'} ${p.name}`} onClick={() => onOpen(p.id)}>
+            {p.own ? 'Edit' : 'See inside'}
+          </button>
+          {p.id !== SHARED_PACK && (
+            <button type="button" className="btn small" aria-label={`Copy ${p.name}`} onClick={() => copy(p)}>
+              Copy
             </button>
-            {!p.builtin && (
-              <button
-                type="button"
-                className="btn small"
-                aria-label={`Delete ${p.name}`}
-                disabled={busy}
-                onClick={() =>
-                  confirm(`Delete the ${p.name} pack and its ${p.items} items? This can't be undone.`) &&
-                  void run(async () => {
-                    await api('DELETE', `/packs/${p.id}`);
-                    onDeleted(p.id);
-                    onNote({ ok: true, text: `${p.name} deleted.` });
-                  })
-                }
-              >
-                ✕
-              </button>
-            )}
-            <Switch
-              label={p.name}
-              on={p.enabled}
+          )}
+          {p.own && !p.builtin && (
+            <button
+              type="button"
+              className="btn small"
+              aria-label={`Delete ${p.name}`}
               disabled={busy}
-              onChange={(enabled) =>
+              onClick={() =>
+                confirm(`Delete the ${p.name} pack and its ${p.items} items? This can't be undone.`) &&
                 void run(async () => {
-                  onPack(await api<AdminPack>('PATCH', `/packs/${p.id}`, { enabled }));
-                  onNote({ ok: true, text: `${p.name} is ${enabled ? 'on' : 'off'}.${enabled ? '' : ' Players can’t pick it.'}` });
+                  await api('DELETE', `/packs/${p.id}`);
+                  onDeleted(p.id);
+                  onNote({ ok: true, text: `${p.name} deleted.` });
                 })
               }
-            />
-          </li>
-        ))}
-      </ul>
-      <form className="form admin-add" onSubmit={add}>
-        <h2>New {gameById(game).name} pack</h2>
-        <label>
-          Name
-          <input value={name} maxLength={PACK_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="e.g. Friends" />
-        </label>
-        <label>
-          Description (optional)
-          <input value={about} maxLength={PACK_ABOUT_MAX} onChange={(e) => setAbout(e.target.value)} placeholder="One line players see when picking it" />
-        </label>
-        <button type="submit" className="btn" disabled={busy || !name.trim()}>
-          Create pack
-        </button>
-      </form>
+            >
+              Delete
+            </button>
+          )}
+        </span>
+        <Switch
+          label={p.name}
+          on={p.enabled}
+          disabled={busy}
+          onChange={(enabled) =>
+            void run(async () => {
+              onPack(await api<AdminPack>('PATCH', `/packs/${p.id}`, { enabled }));
+              onNote({ ok: true, text: `${p.name} is ${enabled ? 'on' : 'off'}.${enabled ? '' : ` ${who} can’t pick it.`}` });
+            })
+          }
+        />
+      </li>
+    );
+  };
+  const mine = packs.filter((p) => p.own);
+  const theirs = packs.filter((p) => !p.own);
+  return (
+    <>
+      <div className="pk-head">
+        <h3>{title}</h3>
+        {making === null && (
+          <button type="button" className="btn primary-btn" onClick={() => (setMaking(''), setName(''), setAbout(''))}>
+            New pack
+          </button>
+        )}
+      </div>
+      {!packs.some(plays) && <p className="pc-warn">No pack is on and ready, so nobody can start {title}. Switch one on, or make a new one.</p>}
+      {making !== null && (
+        <form className="form admin-add" onSubmit={add}>
+          <h4>New {title} pack</h4>
+          <label>
+            Name
+            <input autoFocus value={name} maxLength={PACK_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder={cafe ? 'e.g. Quiz night' : 'e.g. Friends'} />
+          </label>
+          <label>
+            Description (optional)
+            <input value={about} maxLength={PACK_ABOUT_MAX} onChange={(e) => setAbout(e.target.value)} placeholder={`One line ${who.toLowerCase()} see when picking it`} />
+          </label>
+          <label>
+            Start with
+            <select value={making} onChange={(e) => setMaking(e.target.value)}>
+              <option value="">Nothing: I’ll write my own</option>
+              {packs
+                .filter((p) => p.id !== SHARED_PACK && p.on > 0)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    A copy of {p.name} ({p.on})
+                  </option>
+                ))}
+            </select>
+          </label>
+          <span className="sheet-buttons">
+            <button type="button" className="btn" onClick={() => setMaking(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn primary-btn" disabled={busy || !name.trim()}>
+              Create pack
+            </button>
+          </span>
+        </form>
+      )}
+      {cafe && <h4>Your own packs</h4>}
+      {cafe && !mine.length && <p className="muted">None for {title} yet. Tap New pack to write one, or Copy on a pack below to start from it.</p>}
+      {mine.length > 0 && (
+        <ul className="admin-games" aria-label={cafe ? 'Your own packs' : 'Packs'}>
+          {mine.map(row)}
+        </ul>
+      )}
+      {theirs.length > 0 && (
+        <>
+          <h4>Card Table’s packs</h4>
+          <ul className="admin-games" aria-label="Card Table’s packs">
+            {theirs.map(row)}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+/** One of Card Table's packs, to read. */
+function PackInside({ pack, onBack }: { pack: AdminPack; onBack: () => void }) {
+  const api = useApi();
+  const game = pack.gameId as ContentGame;
+  const [items, setItems] = useState<AdminItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ items: AdminItem[] }>('GET', `/packs/${pack.id}/items`).then(
+      (r) => setItems(r.items.filter((i) => i.enabled)),
+      (e) => setError(errorText(e)),
+    );
+  }, [pack.id]);
+  return (
+    <>
+      <button type="button" className="linkish back-link" onClick={onBack}>
+        ← {gameById(game).name} packs
+      </button>
+      <h3>{pack.name}</h3>
+      <p className="muted">Card Table’s own pack. To change it, go back and make a copy.</p>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : !items ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        kindsOf(game).map((k) => {
+          const f = formatOf(game, k)!;
+          const some = items.filter((i) => i.kind === k);
+          return (
+            <section key={k}>
+              <h4>
+                {some.length} {f.label.toLowerCase()}
+              </h4>
+              <ul className="pk-inside" aria-label={f.label}>
+                {some.map((i) => (
+                  <li key={i.id}>{i.text.split('|').join(' · ')}</li>
+                ))}
+              </ul>
+            </section>
+          );
+        })
+      )}
     </>
   );
 }
@@ -201,7 +351,7 @@ function PackList({
 /** Fewer than this and a pack soon repeats: a game goes through 10 or so. */
 const ENOUGH = 20;
 
-function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack: () => void; onPack: (p: AdminPack) => void; onNote: (n: Note) => void }) {
+function PackEditor({ pack, cafe, onBack, onPack, onNote }: { pack: AdminPack; cafe?: boolean; onBack: () => void; onPack: (p: AdminPack) => void; onNote: (n: Note) => void }) {
   const api = useApi();
   const game = pack.gameId as ContentGame;
   const kinds = pack.id === SHARED_PACK ? (['answer'] as ItemKind[]) : kindsOf(game);
@@ -219,7 +369,9 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
     );
   useEffect(() => void load(), [pack.id]);
   // The pack's counts follow item changes.
-  const recount = (next: AdminItem[]) => (setItems(next), onPack({ ...pack, items: next.length, on: next.filter((i) => i.enabled).length }));
+  const recount = (next: AdminItem[]) => (setItems(next), onPack({ ...pack, items: next.length, on: next.filter((i) => i.enabled).length, answers: next.filter((i) => i.enabled && i.kind === 'answer').length }));
+  const short = lacking(pack);
+  const who = cafe ? 'guests' : 'players';
 
   const savePack = async (patch: { name?: string; about?: string }) => {
     try {
@@ -238,6 +390,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
       <button type="button" className="linkish back-link" onClick={onBack}>
         ← {gameById(game).name} packs
       </button>
+      {items && pack.id !== SHARED_PACK && (short ? <p className="pc-warn">Add {short}, then {who} can pick this pack.</p> : <p className="pk-ready">✓ Ready: {who} {pack.enabled ? 'can pick this pack' : 'can pick this pack once you switch it on'}.</p>)}
       <div className="form admin-pack-head">
         <label>
           Pack name
@@ -257,6 +410,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
           ))}
         </div>
       )}
+      <div className="pk-cols">
       <AddItems
         format={format}
         game={game}
@@ -274,6 +428,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
           }
         }}
       />
+      <div>
       <label className="admin-field">
         Search{' '}
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Find a ${format.one}`} />
@@ -304,19 +459,27 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
           ))}
         </ul>
       )}
+      </div>
+      </div>
     </>
   );
 }
 
-/** Add one item part by part (e.g. a trivia question and its answers), or many plain ones, one per line. */
+/** Lines as typed, or rows copied from a spreadsheet: its columns arrive with tabs between them. */
+const rowsOf = (text: string) => text.split('\n').map((l) => cleanItem(l.replace(/\t/g, '|'))).filter(Boolean);
+
+/** Add one item part by part (e.g. a trivia question and its answers), or many at once, one per line. */
 function AddItems({ format, game, kind, onAdd }: { format: ItemFormat; game: ContentGame; kind: ItemKind; onAdd: (texts: string[]) => Promise<boolean> }) {
-  const parts = format.parts;
+  const [many, setMany] = useState(false);
+  const parts = many ? undefined : format.parts;
   const [values, setValues] = useState<string[]>([]);
   const [lines, setLines] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => (setValues([]), setLines('')), [kind]);
-  const texts = parts ? [cleanItem(parts.map((_, n) => (values[n] ?? '').replace(/\|/g, '/')).join('|'))] : lines.split('\n').map(cleanItem).filter(Boolean);
-  const problem = texts.length ? texts.map((t) => itemProblem(game, kind, t)).find(Boolean) : null;
+  useEffect(() => (setValues([]), setLines(''), setMany(false)), [kind]);
+  const texts = parts ? [cleanItem(parts.map((_, n) => (values[n] ?? '').replace(/\|/g, '/')).join('|'))] : format.parts ? rowsOf(lines) : lines.split('\n').map(cleanItem).filter(Boolean);
+  const problems = texts.map((t) => itemProblem(game, kind, t));
+  const bad = problems.findIndex(Boolean);
+  const problem = bad < 0 ? null : texts.length > 1 ? `Line ${bad + 1}, “${texts[bad]!.slice(0, 40)}”: ${problems[bad]}` : problems[bad]!;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -326,6 +489,17 @@ function AddItems({ format, game, kind, onAdd }: { format: ItemFormat; game: Con
   const filled = parts ? parts.every((_, n) => values[n]?.trim()) : texts.length > 0;
   return (
     <form className="form admin-add" onSubmit={submit}>
+      <h4>Add {format.label.toLowerCase()}</h4>
+      {format.parts && (
+        <div className="admin-periods" role="group" aria-label="How to add">
+          <button type="button" aria-pressed={!many} onClick={() => setMany(false)}>
+            One at a time
+          </button>
+          <button type="button" aria-pressed={many} onClick={() => setMany(true)}>
+            Paste a list
+          </button>
+        </div>
+      )}
       {parts ? (
         parts.map((label, n) => (
           <label key={`${kind}-${n}`}>
@@ -336,11 +510,12 @@ function AddItems({ format, game, kind, onAdd }: { format: ItemFormat; game: Con
       ) : (
         <label>
           New {format.label.toLowerCase()}, one per line
-          <textarea rows={3} value={lines} onChange={(e) => setLines(e.target.value)} placeholder={format.hint ?? ''} />
+          {format.parts && <small className="muted">Copy rows from a spreadsheet with these columns: {format.parts.join(', ')}. Or type them with | between.</small>}
+          <textarea rows={8} value={lines} onChange={(e) => setLines(e.target.value)} placeholder={format.parts ? format.parts.join(' | ') : (format.hint ?? '')} />
         </label>
       )}
       {filled && problem && <p role="alert">{problem}</p>}
-      <button type="submit" className="btn" disabled={busy || !filled || !!problem}>
+      <button type="submit" className="btn primary-btn" disabled={busy || !filled || !!problem}>
         Add {parts || texts.length < 2 ? `a ${format.one}` : `${texts.length} ${format.label.toLowerCase()}`}
       </button>
     </form>

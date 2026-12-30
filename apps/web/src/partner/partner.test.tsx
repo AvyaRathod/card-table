@@ -94,8 +94,14 @@ describe('who gets in', () => {
     const blue = { [`GET ${b}`]: settings({ id: B, name: 'Blue Door' }), [`GET ${b}/tables`]: { tables: [] }, [`GET ${b}/networks`]: { networks: [], here: false }, [`GET ${b}/people`]: { members: [], invites: [] } };
     server(blue, settings(), two);
     render(<Partner />);
+    // Both at once first; then one, and from there straight to the other.
+    const list = await screen.findByRole('list', { name: 'Your cafes' });
+    expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Hop House', 'Blue Door']);
+    await click('Open Hop House');
     fireEvent.change(await screen.findByLabelText('Cafe'), { target: { value: B } });
     expect(await screen.findByRole('heading', { name: 'Blue Door' })).toBeTruthy();
+    await click('See all your cafes');
+    expect(await screen.findByRole('list', { name: 'Your cafes' })).toBeTruthy();
     cleanup();
     at(`#${B}`);
     server(blue, settings(), { id: 'x', email: 'admin@example.com', role: 'admin', cafes: [] });
@@ -179,10 +185,10 @@ it('games: hide, feature and order, then Save; the server’s refusal shows', as
   expect(sent('PUT', `${P}/games`)[2]).toEqual({ hidden: ['spades', 'hearts'], featured: ['golf'] });
 });
 
-it('questions: the cafe’s own packs, not the shared ones', async () => {
+it('question packs: through the cafe’s own address, never the super admin’s', async () => {
   server({ [`GET ${P}/packs`]: { packs: [] } });
-  await openTab('Questions');
-  expect(await screen.findByText(/No packs of your own/)).toBeTruthy();
+  await openTab('Question packs');
+  expect(await screen.findByText(/None for Fill the Blank yet/)).toBeTruthy();
   expect(calls.some((c) => c.path.startsWith('/admin/api'))).toBe(false);
 });
 
@@ -260,7 +266,7 @@ describe('Wi-Fi', () => {
     type('Password', 'hops-and-malt');
     await click('Save');
     expect(sent('PATCH', P)).toEqual([{ wifi: { name: 'Hop Guest', password: 'hops-and-malt' } }]);
-    expect(screen.getByRole('main').className).toContain('ph-no-capture');
+    expect(screen.getByRole('main').closest('.ph-no-capture')).toBeTruthy();
     type('Guest Wi-Fi name', '');
     await click('Save');
     expect(sent('PATCH', P)[1]).toEqual({ wifi: null });

@@ -10,7 +10,7 @@ import { TableSheet } from './TableSheet';
 import { toSignIn, useFloor } from './useFloor';
 import { clock, lasting, phonesText, spaced } from './words';
 
-type Who = { admin: boolean; cafes: { id: string; name: string }[]; cafe: string | null };
+type Who = { admin: boolean; cafes: { id: string; name: string; role?: string }[]; cafe: string | null };
 
 /** What needs someone first: the bill asked for, then a bill to be paid, then whoever has been here longest; then tables waiting for a code, then free ones, in the cafe's own order. */
 export function inOrder(tables: readonly StaffTable[]): StaffTable[] {
@@ -59,14 +59,14 @@ export function Staff() {
 
   if (error)
     return (
-      <main className="home ph-no-capture">
+      <main className="home work ph-no-capture">
         <p role="alert">{error}</p>
         <button type="button" className="btn" onClick={() => void load()}>
           Try again
         </button>
       </main>
     );
-  if (!who) return <main className="loading ph-no-capture">Loading…</main>;
+  if (!who) return <main className="loading work ph-no-capture">Loading…</main>;
 
   const out = (
     <button type="button" className="link" onClick={() => void signOut().then(toSignIn)}>
@@ -75,7 +75,7 @@ export function Staff() {
   );
   if (!cafe)
     return (
-      <main className="home ph-no-capture">
+      <main className="home work ph-no-capture">
         <h1>Tables</h1>
         <p className="lead">This account doesn’t work for a cafe yet.</p>
         {who.admin ? (
@@ -94,9 +94,14 @@ export function Staff() {
   const free = tables?.filter((t) => !busy.includes(t)) ?? [];
   const open = tables?.find((t) => t.id === picked);
   return (
-    <main className="home staff ph-no-capture">
+    <main className="home staff work ph-no-capture">
       <header className="staff-head">
         <h1>{who.cafes.length > 1 ? 'Tables' : who.cafes[0]!.name}</h1>
+        {(who.admin || who.cafes.find((c) => c.id === cafe)?.role === 'admin') && (
+          <a className="btn small" href={`/partner#${cafe}`}>
+            Cafe settings
+          </a>
+        )}
         {out}
       </header>
       {who.cafes.length > 1 && (

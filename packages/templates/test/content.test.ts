@@ -33,9 +33,19 @@ describe('content (database packs)', () => {
     expect(plain.ok && plain.def.deck.base === 'text' && plain.def.deck.text).toBe(undefined);
   });
 
+  it('nobody picked a pack and the usual one is off: the first that is on, never one that is too small', () => {
+    const { 'tod-couples': _a, 'tod-singles': _b, ...rest } = tod();
+    const small = { id: 'small', game: 'truth-or-dare', name: 'Small', about: '', prompts: ['t'], answers: ['d'] } as const;
+    const r = resolveGame('truth-or-dare', {}, 'online', { small: { ...small, prompts: ['t'], answers: ['d'] }, ...rest });
+    expect(r.ok && [r.options, r.def.deck.base === 'text' && r.def.deck.pack]).toEqual([{ mode: 'couples', pack: 'friends' }, 'friends']);
+    const { family: _c, ...noFamily } = BUILTIN_CONTENT;
+    expect(resolveGame('fill-blank', {}, 'online', noFamily)).toMatchObject({ ok: true, options: { pack: 'spicy' } });
+    expect(resolveGame('fill-blank', { pack: 'family' }, 'online', noFamily)).toMatchObject({ ok: false, error: expect.stringMatching(/switched off/) });
+  });
+
   it('refuses a pack that is switched off, too small, another game’s, or not loaded yet', () => {
     const { 'tod-couples': _gone, ...rest } = BUILTIN_CONTENT;
-    expect(resolveGame('truth-or-dare', {}, 'online', rest)).toMatchObject({ ok: false, error: expect.stringMatching(/switched off/) });
+    expect(resolveGame('truth-or-dare', { pack: 'tod-couples' }, 'online', rest)).toMatchObject({ ok: false, error: expect.stringMatching(/switched off/) });
     expect(resolveGame('truth-or-dare', { pack: 'friends' }, 'online', tod({ answers: ['d1'] }))).toMatchObject({ ok: false, error: expect.stringMatching(/needs at least 5/) });
     expect(resolveGame('never-have-i-ever', { pack: 'friends' }, 'online', tod()).ok).toBe(false);
     expect(resolveGame('truth-or-dare', { pack: 'friends' }, 'online')).toMatchObject({ ok: false, error: expect.stringMatching(/Go online/) });
@@ -55,6 +65,8 @@ describe('content (database packs)', () => {
       charades: [Array.from({ length: 10 }, (_, i) => `w${i}`), []],
       'secret-word': [Array.from({ length: 10 }, (_, i) => `w${i}|x, y`), []],
       trivia: [Array.from({ length: 5 }, (_, i) => `q${i}|r|w|w|w`), []],
+      imposter: [Array.from({ length: 10 }, (_, i) => `w${i}|c${i}`), []],
+      'the-lobbyist': [Array.from({ length: 10 }, (_, i) => `q${i}?`), []],
       'name-place-animal-thing': [['A', 'B', 'C'], ['Name', 'Place', 'Animal', 'Thing']],
     };
     for (const [game, [prompts, answers]] of Object.entries(sample) as [ContentGame, [string[], string[]]][]) {

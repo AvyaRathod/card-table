@@ -215,12 +215,43 @@ describe('packs', () => {
         go('PATCH', `/packs/${pack}`, { name: 'x' }), go('DELETE', `/packs/${pack}`), go('GET', `/packs/${pack}/items`),
         go('POST', `/packs/${pack}/items`, { kind: 'prompt', texts: ['x'] }), go('PATCH', `/items/${item}`, { text: 'x' }), go('DELETE', `/items/${item}`),
       ]).then((all) => all.map((r) => r.status));
-    expect(await reach((m, p, b) => partner(OWNER_A, m, p, b), 'tod-couples', shared!.id)).toEqual(Array(6).fill(404));
+    expect(await reach((m, p, b) => partner(OWNER_A, m, p, b), 'tod-couples', shared!.id)).toEqual([400, 404, 200, 404, 404, 404]); // reading is fine
     expect(await reach((m, p, b) => call(ADMIN_ID, m, `/admin/api${p}`, b), 'house-a', itemA)).toEqual(Array(6).fill(404));
     const ids = async (r: Promise<Response>) => (await json<{ packs: { id: string }[] }>(r)).packs.map((p) => p.id);
     expect(await ids(call(ADMIN_ID, 'GET', '/admin/api/packs'))).not.toContain('house-a');
-    expect(await ids(partner(OWNER_A, 'GET', '/packs'))).toEqual(['house-a']);
-    expect(await ids(partner(OWNER_B, 'GET', '/packs', undefined, CAFE_B))).toEqual([]);
+    expect(await ids(partner(OWNER_A, 'GET', '/packs'))).toEqual(expect.arrayContaining(['house-a', 'tod-couples', 'imposter-mixed']));
+    expect(await ids(partner(OWNER_B, 'GET', '/packs', undefined, CAFE_B))).not.toContain('house-a');
+    // Card Table's own answer cards, and packs Card Table switched off, aren't a cafe's to show.
+    await call(ADMIN_ID, 'PATCH', '/admin/api/packs/nhie-spicy', { enabled: false });
+    const a = await ids(partner(OWNER_A, 'GET', '/packs'));
+    expect(a).not.toContain('fill-blank-shared');
+    expect(a).not.toContain('nhie-spicy');
+    expect((await partner(OWNER_A, 'PATCH', '/packs/nhie-spicy', { enabled: true })).status).toBe(404);
+    await call(ADMIN_ID, 'PATCH', '/admin/api/packs/nhie-spicy', { enabled: true });
+  });
+  it('a cafe hides a shared pack from its own guests only; the last pack of a game stays', async () => {
+    const set = (id: string, enabled: unknown) => partner(OWNER_A, 'PATCH', `/packs/${id}`, { enabled });
+    expect(await json(set('tod-couples', false))).toMatchObject({ id: 'tod-couples', enabled: false, own: false });
+    expect(await packIds(CAFE_A)).not.toContain('tod-couples');
+    expect(await packIds(CAFE_B)).toContain('tod-couples');
+    expect(await packIds()).toContain('tod-couples');
+    // The cafe's own pack is too small to play, so it doesn't count as another one.
+    const last = await set('tod-singles', false);
+    expect([last.status, ((await last.json()) as { error: string }).error]).toEqual([409, expect.stringMatching(/last pack/)]);
+    expect((await set('tod-singles', 'no')).status).toBe(400);
+    expect((await partner(STAFF_A, 'PATCH', '/packs/tod-couples', { enabled: true })).status).toBe(403);
+    await set('tod-couples', true);
+    expect(await packIds(CAFE_A)).toContain('tod-couples');
+  });
+  it('a copy of a shared pack is the cafe’s own, with everything that is switched on in it', async () => {
+    const { packs } = await json<{ packs: { id: string; on: number }[] }>(partner(OWNER_A, 'GET', '/packs'));
+    const copy = await json<{ id: string }>(partner(OWNER_A, 'POST', '/packs', { game: 'imposter', name: 'Our words', copy: 'imposter-food' }));
+    expect(copy).toMatchObject({ own: true, builtin: false, items: packs.find((p) => p.id === 'imposter-food')!.on });
+    expect(await packIds(CAFE_A)).toContain(copy.id);
+    expect(await packIds()).not.toContain(copy.id);
+    // Not into another game, and not another cafe's.
+    expect((await partner(OWNER_A, 'POST', '/packs', { game: 'trivia', name: 'x', copy: 'imposter-food' })).status).toBe(404);
+    expect((await partner(OWNER_B, 'POST', '/packs', { game: 'imposter', name: 'x', copy: copy.id }, CAFE_B)).status).toBe(404);
   });
 });
 
