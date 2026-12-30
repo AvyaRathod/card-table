@@ -24,6 +24,7 @@ app/(app)/bluff.css | .bluff .stage::before | #4a2c17
 app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
 app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1
 app/(app)/bluff.css | :where(html[data-mode='dark']) .bluff .stage::before | #35200f
+app/(app)/globals.css | .avatar.ring | #e08a00
 app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)
 app/(app)/globals.css | .banner.vote select | rgba(255,255,255,0.5)
 app/(app)/globals.css | .bt | #eef1ea #fff #17302b #5e6f6a rgba(23,48,43,0.14) #d5f25b #e1e7de
@@ -168,6 +169,7 @@ app/(app)/globals.css | .tod-seat.answers .badge | #2a0016
 app/(app)/globals.css | .versus-board li.you | #d5f25b
 app/(app)/globals.css | .versus-timer | rgb(000/0.55) #fff
 app/(app)/globals.css | :root | #eef1ea #ffffff #e1e7de #17302b #55665f rgba(23,48,43,0.14) rgba(23,48,43,0.06) #17803d #c62828 #d5f25b #e5484d #fff #c9c9c9 #1b1b1b #26306b #323d82 #d9b765
+app/(app)/globals.css | :where(html[data-mode='dark']) .avatar.ring | #ffc53d
 app/(app)/globals.css | :where(html[data-mode='dark']) .bt | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(.bt) | #0f1a17
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='ballot']), :where(html[data-mode='dark']) .sheet[data-skin='ballot'], :where(html[data-mode='dark']) .room-picker-full[data-skin='ballot'] | #1b1714 #27211c #322b25 #f3ead9 #b9ad9b rgba(243,234,217,0.16) rgba(243,234,217,0.06) rgba(243,234,217,0.1) #dfb566 #7ee0a1 #ff8a8a #453620

@@ -51,7 +51,7 @@ export function Between({ room, ready = false, game, winners = [], now, onResult
       <ul className="bw-people" aria-label="In the room">
         {seats.map((s) => (
           <li key={s.id} className={s.connected ? undefined : 'off'}>
-            <Avatar name={s.name} seat={s.id} />
+            <Avatar name={s.name} seat={s.id} host={s.role === 'gm'} />
             <strong>{s.id === room.seat ? 'You' : s.name}</strong>
             {(s.role === 'gm' || !s.connected) && <small>{s.connected ? 'Host' : 'Offline'}</small>}
           </li>

@@ -388,7 +388,7 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         <ul>
           {seats.map((s) => (
             <li key={s.id} className={`lb-person${s.connected ? '' : ' off'}`}>
-              <Avatar name={s.name} seat={s.id} small />
+              <Avatar name={s.name} seat={s.id} small host={s.role === 'gm'} />
               <span className="lb-name">
                 <strong>
                   {s.name}

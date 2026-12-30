@@ -12,11 +12,11 @@ export function TableFaces({ people, children }: { people: readonly { id: string
 }
 
 /** A player's round picture (public/avatars, part of the app: nothing is fetched from elsewhere). The name is always written next to it. */
-export function Avatar({ name, seat, small }: { name: string; seat?: string; small?: boolean }) {
+export function Avatar({ name, seat, small, host }: { name: string; seat?: string; small?: boolean; /** A bold ring: this is the host. */ host?: boolean }) {
   const faces = useContext(Faces);
   const n = (seat && faces[seat]) || faceOf(name);
   return (
-    <span className={`avatar${small ? ' small' : ''}`} aria-hidden="true">
+    <span className={`avatar${small ? ' small' : ''}${host ? ' ring' : ''}`} aria-hidden="true">
       <img src={`/avatars/${Math.min(FACES, n)}.svg`} alt="" width={96} height={96} draggable={false} />
     </span>
   );
