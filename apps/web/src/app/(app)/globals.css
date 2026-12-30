@@ -2151,6 +2151,19 @@ body:has(.cookie-banner) { padding-bottom: 300px; }
 /* Always two lines tall: the cards never move under your thumb. */
 .scat .fb-status { display: grid; place-content: center; min-height: 2.9em; color: var(--ink); text-wrap: balance; }
 .sc-key { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+/* What cards are worth, as small cards with their points. */
+.sc-key strong { color: var(--ink); }
+.card-worth { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.sc-key p { font-size: 13px; }
+.sc-key .card-worth { margin-top: 6px; }
+.card-worth li { display: flex; align-items: center; gap: 4px; margin: 0; }
+.card-worth b { color: var(--ink); font-size: 13px; white-space: nowrap; }
+.worth-fan { display: flex; }
+.card-worth i { box-sizing: border-box; width: 18px; height: 25px; display: grid; place-items: center; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; background: #fff; color: #1a1a1a; font: 700 13px/1 var(--head); }
+.card-worth i.red { color: #c62828; }
+.card-worth i + i { margin-left: -5px; }
+.sc-key .card-worth b { font-size: 15px; }
+.sc-key .card-worth i { width: 22px; height: 30px; font-size: 15px; }
 .sc-others { position: relative; display: flex; gap: 8px; list-style: none; margin: 0 -12px; padding: 4px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .sc-others::-webkit-scrollbar { display: none; }
 .sc-others li { flex: 1 0 80px; display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px 4px; border-radius: 12px; background: var(--panel); }

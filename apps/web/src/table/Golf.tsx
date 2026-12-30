@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
+import { PointsKey } from './PointsKey';
 import { PartyTop, Standings, StatusLine } from './party';
 import { TurnClock } from './Rounds';
 
@@ -83,7 +84,9 @@ export function Golf({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
   return (
     <div className="table fb golf">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="gf-key">K 0 · 2 is −2 · A 1 · J Q 10 · pair in a column 0</p>
+        <div className="gf-key">
+          <PointsKey label="King 0, two minus 2, ace 1, jack and queen 10 each, a pair in a column 0" items={[[['K'], '0'], [['2'], '−2'], [['A'], '1'], [['J', 'Q'], '10'], [['7', '7'], '0']]} />
+        </div>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <div className="gf-others">{others.map((s) => grid(s, false))}</div>

@@ -38,6 +38,8 @@ app/(app)/globals.css | .bt-ticket input::placeholder | rgba(23,48,43,0.5)
 app/(app)/globals.css | .bt-vf | #d5f25b
 app/(app)/globals.css | .btn.cb-cabo | #fff
 app/(app)/globals.css | .btn.danger | #fff
+app/(app)/globals.css | .card-worth i | rgba(0,0,0,0.25) #fff #1a1a1a
+app/(app)/globals.css | .card-worth i.red | #c62828
 app/(app)/globals.css | .cb-called | #fff
 app/(app)/globals.css | .cc | #2a2d3a
 app/(app)/globals.css | .cc-back-bg | #1d2030 rgba(255,255,255,0.85)

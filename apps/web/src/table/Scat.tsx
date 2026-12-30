@@ -6,6 +6,7 @@ import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef,
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
+import { PointsKey } from './PointsKey';
 import { ActionDock, PartyTop, Standings, StatusLine, useFollow } from './party';
 import { Countdown, TurnClock } from './Rounds';
 import { turnChime, unlockAudio } from './sound';
@@ -183,7 +184,12 @@ export function Scat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
   return (
     <div className="table fb scat" ref={root}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="sc-key">Round {snap.rules!.round} · Get closest to 31 in one suit (A = 11, K Q J = 10). Three of a kind = 30½. Dots are lives. Draw from either pile.</p>
+        <div className="sc-key">
+          <p>
+            Round {snap.rules!.round} · <strong>Aim for 31 in one suit</strong>
+          </p>
+          <PointsKey label="Ace 11. King, queen and jack 10 each. Three of a kind 30½" items={[[['A'], '11'], [['K', 'Q', 'J'], '10'], [['7', '7', '7'], '30½']]} />
+        </div>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <ul className="sc-others" aria-label="Other players" ref={row}>

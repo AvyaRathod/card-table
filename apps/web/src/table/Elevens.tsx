@@ -8,6 +8,7 @@ import type { ResultProps, ScreenProps } from '../games/registry';
 import { TEST_MODE } from '../testMode';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
+import { PointsKey } from './PointsKey';
 import { PartyTop, Standings, StatusLine } from './party';
 import { TurnClock } from './Rounds';
 import type { Spot } from './useFlights';
@@ -148,7 +149,9 @@ export function Elevens({ snap, viewer, sendRules, hostMenu, turnAt = null, loca
   return (
     <div className="table fb elevens" ref={root}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <p className="el-key">Make 11 (A is 1) · Q takes Q · K takes K · J takes all · Most cards wins</p>
+        <div className="el-key">
+          <PointsKey label="Make 11, an ace is 1. Queen takes queen, king takes king, a jack takes all. Most cards wins" items={[[['7', '4'], '= 11'], [['A'], '1'], [['Q', 'Q'], 'pair'], [['K', 'K'], 'pair'], [['J'], 'takes all']]} />
+        </div>
       </PartyTop>
       {snap.phase === 'playing' && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <ul className="el-seats" aria-label="Cards collected">
