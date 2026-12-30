@@ -6,7 +6,7 @@ import { getPrefs } from '../profile';
 import { PAGE, VISIT_MS, changed, onCafeChange, tableSeat, writeSeat } from './seat';
 
 // Whose look this phone wears, and whose games it lists: the cafe of its table, else (on the room page) the room's cafe,
-// else a cafe page opened in the last 12 hours, else nobody's.
+// else a cafe page opened in this tab in the last 12 hours, else nobody's. The base address forgets that last one (homeFor in theme.ts).
 
 /** This tab's room and its cafe, null = asked, none: {code, cafe}. */
 const ROOM = 'cardtable.roomCafe';
@@ -32,13 +32,12 @@ function write(store: () => Storage, key: string, value: unknown) {
   }
   changed();
 }
-const local = () => localStorage;
 const session = () => sessionStorage;
 
 /** Kept under PAGE. */
 type PageCafe = { cafe: CafePublic; at: number };
 const pageCafe = () => {
-  const p = read<PageCafe>(local, PAGE);
+  const p = read<PageCafe>(session, PAGE);
   return p && Date.now() - p.at < VISIT_MS ? p : null;
 };
 const roomCafe = (code: string | null) => {
@@ -54,9 +53,9 @@ export const useCafe = () => useSyncExternalStore(onCafeChange, getCafe, () => n
 /** A cafe's page or table QR was opened. Sitting at another cafe's table wins. */
 export function rememberCafe(cafe: CafePublic) {
   const seat = tableSeat();
-  if (!seat || seat.cafeId === cafe.id) write(local, PAGE, { cafe, at: Date.now() });
+  if (!seat || seat.cafeId === cafe.id) write(session, PAGE, { cafe, at: Date.now() });
 }
-export const forgetCafe = () => write(local, PAGE, null);
+export const forgetCafe = () => write(session, PAGE, null);
 
 /** The newest look and games of the cafe this phone is at; a cafe that is gone or paused is let go. No cafe: asks nothing. */
 export async function refreshCafe(server = SERVER_URL) {
@@ -71,7 +70,7 @@ export async function refreshCafe(server = SERVER_URL) {
   const now = tableSeat();
   const page = pageCafe();
   if (now?.cafeId === id) writeSeat({ ...now, cafe });
-  else if (page?.cafe.id === id) write(local, PAGE, { ...page, cafe });
+  else if (page?.cafe.id === id) write(session, PAGE, { ...page, cafe });
 }
 
 /** Room `code` is a table's (known), or may be (`cafe` left out: ask). Keeps its look on the room page. */

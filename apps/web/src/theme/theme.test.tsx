@@ -1,7 +1,7 @@
 import { contrast, mixHex, type Theme, Theme as ThemeSchema, themeProblems } from '@cardtable/schema';
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deriveTheme, LOOK_KEY, lookOf, setTheme } from './theme';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deriveTheme, homeFor, LOOK_KEY, lookOf, setTheme } from './theme';
 import { ThemeBoot } from './ThemeBoot';
 import { ThemePreview } from './ThemePreview';
 
@@ -23,7 +23,8 @@ const boot = () => {
   new Function(container.querySelector('script')!.innerHTML)();
 };
 const clean = () => (html.removeAttribute('style'), Object.keys(html.dataset).forEach((k) => delete html.dataset[k]), document.head.replaceChildren());
-afterEach(() => (cleanup(), clean(), localStorage.clear()));
+beforeEach(() => history.replaceState(null, '', '/play')); // on / the look is taken off, see homeFor
+afterEach(() => (cleanup(), clean(), localStorage.clear(), sessionStorage.clear()));
 
 describe('deriveTheme', () => {
   it('keeps every pair of words and background readable, for any look that may be published', () => {
@@ -67,7 +68,7 @@ describe('setTheme', () => {
     boot();
     expect([html.getAttribute('style'), { ...html.dataset }, document.head.innerHTML]).toEqual([style, data, head]);
     setTheme(null);
-    expect([html.getAttribute('style') || null, { ...html.dataset }, document.head.innerHTML, localStorage.getItem(LOOK_KEY)]).toEqual([null, {}, '', null]);
+    expect([html.getAttribute('style') || null, { ...html.dataset }, document.head.innerHTML, sessionStorage.getItem(LOOK_KEY)]).toEqual([null, {}, '', null]);
   });
 
   it('loads no extra font for the app’s own, and draws a plain back when there is no logo', () => {
@@ -88,13 +89,31 @@ describe('setTheme', () => {
       'x',
     ];
     for (const look of bad) {
-      localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+      sessionStorage.setItem(LOOK_KEY, JSON.stringify(look));
       boot();
       expect([html.getAttribute('style') || null, { ...html.dataset }, document.head.innerHTML], JSON.stringify(look).slice(0, 80)).toEqual([null, {}, '']);
     }
-    localStorage.setItem(LOOK_KEY, '{broken');
+    sessionStorage.setItem(LOOK_KEY, '{broken');
     expect(boot).not.toThrow();
   });
+});
+
+it('the base address is Card Table’s: a cafe page seen before is forgotten, unless a link inside it led here', () => {
+  const O = 'https://x.test';
+  const seen = () => (sessionStorage.setItem('cardtable.cafe', JSON.stringify({ cafe: { slug: 'hop-house' }, at: Date.now() })), sessionStorage.setItem(LOOK_KEY, '{}'));
+  for (const from of ['', 'https://google.test/', `${O}/admin`, `${O}/about`]) {
+    seen();
+    expect(homeFor('/', from, O), from).toBeNull();
+    expect([sessionStorage.getItem('cardtable.cafe'), sessionStorage.getItem(LOOK_KEY)], from).toEqual([null, null]);
+  }
+  seen();
+  expect(homeFor('/play', '', O)).toBeNull();
+  expect(homeFor('/', `${O}/play?t=trivia`, O)).toBe('/c#hop-house');
+  localStorage.setItem('cardtable.table', JSON.stringify({ at: Date.now() }));
+  expect(homeFor('/', '', O)).toBeNull();
+  expect(sessionStorage.getItem('cardtable.cafe')).not.toBeNull(); // at a table: the cafe stays
+  localStorage.removeItem('cardtable.table');
+  sessionStorage.clear();
 });
 
 describe('ThemePreview', () => {

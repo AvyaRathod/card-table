@@ -218,8 +218,9 @@ function Door({ look, reload }: { look: TableLook; reload: (quiet?: boolean) => 
       if (!(e instanceof TableError)) return setError(NO_STORAGE);
       if (e.status === 0 || e.status >= 500) return setError(troubleText(e));
       if (e.status === 429) {
-        setNow(Date.now());
-        return setUntil(Date.now() + (e.waitSeconds ?? 60) * 1000);
+        const at = Date.now();
+        setNow(at);
+        return setUntil(at + (e.waitSeconds ?? 60) * 1000);
       }
       setCode('');
       if (joining && e.status === 403) return setError('That code isn’t right. Ask your friends to read out the code on their phone again.');

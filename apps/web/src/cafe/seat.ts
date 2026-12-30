@@ -25,7 +25,7 @@ type State = { seat: Seat | null; table: TableMsg | null; online: boolean; over:
 /** A cafe's look and a table seat last this long at most. */
 export const VISIT_MS = 12 * 3_600_000;
 const KEY = 'cardtable.table';
-/** The cafe page or table QR last opened (look.ts). */
+/** The cafe page or table QR last opened in this tab (look.ts). */
 export const PAGE = 'cardtable.cafe';
 const EVENT = 'cardtable:cafe';
 const EMPTY: State = { seat: null, table: null, online: false, over: null };
@@ -101,7 +101,10 @@ export function onCafeChange(cb: () => void) {
 export function writeSeat(seat: Seat | null) {
   try {
     if (seat) localStorage.setItem(KEY, JSON.stringify(seat));
-    else for (const k of [KEY, PAGE]) localStorage.removeItem(k); // leaving the table takes the cafe's look along
+    else {
+      localStorage.removeItem(KEY);
+      sessionStorage.removeItem(PAGE); // leaving the table takes the cafe's look along
+    }
   } catch {
     // Storage blocked: rooms can't work either, and the scan page has said so.
   }

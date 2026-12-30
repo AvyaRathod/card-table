@@ -1,7 +1,7 @@
 import './theme.css';
-import { applyLook, LOOK_KEY, WORK } from './theme';
+import { applyLook, homeFor, LOOK_KEY, WORK } from './theme';
 
-const BOOT = `try{${WORK}.test(location.pathname)||(${applyLook.toString()})(document.documentElement,JSON.parse(localStorage.getItem(${JSON.stringify(LOOK_KEY)})))}catch(e){}`;
+const BOOT = `try{var go=(${homeFor.toString()})(location.pathname,document.referrer,location.origin);if(go)location.replace(go);${WORK}.test(location.pathname)||(${applyLook.toString()})(document.documentElement,JSON.parse(sessionStorage.getItem(${JSON.stringify(LOOK_KEY)})))}catch(e){}`;
 
 /** First thing in <body>: puts the remembered look on before anything is painted. */
 export function ThemeBoot() {

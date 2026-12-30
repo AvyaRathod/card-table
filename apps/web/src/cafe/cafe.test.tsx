@@ -492,7 +492,7 @@ describe('whose look and games', () => {
     await screen.findByText('Hop House');
     expect(screen.queryByText(/code/i, { selector: '.table-bar *' })).toBeNull();
     a.unmount();
-    localStorage.removeItem('cardtable.cafe');
+    sessionStorage.removeItem('cardtable.cafe');
     history.replaceState(null, '', '/c#nobody');
     const b = render(<CafePage />);
     await screen.findByRole('heading', { name: /isn’t available/ });
