@@ -473,16 +473,6 @@ export function tossOf(seed: string): { dx: number; dy: number; rot: number } {
   return { dx: part(0), dy: part(8), rot: part(16) };
 }
 
-/** "Asha Rao" → "AR", "Player 2" → "P2"; and a hue from the name for the avatar circle. */
-export const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => [...w][0]?.toUpperCase() ?? '')
-    .join('') || '?';
-export const hueOf = (name: string) => hashOf(name) % 360;
-
 /** The latest finished trick, from the log: the cards played to `zone` between its last two sweeps. */
 export function lastTrick(log: readonly RedactedEvent[], zone: string): ViewCard[] {
   let trick: ViewCard[] = [];

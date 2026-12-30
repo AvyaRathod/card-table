@@ -1,9 +1,10 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import { caboAction, caboValue } from '@cardtable/rules';
 import type { CardId, RulesIntent, RulesView, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { CardFace } from './Card';
-import { cardText, hueOf, initials, seatName } from './model';
+import { cardText, seatName } from './model';
 import { ActionDock, PartyTop, PlayerChip, Standings, StatusLine } from './party';
 
 type View = NonNullable<RulesView['cabo']>;
@@ -185,9 +186,7 @@ export function Cabo({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; vi
           {around.map((s) => (
             <div key={s} className={`cb-seat${c.turn === s ? ' turn' : ''}`}>
               <div className="cb-who">
-                <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name(s)) }}>
-                  {initials(name(s))}
-                </span>
+                <Avatar name={name(s)} seat={s} small />
                 <span>{name(s)}</span>
                 {c.caller === s && <span className="cb-called">Cabo!</span>}
               </div>

@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import { LeaveButton } from './party';
 import { type CardId, type GameDef, type GameIntent, type Rank, type RedactedEvent, type RulesIntent, type SeatId, type Snapshot, type ViewCard, type ZoneDef, type ZoneRef, counterKey, zoneKey } from '@cardtable/schema';
 import { CHALLENGE_SECONDS } from '@cardtable/rules';
@@ -18,8 +19,6 @@ import {
   fanArc,
   fanRows,
   handRef,
-  hueOf,
-  initials,
   isColourDeck,
   unplayable,
   COLOURS,
@@ -715,7 +714,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                   key={s.id}
                   data-top={claim && at.y < 0.2 ? '' : undefined}
                   className={`opponent${snap.turn === s.id ? ' turn' : ''}${finished(s.id) ? ' finished' : ''}${at.x > 0.75 ? ' at-right' : at.x < 0.25 ? ' at-left' : ''}`}
-                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ...(crowd && { ['--cx' as string]: crowd[i]!.x, ['--row' as string]: crowd[i]!.row, ['--slot' as string]: (i + 0.5) / crowd.length }), ['--hue' as string]: hueOf(s.name) }}
+                  style={{ ['--x' as string]: at.x, ['--y' as string]: at.y, ...(crowd && { ['--cx' as string]: crowd[i]!.x, ['--row' as string]: crowd[i]!.row, ['--slot' as string]: (i + 0.5) / crowd.length }) }}
                 >
                   {says && (
                     <span key={plays.at(-1)?.seq} className={`bf-says${rv?.phase === 'window' ? ' now' : ''}`} aria-hidden="true">
@@ -723,9 +722,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
                     </span>
                   )}
                   <div className="seat-row">
-                    <span className="avatar" aria-hidden="true">
-                      {initials(s.name)}
-                    </span>
+                    <Avatar name={s.name} seat={s.id} />
                     {online && <span className={`dot${online[s.id] ? ' on' : ''}`} aria-label={online[s.id] ? 'online' : 'offline'} />}
                     {handCount > 0 && (
                       <span className="opp-fan" aria-hidden="true">
@@ -819,9 +816,7 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
           {dock}
           <div className="me-bar">
             <div className="me-seat">
-              <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(players[me]!.name) }}>
-                {initials(players[me]!.name)}
-              </span>
+              <Avatar name={players[me]!.name} seat={viewer} small />
               {auction?.bidder === viewer && <span className="badge kt-badge">{rv?.phase === 'bid' ? `High ${auction.high}` : `Bid ${auction.high}`}</span>}
               {auction?.partners.includes(viewer) && <span className="badge kt-badge">Partner</span>}
               {auction && <SecretNote snap={snap} viewer={viewer} a={auction} />}

@@ -13,6 +13,7 @@ import { getPrefs } from '../../../profile';
 import { InProcessTransport } from '../../../net/inProcess';
 import { clearSaved, loadSaved, writeSaved } from '../../../net/saved';
 import { getContent } from '../../../lobby/content';
+import { TableFaces } from '../../../avatar/Avatar';
 import { LiveTable } from '../../../table/LiveTable';
 import { claimPattern, ordinal } from '../../../table/model';
 import { GAME_UI, type LocalControls, uiOfDef } from '../../../games/registry';
@@ -141,7 +142,7 @@ export default function Play() {
     home: () => setup(game),
   };
   return (
-    <>
+    <TableFaces people={snapshot.seats}>
     {over && <TableBar back offers={false} className="over" />}
     <main className="play" data-skin={skinOf(game)}>
       {snapshot.seats.length > 1 && !level && !uiOfDef(snapshot.def)?.ownPass && (
@@ -161,6 +162,6 @@ export default function Play() {
       )}
       <LiveTable room={room} local={local} />
     </main>
-    </>
+    </TableFaces>
   );
 }

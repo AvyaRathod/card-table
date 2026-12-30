@@ -49,10 +49,10 @@ body:has(main[data-skin='party']):has(.tod) {
 
 /* Picking, matched to the mockup: a larger ring with clear seats, a bold question line, lime for the asker, big option cards. */
 .tod.picking .tod-circle { width: min(100%, 168px); margin-top: 0; }
-.tod.picking .tod-seat .avatar { width: 40px; height: 40px; font-size: 15px; }
+.tod.picking .tod-seat .avatar { width: 40px; height: 40px; }
 .tod.picking .tod-name { font-size: 12px; }
 .tod.picking .tod-status { font: 800 24px/1.1 var(--b-font); letter-spacing: -0.02em; margin-top: 34px; }
-.tod-seat.asks .avatar { background: #d5f25b; color: #17302b; }
+.tod-seat.asks .avatar { box-shadow: 0 0 0 4px #d5f25b, 0 2px 6px rgba(0, 0, 0, 0.45); }
 .tod .tod-options { gap: 6px; }
 .tod .tod-options .fb-answer { min-height: 54px; padding: 12px 14px; border-radius: 16px; font-size: 15px; font-weight: 700; }
 .tod .tod-options .fb-answer.picked { background: #d5f25b; }
@@ -124,7 +124,7 @@ body:has(main[data-skin='party']):has(.tod) {
 @media (orientation: portrait) {
   /* Picking: the same table, scaled to about half and pulled up so the list gets the room. */
   .tod.picking .tod-circle { width: min(100%, 52dvh); transform: scale(0.55); margin-bottom: calc(min(100%, 52dvh) * -0.45); }
-  .tod.picking .tod-seat .avatar { width: 64px; height: 64px; font-size: 22px; }
+  .tod.picking .tod-seat .avatar { width: 64px; height: 64px; }
 }
 /* The question banner: space above it, a clear label pill, and a gentle rise when it appears. */
 .tod .tod-prompt, .tod .tod-prompt.dare {

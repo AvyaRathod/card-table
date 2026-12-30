@@ -28,7 +28,6 @@
 .bluff .opponents .opponent {
   left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); transform: translate(-50%, calc(var(--y) * -100%)); width: 88px; min-width: 0; max-width: 88px;
 }
-.bluff .avatar { font-family: var(--display); }
 .bluff .opponent .avatar { width: 46px; height: 46px; transition: box-shadow 0.2s ease-out, transform 0.2s ease-out; }
 .bluff .opponent.turn .avatar { transform: scale(1.08); }
 .bluff .opp-fan, .bluff .opponent.at-right .opp-fan { left: calc(50% + 12px); right: auto; top: 10px; }
@@ -223,7 +222,7 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .bluff .stage::before { inset: 16px 26px 4px; border-width: 8px; }
   .bluff .stage::after { inset: 34px 48px 22px; }
-  .bluff .opponent .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .bluff .opponent .avatar { width: 34px; height: 34px; }
   .bluff .opp-fan, .bluff .opponent.at-right .opp-fan { top: 2px; left: calc(50% + 8px); }
   .bluff .opponent .opp-name, .bluff .opponent:has(.opp-badges:not(:empty)) .opp-name { font-size: 12px; margin-top: 1px; }
   .table.seated.bluff .stage .table-area { inset: 26% 100px 0; --cw: 34px; }
@@ -238,7 +237,7 @@
   .bluff .stage { max-width: 860px; width: 100%; margin-left: auto; margin-right: auto; }
   .bluff .bf-dock { width: min(560px, 100%); margin: 0 auto; }
   .bluff .opponents .opponent { width: 120px; max-width: 120px; }
-  .bluff .opponent .avatar { width: 58px; height: 58px; font-size: 19px; }
+  .bluff .opponent .avatar { width: 58px; height: 58px; }
   .bluff .opponent .opp-name, .bluff .opponent:has(.opp-badges:not(:empty)) .opp-name { font-size: 15px; max-width: 120px; }
   .table.seated.bluff .stage .table-area { --cw: 68px; }
   .table.seated.bluff .mine .layout-fan { --cw: 84px; }

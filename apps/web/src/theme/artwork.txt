@@ -38,7 +38,6 @@ app/(app)/bluff.css | .bluff .standings-list .first .tag | rgba(0,0,0,0.12)
 app/(app)/bluff.css | .bluff .standings-list .first | #1f1a00
 app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
 app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1 rgba(7,24,17,0.92)
-app/(app)/globals.css | .avatar | #fff
 app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)
 app/(app)/globals.css | .banner.vote select | rgba(255,255,255,0.5)
 app/(app)/globals.css | .bt | #eef1ea #fff #17302b #5e6f6a rgba(23,48,43,0.14) #d5f25b #e1e7de
@@ -254,7 +253,6 @@ app/(app)/refresh.css | .tod | #7ee0a1 #ff6b5b
 app/(app)/refresh.css | .tod-circle | rgba(255,236,200,0.22) rgba(60,32,10,0.10) rgba(255,220,160,0.06) rgba(40,20,5,0.07) #b8804a #9a6535 #7a4b25
 app/(app)/refresh.css | .tod-circle::after | rgba(255,236,200,0.28)
 app/(app)/refresh.css | .tod-key b.base | #c2410c
-app/(app)/refresh.css | .tod-seat.asks .avatar | #d5f25b #17302b
 app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #17302b
 app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #eef1ea #e1e7de #d5dcd2 #17302b #5e6f6a rgba(23,48,43,0.14) rgba(23,48,43,0.06) rgba(23,48,43,0.1) #ffffff rgba(255,255,255,0.97)
 app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)

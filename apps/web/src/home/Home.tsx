@@ -23,21 +23,13 @@ import { XpBar } from '../xp/XpBar';
 import { signInHere } from '../xp/XpAward';
 import { InstallRow } from '../pwa/InstallPrompt';
 import { backdrop } from '../table/backdrop';
-import { hueOf, initials } from '../table/model';
+import { Avatar } from '../avatar/Avatar';
 import { RulesSheet } from '../table/Rules';
 import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, gameOfTheWeek, playersText, skinOf } from './catalog';
 
 /** A game's illustration (public/games/<id>.webp), on its home card and in its sheet. */
 export function GameArt({ id }: { id: GameId }) {
   return <img className="game-art game-img" src={`/games/${id}.webp`} alt="" loading="lazy" width={320} height={200} />;
-}
-
-export function Avatar({ name, small }: { name: string; small?: boolean }) {
-  return (
-    <span className={`avatar${small ? ' small' : ''}`} aria-hidden="true" style={{ ['--hue' as string]: hueOf(name || '?') }}>
-      {name ? initials(name) : '👤'}
-    </span>
-  );
 }
 
 /** Bottom sheet: closes on Escape or a tap on the backdrop. */

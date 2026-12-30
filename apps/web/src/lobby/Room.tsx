@@ -1,4 +1,5 @@
 'use client';
+import { Avatar, TableFaces } from '../avatar/Avatar';
 import { engine } from '@cardtable/engine';
 import type { GameDef, Transport } from '@cardtable/schema';
 import QRCode from 'qrcode';
@@ -14,7 +15,6 @@ import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { HostAway, LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
-import { hueOf, initials } from '../table/model';
 import { playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
@@ -152,12 +152,15 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         </main>
       </div>
     );
+  // Everyone keeps one picture from the lobby through the games to the last leaderboard, also who has left since.
+  const here = [...(room.lobby?.seats ?? []), ...(room.snapshot?.seats ?? [])];
+  const people = [...here, ...(night?.scores ?? []).map((s) => ({ id: s.seat, name: s.name }))];
   if (night?.ended)
     return (
-      <>
+      <TableFaces people={people}>
         <TableBar back className="over" />
         <NightOver night={night} me={room.seat} />
-      </>
+      </TableFaces>
     );
   const gm = room.role === 'gm';
   const seatsNow = room.lobby?.seats ?? room.snapshot?.seats ?? [];
@@ -172,23 +175,23 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   const toasts = gm && <JoinToasts room={room} gameId={room.lobby?.game?.id ?? null} />;
   if (room.snapshot)
     return (
-      <>
+      <TableFaces people={people}>
         {toasts}
         {room.snapshot.phase === 'ended' && <TableBar offers={false} className="over" />}
         <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
           <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
         </main>
         {picker}
-      </>
+      </TableFaces>
     );
   // The host started it: everyone sees that, until the table arrives (the snapshot takes a moment after the start).
   if (room.lobby?.playing) return <Starting name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
-    <>
+    <TableFaces people={people}>
       {toasts}
       <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} />
       {picker}
-    </>
+    </TableFaces>
   );
 }
 
@@ -317,9 +320,7 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         <ul>
           {seats.map((s) => (
             <li key={s.id} className={`lb-person${s.connected ? '' : ' off'}`}>
-              <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(s.name) }}>
-                {initials(s.name)}
-              </span>
+              <Avatar name={s.name} seat={s.id} small />
               <span className="lb-name">
                 <strong>
                   {s.name}

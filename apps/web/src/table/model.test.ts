@@ -2,7 +2,7 @@ import { GameDef, type RedactedEvent } from '@cardtable/schema';
 import { describe as group, expect, it } from 'vitest';
 import { blindTeenPatti, fixtures } from './fixtures';
 import { addSampleGame } from '../../../../packages/templates/test/sampleGame';
-import { FAN_SHOW, unplayable, can, crowdSpots, describe, fanArc, fanRows, initials, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
+import { FAN_SHOW, unplayable, can, crowdSpots, describe, fanArc, fanRows, lastTrick, seatSpots, sortedOrder, toPick, tossOf } from './model';
 
 addSampleGame(); // its help names the piles
 
@@ -62,11 +62,9 @@ group('held hand and seats', () => {
     expect(t!.y).toBeCloseTo(0);
     expect(r!.x).toBeCloseTo(1);
   });
-  it('tossOf is stable per seed; initials read a name', () => {
+  it('tossOf is stable per seed', () => {
     expect(tossOf('KS#0')).toEqual(tossOf('KS#0'));
     expect(tossOf('KS#0')).not.toEqual(tossOf('KS#1'));
-    expect(initials('Player 2')).toBe('P2');
-    expect(initials('asha rao')).toBe('AR');
   });
 });
 

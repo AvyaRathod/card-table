@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { getProfile, setName as saveName } from '../profile';
 import { Confetti } from '../table/Confetti';
-import { hueOf, initials } from '../table/model';
+import { Avatar } from '../avatar/Avatar';
 import { createNight } from './api';
 import { saveSeat } from './db';
 import { AutoAccept } from './JoinRequests';
@@ -66,11 +66,6 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
   );
 }
 
-const Avatar = ({ name }: { name: string }) => (
-  <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name) }}>
-    {initials(name)}
-  </span>
-);
 /** Equal wins share a place. */
 const placeIn = (night: Night, wins: number) => 1 + night.scores.filter((x) => x.wins > wins).length;
 const nameIn = (night: Night, seat: SeatId) => night.scores.find((s) => s.seat === seat)?.name ?? 'Someone';
@@ -88,7 +83,7 @@ export function NightScores({ night, me, title = 'Tonight so far' }: { night: Ni
         {night.scores.map((s) => (
           <li key={s.seat} className={[s.seat === me && 'me', s.wins > 0 && s.wins === night.scores[0]!.wins && 'top'].filter(Boolean).join(' ') || undefined} style={{ ['--part' as string]: s.wins / most }}>
             <span className="night-place">{placeIn(night, s.wins)}</span>
-            <Avatar name={s.name} />
+            <Avatar name={s.name} seat={s.seat} small />
             <span className="night-name">
               {s.name}
               {s.seat === me && ' (you)'}
@@ -150,7 +145,7 @@ function Podium({ night, me }: { night: Night; me: SeatId | null }) {
         const place = placeIn(night, s.wins);
         return (
           <li key={s.seat} className={`p${place}`} style={{ order: [1, 0, 2][i], ['--i' as string]: top.length - 1 - i }}>
-            <Avatar name={s.name} />
+            <Avatar name={s.name} seat={s.seat} small />
             <strong>
               {s.name}
               {s.seat === me && ' (you)'}

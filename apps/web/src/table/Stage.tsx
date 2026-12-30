@@ -3,9 +3,9 @@
  * The "stage" look shared by the hidden-role games (Imposter, The Lobbyist, Mafia): a covered secret card, a full-screen beat between
  * steps and a grid of players to vote for. Art is our own.
  */
+import { Avatar } from '../avatar/Avatar';
 import type { SeatId } from '@cardtable/schema';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { hueOf, initials } from './model';
 
 /** A figure in a hat and dark glasses, in one of three coats. */
 export function Figure({ coat = '#232a36', hat = '#11151d', size = 96 }: { coat?: string; hat?: string; size?: number }) {
@@ -92,9 +92,7 @@ export function VoteGrid({ players, verb, mine, name, onPick, note }: { players:
         return (
           <li key={s}>
             <button type="button" className={`st-pick${mine === s ? ' picked' : ''}`} aria-pressed={mine === s} aria-label={`${verb} ${name(s)}`} onClick={() => onPick(s)}>
-              <span className="avatar" aria-hidden="true" style={{ ['--hue' as string]: hueOf(name(s)) }}>
-                {initials(name(s))}
-              </span>
+              <Avatar name={name(s)} seat={s} />
               <span className="st-pick-name">{name(s)}</span>
               {n && <small>{n}</small>}
             </button>

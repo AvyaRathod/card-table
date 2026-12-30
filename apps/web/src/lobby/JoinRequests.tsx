@@ -1,8 +1,8 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import { useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { setPref, usePrefs } from '../profile';
-import { hueOf, initials } from '../table/model';
 import { turnChime } from '../table/sound';
 import type { useRoom } from '../table/useRoom';
 
@@ -69,9 +69,7 @@ export function JoinToasts({ room, gameId }: { room: Room; gameId: string | null
       <ul>
         {waiting.map((p) => (
           <li key={p.joinId} className="join-toast">
-            <span className="avatar small" aria-hidden="true" style={{ ['--hue' as string]: hueOf(p.name) }}>
-              {initials(p.name)}
-            </span>
+            <Avatar name={p.name} small />
             <span className="join-toast-name">
               <strong>{p.name}</strong>
               <small>{midGame ? 'wants to join after this game' : 'wants to join'}</small>

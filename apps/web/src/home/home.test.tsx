@@ -149,7 +149,7 @@ describe('home flow', () => {
     setPref('upright', true);
     render(<Home />);
     const chip = await screen.findByRole('button', { name: 'Your profile' });
-    await waitFor(() => expect(chip.textContent).toBe('ARAsha Rao'));
+    await waitFor(() => expect(chip.textContent).toBe('Asha Rao'));
     fireEvent.click(chip);
     const sheet = screen.getByRole('dialog', { name: 'Your profile' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Show it again' }));
@@ -161,7 +161,7 @@ describe('home flow', () => {
     fireEvent.change(within(sheet).getByLabelText('Your name'), { target: { value: 'Meera' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(getProfile().name).toBe('Meera');
-    await waitFor(() => expect(chip.textContent).toBe('MMeera'));
+    await waitFor(() => expect(chip.textContent).toBe('Meera'));
   });
 
   it("signed out, the profile sheet shows this phone's XP and a sign-in; signed in, the chip opens the profile page", async () => {

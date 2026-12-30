@@ -1,9 +1,10 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { REDRAWS } from '@cardtable/rules';
 import { type PointerEvent as RPointer, type ReactNode, useEffect, useRef, useState } from 'react';
 import { cardText } from './FillBlank';
-import { hueOf, initials, isVisible, seatName } from './model';
+import { isVisible, seatName } from './model';
 import { ActionDock, ChoiceCard, PartyTop, PromptCard, StatusLine } from './party';
 import { type Sample, releaseAction, releaseSpeed, turnDelta } from './flick';
 
@@ -142,9 +143,7 @@ export function TruthOrDare({ snap, viewer, sendRules, hostMenu }: { snap: Snaps
             const role = step !== 'spinning' && step !== 'spin' ? (p.id === t.asker ? 'asks' : p.id === t.answerer ? 'answers' : '') : '';
             return (
               <div key={p.id} className={`tod-seat ${role}${p.id === viewer ? ' me' : ''}`} style={{ left: `${50 + 41 * Math.sin(a)}%`, top: `${50 - 41 * Math.cos(a)}%` }}>
-                <span className="avatar" aria-hidden="true" style={{ ['--hue' as string]: hueOf(p.name) }}>
-                  {initials(p.name)}
-                </span>
+                <Avatar name={p.name} seat={p.id} />
                 <span className="tod-name">{p.id === viewer ? 'You' : p.name}</span>
                 {role && <span className="badge">{role === 'asks' ? 'Asks' : 'Answers'}</span>}
                 {!!t.passes[p.id] && <small className="tod-passes">{t.passes[p.id]}<span className="sr-only"> pass{t.passes[p.id]! > 1 ? 'es' : ''}</span></small>}
