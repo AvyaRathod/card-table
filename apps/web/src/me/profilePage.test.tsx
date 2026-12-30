@@ -59,6 +59,16 @@ describe('profile page', () => {
     expect(screen.getByText('7D7D6CE2F9')).toBeTruthy();
   });
 
+  it('has the light and dark switch on the page itself', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/me/results') ? { ok: true, added: 0, xp: 260 } : data)));
+    render(<ProfilePage />);
+    const dark = (await screen.findByRole('checkbox', { name: /^Dark mode/ })) as HTMLInputElement;
+    expect(dark.checked).toBe(false);
+    fireEvent.click(dark);
+    expect(dark.checked).toBe(true);
+    expect(JSON.parse(localStorage.getItem('cardtable.prefs')!).theme).toBe('dark');
+  });
+
   it('adds a friend by code and answers a request', async () => {
     const fetch = vi.fn((url: string, init?: RequestInit) =>
       reply(200, url.endsWith('/me/friends') ? { ok: true, status: 'pending' } : url.includes('/me/friends/') ? { ok: true } : url.endsWith('/results') ? { xp: 260 } : data),

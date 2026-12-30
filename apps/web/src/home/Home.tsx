@@ -58,8 +58,9 @@ function GuestXp() {
   );
 }
 
-/** Light or dark, everywhere. Until someone chooses, it follows the phone. */
-function ThemeRow() {
+/** Light or dark, everywhere. Until someone chooses, it follows the phone. Not at a cafe with its own look: that is one fixed mode. */
+export function ThemeRow() {
+  const cafeLook = !!useCafe()?.theme;
   const theme = usePrefs()?.theme;
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -71,6 +72,7 @@ function ThemeRow() {
     return () => m.removeEventListener?.('change', on);
   }, []);
   const dark = theme === 'dark' || (theme !== 'light' && systemDark);
+  if (cafeLook) return null;
   return (
     <label className="pref-row option">
       <input type="checkbox" checked={dark} onChange={(e) => setPref('theme', e.target.checked ? 'dark' : 'light')} />
@@ -84,7 +86,6 @@ function ThemeRow() {
 
 /** Edit the name; `first` = the one-time "What should we call you?" ask, otherwise the full profile with remembered choices. */
 export function ProfileSheet({ first = false, onClose }: { first?: boolean; onClose: () => void }) {
-  const cafeLook = !!useCafe()?.theme; // one fixed look, light or dark
   const profile = useProfile();
   const prefs = usePrefs();
   const [name, setDraft] = useState('');
@@ -116,7 +117,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           </label>
         </div>
         {!first && <GuestXp />}
-        {!first && !cafeLook && <ThemeRow />}
+        {!first && <ThemeRow />}
         {!first && <InstallRow />}
         {!first && prefs?.upright && (
           <div className="pref-row">
