@@ -139,7 +139,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
     body = (
       <>
         <Flash key={`${at}:${seat}`} icon="👀" title="Someone’s about to get caught" />
-        <Figure coat={role === 'white' ? '#e9e4f5' : role === 'imposter' ? '#b8323a' : '#3d6bd1'} hat={role === 'white' ? '#f6f2ff' : '#140f22'} size={140} />
+        <Figure coat={role === 'white' ? '#e9e4f5' : role === 'imposter' ? '#b8323a' : '#3d6bd1'} hat={role === 'white' ? '#f6f2ff' : '#11151d'} size={140} />
         <h2>{role === 'white' ? 'Wrong guess! Mr. White is out.' : role === 'imposter' ? 'An Imposter is out!' : 'That was a civilian!'}</h2>
         <p className="st-first">
           {name(seat)}: {ROLE[role]}

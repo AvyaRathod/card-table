@@ -93,7 +93,7 @@ export function Mafia({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; v
         ) : (
           <svg viewBox="0 0 48 48" aria-hidden="true" className="mf-sky">
             <circle cx="24" cy="24" r="16" fill="#F4EFD0" />
-            <circle cx="31" cy="18" r="14" fill="#221B36" />
+            <circle cx="31" cy="18" r="14" style={{ fill: 'var(--felt)' }} />
             <circle cx="40" cy="38" r="1.5" fill="#F4EFD0" />
             <circle cx="8" cy="10" r="1.2" fill="#F4EFD0" />
           </svg>

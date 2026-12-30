@@ -1577,11 +1577,16 @@ body:has(.bt[data-theme='dark']) { background: #0f1a17; }
   .bt-chips { flex-wrap: wrap; margin-left: 0; margin-right: 0; padding: 0; }
 }
 /* ===== Game skins: card games keep the felt; every other game gets its own colours on its sheet, setup, lobby and
-   game screens (the same variables the felt uses, so every shared piece follows). Hidden-role games: stage. ===== */
-body:has(main[data-skin='stage']), .sheet[data-skin='stage'] {
-  --felt: #5b0fc7; --felt-2: #3d0c8f; --felt-3: #2b0a63; --felt-glow: #9208d8; --felt-edge: #2a077a;
-  --ink: #fff; --muted: #e3d4fb; --line: rgba(255, 255, 255, 0.26); --panel: rgba(0, 0, 0, 0.18); --panel-2: rgba(20, 0, 60, 0.34);
-  --accent: #27b354; --accent-ink: #fff; --glass: rgba(43, 10, 99, 0.97); --good: #5fe0a0;
+   game screens (the same variables the felt uses, so every shared piece follows). ===== */
+body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'] {
+  --felt: #111826; --felt-2: #1a2334; --felt-3: #232e43; --felt-glow: #111826; --felt-edge: #111826;
+  --ink: #eef1f7; --muted: #aab4c6; --line: rgba(238, 241, 247, 0.16); --panel: rgba(238, 241, 247, 0.05); --panel-2: rgba(238, 241, 247, 0.08);
+  --accent: #c63a3f; --accent-ink: #fff; --link: #f3a19c; --glass: rgba(17, 24, 38, 0.97); --good: #8fcfa8;
+}
+body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'] {
+  --felt: #0f3739; --felt-2: #164548; --felt-3: #1d5356; --felt-glow: #0f3739; --felt-edge: #0f3739;
+  --ink: #eff8f6; --muted: #b0cdc9; --line: rgba(239, 248, 246, 0.18); --panel: rgba(239, 248, 246, 0.05); --panel-2: rgba(239, 248, 246, 0.09);
+  --accent: #ff9468; --accent-ink: #2c1108; --link: #ffb494; --glass: rgba(15, 55, 57, 0.97); --good: #9be0b8;
 }
 body:has(main[data-skin='party']), .sheet[data-skin='party'] {
   --felt: #8e2b53; --felt-2: #6e1f40; --felt-3: #551631; --felt-glow: #b73a66; --felt-edge: #3a0e22;
@@ -1627,7 +1632,7 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: var(--head)
 .mf-role small { color: var(--muted); font-size: 13px; }
 .mf-role.shown { border-color: transparent; color: #fff; transform: scale(1.01); }
 .mf-role.shown small { color: inherit; opacity: 0.75; }
-.mf-role.shown.mafia { background: #b8323a; } .mf-role.shown.police { background: #2e5fb8; } .mf-role.shown.doctor { background: #1e8a5b; } .mf-role.shown.civilian { background: #4a4166; }
+.mf-role.shown.mafia { background: #b8323a; } .mf-role.shown.police { background: #2e5fb8; } .mf-role.shown.doctor { background: #1e8a5b; } .mf-role.shown.civilian { background: #4a566b; }
 .mf-you { font-size: 14px; font-weight: 600; opacity: 0.85; }
 .mf-role .mf-role-name { font-size: 46px; line-height: 1; }
 .mf-pill { background: rgba(var(--shade), 0.22); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
@@ -1668,7 +1673,7 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: var(--head)
 .st-pick .avatar { width: 52px; height: 52px; font-size: 19px; }
 .st-pick-name { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-pick small { font-size: 12px; font-weight: 700; color: var(--link, #ffd166); }
-.st-pick.picked { border-color: var(--accent); background: rgba(39, 179, 84, 0.3); }
+.st-pick.picked { border-color: var(--accent); background: rgba(var(--tint), 0.16); }
 .st-pick.picked .st-pick-name::after { content: ' ✓'; }
 .st-pick:focus-visible, .st-cover:focus-visible { outline: 3px solid rgb(var(--tint)); outline-offset: 2px; }
 .st-guess { display: grid; gap: 10px; width: 100%; }
@@ -1680,15 +1685,16 @@ main[data-skin]:not([data-skin='cards']) .mafia-phase { font-family: var(--head)
 .st-body ol, .st-body ul:not(.st-grid) { width: 100%; }
 .st-flash {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center;
-  background: linear-gradient(180deg, #9208d8, #3a0ca3); color: #fff; pointer-events: none; animation: st-flash 1.8s ease forwards;
+  background: var(--felt); color: var(--ink); pointer-events: none; animation: st-flash 1.8s ease forwards;
 }
 .st-flash strong { font: 800 40px/1.15 var(--head); }
 @keyframes st-flash { 0%, 75% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes st-bob { 50% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .st-swipe { animation: none; } }
-/* The green is for buttons: as text on purple it is hard to read. */
-body:has(main[data-skin='stage']) :is(a, .linkish, .rules-body h3) { color: var(--link, #ffd166); }
+/* The accent is for buttons: as text it is hard to read. */
+body:has(main:is([data-skin='mafia'], [data-skin='imposter'])) :is(a, .linkish, .rules-body h3) { color: var(--link); }
 /* Setup: the settings as rounded cards. */
+.st-setup:not(fieldset) { display: grid; gap: 12px; }
 .st-setup fieldset, fieldset.st-setup { border: 0; border-radius: 18px; background: var(--panel-2, rgba(0, 0, 0, 0.2)); padding: 8px 14px; }
 .st-setup .rounds-step .btn { width: 40px; min-height: 40px; border-radius: 50%; }
 /* Pick for us: almost the whole screen, Roll pinned at the bottom. */
@@ -1756,6 +1762,8 @@ body:has(main[data-skin='stage']) :is(a, .linkish, .rules-body h3) { color: var(
 @media (prefers-reduced-motion: reduce) { .home .form label.option > input[type='checkbox'], .home .form label.option > input[type='checkbox']::after { transition: none; } }
 .home .form fieldset > label.option:has(> input[type='radio']) { justify-content: flex-start; align-items: center; gap: 12px; padding: 10px 12px; border-top: 0; border-radius: 14px; margin: 4px 0; }
 .home .form fieldset > label.option:has(> input[type='radio']:checked) { background: var(--panel-2); }
+.home .form fieldset > label.option.variant:has(> input[type='radio']) { border-top: 2px solid transparent; }
+.home .form fieldset > label.option.variant.picked:has(> input[type='radio']) { border-top-color: var(--accent); }
 /* ===== Never Have I Ever: the statement fills the screen, two big answer buttons at the thumb, last round on top. ===== */
 .play:has(.nhie) { min-height: 100dvh; }
 .play:has(.nhie) > .nhie { flex: 1; display: flex; flex-direction: column; gap: 10px; }

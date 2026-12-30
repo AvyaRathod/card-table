@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { hueOf, initials } from './model';
 
 /** A figure in a hat and dark glasses, in one of three coats. */
-export function Figure({ coat = '#2b2140', hat = '#140f22', size = 96 }: { coat?: string; hat?: string; size?: number }) {
+export function Figure({ coat = '#232a36', hat = '#11151d', size = 96 }: { coat?: string; hat?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
       <path d="M14 96c2-22 16-32 34-32s32 10 34 32z" fill={coat} />

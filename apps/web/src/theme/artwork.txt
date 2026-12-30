@@ -125,7 +125,7 @@ app/(app)/globals.css | .mafia-role.shown.doctor | #0f4a2e #5ee39a #fff
 app/(app)/globals.css | .mafia-role.shown.mafia | #5a0f1a #ff5a6e #fff
 app/(app)/globals.css | .mafia-role.shown.police | #0f2a5a #6ea8ff #fff
 app/(app)/globals.css | .mf-role.shown | #fff
-app/(app)/globals.css | .mf-role.shown.civilian | #4a4166
+app/(app)/globals.css | .mf-role.shown.civilian | #4a566b
 app/(app)/globals.css | .mf-role.shown.doctor | #1e8a5b
 app/(app)/globals.css | .mf-role.shown.mafia | #b8323a
 app/(app)/globals.css | .mf-role.shown.police | #2e5fb8
@@ -169,8 +169,6 @@ app/(app)/globals.css | .ss-status .ss-art | #fbf6e6
 app/(app)/globals.css | .ss-status.wait .fb-status | #fff
 app/(app)/globals.css | .ss-status.wait | #9c1f23
 app/(app)/globals.css | .ss-status.wait::after | #fff
-app/(app)/globals.css | .st-flash | #9208d8 #3a0ca3 #fff
-app/(app)/globals.css | .st-pick.picked | rgba(39,179,84,0.3)
 app/(app)/globals.css | .standings-list .loser .tag | #fff
 app/(app)/globals.css | .standings-list .loser | rgba(229,72,77,0.25)
 app/(app)/globals.css | .tenrush | #fffdf6
@@ -191,7 +189,8 @@ app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='blu
 app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'] | #a8501c #8a3f14 #6c300e #c8682a #4a1f07 #fffaf4 #f7dcc8 rgba(255,255,255,0.28) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffe27a #2b1a00 rgba(78,35,9,0.97)
 app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'] | #8e2b53 #6e1f40 #551631 #b73a66 #3a0e22 #fff7fa #f6d3e0 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.24) #ffd166 #3a1500 rgba(70,18,41,0.97)
 app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] | #1f5c9e #184a80 #123a66 #2e7bc8 #0b2645 #f4f9ff #cfe0f5 rgba(255,255,255,0.26) rgba(0,0,0,0.16) rgba(0,0,0,0.26) #ffd54f #1f1a00 rgba(14,44,78,0.97)
-app/(app)/globals.css | body:has(main[data-skin='stage']), .sheet[data-skin='stage'] | #5b0fc7 #3d0c8f #2b0a63 #9208d8 #2a077a #fff #e3d4fb rgba(255,255,255,0.26) rgba(0,0,0,0.18) rgba(20,0,60,0.34) #27b354 rgba(43,10,99,0.97) #5fe0a0
+app/(app)/globals.css | body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'] | #111826 #1a2334 #232e43 #eef1f7 #aab4c6 rgba(238,241,247,0.16) rgba(238,241,247,0.05) rgba(238,241,247,0.08) #c63a3f #fff #f3a19c rgba(17,24,38,0.97) #8fcfa8
+app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'] | #0f3739 #164548 #1d5356 #eff8f6 #b0cdc9 rgba(239,248,246,0.18) rgba(239,248,246,0.05) rgba(239,248,246,0.09) #ff9468 #2c1108 #ffb494 rgba(15,55,57,0.97) #9be0b8
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)

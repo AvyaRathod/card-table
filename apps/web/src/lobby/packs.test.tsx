@@ -27,4 +27,9 @@ describe('packs from the server', () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect([cardText(r.def, 'P1#0'), cardText(r.def, 'A4#0')]).toEqual(['t2', 'd5']);
   });
+
+  it('a game whose words are only in the app still starts once the server’s packs have loaded', () => {
+    localStorage.setItem('cardtable.content', JSON.stringify(BUILTIN_PACKS));
+    expect(resolveGame('imposter', {}, 'online', getContent()).ok).toBe(true);
+  });
 });

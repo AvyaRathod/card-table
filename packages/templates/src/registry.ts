@@ -51,7 +51,7 @@ import {
   klondikeDef,
   truthOrDareDef,
 } from './games';
-import { type Content, type PackSource, packProblem, toPack } from './content';
+import { type Content, type PackSource, isContentGame, packProblem, toPack } from './content';
 import { HELP, type HowToPlay } from './howToPlay';
 import { MLT_PACKS } from './mostLikelyTo';
 import { NHIE_PACKS } from './neverHaveIEver';
@@ -203,7 +203,7 @@ export function defineGame<const Id extends string, S extends z.ZodType<object>>
       if (!p.ok) return p;
       const packId = spec.packOf?.(p.options);
       let src: PackSource | undefined;
-      if (packId !== undefined && content) {
+      if (packId !== undefined && content && isContentGame(spec.id)) {
         const c = content[packId];
         if (c?.game !== spec.id) return { ok: false, error: `That ${spec.name} pack is switched off or gone. Pick another.` };
         const problem = packProblem(c);
