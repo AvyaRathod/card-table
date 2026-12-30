@@ -9,7 +9,7 @@ import { useState } from 'react';
  * The lobby between games: nobody leaves the room. Who is here, what was played, three small numbers, and the host's
  * buttons for what comes next. Once the host has picked, the room moves every phone on to that game's own lobby.
  */
-export function Between({ room, ready = false, game, winners = [], now, onResults, onPick, again, random, endNight, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; /** Open the leaderboard of the game that just ended. */ onResults?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
+export function Between({ room, ready = false, game, winners = [], now, onResults, onPick, again, random, endNight, leave, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; /** Open the leaderboard of the game that just ended. */ onResults?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** For everyone but the host. */ leave?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -36,6 +36,11 @@ export function Between({ room, ready = false, game, winners = [], now, onResult
         {endNight && (
           <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
             End night
+          </button>
+        )}
+        {leave && (
+          <button type="button" className="btn small night-end" aria-label="Leave game night" onClick={leave}>
+            Leave night
           </button>
         )}
       </header>

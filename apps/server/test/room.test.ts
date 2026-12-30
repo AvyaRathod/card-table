@@ -631,6 +631,41 @@ describe('game night', () => {
     expect(await runInDurableObject(stub, (room) => [room.meta!.seats.map((s) => s.name).sort(), room.meta!.late])).toEqual([['Avya', 'Bea', 'Cy', 'Dee'], undefined]);
   });
 
+  it('a player can leave: from the lobby, during a game and after it; the host can not, and coming back needs no yes', async () => {
+    const { code, gmToken, gm, stub } = await night();
+    gm.send(act('auto', { type: 'setAutoJoin', on: true }));
+    const people: Client[] = [];
+    for (const [i, name] of ['Bea', 'Cy', 'Dee', 'Eli'].entries()) {
+      const p = await ask(code, name, `10.0.0.${i + 2}`);
+      await p.next('welcome');
+      people.push(p);
+    }
+    const [bea, cy, dee] = people as [Client, Client, Client, Client];
+    const names = async () => (await runInDurableObject(stub, (room) => room.seats())).map((s) => s.name);
+    gm.send(act('no', { type: 'leave' }));
+    expect(await gm.next('reject')).toMatchObject({ reason: expect.stringMatching(/end the night/) });
+    bea.send(act('b', { type: 'leave' }));
+    expect(await bea.next('error')).toMatchObject({ code: 'denied' });
+    expect(await names()).toEqual(['Avya', 'Cy', 'Dee', 'Eli']);
+    await (await ask(code, 'Bea', '10.0.0.2')).next('welcome');
+
+    expect(await next(code, { gmToken, game: 'rummy-13' })).toMatchObject({ ok: true });
+    gm.send(act('go', { type: 'start' }));
+    await gm.until('turn');
+    cy.send(act('c', { type: 'leave' }));
+    await gm.until('seatRemoved');
+    expect(await names()).toEqual(['Avya', 'Dee', 'Eli', 'Bea']);
+    expect(await runInDurableObject(stub, (room) => room.meta!.barred ?? [])).toEqual([]);
+
+    await finish(stub, gm, ['s4'], 'end1');
+    dee.send(act('d', { type: 'leave' }));
+    expect(await dee.next('error')).toMatchObject({ code: 'denied' });
+    await lobbyWhere(gm, (m) => !!m.over && m.seats.length === 3); // the others stay on the leaderboard
+    expect(await next(code, { gmToken })).toMatchObject({ ok: true });
+    expect(await names()).toEqual(['Avya', 'Eli', 'Bea']);
+    expect(await runInDurableObject(stub, (room) => room.meta!.gone)).toBeUndefined();
+  });
+
   it('starts with no game, keeps the same people and code across games, adds up the wins, and ends on a leaderboard', async () => {
     const { code, gmToken, gm, stub } = await night();
     const first = await gm.next('lobby');

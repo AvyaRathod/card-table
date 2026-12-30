@@ -2,7 +2,8 @@
 import type { GameIntent, Night, SeatId, Snapshot } from '@cardtable/schema';
 import { BEATEN } from '@cardtable/rules';
 import { gameOfDef } from '@cardtable/templates';
-import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { type ReactNode, Suspense, useContext, useEffect, useRef, useState } from 'react';
+import { LeaveNight } from './party';
 import { FinalStandings, winLine, winnersOf } from './Rounds';
 import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
@@ -201,6 +202,7 @@ function AfterGame({ local, again, random, pick, toLobby, waitingFor, night, end
     endNight();
     track('game_night_ended', { games: night.games.length, players: night.scores.length });
   });
+  const leaveNight = useContext(LeaveNight);
   return (
     <>
       {waitingFor?.here && (
@@ -231,7 +233,7 @@ function AfterGame({ local, again, random, pick, toLobby, waitingFor, night, end
           </button>
         )}
       </div>
-      {(random || end) && (
+      {(random || end || leaveNight) && (
         <div className="over-more">
           {random && (
             <button type="button" className="btn" disabled={busy} onClick={go(random)}>
@@ -241,6 +243,11 @@ function AfterGame({ local, again, random, pick, toLobby, waitingFor, night, end
           {end && (
             <button type="button" className="btn" disabled={busy} onClick={end}>
               End game night
+            </button>
+          )}
+          {leaveNight && (
+            <button type="button" className="btn" onClick={leaveNight}>
+              Leave game night
             </button>
           )}
         </div>

@@ -433,6 +433,25 @@ describe('room', () => {
     expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy();
   });
 
+  it('a player can leave a game night: the room is told and the seat is forgotten; the host has End night instead', async () => {
+    vi.stubGlobal('confirm', () => true);
+    await saveSeat({ code: 'ABCDEF', name: 'Asha', token: 'tok' });
+    render(<Room code="ABCDEF" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    const night = { games: [], scores: [], ended: false };
+    transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot: null });
+    const base = lobby() as Extract<ServerMsg, { type: 'lobby' }>;
+    const as = (role: 'gm' | 'player') => transport.emit({ ...base, night, seats: base.seats.map((s) => (s.id === 's1' ? { ...s, role } : s)) });
+    as('gm');
+    expect(screen.queryByRole('button', { name: 'Leave game night' })).toBeNull();
+    as('player');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave game night' }));
+    expect(transport.sent.at(-1)).toMatchObject({ intent: { type: 'leave' } });
+    expect(screen.getByText('Leaving…')).toBeTruthy();
+    transport.emit({ type: 'error', code: 'denied', message: 'left the room' });
+    await waitFor(async () => expect(await getSeat('ABCDEF')).toBeUndefined());
+  });
+
   it('confetti only on the winner’s phone', async () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'tok' });
     const { container } = render(<Room code="ABCDEF" connect={connect} />);

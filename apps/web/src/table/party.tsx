@@ -5,7 +5,7 @@
  */
 import type { GameDef, SeatId } from '@cardtable/schema';
 import { backdrop } from './backdrop';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../avatar/Avatar';
 import { barsOf, useChart, useResultPage } from './Result';
 import { RulesSheet } from './Rules';
@@ -193,9 +193,13 @@ export const Recap = ({ label, children }: { label: string; children: ReactNode 
   </section>
 );
 
+/** In a game night, for everyone but the host: gives up the seat, after a check. */
+export const LeaveNight = createContext<(() => void) | undefined>(undefined);
+
 /** Back to the home page from a game, after a "Leave the game?" check. */
 export function LeaveButton() {
   const [ask, setAsk] = useState(false);
+  const leaveNight = useContext(LeaveNight);
   return (
     <>
       <button type="button" className="btn icon-btn leave-btn" aria-label="Leave game" title="Leave game" onClick={() => setAsk(true)}>
@@ -216,6 +220,13 @@ export function LeaveButton() {
                 Leave
               </a>
             </div>
+            {leaveNight && (
+              <div className="over-more">
+                <button type="button" className="btn" onClick={leaveNight}>
+                  Leave the whole game night
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

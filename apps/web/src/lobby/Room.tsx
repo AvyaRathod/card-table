@@ -13,6 +13,7 @@ import { getPrefs, setPref } from '../profile';
 import { type WsOptions, WsTransport } from '../net/ws';
 import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { HostAway, LiveTable, Successor } from '../table/LiveTable';
+import { LeaveNight } from '../table/party';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
 import { type Skin, playersText, skinOf } from '../home/catalog';
@@ -125,6 +126,20 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     track('next_game_picked', { how, game_id: pick?.game ?? current ?? null });
   };
 
+  // Leaving for good: the room frees the seat and says so by closing this connection; without an answer the phone goes anyway.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const go = () => {
+      setPref('lastRoom', undefined);
+      void forgetSeat(code).finally(() => location.assign('/'));
+    };
+    if (room.fatal) return go();
+    const t = setTimeout(go, 2000);
+    return () => clearTimeout(t);
+  }, [leaving, room.fatal, code]);
+
+  if (leaving) return <main className="loading">Leaving…</main>;
   if (rec === undefined) return <main className="loading">Loading…</main>;
   if (rec === null || room.fatal)
     return (
@@ -205,6 +220,16 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     track('game_night_ended', { games: night?.games.length ?? 0, players: seatsNow.length });
   };
   const chosen = snap && after?.game === (snap.deckHash ?? '') ? after : null;
+  // At a cafe's table, leaving is done with the table itself.
+  const leave =
+    night && !gm && !ourTable
+      ? () => {
+          if (!confirm('Leave the game night? Your wins stay on the board, and you can join again with the code.')) return;
+          room.sendRoom({ type: 'leave' });
+          track('game_night_left', { games: night.games.length, playing: !!snap && snap.phase !== 'ended' });
+          setLeaving(true);
+        }
+      : undefined;
   if (snap?.phase === 'ended' && (chosen ? chosen.view === 'lobby' : !sawGame.current))
     return (
       <TableFaces people={people}>
@@ -219,6 +244,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
           again={() => next('again')}
           random={() => next('random')}
           endNight={gm && night ? endNight : undefined}
+          leave={leave}
           atTable={!!ourTable}
         />
         {picker}
@@ -229,13 +255,15 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
       <TableFaces people={people}>
         {toasts}
         {room.snapshot.phase === 'ended' && <TableBar offers={false} className="over" />}
-        <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-          <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => {
-              // The list opens over the lobby, so closing it leaves the host where everyone waits.
-              toLobby(false);
-              setPicking(true);
-            }} toLobby={toLobby} />
-        </main>
+        <LeaveNight value={leave}>
+          <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
+            <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => {
+                // The list opens over the lobby, so closing it leaves the host where everyone waits.
+                toLobby(false);
+                setPicking(true);
+              }} toLobby={toLobby} />
+          </main>
+        </LeaveNight>
         {picker}
       </TableFaces>
     );
@@ -251,6 +279,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
           again={() => next('again')}
           random={() => next('random')}
           endNight={gm && night && !playingNow ? endNight : undefined}
+          leave={leave}
           atTable={!!ourTable}
         />
         {picker}
@@ -261,7 +290,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   return (
     <TableFaces people={people}>
       {toasts}
-      <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} />
+      <Lobby code={code} room={room} game={rec.game} tableCode={ourTable && (table?.code ?? ourTable.code)} random={() => next('random')} onPick={() => setPicking(true)} leave={leave} />
       {picker}
     </TableFaces>
   );
@@ -290,7 +319,7 @@ function Starting({ name, players, skin, onStuck }: { skin: Skin; name?: string;
   );
 }
 
-function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; room: ReturnType<typeof useRoom>; game?: string; /** This is the room of the cafe table this phone is at. */ tableCode: string | null; random: () => Promise<void>; onPick: () => void }) {
+function Lobby({ code, room, game, tableCode, random, onPick, leave }: { /** For everyone but the host of a game night. */ leave?: () => void; code: string; room: ReturnType<typeof useRoom>; game?: string; /** This is the room of the cafe table this phone is at. */ tableCode: string | null; random: () => Promise<void>; onPick: () => void }) {
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? [];
   const playing = seats.filter((s) => s.plays).length;
@@ -348,6 +377,11 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
         {gm && night && (
           <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
             End night
+          </button>
+        )}
+        {leave && (
+          <button type="button" className="btn small night-end" aria-label="Leave game night" onClick={leave}>
+            Leave night
           </button>
         )}
       </header>
