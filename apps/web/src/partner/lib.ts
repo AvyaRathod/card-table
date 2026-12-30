@@ -1,4 +1,4 @@
-import { IMAGE_MAX_BYTES } from '@cardtable/schema';
+import { AGREEMENT, AgreementSign, IMAGE_MAX_BYTES } from '@cardtable/schema';
 import { accessToken, isSignedIn, signOutLocal } from '../auth/auth';
 import { userApi } from '../lobby/api';
 import { SERVER_URL } from '../net/ws';
@@ -17,7 +17,18 @@ export const errorText = (e: unknown) => (!isSignedIn() ? SIGNED_OUT : e instanc
 const INVITE = 'cardtable.invite';
 export const pendingInvite = () => localStorage.getItem(INVITE);
 export const keepInvite = (token: string) => localStorage.setItem(INVITE, token);
-export const dropInvite = () => localStorage.removeItem(INVITE);
+/** The agreement, signed before there was an account to sign it with: it waits beside the invite. */
+const SIGNED = 'cardtable.agreed';
+export const keepSigned = (s: AgreementSign) => localStorage.setItem(SIGNED, JSON.stringify(s));
+export const pendingSigned = (): AgreementSign | null => {
+  try {
+    const s = AgreementSign.safeParse(JSON.parse(localStorage.getItem(SIGNED) ?? 'null'));
+    return s.success && s.data.version === AGREEMENT.version ? s.data : null;
+  } catch {
+    return null;
+  }
+};
+export const dropInvite = () => [INVITE, SIGNED].forEach((k) => localStorage.removeItem(k));
 
 /** What a "join our Wi-Fi" QR holds, for a phone's own camera. An empty password is an open network. */
 export function wifiQr({ name, password }: { name: string; password: string }) {

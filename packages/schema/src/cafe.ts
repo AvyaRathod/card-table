@@ -8,7 +8,7 @@ import { Theme } from './theme';
 //                   GET  /cafes/api/of-room/:CODE            {cafe: CafePublic | null}: whose look a room wears
 //                   GET  /cafes/api/images/:id               the picture
 //                   POST /cafes/api/invites/look   {token}   InviteView
-//                   POST /cafes/api/invites/accept {token}   CafeMembership (signed in)
+//                   POST /cafes/api/invites/accept {token, agree?: AgreementSign}   CafeMembership (signed in)
 // Super admin       GET  /admin/api/cafes                    {cafes: CafeRow[]}
 //                   POST /admin/api/cafes   CafeCreate       CafeRow
 //                   PATCH /admin/api/cafes/:id {status}      CafeRow
@@ -20,6 +20,7 @@ import { Theme } from './theme';
 //                   PATCH /tables/:id CafeTableEdit → CafeTable | POST /tables/:id/new-qr → CafeTable | DELETE /tables/:id → {ok}
 //                   GET* /networks {networks: CafeNetwork[], here: boolean} | POST* /networks {label} → same | DELETE /networks/:id → same
 //                   POST /images?kind=logo|promo (raw bytes) → {id}
+//                   GET /agreement {signed: SignedAgreement | null}
 //                   GET /people CafePeople | DELETE /people/:userId → CafePeople
 //                   POST /invites {role} → {token, expiresAt} | DELETE /invites/:id → CafePeople
 //                   /floor/*: see floor.ts
@@ -29,6 +30,11 @@ export type CafeRole = z.infer<typeof CafeRole>;
 export type CafeMembership = { id: string; name: string; role: CafeRole };
 
 export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small letters, numbers and dashes');
+/** Our own addresses (pages, API routes, and names a later subdomain needs): a cafe at one of them would never open. */
+export const RESERVED_SLUGS = [
+  'about', 'admin', 'api', 'app', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'fixtures', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
+  'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'venue-enquiries', 'venues', 'versus', 'www',
+];
 const Uuid = z.uuid();
 const text = (max: number) => z.string().trim().max(max);
 const Name = z.string().trim().min(1).max(40);
@@ -52,10 +58,15 @@ export type CafeGames = z.infer<typeof CafeGames>;
 /** All that anyone may know about a cafe. Never its Wi-Fi, place, contact, people or numbers. */
 export type CafePublic = { id: string; slug: string; name: string; /** Image id. */ logo: string | null; theme: Theme | null; welcome: string; games: CafeGames };
 
-export const CafeCreate = z.strictObject({ name: Name, slug: CafeSlug, timezone: Timezone, currency: Currency });
+export const CafeCreate = z.strictObject({
+  name: Name,
+  slug: CafeSlug.regex(/^[^-].*[^-]$/, 'start and end with a letter or number').refine((s) => !RESERVED_SLUGS.includes(s), 'Card Table uses this address itself; pick another'),
+  timezone: Timezone,
+  currency: Currency,
+});
 export type CafeCreate = z.infer<typeof CafeCreate>;
 export type CafeStatus = 'active' | 'paused';
-export type CafeRow = { id: string; slug: string; name: string; status: CafeStatus; tables: number; admins: number; createdAt: string };
+export type CafeRow = { id: string; slug: string; name: string; status: CafeStatus; tables: number; admins: number; createdAt: string; /** When its agreement was first signed. */ agreedAt: string | null };
 
 /** Length in UTF-8. */
 const bytes = (s: string) => encodeURIComponent(s).replace(/%../g, 'x').length;
@@ -99,5 +110,5 @@ export type CafePeople = {
   invites: { id: string; role: CafeRole; expiresAt: string }[];
 };
 /** `state`: only `open` can be accepted. */
-export type InviteView = { cafe: string; role: CafeRole; state: 'open' | 'used' | 'expired' };
+export type InviteView = { cafe: string; role: CafeRole; state: 'open' | 'used' | 'expired'; /** Accepting it takes a signed agreement: the cafe's first admin. */ agree: boolean };
 export const IMAGE_MAX_BYTES = 300_000;

@@ -1,4 +1,6 @@
-import type { CafeSettings } from '@cardtable/schema';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { AGREEMENT, RESERVED_SLUGS, type CafeSettings } from '@cardtable/schema';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SignInPage from '../app/(app)/signin/page';
@@ -302,7 +304,7 @@ it('people: an invite link to copy, removing someone, and the last admin refused
 });
 
 describe('invite', () => {
-  const look = (state: string, role = 'staff') => ({ 'POST /cafes/api/invites/look': { cafe: 'Hop House', role, state } });
+  const look = (state: string, role = 'staff', agree = false) => ({ 'POST /cafes/api/invites/look': { cafe: 'Hop House', role, state, agree } });
   it('signed out: keeps the invite on the phone, takes it out of the address, and leads to an account', async () => {
     localStorage.removeItem('cardtable.session');
     at('#tok-1');
@@ -323,6 +325,33 @@ describe('invite', () => {
     expect(sent('POST', '/cafes/api/invites/accept')).toEqual([{ token: 'tok-1' }]);
     expect(replace).toHaveBeenCalledWith(`/partner#${A}`);
     expect(localStorage.getItem('cardtable.invite')).toBeNull();
+  });
+  it('a cafe’s first admin reads and signs the agreement before anything else; it outlives signing in', async () => {
+    localStorage.removeItem('cardtable.session');
+    at('#tok-1');
+    const on = { ...look('open', 'admin', true), 'POST /cafes/api/invites/accept': { id: A, name: 'Hop House', role: 'admin' } };
+    server(on);
+    render(<Invite />);
+    const agree = (await screen.findByRole('button', { name: 'I agree' })) as HTMLButtonElement;
+    expect(agree.disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull();
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    await click('Save as PDF');
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Agreement' })).getByRole('button', { name: 'Save as PDF' }));
+    expect(print).toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back' }));
+    type(/^Your full name/, ' Asha Rao ');
+    await click('I agree');
+    expect(screen.getByRole('link', { name: 'Create an account' })).toBeTruthy();
+    cleanup();
+    signedIn();
+    at('');
+    server(on);
+    render(<Invite />);
+    await click('Join Hop House');
+    expect(sent('POST', '/cafes/api/invites/accept')).toEqual([{ token: 'tok-1', agree: { version: AGREEMENT.version, name: 'Asha Rao' } }]);
+    expect(localStorage.getItem('cardtable.agreed')).toBeNull();
   });
   it('an email’s confirm link opens /signin with nothing else: the waiting invite still comes next, before any other page', async () => {
     localStorage.setItem('cardtable.invite', 'tok-1');
@@ -353,11 +382,11 @@ describe('invite', () => {
 });
 
 it('super admin’s cafes: add one with an address made from its name, invite its owner, pause it', async () => {
-  expect([slugOf('Café Ünïque & Co'), slugOf('Joe’s  Bar!'), slugOf('-- ')]).toEqual(['cafe-unique-co', 'joes-bar', '']);
-  const row = { id: A, slug: 'joes-bar', name: 'Joe’s Bar', status: 'active', tables: 0, admins: 0, createdAt: '' };
+  expect([slugOf('Café Ünïque & Co'), slugOf('Joe’s  Bar!'), slugOf('-- ')]).toEqual(['cafeuniqueco', 'joesbar', '']);
+  const row = { id: A, slug: 'joesbar', name: 'Joe’s Bar', status: 'active', tables: 0, admins: 0, createdAt: '' };
   server({
     'GET /admin/api/cafes': { cafes: [] },
-    'POST /admin/api/cafes': (c: Call) => (c.body.slug === 'joes-bar' ? new Refused(409, 'that address is taken') : { ...row, slug: c.body.slug }),
+    'POST /admin/api/cafes': (c: Call) => (c.body.slug === 'joesbar' ? new Refused(409, 'that address is taken') : { ...row, slug: c.body.slug }),
     [`POST ${P}/invites`]: { token: 'abc123', expiresAt: '2027-01-06T10:00:00.000Z' },
     [`PATCH /admin/api/cafes/${A}`]: (c: Call) => ({ ...row, status: c.body.status }),
   });
@@ -378,4 +407,11 @@ it('super admin’s cafes: add one with an address made from its name, invite it
   await click('Pause Joe’s Bar');
   expect(sent('PATCH', `/admin/api/cafes/${A}`)).toEqual([{ status: 'paused' }]);
   expect(screen.getByRole('button', { name: 'Turn on Joe’s Bar' })).toBeTruthy();
+});
+
+it('no cafe can take the address of one of our own pages', () => {
+  const app = join(process.cwd(), 'src/app');
+  const pages = ['(app)', '(site)'].flatMap((g) => readdirSync(join(app, g), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name.length > 2).map((d) => d.name));
+  expect(pages).toContain('staff');
+  expect(pages.filter((p) => !RESERVED_SLUGS.includes(p))).toEqual([]);
 });

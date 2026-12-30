@@ -198,6 +198,9 @@ function PackList({
   );
 }
 
+/** Fewer than this and a pack soon repeats: a game goes through 10 or so. */
+const ENOUGH = 20;
+
 function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack: () => void; onPack: (p: AdminPack) => void; onNote: (n: Note) => void }) {
   const api = useApi();
   const game = pack.gameId as ContentGame;
@@ -228,6 +231,7 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
   };
   const shown = (items ?? []).filter((i) => i.kind === kind && i.text.toLowerCase().includes(search.trim().toLowerCase()));
   const count = (items ?? []).filter((i) => i.kind === kind);
+  const on = count.filter((i) => i.enabled).length;
 
   return (
     <>
@@ -275,9 +279,14 @@ function PackEditor({ pack, onBack, onPack, onNote }: { pack: AdminPack; onBack:
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Find a ${format.one}`} />
       </label>
       <p className="muted">
-        {count.filter((i) => i.enabled).length} of {count.length} {format.label.toLowerCase()} on
+        {on} of {count.length} {format.label.toLowerCase()} on
         {format.hint ? ` · ${format.hint}` : ''}
       </p>
+      {items !== null && kind === 'prompt' && on > 0 && on < ENOUGH && (
+        <p>
+          Only {on} {on === 1 ? 'is' : 'are'} on, so players will see the same ones again within a game or two. {ENOUGH} or more keeps it fresh.
+        </p>
+      )}
       {items === null ? (
         <p className="muted">Loading…</p>
       ) : (

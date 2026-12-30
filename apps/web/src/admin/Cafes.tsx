@@ -6,15 +6,14 @@ import { AllNumbers } from '../numbers/AllNumbers';
 import { cafeApi } from '../partner/lib';
 import { CurrencySelect, InviteLink, NoteLine, TimezoneSelect, useAction } from '../partner/parts';
 
-/** "Café Ünïque & Co" → "cafe-unique-co". */
+/** "Café Ünïque & Co" → "cafeuniqueco": short to say, and good as a subdomain later. */
 export const slugOf = (name: string) =>
   name
     .normalize('NFKD')
     .replace(/[\u0300-\u036f’']/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 40)
-    .replace(/^-|-$/g, '');
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 40);
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** Partner cafes: add one, send its owner an invite, open its settings, pause it. */
@@ -36,7 +35,7 @@ export function Cafes() {
       setCafes((all) => [row, ...(all ?? [])]);
       setName('');
       setSlug(null);
-      return `${row.name} added. Next: tap Invite link and send it to the owner.`;
+      return `${row.name} added. Next: tap Invite link and send it to the owner. They read and sign the agreement first.`;
     });
   };
   const pause = (c: CafeRow) => {
@@ -72,7 +71,7 @@ export function Cafes() {
                 {c.status === 'paused' && <span className="badge">Paused</span>}
               </strong>
               <small>
-                /c/{c.slug} · {count(c.tables, 'table')} · {c.admins ? count(c.admins, 'admin') : 'nobody runs it yet'}
+                /{c.slug} · {count(c.tables, 'table')} · {c.admins ? count(c.admins, 'admin') : 'nobody runs it yet'} · {c.agreedAt ? 'agreement signed' : 'agreement not signed'}
               </small>
             </span>
             <span className="pc-buttons">
@@ -112,7 +111,7 @@ export function Cafes() {
           Its address
           <input required minLength={3} maxLength={40} pattern="[a-z0-9\-]+" title="Small letters, numbers and dashes" value={address} onChange={(e) => setSlug(e.target.value)} autoCapitalize="off" spellCheck={false} />
           <small className="muted">
-            {location.host}/c/{address || '…'} (3 to 40 small letters, numbers and dashes)
+            {location.host}/{address || '…'} (3 to 40 small letters, numbers and dashes)
           </small>
         </label>
         <label>

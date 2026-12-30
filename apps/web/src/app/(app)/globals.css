@@ -823,11 +823,11 @@ body:has(.play), body:has(.home) {
 }
 .hand-fan .card {
   position: absolute; left: 50%; bottom: calc(-1 * var(--sink)); margin-left: calc(var(--cw) / -2);
-  transform-origin: 50% calc(100% + var(--pv)); transform: translateY(calc(var(--back) * -1 * var(--row))) rotate(var(--a));
+  transform-origin: 50% calc(100% + var(--pv)); transform: translateY(calc(var(--behind) * -1 * var(--row))) rotate(var(--a));
   box-shadow: -1px 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.15s ease-out;
 }
 .hand-fan .card.selected {
-  transform: translateY(calc(var(--back) * -1 * var(--row))) rotate(var(--a)) translateY(calc(var(--cw) * -0.3));
+  transform: translateY(calc(var(--behind) * -1 * var(--row))) rotate(var(--a)) translateY(calc(var(--cw) * -0.3));
   box-shadow: 0 0 0 2.5px var(--accent), 0 8px 16px rgba(0, 0, 0, 0.45);
 }
 .hand-fan .card.dragging { opacity: 0.35; }

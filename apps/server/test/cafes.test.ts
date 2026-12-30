@@ -1,4 +1,4 @@
-import type { CafePeople, CafePublic, CafeSettings, CafeTable, Theme } from '@cardtable/schema';
+import { AGREEMENT, type CafePeople, type CafePublic, type CafeSettings, type CafeTable, type SignedAgreement, type Theme } from '@cardtable/schema';
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Floor } from '../src/floor';
@@ -74,6 +74,7 @@ const routes = (): [method: string, path: string, body?: unknown, staff?: 'staff
   ['POST', '/networks', { label: 'Upstairs' }, 'staff'],
   ['DELETE', `/networks/${IDS.networkA}`],
   ['POST', '/images?kind=logo', PNG],
+  ['GET', '/agreement'],
   ['GET', '/people'],
   ['POST', '/invites', { role: 'staff' }],
   ['DELETE', `/invites/${IDS.inviteA}`],
@@ -117,7 +118,7 @@ describe('who may use each member route', () => {
 });
 
 describe('the super admin’s cafes', () => {
-  const NEW = { name: 'Tea Room', slug: 'tea-room', timezone: 'Asia/Kolkata', currency: 'INR' };
+  const NEW = { name: 'Tea Room', slug: 'tearoom', timezone: 'Asia/Kolkata', currency: 'INR' };
   it('only for the super admin', async () => {
     for (const [method, path, body] of [['GET', '', undefined], ['POST', '', NEW], ['PATCH', `/${CAFE_A}`, { status: 'paused' }]] as const) {
       expect((await call(null, method, `/admin/api/cafes${path}`, body)).status).toBe(401);
@@ -126,12 +127,13 @@ describe('the super admin’s cafes', () => {
   });
   it('lists, adds and pauses', async () => {
     const { cafes } = await json<{ cafes: unknown[] }>(call(ADMIN_ID, 'GET', '/admin/api/cafes'));
-    expect(cafes).toContainEqual({ id: CAFE_A, slug: 'hop-house', name: 'Hop House', status: 'active', tables: 2, admins: 1, createdAt: expect.stringMatching(/^\d{4}-.*Z$/) });
+    expect(cafes).toContainEqual({ id: CAFE_A, slug: 'hop-house', name: 'Hop House', status: 'active', tables: 2, admins: 1, createdAt: expect.stringMatching(/^\d{4}-.*Z$/), agreedAt: null });
     const made = await json<{ id: string }>(call(ADMIN_ID, 'POST', '/admin/api/cafes', NEW));
-    expect(made).toMatchObject({ slug: 'tea-room', status: 'active', tables: 0, admins: 0 });
+    expect(made).toMatchObject({ slug: 'tearoom', agreedAt: null, status: 'active', tables: 0, admins: 0 });
     expect((await call(ADMIN_ID, 'POST', '/admin/api/cafes', NEW)).status).toBe(409);
     await query((sql) => sql`DELETE FROM cafes WHERE id = ${made.id}::uuid`);
     expect((await call(ADMIN_ID, 'POST', '/admin/api/cafes', { ...NEW, slug: 'Tea Room' })).status).toBe(400);
+    for (const slug of ['staff', 'rooms', '-tea', 'tea-']) expect((await call(ADMIN_ID, 'POST', '/admin/api/cafes', { ...NEW, slug })).status).toBe(400);
     expect(await json(call(ADMIN_ID, 'PATCH', `/admin/api/cafes/${CAFE_A}`, { status: 'paused' }))).toMatchObject({ id: CAFE_A, status: 'paused' });
     expect((await call(ADMIN_ID, 'PATCH', `/admin/api/cafes/${CAFE_A}`, { status: 'gone' })).status).toBe(400);
     expect((await call(ADMIN_ID, 'PATCH', '/admin/api/cafes/nope', { status: 'paused' })).status).toBe(404);
@@ -155,6 +157,14 @@ describe('settings', () => {
 });
 
 describe('what anyone may know', () => {
+  it('/<slug> opens the cafe’s page, also in the older form; an unknown address stays not found', async () => {
+    const to = async (path: string) => {
+      const r = await SELF.fetch(`${BASE}${path}`, { redirect: 'manual' });
+      return [r.status, r.headers.get('Location')];
+    };
+    for (const path of ['/hop-house', '/Hop-House/', '/c/hop-house']) expect(await to(path)).toEqual([302, `${BASE}/c#hop-house`]);
+    for (const path of ['/no-such-cafe', '/rooms', '/wp-admin', '/hop-house/x']) expect((await to(path))[0]).toBe(404);
+  });
   it('a cafe’s look by slug or id, and nothing else; gone while paused', async () => {
     await partner(OWNER_A, 'PUT', '/games', { hidden: ['golf'], featured: ['trivia', 'scat'] });
     const look = { id: CAFE_A, slug: 'hop-house', name: 'Hop House', logo: null, theme: null, welcome: '', games: { hidden: ['golf'], featured: ['trivia', 'scat'] } } satisfies CafePublic;
@@ -287,12 +297,13 @@ describe('pictures', () => {
 
 describe('people and invites', () => {
   const invite = async (role: string, by = OWNER_A) => (await json<{ token: string; expiresAt: string }>(partner(by, 'POST', '/invites', { role }))).token;
-  const accept = (who: string | null, token: string) => call(who, 'POST', '/cafes/api/invites/accept', { token });
+  const SIGN = { version: AGREEMENT.version, name: ' Asha Rao ' };
+  const accept = (who: string | null, token: string, agree: object | undefined = SIGN) => call(who, 'POST', '/cafes/api/invites/accept', { token, agree });
   const look = (token: string) => json<{ state: string }>(call(null, 'POST', '/cafes/api/invites/look', { token }));
 
   it('an invite lets one person in, once', async () => {
     const token = await invite('staff');
-    expect(await look(token)).toEqual({ cafe: 'Hop House', role: 'staff', state: 'open' });
+    expect(await look(token)).toEqual({ cafe: 'Hop House', role: 'staff', state: 'open', agree: false });
     expect(JSON.stringify(await query((sql) => sql`SELECT * FROM cafe_invites`))).not.toContain(token);
     expect((await accept(null, token)).status).toBe(401);
     const both = await Promise.all([accept(PLAYER_ID, token), accept(FRIEND_ID, token)]);
@@ -302,6 +313,21 @@ describe('people and invites', () => {
     const { members } = await json<CafePeople>(partner(OWNER_A, 'GET', '/people'));
     expect(members).toHaveLength(3);
     expect(members[0]).toEqual({ userId: OWNER_A, email: 'owner-a@example.com', role: 'admin', you: true });
+  });
+  it('a cafe’s first admin signs the agreement to get in; the words are kept as they were, and nobody after them is asked', async () => {
+    const [first, second] = [await invite('admin'), await invite('admin')];
+    expect(await look(first)).toMatchObject({ role: 'admin', agree: true });
+    for (const bad of [null, { ...SIGN, name: ' ' }, { version: SIGN.version }]) expect((await accept(PLAYER_ID, first, bad as object)).status).toBe(400);
+    expect((await accept(PLAYER_ID, first, { ...SIGN, version: 'old' })).status).toBe(409);
+    expect(await look(first)).toMatchObject({ state: 'open' }); // refused: not used up
+    expect(await json(partner(OWNER_A, 'GET', '/agreement'))).toEqual({ signed: null });
+    expect((await accept(PLAYER_ID, first)).status).toBe(200);
+    const { signed } = await json<{ signed: SignedAgreement }>(partner(PLAYER_ID, 'GET', '/agreement'));
+    expect(signed).toEqual({ cafe: 'Hop House', agreement: AGREEMENT, name: 'Asha Rao', email: expect.stringContaining('@'), signedAt: expect.stringMatching(/Z$/) });
+    expect(await look(second)).toMatchObject({ agree: false });
+    expect((await call(FRIEND_ID, 'POST', '/cafes/api/invites/accept', { token: second })).status).toBe(200);
+    const { cafes } = await json<{ cafes: { id: string; agreedAt: string }[] }>(call(ADMIN_ID, 'GET', '/admin/api/cafes'));
+    expect(cafes.find((c) => c.id === CAFE_A)!.agreedAt).toBe(signed.signedAt);
   });
   it('late, cancelled, made up, or to a paused cafe: refused', async () => {
     const [late, cancelled, paused] = [await invite('staff'), await invite('staff'), await invite('staff')];

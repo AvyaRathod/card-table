@@ -1,22 +1,24 @@
 'use client';
-import type { CafeMembership, InviteView } from '@cardtable/schema';
+import type { AgreementSign, CafeMembership, InviteView } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { me, userApi } from '../lobby/api';
 import { SERVER_URL } from '../net/ws';
-import { dropInvite, keepInvite, pendingInvite } from './lib';
+import { AgreementForm } from './Agreement';
+import { dropInvite, keepInvite, keepSigned, pendingInvite, pendingSigned } from './lib';
 import { NoteLine, ROLE, useAction } from './parts';
 
 const GONE = { used: 'This invite has already been used.', expired: 'This invite has run out.' };
 
 /**
- * `/invite#TOKEN`: which cafe, which role, then join. The token leaves the address at once and waits on the phone, so
+ * `/invite#TOKEN`: which cafe, which role, for a cafe's first admin the agreement, then join. The token leaves the address at once and waits on the phone, so
  * signing in or confirming an email address comes back here (app/signin).
  */
 export function Invite() {
   const [view, setView] = useState<InviteView | null>(null);
   const [problem, setProblem] = useState<{ text: string; retry: boolean } | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const [signed, setSigned] = useState<AgreementSign | null>(null);
   const { busy, note, run } = useAction();
 
   const look = async () => {
@@ -32,11 +34,13 @@ export function Invite() {
     }
     if (r.state !== 'open') dropInvite();
     else if (isSignedIn()) setEmail((await me())?.email ?? null);
+    setSigned(pendingSigned());
     setView(r);
   };
   useEffect(() => {
     const token = decodeURIComponent(location.hash.slice(1));
     if (token) {
+      if (token !== pendingInvite()) dropInvite(); // another cafe's signature is not for this one
       keepInvite(token);
       history.replaceState(null, '', location.pathname);
     }
@@ -45,7 +49,7 @@ export function Invite() {
 
   const accept = () =>
     run(async () => {
-      const joined = await userApi<CafeMembership>('POST', '/cafes/api/invites/accept', { token: pendingInvite() });
+      const joined = await userApi<CafeMembership>('POST', '/cafes/api/invites/accept', { token: pendingInvite(), ...(view?.agree && signed && { agree: signed }) });
       dropInvite();
       location.replace(joined.role === 'admin' ? `/partner#${joined.id}` : '/staff');
     });
@@ -74,10 +78,21 @@ export function Invite() {
             Already joined? <a href="/signin">Sign in</a>
           </p>
         </>
+      ) : view.agree && !signed ? (
+        <AgreementForm cafe={view.cafe} onSign={(s) => (keepSigned(s), setSigned(s), scrollTo?.(0, 0))} />
       ) : (
         <div className="form">
           <h1>Join {view.cafe}</h1>
           <p className="lead">
+            {view.agree && signed && (
+              <>
+                Agreement signed by {signed.name}.{' '}
+                <button type="button" className="link" onClick={() => setSigned(null)}>
+                  Read it again
+                </button>
+                <br />
+              </>
+            )}
             You’re invited as {ROLE[view.role].name}. {view.role === 'admin' ? 'A cafe admin' : 'Staff'} {ROLE[view.role].can}.
           </p>
           {email ? (

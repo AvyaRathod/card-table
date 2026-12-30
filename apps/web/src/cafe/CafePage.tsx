@@ -5,7 +5,7 @@ import { Home } from '../home/Home';
 import { SERVER_URL } from '../net/ws';
 import { getCafe, rememberCafe } from './look';
 
-/** `/c#SLUG`: the home page with a cafe's look and games. It has no table: that takes the QR on one. */
+/** `/SLUG`, which the server sends on to `/c#SLUG`: the home page with a cafe's look and games. It has no table: that takes the QR on one. */
 export function CafePage() {
   const [state, setState] = useState<'loading' | 'ready' | 'unknown' | 'offline'>('loading');
   const load = async () => {
@@ -16,11 +16,13 @@ export function CafePage() {
     const cafe = res?.ok ? ((await res.json().catch(() => null)) as CafePublic | null) : null;
     if (cafe) rememberCafe(cafe);
     // Offline, a cafe opened here before still works.
-    setState(cafe || (res?.status !== 404 && getCafe()?.slug === slug.data) ? 'ready' : res?.status === 404 ? 'unknown' : 'offline');
+    const ready = cafe || (res?.status !== 404 && getCafe()?.slug === slug.data);
+    if (ready) history.replaceState(null, '', `/${slug.data}`); // the short address, to share or save
+    setState(ready ? 'ready' : res?.status === 404 ? 'unknown' : 'offline');
   };
   useEffect(() => {
-    const go = () => void load();
-    go();
+    const go = () => void (location.hash && load());
+    void load();
     window.addEventListener('hashchange', go);
     return () => window.removeEventListener('hashchange', go);
   }, []);

@@ -1239,7 +1239,7 @@ function Zone({ z, zoneKey: key, label, badge, cards, selected, dragging, target
         <div className={`cards hand-fan${held?.deal ? ' deal' : ''}`} style={{ ['--rows' as string]: rows.length }}>
           {rows.map((k, r) => {
             const arc = fanArc(k, fit.width, fit.cw || 60);
-            return shown.slice(start(r), start(r) + k).map(({ c, p }, i) => card(c, p, { ['--a']: `${arc.angles[i]!.toFixed(2)}deg`, ['--pv']: `${Math.round(arc.pivot)}px`, ['--back']: rows.length - 1 - r, ['--k']: p }));
+            return shown.slice(start(r), start(r) + k).map(({ c, p }, i) => card(c, p, { ['--a']: `${arc.angles[i]!.toFixed(2)}deg`, ['--pv']: `${Math.round(arc.pivot)}px`, ['--behind']: rows.length - 1 - r, ['--k']: p }));
           })}
         </div>
       ) : (

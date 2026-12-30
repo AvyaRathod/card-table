@@ -123,7 +123,7 @@
 .bluff .hand-tools .btn[aria-pressed='true'] { background: #fff; color: #17302b; }
 .table.seated.bluff .mine .layout-fan { --cw: 60px; }
 .bluff .mine .card { transition: transform 0.16s cubic-bezier(0.2, 1.4, 0.4, 1); touch-action: none; }
-.bluff .hand-fan .card.selected { transform: translateY(calc(var(--back) * -1 * var(--row))) rotate(var(--a)) translateY(-26px); }
+.bluff .hand-fan .card.selected { transform: translateY(calc(var(--behind) * -1 * var(--row))) rotate(var(--a)) translateY(-26px); }
 .bluff .mine .card.selected::after {
   content: '✓'; position: absolute; top: -9px; left: 2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   background: var(--gold); color: #1f1a00; font: 800 14px/1 system-ui, sans-serif; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);

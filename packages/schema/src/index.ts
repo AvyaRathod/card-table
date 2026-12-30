@@ -9,6 +9,7 @@ export type * from './interfaces';
 export * from './rules';
 export * from './versus';
 export * from './theme';
+export * from './agreement';
 export * from './cafe';
 export * from './floor';
 export * from './offers';

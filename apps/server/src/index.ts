@@ -1,4 +1,4 @@
-import { GameDef, VersusCreate, VersusSubmit } from '@cardtable/schema';
+import { GameDef, RESERVED_SLUGS, VersusCreate, VersusSubmit } from '@cardtable/schema';
 import { SHARED_PACK, findGame, isContentGame, resolveGame, withCustomAnswers } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { reportError } from './errors';
@@ -232,9 +232,11 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (url.pathname.startsWith('/cafes/api/')) return withCors(await cafesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/tables/api/')) return withCors(await tablesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/partner/api/')) return withCors(await partnerApi(req, env, db, url), cors);
-  // /c/<slug>, the address a cafe gives out: the page reads the cafe from the hash (static export has no dynamic routes).
-  const cafe = /^\/c\/([a-z0-9-]{3,40})\/?$/.exec(url.pathname);
-  if (req.method === 'GET' && cafe) return Response.redirect(`${url.origin}/c#${cafe[1]}`, 302);
+  // /<slug>, the address a cafe gives out (/c/<slug> is the older form). The page reads the cafe from the hash, as a static
+  // export has no dynamic routes, and puts the short address back. Only real cafes: any other unknown address stays a 404.
+  // Our own pages never get here (they win over the Worker), and RESERVED_SLUGS keeps cafes off them.
+  const cafe = /^\/(?:c\/)?([a-z0-9-]{3,40})\/?$/.exec(url.pathname.toLowerCase())?.[1];
+  if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${url.origin}/c#${cafe}`, 302);
 
   // GET /me → {id, email, role, cafes}: who the Supabase token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {

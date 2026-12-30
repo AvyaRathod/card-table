@@ -8,7 +8,7 @@ import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail } from './content';
 import type { Env } from './index';
 import { allNumbers, numbersApi } from './numbers';
-import { cancelInvite, invite, people, removeMember } from './people';
+import { cancelInvite, invite, people, removeMember, signedAgreement } from './people';
 import { offersApi } from './offers';
 import { addNetwork, addTables, archiveTable, editTable, floorOf, networks, newQr, removeNetwork, tables } from './places';
 import { floorApi } from './tables';
@@ -132,6 +132,8 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
       return after(await addNetwork(req, env, sql, cafeId, await bodyOf(req), by), () => networks(req, env, sql, cafeId));
     case 'POST /images':
       return reply(await addImage(sql, cafeId, req, url.searchParams.get('kind')));
+    case 'GET /agreement':
+      return reply(await signedAgreement(sql, cafeId));
     case 'GET /people':
       return reply(await team());
     case 'POST /invites':
@@ -177,11 +179,12 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
 /** Within Postgres's integer. */
 const ITEM_ID = /^\d{1,9}$/;
 
-/** `createdAt` turns into text on its way out. */
-const cafeRows = (sql: Sql, id?: string) => sql<(Omit<CafeRow, 'createdAt'> & { createdAt: Date })[]>`
+/** Dates turn into text on its way out. */
+const cafeRows = (sql: Sql, id?: string) => sql<(Omit<CafeRow, 'createdAt' | 'agreedAt'> & { createdAt: Date; agreedAt: Date | null })[]>`
   SELECT id, slug, name, status, created_at AS "createdAt",
     (SELECT COUNT(*)::int FROM cafe_tables t WHERE t.cafe_id = c.id AND t.archived_at IS NULL) AS tables,
-    (SELECT COUNT(*)::int FROM cafe_members m WHERE m.cafe_id = c.id AND m.role = 'admin') AS admins
+    (SELECT COUNT(*)::int FROM cafe_members m WHERE m.cafe_id = c.id AND m.role = 'admin') AS admins,
+    (SELECT MIN(signed_at) FROM cafe_agreements a WHERE a.cafe_id = c.id) AS "agreedAt"
   FROM cafes c ${id ? sql`WHERE id = ${id}::uuid` : sql``} ORDER BY name, id`;
 
 /** /admin/api/cafes*: the super admin's list. The caller has checked the role. */

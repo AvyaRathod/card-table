@@ -1,30 +1,17 @@
 'use client';
 import type { CafeSettings, CafeTable } from '@cardtable/schema';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useDismiss } from '../dismiss';
+import { useEffect, useState } from 'react';
+import { PrintSheet } from './PrintSheet';
 import { imageUrl, wifiQr } from './lib';
 
 /** Six cards fit an A4 and a Letter page alike. */
 const PER_PAGE = 6;
 type Printable = CafeTable & { token: string };
 
-/** The table cards, as they print. It sits beside the app in <body>, so printing can leave everything else out (partner.css). */
+/** The table cards, as they print. */
 export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables: Printable[]; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
   const [codes, setCodes] = useState<{ wifi: string | null; of: Record<string, string> } | null>(null);
   const [failed, setFailed] = useState(false);
-  useDismiss(onClose);
-  useEffect(() => {
-    const from = document.activeElement as HTMLElement | null;
-    const behind = [...document.body.children].filter((e): e is HTMLElement => e !== box.current && e instanceof HTMLElement && !e.inert);
-    behind.forEach((e) => (e.inert = true));
-    box.current?.focus();
-    return () => {
-      behind.forEach((e) => (e.inert = false));
-      from?.focus();
-    };
-  }, []);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -39,19 +26,8 @@ export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables:
   }, [cafe, tables]);
   const logo = imageUrl(cafe.logoId);
   const pages = Array.from({ length: Math.ceil(tables.length / PER_PAGE) }, (_, i) => tables.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
-  return createPortal(
-    <div className="qr-print ph-no-capture" role="dialog" aria-modal="true" aria-label="Table cards to print" ref={box} tabIndex={-1}>
-      <div className="qr-print-bar">
-        <p>
-          {tables.length === 1 ? 'One card' : `${tables.length} cards`}, {PER_PAGE} to a page (A4 or Letter). Cut them out and put each one on its own table.
-        </p>
-        <button type="button" className="btn" onClick={onClose}>
-          Back
-        </button>
-        <button type="button" className="btn primary-btn" disabled={!codes} onClick={() => window.print()}>
-          Print
-        </button>
-      </div>
+  return (
+    <PrintSheet label="Table cards to print" ready={!!codes} onClose={onClose} hint={`${tables.length === 1 ? 'One card' : `${tables.length} cards`}, ${PER_PAGE} to a page (A4 or Letter). Cut them out and put each one on its own table.`}>
       {failed && <p role="alert">The codes could not be made. Check your connection, then go back and try again.</p>}
       {!codes && !failed && <p>Making the codes…</p>}
       {codes &&
@@ -80,7 +56,6 @@ export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables:
             ))}
           </div>
         ))}
-    </div>,
-    document.body,
+    </PrintSheet>
   );
 }

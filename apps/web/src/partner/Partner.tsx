@@ -6,6 +6,7 @@ import { isSignedIn, signOut } from '../auth/auth';
 import { type Me, me as whoAmI } from '../lobby/api';
 import { Numbers } from '../numbers/Numbers';
 import { Offers } from '../offers/Offers';
+import { SignedLink } from './Agreement';
 import { Details } from './Details';
 import { Games } from './Games';
 import { Look } from './Look';
@@ -199,9 +200,10 @@ function Cafe({ id, mayLeave, onLink }: { id: string; mayLeave: () => boolean; o
       ) : (
         <p className="muted pc-tight">
           Your cafe’s page:{' '}
-          <a href={`/c#${cafe.slug}`} target="_blank" rel="noreferrer">
-            {location.host}/c/{cafe.slug}
-          </a>
+          <a href={`/${cafe.slug}`} target="_blank" rel="noreferrer">
+            {location.host}/{cafe.slug}
+          </a>{' '}
+          · <SignedLink cafeId={id} />
         </p>
       )}
       <div className="admin-tabs" role="tablist" aria-label="Cafe settings">

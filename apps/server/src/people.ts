@@ -1,8 +1,8 @@
-import { type CafeMembership, type CafePeople, CafeRole, type InviteView } from '@cardtable/schema';
+import { AGREEMENT, AgreementSign, type CafeMembership, type CafePeople, CafeRole, type InviteView, type SignedAgreement } from '@cardtable/schema';
 import type { Sql } from 'postgres';
 import type { User } from './admin';
 import type { Fail } from './content';
-import { UUID, fail, locked, newToken } from './cafe-help';
+import { UUID, fail, locked, newToken, problem } from './cafe-help';
 
 // Who works for a cafe, and the links that let them in.
 
@@ -62,7 +62,8 @@ export async function lookAtInvite(sql: Sql, body: unknown): Promise<InviteView 
   const token = tokenIn(body);
   const [row] = token
     ? await sql<InviteView[]>`
-        SELECT c.name AS cafe, i.role, CASE WHEN i.used_at IS NOT NULL THEN 'used' WHEN i.expires_at <= now() THEN 'expired' ELSE 'open' END AS state
+        SELECT c.name AS cafe, i.role, CASE WHEN i.used_at IS NOT NULL THEN 'used' WHEN i.expires_at <= now() THEN 'expired' ELSE 'open' END AS state,
+          i.role = 'admin' AND NOT EXISTS (SELECT 1 FROM cafe_agreements a WHERE a.cafe_id = c.id) AS agree
         FROM cafe_invites i JOIN cafes c ON c.id = i.cafe_id WHERE i.token_hash = ${await hashOf(token)}`
     : [];
   return row ?? fail(404, 'this invite doesn’t exist; ask for a new link');
@@ -73,6 +74,9 @@ export async function acceptInvite(sql: Sql, body: unknown, user: User): Promise
   const found = await lookAtInvite(sql, body);
   if ('ok' in found) return found;
   if (found.state === 'expired') return fail(410, 'this invite has expired; ask for a new link');
+  const signed = found.agree && found.state === 'open' ? AgreementSign.safeParse((body as { agree?: unknown }).agree) : null;
+  if (signed && !signed.success) return problem(signed.error);
+  if (signed && signed.data.version !== AGREEMENT.version) return fail(409, 'the agreement has changed; open your invite link again to read it');
   const hash = await hashOf(tokenIn(body)!);
   return sql.begin<CafeMembership | Fail>(async (tx) => {
     // Marking it used is the check: of two people at once, the second waits here and then finds nothing.
@@ -84,9 +88,19 @@ export async function acceptInvite(sql: Sql, body: unknown, user: User): Promise
       const unused = await tx`SELECT 1 FROM cafe_invites WHERE token_hash = ${hash} AND used_at IS NULL`;
       return unused.length ? fail(403, 'this cafe is paused; ask Card Table') : fail(409, 'this invite has already been used; ask for a new link');
     }
+    if (signed)
+      await tx`INSERT INTO cafe_agreements (cafe_id, cafe_name, agreement, name, user_id, email)
+        VALUES (${won.id}::uuid, ${won.name}, ${tx.json(AGREEMENT)}, ${signed.data.name}, ${user.id}::uuid, ${user.email})`;
     const [member] = await tx<{ role: CafeRole }[]>`
       INSERT INTO cafe_members AS m (cafe_id, user_id, role) VALUES (${won.id}::uuid, ${user.id}::uuid, ${won.role})
       ON CONFLICT (cafe_id, user_id) DO UPDATE SET role = CASE WHEN m.role = 'admin' THEN 'admin' ELSE excluded.role END RETURNING m.role`;
     return { ...won, role: member!.role };
   });
+}
+
+/** The first agreement signed for this cafe: the one that let its first admin in. */
+export async function signedAgreement(sql: Sql, cafeId: string): Promise<{ signed: SignedAgreement | null }> {
+  const [row] = await sql<(Omit<SignedAgreement, 'signedAt'> & { signedAt: Date })[]>`
+    SELECT cafe_name AS cafe, agreement, name, email, signed_at AS "signedAt" FROM cafe_agreements WHERE cafe_id = ${cafeId}::uuid ORDER BY signed_at LIMIT 1`;
+  return { signed: row ? { ...row, signedAt: row.signedAt.toISOString() } : null };
 }

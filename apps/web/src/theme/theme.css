@@ -71,8 +71,6 @@ html[data-cafe='cafe'] .tod .tod-key b { color: inherit; }
 html[data-cafe='cafe'] .tod .thumb .btn.primary-btn:not(:disabled, .tod-truth, .tod-dare) { background: var(--button); color: var(--button-ink); }
 
 /* ---- Card backs ---- */
-/* A hand's fan uses the name --back for the row a card is in, so a card drawn in it asks for the colour again. */
-html[data-cafe] :is(.card-svg.back, .card-svg.cc-back) { --back: var(--t-back); }
 html[data-cafe] .cc-back-bg { fill: var(--back); }
 html[data-cafe] .cc-back-frame { fill: var(--back-2); stroke: var(--back-3); }
 html[data-cafe]:not([data-back='lattice']) :is(.back-lattice, .back-table, .back-top, .back-seats, .cc-back .cc-glyph) { display: none; }
