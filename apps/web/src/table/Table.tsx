@@ -1046,7 +1046,7 @@ function Standings({ snap, order, last, me, moments, onClose, afterGame, night }
         </ul>
       )}
       {night}
-      <button type="button" className="result-link" onClick={onClose}>
+      <button type="button" className="btn result-link" onClick={onClose}>
         See the table
       </button>
     </ResultPage>

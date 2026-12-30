@@ -194,7 +194,7 @@ export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
         <a className={`btn${night.games.length ? '' : ' primary-btn'}`} href="/night">
           Start another game night
         </a>
-        <a className="gn-link" href="/">
+        <a className="btn" href="/">
           Back to home
         </a>
       </div>

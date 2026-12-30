@@ -5,14 +5,12 @@
 /* A game is picked: from here to the results everything is in that game's colours. */
 .gn[data-skin] { --lime: var(--prompt); --on-lime: var(--prompt-ink); }
 .gn h1, .lobby h1, .gn h2, .lobby h2, .gn h3, .lobby h3 { font-family: var(--head); letter-spacing: -0.02em; }
-.gn .back-link { color: var(--muted); }
 .gn .btn { transition: transform 0.12s ease-out; }
 .gn .btn:active { transform: scale(0.97); }
 
 /* ---- Every lobby ---- */
 .home.lobby { padding-top: calc(12px + var(--safe-t)); }
 .lb-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.lb-top .back-link { min-height: 44px; display: inline-flex; align-items: center; }
 .lb-top .night-end { width: auto; margin: 0; min-height: 44px; border-radius: 999px; }
 .lobby .lobby-game { margin: 4px 0 0; font-size: 34px; line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; }
 .lobby-kicker { margin-top: 4px; }
@@ -84,7 +82,6 @@
 .gn-foot { display: grid; gap: 10px; margin-top: 20px; }
 .gn-foot .btn { min-height: 54px; border-radius: 16px; font-size: 17px; background: transparent; }
 .gn-foot .btn.primary-btn { background: var(--button, var(--accent)); }
-.gn-link { min-height: 44px; display: grid; place-items: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .gn .btn { transition: none; } }
 
 /* ---- Picking the next game, in the room ---- */

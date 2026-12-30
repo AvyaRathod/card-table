@@ -117,7 +117,7 @@ export function Between({ room, ready = false, game, winners = [], now, onResult
             </button>
           </div>
           <div className="over-more">
-            <button type="button" disabled={busy} onClick={go(random)}>
+            <button type="button" className="btn" disabled={busy} onClick={go(random)}>
               🎲 Random game
             </button>
           </div>

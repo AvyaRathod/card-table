@@ -580,7 +580,6 @@ body:has(.play), body:has(.home) { background: var(--felt); }
 @media (prefers-reduced-motion: reduce) { .rotate-icon { animation: none; } }
 .rotate h2 { margin: 12px 0 6px; font-size: 22px; }
 .rotate p { margin: 0 0 18px; color: var(--muted); }
-.linkish { background: none; border: 0; color: var(--ink); text-decoration: underline; font: inherit; font-size: 16px; padding: 12px; cursor: pointer; }
 .rotate-tip { position: fixed; left: 50%; transform: translateX(-50%); top: calc(8px + var(--safe-t)); z-index: 35; display: flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, 0.82); color: #fff; border-radius: 12px; padding: 4px 6px 4px 12px; font-size: 14px; white-space: nowrap; }
 /* Kaali Teeri sideways: up to 8 players and 17-card hands on one 390px-tall screen. */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -922,10 +921,8 @@ body:has(.play), body:has(.home) { background: var(--felt); }
 .device-note { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; margin: 0; }
 .device-note .icon { width: 18px; height: 18px; flex: none; }
 .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.back-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 600; }
 .setup h1 { margin-top: 0; }
 .name-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.linkish.inline { padding: 0; font-size: inherit; color: var(--accent); }
 @media (orientation: landscape) and (max-height: 560px) {
   .sheet { max-height: 94dvh; }
   .game-art { --cw: 40px; }
@@ -1346,7 +1343,6 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .signin-password { display: flex; gap: 8px; }
 .signin-password input { flex: 1; }
 .signin-switch { text-align: center; font-size: 14px; }
-.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .admin-games { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .admin-games li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(var(--shade), 0.22); }
 .admin-games li.off { opacity: 0.6; }
@@ -1736,7 +1732,7 @@ main[data-skin] .mafia-phase { font-family: var(--head); letter-spacing: -0.02em
 @keyframes st-bob { 50% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .st-swipe { animation: none; } }
 /* The accent is for buttons: as text it is hard to read. */
-body:has(main:is([data-skin='mafia'], [data-skin='imposter'])) :is(a, .linkish, .rules-body h3) { color: var(--link); }
+body:has(main:is([data-skin='mafia'], [data-skin='imposter'])) :is(a:not(.btn, .back-link), .rules-body h3) { color: var(--link); }
 /* Setup: the settings as rounded cards. */
 .st-setup:not(fieldset) { display: grid; gap: 12px; }
 .st-setup fieldset, fieldset.st-setup { border: 0; border-radius: 18px; background: var(--panel-2, rgba(0, 0, 0, 0.2)); padding: 8px 14px; }
@@ -1873,7 +1869,6 @@ body:has(main:is([data-skin='mafia'], [data-skin='imposter'])) :is(a, .linkish, 
 .bt-pulse i:nth-child(2) { animation-delay: 0.2s; } .bt-pulse i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes bt-pulse { 50% { opacity: 1; transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .bt-pulse i { animation: none; opacity: 0.7; } }
-.bt .back-link { color: var(--b-mu); }
 .lobby-wait { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--panel); font-weight: 600; }
 .lobby-wait .bt-pulse { color: var(--accent); }
 main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) { background: rgba(255, 255, 255, 0.6); color: var(--b-onlime); border: 2px solid var(--b-onlime); }
@@ -2104,7 +2099,6 @@ body:has(.cookie-banner) { padding-bottom: 300px; }
 :is(.seated, .fb) .btn.icon-btn::before, .seated .guide-buttons .btn::before { content: ''; position: absolute; inset: -5px -3px; }
 .seated .hand-tools .btn::before, .seated .my-counters .btn::before { content: ''; position: absolute; inset: -8px -2px -6px; }
 .play:has(> .table.seated) > .seats .chip { min-height: 36px; }
-.link, .linkish.inline { padding: 12px 0; margin: -12px 0; }
 
 /* ===== Speed: their backs, two piles between the stuck piles, your five cards big at the bottom ===== */
 /* The page never moves under a racing thumb: every row has a fixed height, and slots stay where they are. */
@@ -2641,8 +2635,6 @@ button.cb-card:not(:disabled):hover { transform: translateY(-3px); }
 .gf-who { flex-wrap: wrap; }
 /* A status that wraps must not push the board down under your finger. */
 .sea .fb-status { min-height: 2.8em; }
-/* Opens a list. */
-.bt-more { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* Sideways, the picture leaves room for the name and the play buttons. */
 @media (orientation: landscape) and (max-height: 500px) {
   .game-sheet .gs-hero { max-height: 90px; overflow: hidden; }

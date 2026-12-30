@@ -28,7 +28,6 @@ body:has(main.work) {
 .work .admin-games li { padding: 12px 14px; }
 /* Buttons go to the next line before a name is squeezed. */
 .work .admin-games .admin-game { flex: 1 1 170px; }
-.work .back-link { padding-left: 0; }
 .work .admin-tabs { max-width: 480px; }
 .work .admin-games li.off, .work .admin-items li.off { opacity: 1; background: none; }
 .work li.off :is(.game-art, strong, .admin-item-text, .pc-grow) { opacity: 0.55; }

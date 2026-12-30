@@ -234,12 +234,12 @@ function AfterGame({ local, again, random, pick, toLobby, waitingFor, night, end
       {(random || end) && (
         <div className="over-more">
           {random && (
-            <button type="button" disabled={busy} onClick={go(random)}>
+            <button type="button" className="btn" disabled={busy} onClick={go(random)}>
               🎲 Random game
             </button>
           )}
           {end && (
-            <button type="button" disabled={busy} onClick={end}>
+            <button type="button" className="btn" disabled={busy} onClick={end}>
               End game night
             </button>
           )}

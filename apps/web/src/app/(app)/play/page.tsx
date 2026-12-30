@@ -110,7 +110,7 @@ export default function Play() {
     return (
       <main className="home">
         <p role="alert">
-          {problem} <a href="/">Pick a game</a>
+          {problem} <a className="btn small" href="/">Pick a game</a>
         </p>
       </main>
     );

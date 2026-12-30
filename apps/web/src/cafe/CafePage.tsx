@@ -38,7 +38,7 @@ export function CafePage() {
         </button>
       )}
       <p>
-        <a href="/">Just play</a>
+        <a className="btn" href="/">Just play</a>
       </p>
     </main>
   );

@@ -38,14 +38,14 @@
 .result-stats .standings-list .tag { color: inherit; font-size: 14px; }
 .result-stats .night-scores { margin: 0 0 14px; }
 .result-stats .jd-sheet-wrap { margin-bottom: 14px; }
-.result-link { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.result-link { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; }
 
 /* What to do next stays in reach, however long the stats are. */
 .result-foot { position: sticky; bottom: 0; z-index: 5; margin: auto calc(-1 * max(16px, var(--safe-l))) 0; padding: 12px max(16px, var(--safe-r)) calc(12px + var(--safe-b)) max(16px, var(--safe-l)); background: var(--felt); border-top: 1px solid var(--line); }
 .result-foot .over-buttons { margin: 0; }
 .result-foot > p { margin: 0 0 10px; text-align: center; font-weight: 600; }
-.over-more { display: flex; justify-content: center; gap: 8px 20px; margin: 4px 0 -8px; }
-.over-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.over-more { display: flex; gap: 10px; margin: 10px 0 0; }
+.over-more > .btn { flex: 1; min-height: 48px; border-radius: 16px; }
 /* The XP a game earned comes after the page, never over the chart. */
 body:has(.result, .between) .xp-award-backdrop { position: static; padding: 12px 16px calc(16px + var(--safe-b)); }
 body:has(.xp-award) .play:has(> .result) { min-height: auto; }

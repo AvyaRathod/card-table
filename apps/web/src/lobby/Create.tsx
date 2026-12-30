@@ -56,7 +56,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
     setPlays(last?.plays ?? true);
   }, [id]);
 
-  if (game !== undefined && !asked) return <p role="alert">Unknown game “{game}”. <a href="/">Pick a game</a></p>;
+  if (game !== undefined && !asked) return <p role="alert">Unknown game “{game}”. <a className="btn small" href="/">Pick a game</a></p>;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
