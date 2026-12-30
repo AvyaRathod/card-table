@@ -112,7 +112,7 @@ export function Staff() {
         </label>
       )}
       <Line live={floor.live} loaded={!!tables} error={floor.error} />
-      <Redeem key={cafe} cafeId={cafe} />
+      <Redeem key={`redeem ${cafe}`} cafeId={cafe} />
       {tables && !tables.length && (
         <>
           <p>There are no tables yet.</p>
@@ -143,7 +143,7 @@ export function Staff() {
           </ul>
         </>
       )}
-      <RecentBills key={cafe} cafeId={cafe} />
+      <RecentBills key={`bills ${cafe}`} cafeId={cafe} />
       {open && <TableSheet key={open.id} cafeId={cafe} table={open} at={floor.at} live={floor.live} onClose={() => setPicked(null)} />}
     </main>
   );

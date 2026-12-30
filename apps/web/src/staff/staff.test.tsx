@@ -60,6 +60,14 @@ it('what needs someone comes first: bill asked for, bill ready, then open the lo
 });
 
 describe('/staff', () => {
+  it('has one box to redeem an offer and one for paid bills, also after the list changed', async () => {
+    await live([free('1')]);
+    await tell([taken('1', 1)]);
+    await tell([free('1')]);
+    expect(screen.getAllByRole('heading', { name: 'Redeem an offer' })).toHaveLength(1);
+    expect(screen.getAllByText('Correct a paid bill')).toHaveLength(1);
+  });
+
   it('shows the tables live, in a part of the page that is never recorded', async () => {
     await live([free('1'), taken('2', 65, { game: 'charades' }), locked('3')]);
     expect(Socket.all[0]!.url).toMatch(/\/tables\/api\/staff-ws\?cafe=c1$/);
