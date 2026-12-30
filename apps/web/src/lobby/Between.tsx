@@ -9,7 +9,7 @@ import { useState } from 'react';
  * The lobby between games: nobody leaves the room. Who is here, what was played, three small numbers, and the host's
  * buttons for what comes next. Once the host has picked, the room moves every phone on to that game's own lobby.
  */
-export function Between({ room, ready, game, winners, onBack, onPick, again, random, endNight, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready: boolean; /** The game that just ended. */ game: string; winners: readonly string[]; onBack: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
+export function Between({ room, ready = false, game, winners = [], now, onBack, onPick, again, random, endNight, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; onBack?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -24,15 +24,21 @@ export function Between({ room, ready, game, winners, onBack, onPick, again, ran
   const winsOf = (seat: string) => night?.scores.find((s) => s.seat === seat)?.wins ?? 0;
   // Someone who won and has left since still shows by name in the list of games.
   const nameOf = (seat: string) => seats.find((s) => s.id === seat)?.name ?? night?.scores.find((s) => s.seat === seat)?.name ?? 'Someone';
-  const games = night?.games.length ? night.games : [{ name: game, winners }];
+  const games = night?.games.length ? night.games : game ? [{ name: game, winners }] : [];
   const most = Math.max(0, ...(night?.scores ?? []).map((s) => s.wins));
   const lead = most ? night!.scores.filter((s) => s.wins === most) : [];
   return (
     <main className="home gn lobby between">
       <header className="lb-top">
-        <button type="button" className="back-link" onClick={onBack}>
-          ← Results
-        </button>
+        {onBack ? (
+          <button type="button" className="back-link" onClick={onBack}>
+            ← Results
+          </button>
+        ) : (
+          <a className="back-link" href="/">
+            ← Home
+          </a>
+        )}
         {endNight && (
           <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
             End night
@@ -47,7 +53,7 @@ export function Between({ room, ready, game, winners, onBack, onPick, again, ran
       )}
       {!gm && host && !host.connected && <HostAway room={room} name={host.name} />}
       <h1>Lobby</h1>
-      <p className="gn-lead">{gm ? 'Everyone is here. Pick what’s next.' : ready ? 'You’re in for the next game.' : 'Hang out here until the next game.'}</p>
+      <p className="gn-lead">{now ? `You’re in! They’re playing ${now}, and you play from the next game.` : gm ? 'Everyone is here. Pick what’s next.' : ready ? 'You’re in for the next game.' : 'Hang out here until the next game.'}</p>
       <ul className="bw-people" aria-label="In the room">
         {seats.map((s) => (
           <li key={s.id} className={s.connected ? undefined : 'off'}>
@@ -57,7 +63,7 @@ export function Between({ room, ready, game, winners, onBack, onPick, again, ran
           </li>
         ))}
       </ul>
-      {night && (
+      {night && games.length > 0 && (
         <dl className="bw-stats">
           <div>
             <dt>{games.length === 1 ? 'Game' : 'Games'} played</dt>
@@ -73,28 +79,30 @@ export function Between({ room, ready, game, winners, onBack, onPick, again, ran
           </div>
         </dl>
       )}
-      <section className="bw-games" aria-label="Played so far">
-        <h2>Played so far</h2>
-        <ol>
-          {games.map((g, i) => (
-            <li key={i}>
-              <strong>{g.name}</strong>
-              {g.winners.length ? (
-                <span>
-                  {g.winners.slice(0, 3).map((w) => (
-                    <Avatar key={w} name={nameOf(w)} seat={w} small />
-                  ))}
-                  {g.winners.length === 1 ? nameOf(g.winners[0]!) : `${g.winners.length} winners`}
-                </span>
-              ) : (
-                <span>No winner</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
+      {games.length > 0 && (
+        <section className="bw-games" aria-label="Played so far">
+          <h2>Played so far</h2>
+          <ol>
+            {games.map((g, i) => (
+              <li key={i}>
+                <strong>{g.name}</strong>
+                {g.winners.length ? (
+                  <span>
+                    {g.winners.slice(0, 3).map((w) => (
+                      <Avatar key={w} name={nameOf(w)} seat={w} small />
+                    ))}
+                    {g.winners.length === 1 ? nameOf(g.winners[0]!) : `${g.winners.length} winners`}
+                  </span>
+                ) : (
+                  <span>No winner</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <PoweredBy />
-      {gm ? (
+      {gm && !now ? (
         <div className="start-bar">
           {error && (
             <p className="toast" role="alert">
@@ -123,7 +131,7 @@ export function Between({ room, ready, game, winners, onBack, onPick, again, ran
               <i />
               <i />
             </span>
-            {host?.name ?? 'The host'} is picking the next game…
+            {now ? `${now} is on…` : `${host?.name ?? 'The host'} is picking the next game…`}
           </p>
         </div>
       )}

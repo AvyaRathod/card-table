@@ -82,7 +82,7 @@ type NightLog = { games: { name: string; winners: SeatId[]; players: SeatId[] }[
 /** A game that ends sooner than this without a winner was a false start (wrong game picked): it isn't counted. */
 const FALSE_START_MS = 2 * 60_000;
 /** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby, `ok` = let in, seated when the game ends. */
-type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string; ok?: { plays: boolean } };
+type Att = { ip: string; seat?: SeatId; joinId?: string; name?: string };
 /** Remembered outcome of one reqId: the events as the sender saw them, or the refusal. */
 type ReqResult = { reqId: string; events: RedactedEvent[]; reason?: string };
 /**
@@ -134,7 +134,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
  * One game room. Storage (DO KV):
  *   meta           Meta (def, lobby seats, closed flag)
  *   tok:<token>    SeatId — seat tokens stored plain: storage already holds every hidden card, so a reader wins anyway
- *                  `late`: let in after a game ended, seated from the next one; `autoJoin`: seat people without asking the GM,
+ *                  `late`: let in during or after a game, seated from the next one; `autoJoin`: seat people without asking the GM,
  *                  except the names in `barred`
  *   head           seq of the last committed event (present once started)
  *   ev:<seq>       committed Event (full log, never trimmed)
@@ -616,7 +616,7 @@ export class Room extends DurableObject<Env> {
   /** Seated without asking: the host wants that, and didn't just remove or refuse someone by this name. */
   welcomeIn(att: Att): boolean {
     const m = this.meta!;
-    return !!att.ok || (!!m.autoJoin && !m.asks && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS);
+    return !!m.autoJoin && !m.asks && !m.barred?.includes(nameKey(att.name!)) && this.seats().length < AUTO_SEATS;
   }
 
   /** A new seat and its token. Storage writes go into `puts`. */
@@ -639,10 +639,10 @@ export class Room extends DurableObject<Env> {
     after.push(() => send(ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
   }
 
-  /** Between games: seat everyone waiting who needs no answer from the host. */
+  /** Seat everyone waiting who needs no answer from the host; during a game too (`late`): they play from the next one. */
   seatWaiting(puts: Record<string, unknown>, after: (() => void)[]) {
-    if (this.running() || this.meta!.night?.ended) return;
-    for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, att.ok?.plays ?? true, puts, after);
+    if (this.meta!.night?.ended) return;
+    for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, true, puts, after);
   }
 
   /** seatWaiting, saved and answered here: for a new arrival or the end of a game. True if anyone got a seat. */
@@ -703,7 +703,7 @@ export class Room extends DurableObject<Env> {
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
       ...(this.meta!.def && { game: { id: this.meta!.def.id, name: this.meta!.def.name } }),
       ...(this.meta!.night && { night: nightView(this.meta!.night) }),
-      ...(this.state && this.state.phase !== 'ended' && { playing: true }),
+      ...(this.state && (this.running() ? { playing: true } : { over: true })),
     };
     for (const { ws, att } of socks) if (att.seat) send(ws, msg);
     this.tellFloor(except);
@@ -976,10 +976,8 @@ export class Room extends DurableObject<Env> {
       this.fail(pending.ws, 'denied');
       return { ok: true, events: [] };
     }
-    const plays = intent.plays ?? true;
-    // No seat joins a running game (the engine has no seat-added event yet): they get theirs when it ends.
-    if (this.running()) pending.ws.serializeAttachment({ ...pending.att, ok: { plays } } satisfies Att);
-    else this.seatJoiner(pending.ws, pending.att, plays, puts, after);
+    // During a game they get their seat beside it (`late`), so they are in the room at once and play from the next one.
+    this.seatJoiner(pending.ws, pending.att, intent.plays ?? true, puts, after);
     return { ok: true, events: [] };
   }
 }

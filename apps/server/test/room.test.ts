@@ -605,7 +605,7 @@ describe('game night', () => {
     expect(await cy.next('welcome')).toMatchObject({ role: 'player' });
   });
 
-  it('during a game: auto accept and "let in" both seat people once it ends', async () => {
+  it('during a game: auto accept and "let in" both seat people at once, for the next one', async () => {
     const { code, gmToken, gm, stub } = await night();
     await join(code, gm, 'Bea', '10.0.0.2');
     expect(await next(code, { gmToken, game: 'rummy-13' })).toMatchObject({ ok: true });
@@ -614,14 +614,15 @@ describe('game night', () => {
     const cy = await ask(code, 'Cy', '10.0.0.3');
     const { pending } = await lobbyWhere(gm, (m) => m.pending.length === 1);
     gm.send(act('in', { type: 'approveJoin', joinId: pending[0]!.joinId }));
-    await lobbyWhere(gm, (m) => m.pending.length === 0); // answered: nothing left to ask
+    expect(await cy.next('welcome')).toMatchObject({ snapshot: null }); // in the room, but no part in this game
+    expect(await cy.next('lobby')).toMatchObject({ playing: true, pending: [] });
     gm.send(act('auto', { type: 'setAutoJoin', on: true }));
     const dee = await ask(code, 'Dee', '10.0.0.4');
-    expect((await lobbyWhere(gm, (m) => m.seats.length === 2)).pending).toEqual([]);
+    const { seatToken } = await dee.next('welcome');
+    expect((await lobbyWhere(gm, (m) => m.seats.length === 4)).pending).toEqual([]);
     await evictDurableObject(stub);
     await finish(stub, gm, ['s2'], 'end1');
-    expect(await cy.next('welcome')).toMatchObject({ snapshot: null });
-    const { seatToken } = await dee.next('welcome');
+    expect(await lobbyWhere(cy, (m) => !!m.over)).toMatchObject({ night: { games: [{ winners: ['s2'] }] } });
     // A reload between the games still finds the seat.
     const back = await connect(code, '10.0.0.4');
     back.send({ type: 'hello', roomCode: code, seatToken, lastSeq: 0 });

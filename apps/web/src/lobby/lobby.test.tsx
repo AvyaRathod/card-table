@@ -315,11 +315,28 @@ describe('room', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Starting Bluff/);
     expect(screen.getByText(/At the table: Ravi, Asha/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Read the rules' })).toBeNull();
-    // Seated at a cafe's table mid-game: no table comes, so say when they are in.
-    expect(await screen.findByText(/in from the next game/, {}, { timeout: 5000 })).toBeTruthy();
+    // Seated at a cafe's table mid-game: no table comes, so they wait in the lobby.
+    expect(await screen.findByText(/you play from the next game/, {}, { timeout: 4800 })).toBeTruthy();
     const snap = fixtures[0]!.snapshot;
     transport.emit({ type: 'snapshot', snapshot: { ...snap, phase: 'playing' } });
     expect(screen.queryByText(/Starting Bluff/)).toBeNull();
+  });
+
+  it('player let in while a game is on: straight to the lobby, then the host is picking, never "waiting to be let in"', async () => {
+    await saveSeat({ code: 'XYZ234', name: 'Asha' });
+    render(<Room code="XYZ234" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    expect(screen.getByText(/Waiting for the host to let you in/)).toBeTruthy();
+    transport.emit({ type: 'welcome', seat: 's2', role: 'player', seatToken: 'seat-tok', snapshot: null });
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' }, playing: true } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Lobby');
+    expect(screen.getByText(/You’re in! They’re playing Bluff/)).toBeTruthy();
+    transport.emit({ ...lobby(), game: { id: 'bluff', name: 'Bluff' }, over: true } as ServerMsg);
+    expect(screen.getByRole('status').textContent).toMatch(/is picking the next game/);
+    transport.emit({ ...lobby(), game: { id: 'scat', name: 'Scat' } } as ServerMsg);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Scat');
+    transport.emit({ ...lobby(), game: { id: 'scat', name: 'Scat' }, playing: true } as ServerMsg);
+    expect(screen.getByRole('status').textContent).toMatch(/Starting Scat/);
   });
 
   it('player with the GM offline: votes for a new GM; a short vote shows as info, not an error', async () => {

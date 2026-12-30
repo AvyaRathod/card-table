@@ -96,6 +96,16 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   useEffect(() => {
     if (!finished) setWaiting(null);
   }, [finished]);
+  // Let in while a game is on: no table comes for this phone, so it waits in the lobby. Someone who saw the room before the
+  // start is only between the start and the table; if the table doesn't come (a cafe's mid-game seat), it's the lobby too.
+  const sawIdle = useRef(false);
+  const [noTable, setNoTable] = useState(false);
+  const playingNow = !!room.lobby?.playing;
+  useEffect(() => {
+    if (!room.lobby || playingNow) return;
+    sawIdle.current = !room.lobby.over;
+    setNoTable(false);
+  }, [room.lobby, playingNow]);
   /** The host's pick from the in-room picker: the room goes back to the lobby with that game; the sheet closes once it has. */
   const pickGame = async (pick: Pick) => {
     await nextGame(code, (await getSeat(code))?.token ?? '', pick);
@@ -144,7 +154,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
               <i />
             </span>
             <h1>{rec.token ? 'Connecting…' : 'Waiting for the host to let you in…'}</h1>
-            <p>{rec.token ? 'Getting you back to your seat.' : 'The host sees your name on their phone. If a game is already going, you join when it ends. This page moves on by itself.'}</p>
+            <p>{rec.token ? 'Getting you back to your seat.' : 'The host sees your name on their phone. This page moves on by itself.'}</p>
             <p className="bt-wait-code">
               Room <b>{code}</b>
               {rec.name && (
@@ -198,7 +208,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
           room={room}
           ready={waiting.ready}
           game={gameOfDef(snap.def.id)?.name ?? snap.def.name}
-          winners={snap.rules?.winners ?? []}
+          winners={snap.rules?.winners}
           onBack={() => setWaiting(null)}
           onPick={() => setPicking(true)}
           again={() => next('again')}
@@ -224,8 +234,25 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
         {picker}
       </TableFaces>
     );
+  // In the room, but not in the game that is on or has just ended.
+  if (room.lobby?.over || (playingNow && (noTable || !sawIdle.current)))
+    return (
+      <TableFaces people={people}>
+        {toasts}
+        <Between
+          room={room}
+          now={playingNow ? (room.lobby?.game?.name ?? 'A game') : undefined}
+          onPick={() => setPicking(true)}
+          again={() => next('again')}
+          random={() => next('random')}
+          endNight={gm && night && !playingNow ? endNight : undefined}
+          atTable={!!ourTable}
+        />
+        {picker}
+      </TableFaces>
+    );
   // The host started it: everyone sees that, until the table arrives (the snapshot takes a moment after the start).
-  if (room.lobby?.playing) return <Starting skin={skinOf(findGame(room.lobby.game?.id ?? '')?.game.id)} name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
+  if (playingNow) return <Starting onStuck={() => setNoTable(true)} skin={skinOf(findGame(room.lobby?.game?.id ?? '')?.game.id)} name={room.lobby?.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
     <TableFaces people={people}>
       {toasts}
@@ -236,11 +263,9 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
 }
 
 /** Between the host's Start and the table: the same card as the join wait, so the flow reads as one thing. */
-function Starting({ name, players, skin }: { skin: Skin; name?: string; players: string[] }) {
-  // Someone who joined a cafe's table mid-game has a seat but no part in this game: no table comes until it ends.
-  const [late, setLate] = useState(false);
+function Starting({ name, players, skin, onStuck }: { skin: Skin; name?: string; players: string[]; /** No table came. */ onStuck: () => void }) {
   useEffect(() => {
-    const t = setTimeout(() => setLate(true), 4000);
+    const t = setTimeout(onStuck, 4000);
     return () => clearTimeout(t);
   }, []);
   return (
@@ -252,11 +277,9 @@ function Starting({ name, players, skin }: { skin: Skin; name?: string; players:
             <i />
             <i />
           </span>
-          <h1>{late ? `They’re playing ${name ?? 'a game'}` : `Starting ${name ?? 'the game'}…`}</h1>
-          {late && <p>You’re in from the next game. This page moves on by itself when this one ends.</p>}
+          <h1>Starting {name ?? 'the game'}…</h1>
           <p>At the table: {players.length ? players.join(", ") : "everyone"}.</p>
         </section>
-        {late && <TableBar />}
       </main>
     </div>
   );
