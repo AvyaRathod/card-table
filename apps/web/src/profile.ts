@@ -33,7 +33,7 @@ export type Prefs = {
   testingGames?: string[];
   /** Dismissed the one-line "people on your network can see your name" note. */
   nearbyNoted?: boolean;
-  /** Home page: light or dark (unset = follow the phone). */
+  /** The whole app: light or dark (unset = follow the phone). See theme/mode.ts. */
   theme?: 'light' | 'dark';
   /** The online room this phone was last seated in, so the home page can lead back to it. */
   lastRoom?: { code: string; at: number };

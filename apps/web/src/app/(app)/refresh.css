@@ -7,15 +7,14 @@ body:has(main[data-skin='party']):has(.tod) {
   --ink: #17302b; --muted: #5e6f6a; --line: rgba(23, 48, 43, 0.14); --panel: rgba(23, 48, 43, 0.06); --panel-2: rgba(23, 48, 43, 0.1);
   --accent: #17302b; --accent-ink: #ffffff; --glass: rgba(255, 255, 255, 0.97);
 }
-@media (prefers-color-scheme: dark) {
-  body:has(main[data-skin='party']):has(.tod) {
-    --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-glow: #0f1a17; --felt-edge: #0f1a17;
-    --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.16); --panel: rgba(234, 241, 236, 0.06); --panel-2: rgba(234, 241, 236, 0.1);
-    --accent: #d5f25b; --accent-ink: #17302b; --glass: #18262a;
-  }
-  .tod .tod-key b:not(.base) { color: #7ee0a1; } .tod .tod-key b.base { color: #ff8f70; }
-  .tod .thumb .btn.primary-btn:not(.tod-truth, .tod-dare) { background: #d5f25b; color: #17302b; }
+:where(html[data-mode='dark']) body:has(main[data-skin='party']):has(.tod) {
+  --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-glow: #0f1a17; --felt-edge: #0f1a17;
+  --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.16); --panel: rgba(234, 241, 236, 0.06); --panel-2: rgba(234, 241, 236, 0.1);
+  --accent: #d5f25b; --accent-ink: #17302b; --glass: #18262a;
 }
+:where(html[data-mode='dark']) .tod .tod-key b:not(.base) { color: #7ee0a1; }
+:where(html[data-mode='dark']) .tod .tod-key b.base { color: #ff8f70; }
+:where(html[data-mode='dark']) .tod .thumb .btn.primary-btn:not(.tod-truth, .tod-dare) { background: #d5f25b; color: #17302b; }
 /* The table: a round wooden top with grain, a darker rim and a soft shadow underneath. */
 .tod-circle {
   background:

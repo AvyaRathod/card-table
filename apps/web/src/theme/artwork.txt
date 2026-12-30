@@ -32,10 +32,10 @@ app/(app)/bluff.css | .bluff .hand-tools .btn | rgba(7,24,17,0.62)
 app/(app)/bluff.css | .bluff .hand-tools .btn[aria-pressed='true'] | #fff #17302b
 app/(app)/bluff.css | .bluff .mine .card.fresh:not(.selected) | #ffb3bf
 app/(app)/bluff.css | .bluff .mine .card.selected::after | #1f1a00
-app/(app)/bluff.css | .bluff .stage::before | #35200f
 app/(app)/bluff.css | .bluff .stage::before | #4a2c17
 app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
 app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1 rgba(7,24,17,0.92)
+app/(app)/bluff.css | :where(html[data-mode='dark']) .bluff .stage::before | #35200f
 app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)
 app/(app)/globals.css | .banner.vote select | rgba(255,255,255,0.5)
 app/(app)/globals.css | .bt | #eef1ea #fff #17302b #5e6f6a rgba(23,48,43,0.14) #d5f25b #e1e7de
@@ -48,8 +48,6 @@ app/(app)/globals.css | .bt-scan | #0b1310 #fff
 app/(app)/globals.css | .bt-ticket input | rgba(255,255,255,0.55)
 app/(app)/globals.css | .bt-ticket input::placeholder | rgba(23,48,43,0.5)
 app/(app)/globals.css | .bt-vf | #d5f25b
-app/(app)/globals.css | .bt:not([data-theme='light']) | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
-app/(app)/globals.css | .bt[data-theme='dark'] | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
 app/(app)/globals.css | .btn.cb-cabo | #fff
 app/(app)/globals.css | .btn.danger | #fff
 app/(app)/globals.css | .cb-called | #fff
@@ -178,22 +176,22 @@ app/(app)/globals.css | .tod-prompt.dare | #2a0016
 app/(app)/globals.css | .tod-seat.answers .badge | #2a0016
 app/(app)/globals.css | .versus-board li.you | #d5f25b
 app/(app)/globals.css | .versus-timer | rgb(000/0.55) #fff
-app/(app)/globals.css | :root | #14231c #1b2d25 #22372d #e6efe9 #a9c2b4 rgba(255,255,255,0.06) rgba(255,255,255,0.1) #f1f0ea #8a8a8a #d84343
 app/(app)/globals.css | :root | #2d5a47 #264d3d #1f4133 #f4f7f5 #d3e4da rgba(0,0,0,0.18) rgba(0,0,0,0.3) rgba(255,255,255,0.28) #ffd54f #1f1a00 #e5484d #7ee0a1 #fff #c9c9c9 #c62828 #1b1b1b #26306b #323d82 #d9b765 rgba(10,30,21,0.96)
+app/(app)/globals.css | :where(html[data-mode='dark']) .bt | #0f1a17 #18262a #eaf1ec #9db0a9 rgba(234,241,236,0.16) #223330
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(.bt) | #0f1a17
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main.home[data-skin='cards']) | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #7ee0a1
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='bluff']), :where(html[data-mode='dark']) .sheet[data-skin='bluff'] | #1a1821 #25222e #302c3b #f0edf6 #b4aec4 rgba(240,237,246,0.16) rgba(240,237,246,0.06) rgba(240,237,246,0.1) #c3b1ec #7ee0a1 #3a3152
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='guess']), :where(html[data-mode='dark']) .sheet[data-skin='guess'] | #1d1a15 #29251e #342f26 #f4efe6 #bdb3a2 rgba(244,239,230,0.16) rgba(244,239,230,0.06) rgba(244,239,230,0.1) #e8bd7f #7ee0a1 #47391f
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='party']), :where(html[data-mode='dark']) .sheet[data-skin='party'] | #1e1719 #2a2023 #35292d #f5ecee #c0adb2 rgba(245,236,238,0.16) rgba(245,236,238,0.06) rgba(245,236,238,0.1) #eaa5b7 #7ee0a1 #4a3037
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='quiz']), :where(html[data-mode='dark']) .sheet[data-skin='quiz'] | #151b20 #1f272e #29333b #ebf1f5 #a6b4bf rgba(235,241,245,0.16) rgba(235,241,245,0.06) rgba(235,241,245,0.1) #9ac6e4 #7ee0a1 #24425a
+app/(app)/globals.css | :where(html[data-mode='dark']):root | #14231c #1b2d25 #22372d #e6efe9 #a9c2b4 rgba(255,255,255,0.06) rgba(255,255,255,0.1) #f1f0ea #8a8a8a #d84343
 app/(app)/globals.css | body:has(.bt) | #eef1ea
-app/(app)/globals.css | body:has(.bt:not([data-theme='light'])) | #0f1a17
-app/(app)/globals.css | body:has(.bt[data-theme='dark']) | #0f1a17
-app/(app)/globals.css | body:has(main.home[data-skin='cards']) | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #7ee0a1
 app/(app)/globals.css | body:has(main.home[data-skin='cards']) | #eef1ea #ffffff #e1e7de #17302b #55665f rgba(23,48,43,0.14) rgba(23,48,43,0.06) #17803d #d5f25b
-app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] | #1a1821 #25222e #302c3b #f0edf6 #b4aec4 rgba(240,237,246,0.16) rgba(240,237,246,0.06) rgba(240,237,246,0.1) #c3b1ec #7ee0a1 #3a3152
 app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] | #f3f1f7 #ffffff #e8e4f0 #28233a #625b76 rgba(40,35,58,0.14) rgba(40,35,58,0.06) #66509a #17803d #ddd4ee
-app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'] | #1d1a15 #29251e #342f26 #f4efe6 #bdb3a2 rgba(244,239,230,0.16) rgba(244,239,230,0.06) rgba(244,239,230,0.1) #e8bd7f #7ee0a1 #47391f
 app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'] | #f7f3eb #ffffff #efe8da #2e271d #6d6251 rgba(46,39,29,0.14) rgba(46,39,29,0.06) #97591f #17803d #f3dfb9
 app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'] | #1a2e30 #243b3d #2e484a #eff8f6 #b0cdc9 rgba(239,248,246,0.18) rgba(239,248,246,0.05) rgba(239,248,246,0.09) #ff9468 #2c1108 #ffb494 rgba(26,46,48,0.97) #9be0b8
 app/(app)/globals.css | body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'] | #111826 #1a2334 #232e43 #eef1f7 #aab4c6 rgba(238,241,247,0.16) rgba(238,241,247,0.05) rgba(238,241,247,0.08) #c63a3f #fff #f3a19c rgba(17,24,38,0.97) #8fcfa8
-app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'] | #1e1719 #2a2023 #35292d #f5ecee #c0adb2 rgba(245,236,238,0.16) rgba(245,236,238,0.06) rgba(245,236,238,0.1) #eaa5b7 #7ee0a1 #4a3037
 app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'] | #f7f1f1 #ffffff #f0e6e7 #2f2227 #70595f rgba(47,34,39,0.14) rgba(47,34,39,0.06) #a84a68 #17803d #f2d3da
-app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] | #151b20 #1f272e #29333b #ebf1f5 #a6b4bf rgba(235,241,245,0.16) rgba(235,241,245,0.06) rgba(235,241,245,0.1) #9ac6e4 #7ee0a1 #24425a
 app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] | #eff3f6 #ffffff #e2e9ee #1d2a35 #546471 rgba(29,42,53,0.14) rgba(29,42,53,0.06) #2f6286 #17803d #cfe0ec
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
@@ -203,14 +201,14 @@ app/(app)/layout.tsx | drawing
 app/(app)/night.css | .gn .lb-ticket-buttons .btn | rgba(23,48,43,0.4)
 app/(app)/night.css | .gn .lb-ticket-buttons .lb-invite | #17302b #fff
 app/(app)/night.css | .gn .night-scores li::before | rgba(23,48,43,0.07)
-app/(app)/night.css | .gn .night-scores li::before | rgba(234,241,236,0.07)
-app/(app)/night.css | .gn | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.18) #d5f25b #17302b #7ee0a1 rgba(234,241,236,0.1)
 app/(app)/night.css | .gn | #eef1ea #e1e7de #d5dcd2 #17302b #55665f rgba(23,48,43,0.16) #ffffff #f3f6f0 #d5f25b #17803d rgba(23,48,43,0.1)
-app/(app)/night.css | body:has(.gn) .room-picker | #18262a #eaf1ec #a5b8b0 #223330 #2b3e3a #d5f25b #17302b
-app/(app)/night.css | body:has(.gn) .room-picker | #18262a rgba(234,241,236,0.16)
+app/(app)/night.css | :where(html[data-mode='dark']) .gn .night-scores li::before | rgba(234,241,236,0.07)
+app/(app)/night.css | :where(html[data-mode='dark']) .gn | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.18) #d5f25b #17302b #7ee0a1 rgba(234,241,236,0.1)
+app/(app)/night.css | :where(html[data-mode='dark']) body:has(.gn) .room-picker | #18262a #eaf1ec #a5b8b0 #223330 #2b3e3a #d5f25b #17302b
+app/(app)/night.css | :where(html[data-mode='dark']) body:has(.gn) .room-picker | #18262a rgba(234,241,236,0.16)
+app/(app)/night.css | :where(html[data-mode='dark']) body:has(.gn) | #0f1a17 #eaf1ec rgba(234,241,236,0.18)
 app/(app)/night.css | body:has(.gn) .room-picker | #fff #17302b #55665f #f3f6f0 #e8ede4
 app/(app)/night.css | body:has(.gn) .room-picker | #fff rgba(23,48,43,0.14)
-app/(app)/night.css | body:has(.gn) | #0f1a17 #eaf1ec rgba(234,241,236,0.18)
 app/(app)/night.css | body:has(.gn) | #eef1ea #17302b rgba(23,48,43,0.16)
 app/(app)/partner.css | .pc-logo img | #fff
 app/(app)/partner.css | .qr-card | #999 #fff
@@ -223,7 +221,6 @@ app/(app)/refresh.css | .tod .thumb .btn | #ffffff #17302b
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn | #17302b #ffffff
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-dare | #2a0b08
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-truth | #0b1f1a
-app/(app)/refresh.css | .tod .thumb .btn.primary-btn:not(.tod-truth, .tod-dare) | #d5f25b #17302b
 app/(app)/refresh.css | .tod .thumb .btn.tod-dare | #0b1f1a
 app/(app)/refresh.css | .tod .thumb .btn.tod-truth | #0b1f1a
 app/(app)/refresh.css | .tod .thumb .btn:disabled, .tod .thumb .btn.primary-btn:disabled | #cdd5cc #5a6a65
@@ -231,8 +228,6 @@ app/(app)/refresh.css | .tod .thumb .tod-dare | #ff7a59 #17302b
 app/(app)/refresh.css | .tod .thumb .tod-truth | #8fd3ff #17302b
 app/(app)/refresh.css | .tod .tod-key b | #1f7a4d
 app/(app)/refresh.css | .tod .tod-key b.base | #b93a2e
-app/(app)/refresh.css | .tod .tod-key b.base | #ff8f70
-app/(app)/refresh.css | .tod .tod-key b:not(.base) | #7ee0a1
 app/(app)/refresh.css | .tod .tod-name | rgba(255,250,240,0.94) #17302b
 app/(app)/refresh.css | .tod .tod-options .fb-answer | #ffffff #17302b
 app/(app)/refresh.css | .tod .tod-options .fb-answer | #ffffff rgba(23,48,43,0.14)
@@ -251,7 +246,10 @@ app/(app)/refresh.css | .tod | #7ee0a1 #ff6b5b
 app/(app)/refresh.css | .tod-circle | rgba(255,236,200,0.22) rgba(60,32,10,0.10) rgba(255,220,160,0.06) rgba(40,20,5,0.07) #b8804a #9a6535 #7a4b25
 app/(app)/refresh.css | .tod-circle::after | rgba(255,236,200,0.28)
 app/(app)/refresh.css | .tod-key b.base | #c2410c
-app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #17302b
+app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .thumb .btn.primary-btn:not(.tod-truth, .tod-dare) | #d5f25b #17302b
+app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b.base | #ff8f70
+app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b:not(.base) | #7ee0a1
+app/(app)/refresh.css | :where(html[data-mode='dark']) body:has(main[data-skin='party']):has(.tod) | #0f1a17 #18262a #223330 #eaf1ec #a5b8b0 rgba(234,241,236,0.16) rgba(234,241,236,0.06) rgba(234,241,236,0.1) #d5f25b #17302b
 app/(app)/refresh.css | body:has(main[data-skin='party']):has(.tod) | #eef1ea #e1e7de #d5dcd2 #17302b #5e6f6a rgba(23,48,43,0.14) rgba(23,48,43,0.06) rgba(23,48,43,0.1) #ffffff rgba(255,255,255,0.97)
 app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
 app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)

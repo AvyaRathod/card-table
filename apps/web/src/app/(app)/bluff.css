@@ -18,9 +18,7 @@
   content: ''; position: absolute; z-index: 0; inset: 60px 40px 56px; border-radius: 46% / 40%; pointer-events: none;
   border: 1.5px dashed rgba(var(--halo), 0.24);
 }
-@media (prefers-color-scheme: dark) {
-  .bluff .stage::before { background: var(--baize, #1d3a2e); border-color: #35200f; box-shadow: 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
-}
+:where(html[data-mode='dark']) .bluff .stage::before { background: var(--baize, #1d3a2e); border-color: #35200f; box-shadow: 0 0 0 1.5px #6b4526, 0 18px 34px rgba(0, 0, 0, 0.5); }
 .bluff .turn-ring { display: none; } /* the seat glows and the bar says it */
 
 /* ---- Seats ---- */

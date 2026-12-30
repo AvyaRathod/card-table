@@ -33,23 +33,21 @@
   --back-line: 217, 183, 101;
   --head: 'Bricolage Grotesque', system-ui, sans-serif; /* headings and big buttons */
   --cw: 52px; /* card width */
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --felt: #14231c;
-    --felt-2: #1b2d25;
-    --felt-3: #22372d;
-    --ink: #e6efe9;
-    --muted: #a9c2b4;
-    --panel: rgba(255, 255, 255, 0.06);
-    --panel-2: rgba(255, 255, 255, 0.1);
-    --card: #f1f0ea;
-    --card-edge: #8a8a8a;
-    --red: #d84343;
-    --felt-glow: #14231c;
-    --felt-edge: #14231c;
-  }
+:where(html[data-mode='dark']):root {
+  --felt: #14231c;
+  --felt-2: #1b2d25;
+  --felt-3: #22372d;
+  --ink: #e6efe9;
+  --muted: #a9c2b4;
+  --panel: rgba(255, 255, 255, 0.06);
+  --panel-2: rgba(255, 255, 255, 0.1);
+  --card: #f1f0ea;
+  --card-edge: #8a8a8a;
+  --red: #d84343;
+  --felt-glow: #14231c;
+  --felt-edge: #14231c;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
@@ -1443,13 +1441,9 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
   --b-lime: #d5f25b; --b-onlime: #17302b; --b-chip: #e1e7de; --b-font: var(--head);
   min-height: 100dvh; background: var(--b-bg); color: var(--b-tx); color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  .bt:not([data-theme='light']) { --b-bg: #0f1a17; --b-card: #18262a; --b-tx: #eaf1ec; --b-mu: #9db0a9; --b-bd: rgba(234, 241, 236, 0.16); --b-ink: #eaf1ec; --b-on: #0f1a17; --b-chip: #223330; color-scheme: dark; }
-  body:has(.bt:not([data-theme='light'])) { background: #0f1a17; }
-}
-.bt[data-theme='dark'] { --b-bg: #0f1a17; --b-card: #18262a; --b-tx: #eaf1ec; --b-mu: #9db0a9; --b-bd: rgba(234, 241, 236, 0.16); --b-ink: #eaf1ec; --b-on: #0f1a17; --b-chip: #223330; color-scheme: dark; }
+:where(html[data-mode='dark']) .bt { --b-bg: #0f1a17; --b-card: #18262a; --b-tx: #eaf1ec; --b-mu: #9db0a9; --b-bd: rgba(234, 241, 236, 0.16); --b-ink: #eaf1ec; --b-on: #0f1a17; --b-chip: #223330; color-scheme: dark; }
 body:has(.bt) { background: #eef1ea; }
-body:has(.bt[data-theme='dark']) { background: #0f1a17; }
+:where(html[data-mode='dark']) body:has(.bt) { background: #0f1a17; }
 .bt .landing { max-width: 560px; }
 .bt-home .brand { white-space: nowrap; font-family: var(--b-font); font-weight: 700; letter-spacing: -0.02em; font-size: 21px; }
 .bt-home .landing-head { gap: 8px; margin-bottom: 16px; }
@@ -1619,37 +1613,35 @@ body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] {
   --accent: #2f6286; --accent-ink: #ffffff; --link: #2f6286; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff;
   --prompt: #cfe0ec; --prompt-ink: #1d2a35; --shade: 255, 255, 255; --tint: 29, 42, 53; --halo: 47, 98, 134; color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  body:has(main.home[data-skin='cards']) {
-    --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-glow: #0f1a17; --felt-edge: #0f1a17; --dock: #18262a;
-    --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.16); --panel: rgba(234, 241, 236, 0.06); --panel-2: rgba(234, 241, 236, 0.1);
-    --accent: #d5f25b; --accent-ink: #0f1a17; --link: #d5f25b; --glass: #18262a; --good: #7ee0a1; --good-ink: #0f1a17;
-    --prompt: #d5f25b; --prompt-ink: #eaf1ec; --shade: 0, 0, 0; --tint: 234, 241, 236; --halo: 213, 242, 91; color-scheme: dark;
-  }
-  body:has(main[data-skin='party']), .sheet[data-skin='party'] {
-    --felt: #1e1719; --felt-2: #2a2023; --felt-3: #35292d; --felt-glow: #1e1719; --felt-edge: #1e1719; --dock: #2a2023;
-    --ink: #f5ecee; --muted: #c0adb2; --line: rgba(245, 236, 238, 0.16); --panel: rgba(245, 236, 238, 0.06); --panel-2: rgba(245, 236, 238, 0.1);
-    --accent: #eaa5b7; --accent-ink: #1e1719; --link: #eaa5b7; --glass: #2a2023; --good: #7ee0a1; --good-ink: #1e1719;
-    --prompt: #4a3037; --prompt-ink: #f5ecee; --shade: 0, 0, 0; --tint: 245, 236, 238; --halo: 234, 165, 183; color-scheme: dark;
-  }
-  body:has(main[data-skin='guess']), .sheet[data-skin='guess'] {
-    --felt: #1d1a15; --felt-2: #29251e; --felt-3: #342f26; --felt-glow: #1d1a15; --felt-edge: #1d1a15; --dock: #29251e;
-    --ink: #f4efe6; --muted: #bdb3a2; --line: rgba(244, 239, 230, 0.16); --panel: rgba(244, 239, 230, 0.06); --panel-2: rgba(244, 239, 230, 0.1);
-    --accent: #e8bd7f; --accent-ink: #1d1a15; --link: #e8bd7f; --glass: #29251e; --good: #7ee0a1; --good-ink: #1d1a15;
-    --prompt: #47391f; --prompt-ink: #f4efe6; --shade: 0, 0, 0; --tint: 244, 239, 230; --halo: 232, 189, 127; color-scheme: dark;
-  }
-  body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'] {
-    --felt: #1a1821; --felt-2: #25222e; --felt-3: #302c3b; --felt-glow: #1a1821; --felt-edge: #1a1821; --dock: #25222e;
-    --ink: #f0edf6; --muted: #b4aec4; --line: rgba(240, 237, 246, 0.16); --panel: rgba(240, 237, 246, 0.06); --panel-2: rgba(240, 237, 246, 0.1);
-    --accent: #c3b1ec; --accent-ink: #1a1821; --link: #c3b1ec; --glass: #25222e; --good: #7ee0a1; --good-ink: #1a1821;
-    --prompt: #3a3152; --prompt-ink: #f0edf6; --shade: 0, 0, 0; --tint: 240, 237, 246; --halo: 195, 177, 236; color-scheme: dark;
-  }
-  body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'] {
-    --felt: #151b20; --felt-2: #1f272e; --felt-3: #29333b; --felt-glow: #151b20; --felt-edge: #151b20; --dock: #1f272e;
-    --ink: #ebf1f5; --muted: #a6b4bf; --line: rgba(235, 241, 245, 0.16); --panel: rgba(235, 241, 245, 0.06); --panel-2: rgba(235, 241, 245, 0.1);
-    --accent: #9ac6e4; --accent-ink: #151b20; --link: #9ac6e4; --glass: #1f272e; --good: #7ee0a1; --good-ink: #151b20;
-    --prompt: #24425a; --prompt-ink: #ebf1f5; --shade: 0, 0, 0; --tint: 235, 241, 245; --halo: 154, 198, 228; color-scheme: dark;
-  }
+:where(html[data-mode='dark']) body:has(main.home[data-skin='cards']) {
+  --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-glow: #0f1a17; --felt-edge: #0f1a17; --dock: #18262a;
+  --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.16); --panel: rgba(234, 241, 236, 0.06); --panel-2: rgba(234, 241, 236, 0.1);
+  --accent: #d5f25b; --accent-ink: #0f1a17; --link: #d5f25b; --glass: #18262a; --good: #7ee0a1; --good-ink: #0f1a17;
+  --prompt: #d5f25b; --prompt-ink: #eaf1ec; --shade: 0, 0, 0; --tint: 234, 241, 236; --halo: 213, 242, 91; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='party']), :where(html[data-mode='dark']) .sheet[data-skin='party'] {
+  --felt: #1e1719; --felt-2: #2a2023; --felt-3: #35292d; --felt-glow: #1e1719; --felt-edge: #1e1719; --dock: #2a2023;
+  --ink: #f5ecee; --muted: #c0adb2; --line: rgba(245, 236, 238, 0.16); --panel: rgba(245, 236, 238, 0.06); --panel-2: rgba(245, 236, 238, 0.1);
+  --accent: #eaa5b7; --accent-ink: #1e1719; --link: #eaa5b7; --glass: #2a2023; --good: #7ee0a1; --good-ink: #1e1719;
+  --prompt: #4a3037; --prompt-ink: #f5ecee; --shade: 0, 0, 0; --tint: 245, 236, 238; --halo: 234, 165, 183; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='guess']), :where(html[data-mode='dark']) .sheet[data-skin='guess'] {
+  --felt: #1d1a15; --felt-2: #29251e; --felt-3: #342f26; --felt-glow: #1d1a15; --felt-edge: #1d1a15; --dock: #29251e;
+  --ink: #f4efe6; --muted: #bdb3a2; --line: rgba(244, 239, 230, 0.16); --panel: rgba(244, 239, 230, 0.06); --panel-2: rgba(244, 239, 230, 0.1);
+  --accent: #e8bd7f; --accent-ink: #1d1a15; --link: #e8bd7f; --glass: #29251e; --good: #7ee0a1; --good-ink: #1d1a15;
+  --prompt: #47391f; --prompt-ink: #f4efe6; --shade: 0, 0, 0; --tint: 244, 239, 230; --halo: 232, 189, 127; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='bluff']), :where(html[data-mode='dark']) .sheet[data-skin='bluff'] {
+  --felt: #1a1821; --felt-2: #25222e; --felt-3: #302c3b; --felt-glow: #1a1821; --felt-edge: #1a1821; --dock: #25222e;
+  --ink: #f0edf6; --muted: #b4aec4; --line: rgba(240, 237, 246, 0.16); --panel: rgba(240, 237, 246, 0.06); --panel-2: rgba(240, 237, 246, 0.1);
+  --accent: #c3b1ec; --accent-ink: #1a1821; --link: #c3b1ec; --glass: #25222e; --good: #7ee0a1; --good-ink: #1a1821;
+  --prompt: #3a3152; --prompt-ink: #f0edf6; --shade: 0, 0, 0; --tint: 240, 237, 246; --halo: 195, 177, 236; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='quiz']), :where(html[data-mode='dark']) .sheet[data-skin='quiz'] {
+  --felt: #151b20; --felt-2: #1f272e; --felt-3: #29333b; --felt-glow: #151b20; --felt-edge: #151b20; --dock: #1f272e;
+  --ink: #ebf1f5; --muted: #a6b4bf; --line: rgba(235, 241, 245, 0.16); --panel: rgba(235, 241, 245, 0.06); --panel-2: rgba(235, 241, 245, 0.1);
+  --accent: #9ac6e4; --accent-ink: #151b20; --link: #9ac6e4; --glass: #1f272e; --good: #7ee0a1; --good-ink: #151b20;
+  --prompt: #24425a; --prompt-ink: #ebf1f5; --shade: 0, 0, 0; --tint: 235, 241, 245; --halo: 154, 198, 228; color-scheme: dark;
 }
 body:has(main[data-skin]:not([data-skin='cards'])) { color: var(--ink); }
 body:has(main.home[data-skin='cards']) { color: var(--ink); }

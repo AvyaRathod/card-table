@@ -58,7 +58,7 @@ function GuestXp() {
   );
 }
 
-/** Light or dark on the home page. Until someone chooses, it follows the phone. */
+/** Light or dark, everywhere. Until someone chooses, it follows the phone. */
 function ThemeRow() {
   const theme = usePrefs()?.theme;
   const [systemDark, setSystemDark] = useState(false);
@@ -76,7 +76,7 @@ function ThemeRow() {
       <input type="checkbox" checked={dark} onChange={(e) => setPref('theme', e.target.checked ? 'dark' : 'light')} />
       <span>
         <strong>Dark mode</strong>
-        <small>For the home page.</small>
+        <small>For the whole app, games too.</small>
       </span>
     </label>
   );
@@ -479,7 +479,6 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
   );
 }
 
-type Theme = 'light' | 'dark';
 /** How long the home page offers the way back to the room this phone was last in. */
 const LAST_ROOM_MS = 6 * 3_600_000;
 
@@ -505,7 +504,6 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
   const players = room || pick ? (roomPlayers === undefined ? (inRoom > 1 ? inRoom : null) : roomPlayers) : typeof prefs?.players === 'number' ? prefs.players : null;
   const setPlayers = (n: number | null) => (room || pick ? setRoomPlayers(n) : setPref('players', n));
   const lastRoom = !room && !pick && prefs?.lastRoom && Date.now() - prefs.lastRoom.at < LAST_ROOM_MS ? prefs.lastRoom.code : null;
-  const theme = prefs?.theme === 'light' || prefs?.theme === 'dark' ? (prefs.theme as Theme) : undefined;
   // The cookie banner covers the bottom of the screen: one question at a time.
   const [cookiesOpen, setCookiesOpen] = useState(true);
   useEffect(() => {
@@ -544,7 +542,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
   const week = prefs && cat === 'All' && !q ? shown.find((g) => g.id === gameOfTheWeek(off)) : undefined;
 
   return (
-    <div className="bt" data-theme={theme}>
+    <div className="bt">
       <main className="home landing bt-home">
         {!pick && (
           <header className="landing-head">
