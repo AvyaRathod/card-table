@@ -85,7 +85,6 @@ app/(app)/globals.css | .deck-colour .mini-back | #19b5c2 #f0507f #f5a524 #9775f
 app/(app)/globals.css | .dg-canvas | #fff
 app/(app)/globals.css | .dg-color | rgba(255,255,255,0.4)
 app/(app)/globals.css | .dot | #999
-app/(app)/globals.css | .drunk-n | #fff
 app/(app)/globals.css | .fb-yours | #666
 app/(app)/globals.css | .float-note, .toast.float | rgba(0,0,0,0.82) #fff
 app/(app)/globals.css | .four-board | #143f78

@@ -17,7 +17,7 @@ import { lastVariant, setupLink } from '../lobby/config';
 import { BOT_GAMES } from '../bots';
 import { isSignedIn } from '../auth/auth';
 import { consentPending, onConsent, reopenConsent } from '../consent/consent';
-import { getPrefs, getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
+import { getProfile, setName, setPref, usePrefs, useProfile } from '../profile';
 import { useXp } from '../progress';
 import { XpBar } from '../xp/XpBar';
 import { signInHere } from '../xp/XpAward';
@@ -254,43 +254,6 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
         )}
       </div>
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
-    </Sheet>
-  );
-}
-
-const DRUNK_WORDS = ['Stone-cold sober', 'Sober', 'One drink in', 'Warming up', 'Tipsy', 'Merry', 'Buzzing', 'Properly drunk', 'Very drunk', 'Hammered', 'Absolutely wasted'];
-
-/** The home page's first question, to whoever opened the app: how drunk is the group, 0–10, or skip. */
-export function DrunkSheet({ onClose }: { onClose: () => void }) {
-  const [pick, setPick] = useState<number | null>(() => getPrefs().drunk ?? null);
-  const done = (v: number | null | undefined) => {
-    if (v !== undefined) setPref('drunk', v);
-    onClose();
-  };
-  return (
-    <Sheet label="How drunk is the group?" onClose={() => done(undefined)} className="drunk-sheet">
-      <header className="sheet-head">
-        <h2>How drunk is the group?</h2>
-      </header>
-      <p className="muted">0 = everyone sober, 10 = absolutely wasted. Tap a number.</p>
-      <div className="drunk-scale" role="radiogroup" aria-label="How drunk, 0 to 10">
-        {DRUNK_WORDS.map((_, n) => (
-          <button key={n} type="button" role="radio" aria-checked={pick === n} className={`btn drunk-n${pick === n ? ' picked' : ''}`} style={{ ['--level' as string]: n }} onClick={() => setPick(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <p className="drunk-word" aria-live="polite">
-        {pick === null ? '\u00a0' : `${pick}: ${DRUNK_WORDS[pick]}`}
-      </p>
-      <div className="sheet-buttons">
-        <button type="button" className="btn" onClick={() => done(undefined)}>
-          Skip
-        </button>
-        <button type="button" className="btn primary-btn" disabled={pick === null} onClick={() => done(pick)}>
-          Done
-        </button>
-      </div>
     </Sheet>
   );
 }
@@ -535,8 +498,6 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
   const prefs = usePrefs();
   const [game, setGame] = useState<Game<GameId> | null>(null);
   const [editing, setEditing] = useState(false);
-  // How drunk the group is: asked only when someone taps the 🍻 chip.
-  const [drunk, setDrunk] = useState(false);
   const [sheet, setSheet] = useState<'count' | 'pick' | 'scan' | null>(null);
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<Category | 'All'>('All');
@@ -561,7 +522,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
     return onConsent(read);
   }, []);
   // Asked once on a first visit; skipping counts as answered.
-  const askName = !pick && !cookiesOpen && !drunk && !!profile && !!prefs && !profile.name && !prefs.askedName;
+  const askName = !pick && !cookiesOpen && !!profile && !!prefs && !profile.name && !prefs.askedName;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {
@@ -606,9 +567,6 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
               )}
               {cafe ? <span className="cafe-name">{cafe.name}</span> : 'Card Table'}
             </span>
-            <button type="button" className="bt-chip drunk-chip" onClick={() => setDrunk(true)} aria-label="How drunk is the group? Change">
-              🍻 {typeof prefs?.drunk === 'number' ? `${prefs.drunk}/10` : 'Level?'}
-            </button>
             <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
               <Avatar name={profile?.name ?? ''} small />
               <span>{profile?.name || 'Add your name'}</span>
@@ -744,7 +702,6 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
           </footer>
         )}
         {game && <GameSheet game={game} room={room} onClose={() => setGame(null)} />}
-        {drunk && <DrunkSheet onClose={() => setDrunk(false)} />}
         {(editing || askName) && <ProfileSheet first={!editing} onClose={() => setEditing(false)} />}
         {sheet === 'count' && <CountSheet initial={players ?? 6} onClose={() => setSheet(null)} onDone={(n) => (setPlayers(n), setSheet(null))} />}
         {sheet === 'pick' && <PickSheet games={available} players={players} onPlay={open('pick')} onClose={() => setSheet(null)} />}

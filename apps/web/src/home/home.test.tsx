@@ -128,24 +128,6 @@ describe('home flow', () => {
     vi.unstubAllGlobals();
   });
 
-  it('never asks how drunk the group is by itself; the 🍻 chip opens it and keeps the answer', async () => {
-    setPref('askedName', true);
-    render(<Home />);
-    const chip = await screen.findByRole('button', { name: /How drunk is the group/ });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(chip);
-    const sheet = screen.getByRole('dialog', { name: 'How drunk is the group?' });
-    expect(within(sheet).getAllByRole('radio')).toHaveLength(11);
-    fireEvent.click(within(sheet).getByRole('radio', { name: '7' }));
-    expect(sheet.textContent).toContain('7: Properly drunk');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
-    expect(getPrefs().drunk).toBe(7);
-    expect(chip.textContent).toBe('🍻 7/10');
-    fireEvent.click(chip);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'How drunk is the group?' })).getByRole('button', { name: 'Skip' }));
-    expect(getPrefs().drunk).toBe(7);
-  });
-
   it('first visit asks for the name once; skipping is remembered', async () => {
     localStorage.removeItem('cardtable.consent');
     const { unmount } = render(<Home />);

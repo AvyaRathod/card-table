@@ -27,8 +27,6 @@ export type Prefs = {
   nearbyVisible?: boolean;
   /** Host: seat people who ask to join without asking. Default on. */
   autoAccept?: boolean;
-  /** How drunk the group is, 0–10, from the home page's first question; null = skipped. */
-  drunk?: number | null;
   /** Games switched off in /admin, as last loaded (GET /games); kept so offline play respects them too. */
   offGames?: string[];
   /** Games in testing, for a signed-in admin only (not in `offGames` then). */
