@@ -93,6 +93,10 @@ describe('who may use each member route', () => {
     expect(await statuses(PLAYER_ID)).toEqual(all(() => 404));
     expect(await statuses(OWNER_B)).toEqual(all(() => 404));
   });
+  it('a character Postgres can’t hold is dropped, not a crash', async () => {
+    const res = await partner(OWNER_A, 'PATCH', '', { welcome: 'a\0b' });
+    expect([res.status, ((await res.json()) as { welcome: string }).welcome]).toEqual([200, 'ab']);
+  });
   it('staff: only staff work', async () => expect(await statuses(STAFF_A)).toEqual(all((r) => (r[3] ? 200 : 403))));
   it('the cafe’s admin: everything', async () => expect(await statuses(OWNER_A)).toEqual(all(() => 200)));
   it('the super admin: everything, paused or not', async () => {

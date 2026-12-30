@@ -7,7 +7,14 @@ export const fail = (status: number, error: string): Fail => ({ ok: false, statu
 export const reply = (r: object, status = 200) => (isFail(r) ? Response.json({ error: r.error }, { status: r.status }) : Response.json(r, { status }));
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-export const bodyOf = (req: Request): Promise<unknown> => req.json().catch(() => null);
+export const bodyOf = async (req: Request): Promise<unknown> => {
+  try {
+    // Postgres text can't hold a NUL.
+    return JSON.parse(await req.text(), (_, v: unknown) => (typeof v === 'string' ? v.replaceAll('\0', '') : v));
+  } catch {
+    return null;
+  }
+};
 /** What is wrong with a body, naming the field. */
 export const problem = (e: { issues: { path: PropertyKey[]; message: string }[] }): Fail => {
   const i = e.issues[0]!;

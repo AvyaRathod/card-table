@@ -568,3 +568,19 @@ describe('the cafe’s settings', () => {
     expect((await look(A1.token, asha.phone)).state).toBe('yours');
   });
 });
+
+describe('sockets nobody spoke for', () => {
+  it('one that talks nonsense is closed', async () => {
+    expect(await (await socket('/ws', { type: 'hello', phone: 'too-short' })).closed).toBe(4001);
+  });
+  it('one that never says hello goes when the next connects', async () => {
+    const quiet = (await SELF.fetch(`${BASE}/tables/api/ws?cafe=${CAFE_A}`, { headers: { Upgrade: 'websocket' } })).webSocket!;
+    quiet.accept();
+    const closed = new Promise<number>((r) => quiet.addEventListener('close', (e) => r(e.code)));
+    await runInDurableObject(floor(), (_f, s) => s.getWebSockets().forEach((ws) => ws.serializeAttachment({ kind: 'guest', since: Date.now() - 21_000 })));
+    const seat = await open();
+    const p = await phoneSocket(seat.phone);
+    expect(await closed).toBe(4001);
+    await p.until((m) => m.type === 'table');
+  });
+});

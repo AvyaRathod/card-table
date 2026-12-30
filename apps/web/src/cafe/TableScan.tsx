@@ -303,7 +303,7 @@ function Door({ look, reload }: { look: TableLook; reload: (quiet?: boolean) => 
             </p>
           )}
           <button type="submit" className="primary" disabled={!!busy || wait > 0}>
-            {busy === 'in' ? 'One moment…' : joining ? `Join ${table}` : how === 'location' ? `Check you’re at ${place}` : `Open ${table}`}
+            {busy === 'in' ? 'One moment…' : joining ? 'Join this table' : how === 'location' ? `Check you’re at ${place}` : 'Open this table'}
           </button>
         </div>
       </form>

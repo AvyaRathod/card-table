@@ -121,7 +121,7 @@ describe('scanning a table', () => {
     scan();
     await screen.findByText(/on the cafe’s Wi-Fi ✓/);
     type('Your name', 'Asha');
-    tap('Open Table 7');
+    tap('Open this table');
     await waitFor(() => expect(go).toHaveBeenCalledWith('/room#XYZ234', true));
     expect(bodies('/open')[0]).toMatchObject({ token: TOKEN, name: 'Asha', proof: { by: 'wifi' } });
     expect(bodies('/open')[0]!.device).not.toBe(getProfile().id);
@@ -154,7 +154,7 @@ describe('scanning a table', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('a member of staff for a code');
     expect(bodies('/open')).toEqual([]);
     type(/Code from staff/, '123 456');
-    tap('Open Table 7');
+    tap('Open this table');
     await waitFor(() => expect(go).toHaveBeenCalled());
     expect(bodies('/open')[0]!.proof).toEqual({ by: 'code', code: '123456' });
   });
@@ -167,7 +167,7 @@ describe('scanning a table', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Check you’re at/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('couldn’t tell that you’re at Hop House');
     type(/Code from staff/, '111111');
-    tap('Open Table 7');
+    tap('Open this table');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Ask staff for a new one'));
     expect(go).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe('scanning a table', () => {
     await screen.findByText(/isn’t on HopHouse-Guest yet. You can also go on without it/);
     answers['/look'] = looks({ wifi, onWifi: true });
     tap('Joined? Check again');
-    await screen.findByRole('button', { name: 'Open Table 7' });
+    await screen.findByRole('button', { name: 'Open this table' });
   });
 
   it('coming back from the phone’s settings looks again by itself', async () => {
@@ -201,11 +201,11 @@ describe('scanning a table', () => {
     const code = (await screen.findByLabelText(/Table code/)) as HTMLInputElement;
     expect(code.closest('.ph-no-capture')).toBeTruthy();
     type(/Table code/, '1111');
-    tap('Join Table 7');
+    tap('Join this table');
     expect((await screen.findByRole('alert')).textContent).toContain('That code isn’t right');
     expect(code.value).toBe('');
     type(/Table code/, '4821');
-    tap('Join Table 7');
+    tap('Join this table');
     await waitFor(() => expect(go).toHaveBeenCalledWith('/room#XYZ234', true));
     expect(bodies('/join').at(-1)).toMatchObject({ token: TOKEN, name: 'Ravi', code: '4821' });
   });
@@ -216,10 +216,10 @@ describe('scanning a table', () => {
     scan();
     await screen.findByLabelText(/Table code/);
     type(/Table code/, '1111');
-    tap('Join Table 7');
+    tap('Join this table');
     await screen.findByText('Too many tries.');
     expect(screen.getByText('4:32')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Join Table 7' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Join this table' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('a locked table takes only a code from staff', async () => {
@@ -229,7 +229,7 @@ describe('scanning a table', () => {
     await screen.findByText(/Staff have just reset this table/);
     expect(screen.queryByRole('button', { name: /without a code|location/ })).toBeNull();
     type(/Code from staff/, '654321');
-    tap('Open Table 7');
+    tap('Open this table');
     await waitFor(() => expect(bodies('/open')[0]!.proof).toEqual({ by: 'code', code: '654321' }));
   });
 
@@ -237,9 +237,9 @@ describe('scanning a table', () => {
     answers = { '/look': looks({ onWifi: true }), '/open': () => refuse(409) };
     setName('Asha');
     scan();
-    await screen.findByRole('button', { name: 'Open Table 7' });
+    await screen.findByRole('button', { name: 'Open this table' });
     answers['/look'] = looks({ onWifi: true, state: 'open' });
-    tap('Open Table 7');
+    tap('Open this table');
     await screen.findByText('Someone at your table has just opened it.');
     expect(screen.getByLabelText(/Table code/)).toBeTruthy();
   });

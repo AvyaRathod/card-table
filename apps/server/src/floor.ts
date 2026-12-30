@@ -80,9 +80,12 @@ type Write =
   | BillWrite
   | OfferWrite;
 
-type GuestAtt = { kind: 'guest'; phone?: string; tableId?: string; sessionId?: string };
+/** `since`: when it connected; only until its hello. */
+type GuestAtt = { kind: 'guest'; since?: number; phone?: string; tableId?: string; sessionId?: string };
 /** Who a socket is; survives hibernation. Before its hello only `kind`. */
-type Att = { kind: 'staff'; user?: string } | GuestAtt;
+type Att = { kind: 'staff'; since?: number; user?: string } | GuestAtt;
+/** How long a socket has to say hello. */
+const HELLO_MS = 20_000;
 type Gone = { why: EndReason | 'removed' | 'left'; at: number };
 export type StaffAction = { do: 'seat' | 'opening-code' | 'new-code' | 'restart' | 'clear' } | { do: 'remove'; phone: string } | { do: 'party'; size: number | null } | { do: 'bill'; edit: BillEdit; by: string };
 export type Refusal = Fail & { need?: 'presence'; waitSeconds?: number };
@@ -613,9 +616,11 @@ export class Floor extends DurableObject<Env> {
   // ---- Sockets: they only tell
 
   async fetch(req: Request): Promise<Response> {
+    // Anyone can connect. One that never says who it is goes when the next comes, so they can't pile up.
+    for (const { ws, att } of this.sockets()) if (att.since && att.since < Date.now() - HELLO_MS && !this.greeting.has(ws)) ws.close(4001, 'say hello first');
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ kind: new URL(req.url).pathname.endsWith('/staff-ws') ? 'staff' : 'guest' } satisfies Att);
+    server.serializeAttachment({ kind: new URL(req.url).pathname.endsWith('/staff-ws') ? 'staff' : 'guest', since: Date.now() } satisfies Att);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -624,7 +629,7 @@ export class Floor extends DurableObject<Env> {
     try {
       msg = JSON.parse(raw as string);
     } catch {
-      return;
+      return ws.close(4001, 'unreadable message');
     }
     try {
       const att = ws.deserializeAttachment() as Att;
@@ -649,7 +654,7 @@ export class Floor extends DurableObject<Env> {
 
   private async guestSays(ws: WebSocket, raw: unknown) {
     const msg = GuestClientMsg.safeParse(raw);
-    if (!msg.success) return;
+    if (!msg.success) return ws.close(4001, 'unreadable message');
     if (msg.data.type === 'hello') {
       if (this.greeting.has(ws) || (ws.deserializeAttachment() as GuestAtt).phone) return;
       const hello = this.guestHello(ws, msg.data.phone);
