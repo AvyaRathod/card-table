@@ -1,0 +1,84 @@
+/* The Lobbyist: a dark debating chamber, one cream ballot paper, ink stamps. The paper and its inks are artwork: the same in every cafe. */
+body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'] {
+  --felt: #1b1714; --felt-2: #241f1b; --felt-3: #2d2722; --felt-glow: #1b1714; --felt-edge: #1b1714;
+  --ink: #f3ead9; --muted: #b9ad9b; --line: rgba(243, 234, 217, 0.14); --panel: rgba(243, 234, 217, 0.05); --panel-2: rgba(243, 234, 217, 0.08);
+  --accent: #d8a545; --accent-ink: #20170a; --glass: rgba(27, 23, 20, 0.97); --good: #9cc79a;
+}
+.lobbyist { --paper: #f1e7d2; --paper-ink: #211a14; --paper-quiet: #64574a; --paper-line: rgba(33, 26, 20, 0.22); --ink-yes: #1f6644; --ink-no: #a33025; --ink-blue: #24507a; }
+.lobbyist::after { display: none; }
+.lobbyist .thumb { gap: 8px; }
+.lobbyist .st-body { flex: 1; justify-content: safe center; gap: 16px; padding: 8px 0 16px; }
+.lobbyist .st-body > * { width: 100%; box-sizing: border-box; }
+.lobbyist .st-body > .st-flash { max-width: none; background: var(--felt); color: var(--ink); }
+.lobbyist :is(h2, .lob-stamp, .lob-side strong, .st-flash strong) { font-family: var(--head); }
+.lobbyist .st-body h2 { font-size: 28px; line-height: 1.15; font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
+.lobbyist .st-flash strong { font-weight: 500; }
+.lobbyist :is(.fb-status, .st-round) { font-weight: 500; text-wrap: balance; }
+.lobbyist .countdown { gap: 8px; font-size: 14px; }
+.lobbyist .cd-text { font-weight: 500; color: var(--muted); }
+.lobbyist .cd-bar { height: 4px; }
+.lobbyist .cd-bar > span { background: var(--muted); }
+
+.lob-ballot { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 28px 20px; border-radius: 6px; background: var(--paper); color: var(--paper-ink); outline: 1px solid var(--paper-line); outline-offset: -8px; }
+.lob-stamp { display: inline-block; padding: 4px 12px; border: 3px solid; border-radius: 6px; font-size: 24px; line-height: 1.1; font-weight: 700; color: var(--ink-blue); white-space: nowrap; transform: rotate(-4deg); }
+.lobbyist [data-side='YES'] { color: var(--ink-yes); }
+.lobbyist [data-side='NO'] { color: var(--ink-no); }
+
+/* Yes and No: two boxes to mark, torn off the same paper. */
+.fb.lobbyist .thumb .btn { flex: 1 1 0; min-width: 0; height: auto; min-height: 56px; border-radius: 10px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
+.fb.lobbyist .thumb .lob-box { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 72px; border-color: transparent; border-radius: 6px; background: var(--paper); font-family: var(--head); font-size: 24px; }
+.lob-box::before { content: ''; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid; border-radius: 4px; }
+
+.lob-side { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding-top: 16px; border-top: 2px dashed var(--paper-line); font-size: 16px; color: var(--paper-quiet); }
+.lob-side strong { display: flex; align-items: center; gap: 12px; margin: 8px 0; font-size: 28px; line-height: 1.15; font-weight: 500; color: var(--paper-ink); }
+.lob-side .lob-stamp { font-size: 32px; }
+.lobbyist .st-body > .st-ring { width: 112px; height: 112px; }
+.lobbyist .st-ring span { width: 104px; height: 104px; font: 500 32px/1 var(--head); }
+
+/* The vote is a ballot too: one name a line, a cross in the box. */
+.lobbyist .st-grid { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 12px 20px; border-radius: 6px; background: var(--paper); outline: 1px solid var(--paper-line); outline-offset: -8px; }
+.lobbyist .st-grid li + li { border-top: 1px solid var(--paper-line); }
+.lobbyist .st-pick { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 52px; padding: 8px 4px; border: 0; border-radius: 4px; background: none; color: var(--paper-ink); text-align: left; }
+.lobbyist .st-pick::before { content: ''; flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid; border-radius: 4px; }
+.lobbyist .st-pick.picked::before { color: var(--ink-blue); background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%); }
+.lobbyist .st-pick.picked .st-pick-name::after { content: none; }
+.lobbyist .st-pick .avatar { display: none; }
+.lobbyist .st-pick-name { font-size: 18px; font-weight: 500; }
+.lobbyist .st-pick.picked .st-pick-name { font-weight: 700; }
+.lobbyist .st-pick:focus-visible { outline-color: var(--ink-blue); outline-offset: -2px; }
+
+.lobbyist .lob-who { flex: none; justify-content: center; gap: 8px; }
+.lobbyist .lob-who li { max-width: 100%; box-sizing: border-box; padding: 4px 12px; border-radius: 8px; }
+.lobbyist .lob-who .fb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lob-reveal { gap: 12px; }
+.lob-reveal p { font-size: 16px; line-height: 1.4; color: var(--paper-quiet); text-wrap: balance; }
+.lob-reveal dl { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 4px 0; }
+.lob-reveal dt { margin-bottom: 8px; font-size: 14px; color: var(--paper-quiet); }
+.lob-reveal dd { display: grid; place-items: center; min-height: 48px; margin: 0; font: 700 32px/1.1 var(--head); }
+.lob-reveal dd .lob-stamp { font-size: 32px; }
+.lob-reveal s { text-decoration-color: var(--paper-ink); text-decoration-thickness: 4px; }
+.lob-result { display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; padding-top: 16px; border-top: 2px dashed var(--paper-line); }
+.lob-result small { font-size: 16px; font-variant-numeric: tabular-nums; }
+.lob-result .lob-stamp { animation: lob-stamp 0.18s cubic-bezier(0.22, 1, 0.36, 1) 1.7s backwards; }
+@keyframes lob-stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .lob-result .lob-stamp { animation: none; } }
+
+.lob-rows { list-style: none; margin: 0; padding: 0; text-align: left; }
+.lob-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 4px; }
+.lob-rows li + li { border-top: 1px solid var(--line); }
+.lob-rows span { font-size: 14px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.lob-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lob-rows .lob-points { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; font-variant-numeric: tabular-nums; }
+.lob-points strong { font-size: 18px; font-weight: 500; color: var(--ink); }
+
+@media (max-height: 640px) {
+  .lobbyist .st-body { gap: 12px; }
+  .lob-ballot { gap: 12px; padding: 20px 16px; }
+  .lobbyist .st-body h2 { font-size: 22px; }
+  .lob-side { padding-top: 12px; gap: 0; }
+  .lob-side strong { font-size: 24px; }
+  .lob-side .lob-stamp { font-size: 24px; }
+  .lobbyist .st-body > .st-ring { width: 80px; height: 80px; }
+  .lobbyist .st-ring span { width: 72px; height: 72px; font-size: 24px; }
+}

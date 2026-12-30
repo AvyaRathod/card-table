@@ -3,7 +3,7 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
@@ -20,6 +20,7 @@ import { DrawGuess, linesOf } from './DrawGuess';
 import { Trivia, TriviaStandings } from './Trivia';
 import { TwoTruths, TwoTruthsStandings } from './TwoTruths';
 import { Nameplace, NameplaceStandings } from './Nameplace';
+import { Lobbyist, LobbyistStandings } from './Lobbyist';
 import { Mafia } from './Mafia';
 import { MostLikelyTo, MostLikelyToStandings } from './MostLikelyTo';
 import { NeverHaveIEver } from './NeverHaveIEver';
@@ -463,6 +464,68 @@ describe('Most Likely To screen', () => {
     cleanup();
     render(<MostLikelyToStandings snap={snap} viewer="s3" />);
     expect([...document.querySelectorAll('.fb-standings li')].map((li) => li.textContent)).toEqual(['Asha 2', 'You 1']);
+  });
+});
+
+describe('The Lobbyist screen', () => {
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('answer, your side (the same lines for the Lobbyist), vote, reveal, finish; and the same answers bring a new question', () => {
+    const names = ['Ravi', 'Asha', 'Meera'];
+    const { ui } = game(lobbyistDef(1), names, Lobbyist);
+    const seats = ['s1', 's2', 's3'];
+    for (const s of seats) (ui(s), tap('Yes'));
+    ui('s2');
+    expect(screen.getByText('Everyone said YES')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New question' })).toBeNull();
+    ui('s1');
+    tap('New question');
+
+    ui('s1');
+    expect(screen.getByText('Round 1 of 1')).toBeTruthy();
+    tap('Yes');
+    ui('s2');
+    expect(screen.getAllByLabelText('answered')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('YES'); // who has answered, not what
+    tap('No');
+    ui('s3');
+    tap('No');
+
+    const shape = (el: Element): string => `${el.tagName}.${el.className}(${[...el.children].map(shape).join()})`;
+    const screens = seats.map((s) => {
+      ui(s);
+      return { s, text: screen.getByLabelText('Your side').textContent!, shape: shape(document.querySelector('.st-body')!) };
+    });
+    const lob = screens.filter((x) => x.text.startsWith('You’re the Lobbyist'));
+    expect(lob).toHaveLength(1);
+    expect(lob[0]!.text).toBe(lob[0]!.s === 's1' ? 'You’re the LobbyistArgue for NOYou answered YESDon’t get caught' : 'You’re the LobbyistArgue for YESYou answered NODon’t get caught');
+    expect(new Set(screens.map((x) => x.shape)).size).toBe(1);
+    const lobSeat = lob[0]!.s;
+    const lobName = names[seats.indexOf(lobSeat)]!;
+
+    expect(screen.queryByRole('button', { name: 'Start the vote' })).toBeNull();
+    ui('s1');
+    tap('Start the vote');
+    for (const s of seats) {
+      ui(s);
+      expect(screen.queryByText(/was the Lobbyist/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Pick You' })).toBeNull();
+      const pick = s === lobSeat ? names[seats.findIndex((x) => x !== lobSeat)]! : lobName;
+      tap(`Pick ${pick}`);
+      tap(`Vote for ${pick}`);
+    }
+    ui(lobSeat);
+    expect(screen.getByText('You were the Lobbyist')).toBeTruthy();
+    ui(seats.find((s) => s !== lobSeat)!);
+    expect(screen.getByText(`${lobName} was the Lobbyist`)).toBeTruthy();
+    expect(screen.getByText('Caught')).toBeTruthy();
+    expect(document.querySelectorAll('.lob-rows li')).toHaveLength(3);
+    ui('s1');
+    tap('Finish');
+    const snap = ui('s1');
+    cleanup();
+    render(<LobbyistStandings snap={snap} viewer={lobSeat} />);
+    expect([...document.querySelectorAll('.fb-standings li')].map((li) => li.textContent!.slice(-1))).toEqual(['1', '1', '0']);
   });
 });
 

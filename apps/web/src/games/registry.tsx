@@ -14,6 +14,7 @@ import {
   LastCardOptions,
   MafiaRoles,
   ImposterOptions,
+  LobbyistOptions,
   ForeheadOptions,
   CharadesOptions,
   SecretWordOptions,
@@ -324,6 +325,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
       if (t.step === 'guess') return t.last?.seat ?? null;
       return snap.seats.find((s) => s.role === 'gm')?.id ?? null;
     },
+  }),
+  'the-lobbyist': ui(gameById('the-lobbyist'), {
+    art: { text: ['You said yes.', 'Now argue for no.'] },
+    Options: LobbyistOptions,
+    Screen: load(() => import('../table/Lobbyist').then((m) => m.Lobbyist)),
+    Result: load(() => import('../table/Lobbyist').then((m) => m.LobbyistStandings)),
+    ownClock: true,
   }),
   mafia: ui(gameById('mafia'), {
     art: { text: ['Night falls.', 'Who is the mafia?'] },

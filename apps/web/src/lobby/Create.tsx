@@ -86,7 +86,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
 
   return (
     <form className="form setup" onSubmit={submit}>
-      <h1>{room ? `Next game${game ? `: ${findGame(id)!.game.name}` : ''}` : game ? `New ${findGame(id)!.game.name} room` : 'New game'}</h1>
+      <h1>{room ? `Next game${game ? `: ${findGame(id)!.game.name}` : ''}` : game ? `New ${findGame(id)!.game.name.replace(/^The /, '')} room` : 'New game'}</h1>
       {game ? (
         <p className="muted">
           {setup.ok && rulesFor(setup.def)?.summary}{' '}

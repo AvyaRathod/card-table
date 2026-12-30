@@ -4,27 +4,9 @@ import { useEffect, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
 import { ActionDock, PartyTop, Standings, StatusLine, waitingOn } from './party';
-import { Figure, Flash, SecretCover, Trio, VoteGrid } from './Stage';
+import { Figure, Flash, Ring, SecretCover, Trio, VoteGrid } from './Stage';
 
 const ROLE: Record<ImposterRole, string> = { civilian: 'Civilian', imposter: 'Imposter', white: 'Mr. White' };
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
-/** The discussion clock. `until` is the server's end time; on one phone there is none, so it counts from when it appeared. */
-function Ring({ until, seconds }: { until: number | null; seconds: number }) {
-  const [end] = useState(() => Date.now() + seconds * 1000);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, []);
-  const left = Math.max(0, Math.min(seconds, Math.ceil(((until ?? end) - now) / 1000)));
-  return (
-    <div className="st-ring" style={{ ['--left' as string]: `${(left / seconds) * 360}deg` }}>
-      <span role="timer">{clock(left)}</span>
-    </div>
-  );
-}
 
 const rows = (snap: Snapshot, scores: Record<SeatId, number>, name: (s: SeatId) => string) =>
   snap.seats

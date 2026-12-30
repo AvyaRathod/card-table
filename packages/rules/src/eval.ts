@@ -164,6 +164,8 @@ export interface RulesState {
     /** The deal's shuffled order, until the word lands too. */
     perm: number[] | null;
   };
+  /** lobbyist pattern. Answers, votes and who the Lobbyist is stay here until the reveal; viewOf shows each phone only its own. */
+  lobbyist?: Omit<NonNullable<RulesView['lobbyist']>, 'answered' | 'voted'> & { answers: Record<SeatId, boolean>; votes: Record<SeatId, SeatId>; lobbyist: SeatId | null };
   /** mafia pattern. Roles, night picks and police results are private: viewOf shows each seat only its own (RulesView.secret). */
   mafia?: Omit<NonNullable<RulesView['mafia']>, 'voted' | 'alive' | 'roles'> & {
     roles: Record<SeatId, MafiaRole>;

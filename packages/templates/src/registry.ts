@@ -28,6 +28,7 @@ import {
   lastCardDef,
   mafiaDef,
   imposterDef,
+  lobbyistDef,
   neverHaveIEverDef,
   mostLikelyToDef,
   wouldYouRatherDef,
@@ -58,6 +59,7 @@ import { WYR_PACKS } from './wouldYouRather';
 import { CHARADES_PACKS } from './charades';
 import { SECRET_WORD_PACKS } from './secretWord';
 import { IMPOSTER_PACKS } from './imposter';
+import { LOBBYIST_PACKS } from './lobbyist';
 import { TRIVIA_PACKS } from './trivia';
 import { FOREHEAD_PACKS } from './forehead';
 import { NPAT_PACKS } from './npat';
@@ -727,6 +729,19 @@ export const GAMES = [
     build: ({ imposters, white, rounds, seconds }, src) => imposterDef({ imposters, white, rounds, seconds }, src),
     packOf: (o) => o.pack ?? 'imposter-mixed',
     packs: IMPOSTER_PACKS,
+    version: 1,
+  }),
+  defineGame({
+    id: 'the-lobbyist',
+    help: HELP.theLobbyist,
+    name: 'The Lobbyist',
+    pitch: 'Yes or no? Now argue about it. One of you is faking their side.',
+    category: 'party',
+    online: true,
+    local: false, // secret answers, sides and votes need one phone each
+    options: z.strictObject({ rounds: z.number().int().min(1).max(20).default(5), minutes: z.number().int().min(1).max(5).default(2) }),
+    build: ({ rounds, minutes }) => lobbyistDef(rounds, minutes),
+    packs: LOBBYIST_PACKS,
     version: 1,
   }),
   defineGame({

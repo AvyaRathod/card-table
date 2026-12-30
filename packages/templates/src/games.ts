@@ -9,6 +9,7 @@ import { SECRET_WORD_PACKS } from './secretWord';
 import { TRIVIA_PACKS } from './trivia';
 import { FOREHEAD_PACKS } from './forehead';
 import { IMPOSTER_PACKS } from './imposter';
+import { LOBBYIST_PACKS } from './lobbyist';
 import { NPAT_PACKS } from './npat';
 import type { PackSource } from './content';
 
@@ -849,6 +850,24 @@ export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 18
 }
 
 export const imposter = imposterDef();
+
+/** The Lobbyist: yes/no questions, one secret player arguing against their own answer (packages/rules `lobbyist` pattern). */
+export function lobbyistDef(rounds = 5, minutes = 2): GameDef {
+  const p = LOBBYIST_PACKS['lobbyist-questions']!;
+  const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
+  return {
+    schema: 1,
+    id: 'the-lobbyist',
+    name: 'The Lobbyist',
+    players: { min: 3, max: 20 },
+    deck: { base: 'text', pack: 'lobbyist-questions', prompts: p.prompts.map(() => 1), answers: p.answers.length },
+    zones: [pile('box'), pile('questions'), pile('used'), { id: 'prompt', owner: 'table', layout: 'stack', visibility: 'all', perms: {} }],
+    setup: [{ move: { from: 'box', to: 'questions', count: p.prompts.length } }, { shuffle: 'questions' }],
+    turns: { order: 'clockwise', enforce: true },
+    turn: { pattern: 'lobbyist', rounds, seconds: minutes * 60 },
+    counters: [],
+  };
+}
 
 /** Mafia setup: how many of each special role (the rest are civilians). The rules lower them if there are too few players. */
 export type MafiaOptions = { mafia: number; police: number; doctor: number };

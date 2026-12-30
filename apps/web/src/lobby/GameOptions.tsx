@@ -306,6 +306,16 @@ export function ImposterOptions({ value, onChange }: OptionsProps<OptionsOf<'imp
   );
 }
 
+export function LobbyistOptions({ value, onChange }: OptionsProps<OptionsOf<'the-lobbyist'>>) {
+  return (
+    <fieldset className="st-setup">
+      <legend>Game settings</legend>
+      <Stepper label="Rounds" about="One question and one Lobbyist a round." noun="rounds" value={value.rounds} min={1} max={20} onChange={(rounds) => onChange({ ...value, rounds })} />
+      <Stepper label="Debate minutes" about="Per round. The host can end it early." noun="minutes" value={value.minutes} min={1} max={5} onChange={(minutes) => onChange({ ...value, minutes })} />
+    </fieldset>
+  );
+}
+
 export function MafiaRoles({ value, onChange }: OptionsProps<OptionsOf<'mafia'>>) {
   const rows = [
     ['mafia', 'Mafia', 'Kill one player each night.', 1, 6],

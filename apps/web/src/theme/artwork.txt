@@ -261,3 +261,5 @@ app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
 app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
 app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
 partner/QrSheet.tsx | drawing
+app/(app)/ballot.css | body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'] | #1b1714 #241f1b #2d2722 #f3ead9 #b9ad9b rgba(243,234,217,0.14) rgba(243,234,217,0.05) rgba(243,234,217,0.08) #d8a545 #20170a rgba(27,23,20,0.97) #9cc79a
+app/(app)/ballot.css | .lobbyist | #f1e7d2 #211a14 #64574a rgba(33,26,20,0.22) #1f6644 #a33025 #24507a

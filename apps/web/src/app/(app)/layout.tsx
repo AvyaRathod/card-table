@@ -8,6 +8,7 @@ import { RegisterSW } from './RegisterSW';
 import './globals.css';
 import './refresh.css';
 import './bluff.css';
+import './ballot.css';
 import './night.css';
 import './cafe.css';
 import './partner.css';

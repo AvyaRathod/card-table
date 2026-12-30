@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -433,6 +433,12 @@ export const TurnDef = z.union([
      * Fixed zones: box (only shuffled: the role deal), words, used.
      */
     z.strictObject({ pattern: z.literal('imposter'), imposters: z.number().int().min(0).max(6), white: z.number().int().min(0).max(3), rounds: z.number().int().min(1).max(10), seconds: z.number().int().min(10).max(600) }),
+    /**
+     * The Lobbyist (text deck: prompts = yes/no questions). Everyone answers in secret; one random player is the
+     * Lobbyist and argues the other side for `seconds`; everyone votes for who it is. A question all answer alike is
+     * replaced and uses no round. Fixed zones: box (only shuffled: picks the Lobbyist), questions, used, prompt.
+     */
+    z.strictObject({ pattern: z.literal('lobbyist'), rounds: z.number().int().min(1).max(20), seconds: z.number().int().min(10).max(600) }),
     /** Mafia: the app deals secret roles (these counts, the rest civilians) and runs night (kill, suspect, save) and day (vote out) until a side wins. */
     z.strictObject({ pattern: z.literal('mafia'), mafia: z.number().int().min(1).max(6), police: z.number().int().min(0).max(4), doctor: z.number().int().min(0).max(4) }),
     z.strictObject({
@@ -502,12 +508,12 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('redraw') }),
   /** spin pattern: the asker puts this option (a card in their hand) up for everyone. */
   z.strictObject({ type: z.literal('ask'), card: CardId }),
-  /** spin pattern: the asker says the truth/dare was done; next spin. (`pass`: the answerer, or asker, logs a pass.) mlt pattern: the host moves on to the next prompt. guess pattern: the guesser (or host) starts the turn's clock. */
+  /** spin pattern: the asker says the truth/dare was done; next spin. (`pass`: the answerer, or asker, logs a pass.) mlt pattern: the host moves on to the next prompt. lobbyist pattern: the host ends the debate, or moves on. guess pattern: the guesser (or host) starts the turn's clock. */
   z.strictObject({ type: z.literal('done') }),
-  /** nhie pattern: I have (true) or I have not (false). Secret until everyone has answered. guess pattern: Got it (true) or Pass (false) on the word up now (teams: the other team's false is a buzz). hotseat pattern: the first choice (true) or the second (false): the hot seat's pick, or your prediction of it. Secret. */
+  /** nhie pattern: I have (true) or I have not (false). Secret until everyone has answered. guess pattern: Got it (true) or Pass (false) on the word up now (teams: the other team's false is a buzz). hotseat pattern: the first choice (true) or the second (false): the hot seat's pick, or your prediction of it. Secret. lobbyist pattern: Yes or No to the question. Secret. */
   /** `n` (guess pattern): words already answered this turn, so two taps for one word count once. */
   z.strictObject({ type: z.literal('answer'), yes: z.boolean(), n: z.number().int().min(0).optional() }),
-  /** mafia pattern: at night, your role's pick (kill / suspect / save); by day, your vote to eliminate. mlt pattern: your vote (another player). Secret. */
+  /** mafia pattern: at night, your role's pick (kill / suspect / save); by day, your vote to eliminate. mlt and lobbyist patterns: your vote (another player). Secret. */
   z.strictObject({ type: z.literal('target'), seat }),
   /** housie pattern: the host draws the next number. */
   z.strictObject({ type: z.literal('call') }),
@@ -1129,6 +1135,30 @@ export const RulesView = z.strictObject({
   /** imposter pattern: your own word this round (null = you are Mr. White). Imposters are not told they are. */
   imposterMine: perSeat(z.record(seat, z.strictObject({ word: z.string().nullable() })).optional()),
   /**
+   * lobbyist pattern, public part. `step`: answer → (pick, while the Lobbyist is drawn) → talk → vote → reveal → next
+   * question; `dead` = why this question was dropped instead (all said yes / no, nobody answered, the Lobbyist left).
+   * `turn` counts questions, dropped ones too. `answered`/`voted` = who, never what (that is `choices`, `sides` and
+   * `ballots`, each phone its own); `last` = the latest round revealed, `seat` its Lobbyist.
+   */
+  lobbyist: z
+    .strictObject({
+      step: z.enum(['answer', 'pick', 'talk', 'vote', 'reveal', 'dead', 'over']),
+      rounds: z.number().int().positive(),
+      seconds: z.number().int().positive(),
+      turn: z.number().int().positive(),
+      prompt: CardId.nullable(),
+      answered: z.array(seat),
+      voted: z.array(seat),
+      dead: z.enum(['yes', 'no', 'none', 'left']).nullable(),
+      last: z
+        .strictObject({ prompt: CardId, seat, caught: z.boolean(), answers: z.record(seat, z.boolean()), votes: z.record(seat, seat), points: z.record(seat, z.number().int().positive()) })
+        .nullable(),
+      scores: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /** lobbyist pattern: the side you argue (true = Yes). Not your own answer (`choices`)? Then you are the Lobbyist. */
+  sides: perSeat(z.record(seat, z.boolean()).optional()),
+  /**
    * mafia pattern, public part. `night` counts nights. Night picks stay secret (no "who is done": it would show the
    * roles); by day `voted` = who has voted. `lastNight` = who the mafia attacked and whether a doctor saved them, and
    * whether the police's suspect was mafia (never whom; null: no police). `lastVote` = the day's votes and who went out
@@ -1384,7 +1414,7 @@ export const RulesView = z.strictObject({
   ),
   /** twotruths pattern: which of your own statements is the lie (as last saved). */
   lies: perSeat(z.record(seat, z.number().int().nonnegative()).optional()),
-  /** hotseat pattern: your own pick or prediction this turn (true = the first choice). */
+  /** hotseat pattern: your own pick or prediction this turn (true = the first choice). lobbyist pattern: your own answer (true = Yes). */
   choices: perSeat(z.record(seat, z.boolean()).optional()),
   /** npat pattern: your own answers this round, as last saved (so a reload keeps them). twotruths: your three statements. */
   drafts: perSeat(z.record(seat, z.array(z.string())).optional()),
@@ -1400,7 +1430,7 @@ export const RulesView = z.strictObject({
   hands: perSeat(z.record(seat, z.array(CardId)).optional()),
   /** speed pattern: your own hand by slot (null = empty: your pile ran out). A new card takes the slot of the one played. */
   slots: perSeat(z.record(seat, z.array(CardId.nullable())).optional()),
-  /** mlt pattern: your own vote this round (whom you picked). */
+  /** mlt and lobbyist patterns: your own vote this round (whom you picked). */
   ballots: perSeat(z.record(seat, seat).optional()),
   tickets: perSeat(z.record(seat, z.strictObject({ ticket: HousieTicket.nullable(), marks: z.array(z.number().int()), called: z.array(z.number().int()).optional() })).optional()),
   /**

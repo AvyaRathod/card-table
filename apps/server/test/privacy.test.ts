@@ -1,5 +1,5 @@
 import type { RulesView, ServerMsg } from '@cardtable/schema';
-import { landGrab, landGrabCutThroat, seaBattleDef, whoIsItDef, charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
+import { lobbyistDef, landGrab, landGrabCutThroat, seaBattleDef, whoIsItDef, charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
 import { describe, expect, it } from 'vitest';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import type { Room } from '../src/room';
@@ -17,10 +17,10 @@ const views = (msgs: ServerMsg[]): RulesView[] =>
 function assertOwnOnly(c: Client, seat: string): number {
   let own = 0;
   for (const v of views(c.all))
-    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.lies, v.received, v.fleets, v.boards, v.hands]) {
+    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.sides, v.lies, v.received, v.fleets, v.boards, v.hands]) {
       if (!rec) continue;
       expect(Object.keys(rec).filter((s) => s !== seat), `${seat} received another seat's private entry`).toEqual([]);
-      if (rec[seat]) own++;
+      if (rec[seat] !== undefined) own++;
     }
   return own;
 }
@@ -121,6 +121,50 @@ describe('Most Likely To through the room', () => {
     const next = await rulesWhere(p2, (v) => v.round === 2 && !!v.mlt?.prompt);
     expect(next.mlt!.prompt).not.toBe(prompt);
     [gm, p2, p3].forEach((c, i) => assertOwnOnly(c, `s${i + 1}`));
+  });
+});
+
+describe('The Lobbyist through the room', () => {
+  it('three phones: no answer, side, vote or Lobbyist reaches another phone before the reveal, reconnects included', async () => {
+    const r = await started(2, { def: lobbyistDef(1) });
+    const phones = [r.gm, ...r.players] as [Client, Client, Client];
+    const seats = ['s1', 's2', 's3'];
+    for (const c of phones) await rulesWhere(c, (v) => !!v.lobbyist?.prompt);
+    for (const [i, c] of phones.entries()) {
+      c.send(act(`say${i}`, { type: 'answer', yes: i === 0 }));
+      expect(await c.answer(`say${i}`)).toMatchObject({ type: 'event' });
+      // The others hear that an answer came in, not which.
+      if (i === 0) expect(await phones[1].until('rules')).toMatchObject({ actor: 's1', action: { type: 'answer' }, view: { choices: {}, lobbyist: { answered: ['s1'] } } });
+    }
+    const lob = await runInDurableObject(r.stub, (room: Room) => room.rs!.lobbyist!.lobbyist!);
+    expect(await alarm(r.stub)).toBeGreaterThan(Date.now() + 100_000); // the debate's clock
+
+    phones[2].send({ type: 'resync', fromSeq: 0 });
+    const back = (await phones[2].next('snapshot')).snapshot.rules!;
+    expect([back.choices, back.sides]).toEqual([{ s3: false }, { s3: lob === 's3' }]);
+
+    phones[0].send(act('talked', { type: 'done' }));
+    await phones[0].answer('talked');
+    const wrong = seats.find((s) => s !== lob)!;
+    for (const [i, c] of phones.slice(0, 2).entries()) {
+      c.send(act(`v${i}`, { type: 'target', seat: seats[i] === lob ? wrong : lob }));
+      const own = await c.answer(`v${i}`);
+      expect(own.type === 'event' && own.event.kind === 'rules' && own.event.action).toBeFalsy();
+    }
+    phones[1].send(act('again', { type: 'target', seat: 's3' }));
+    expect(await phones[1].answer('again')).toMatchObject({ type: 'reject', reason: "you can't target now" });
+    await rulesWhere(phones[2], (v) => v.lobbyist?.voted.length === 2);
+    // Everything each phone was sent so far.
+    phones.forEach((c, i) => {
+      expect(assertOwnOnly(c, seats[i]!)).toBeGreaterThan(0);
+      for (const v of views(c.all)) expect(v.lobbyist?.last ?? null).toBeNull();
+      for (const m of c.all) if (m.type === 'event' && m.event.kind === 'shuffled') expect(m.event.cards.every((x) => 'hidden' in x)).toBe(true);
+    });
+
+    phones[2].send(act('v2', { type: 'target', seat: 's3' === lob ? wrong : lob }));
+    await phones[2].answer('v2');
+    expect((await rulesWhere(phones[1], (v) => v.lobbyist?.step === 'reveal')).lobbyist!.last).toMatchObject({ seat: lob, caught: true, answers: { s1: true, s2: false, s3: false } });
+    phones.forEach((c, i) => assertOwnOnly(c, seats[i]!));
   });
 });
 

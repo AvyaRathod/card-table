@@ -21,7 +21,7 @@ describe('game registry', () => {
   it('has one registration per game, unique ids, and its default definition parses and belongs to it', () => {
     const ids = ALL_GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(['scat', 'bluff', 'cabo', 'kaali-teeri', 'elevens', 'judgement', 'hearts', 'spades', 'go-boom', 'german-whist', 'speed', 'golf', 'ten-rush', 'land-grab', 'land-grab-cut-throat', 'four-in-a-row', 'sea-battle', 'who-is-it', 'same-same', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'imposter', 'mafia', 'housie', 'klondike']);
+    expect(ids).toEqual(['scat', 'bluff', 'cabo', 'kaali-teeri', 'elevens', 'judgement', 'hearts', 'spades', 'go-boom', 'german-whist', 'speed', 'golf', 'ten-rush', 'land-grab', 'land-grab-cut-throat', 'four-in-a-row', 'sea-battle', 'who-is-it', 'same-same', LAST_CARD, 'fill-blank', 'truth-or-dare', 'never-have-i-ever', 'would-you-rather', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'imposter', 'the-lobbyist', 'mafia', 'housie', 'klondike']);
     for (const g of ALL_GAMES) {
       expect(GameDef.parse(g.def)).toEqual(g.def);
       expect(g.def.id, g.id).toBe(g.id);
@@ -70,7 +70,7 @@ describe('game registry', () => {
   });
 
   it('respects where a game can be played', () => {
-    for (const id of ['speed', 'ten-rush', 'scat', 'same-same', 'fill-blank', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'mafia', 'housie']) expect(resolveGame(id, {}, 'local')).toMatchObject({ ok: false, error: expect.stringContaining('own phone') });
+    for (const id of ['speed', 'ten-rush', 'scat', 'same-same', 'fill-blank', 'forehead', 'charades', 'secret-word', 'fishbowl', 'draw-guess', 'name-place-animal-thing', 'hot-seat', 'two-truths', 'trivia', 'most-likely-to', 'the-lobbyist', 'mafia', 'housie']) expect(resolveGame(id, {}, 'local')).toMatchObject({ ok: false, error: expect.stringContaining('own phone') });
     expect(resolveGame('klondike', {}, 'online')).toMatchObject({ ok: false, error: "Solitaire can't be played online." });
     expect(ok(resolveGame('klondike', {}, 'local')).def.id).toBe('klondike');
   });
@@ -99,7 +99,7 @@ describe('game registry', () => {
   });
 
   it('text games resolve their own packs only; decks that are never shown as text declare none', () => {
-    const shown = { 'fill-blank': ['family', 'spicy', 'nsfw'].map((pack) => ({ pack })), 'truth-or-dare': [{ mode: 'couples' }, { mode: 'singles' }], 'never-have-i-ever': [{ mode: 'mild' }, { mode: 'spicy' }], 'would-you-rather': [{}], forehead: [{}], 'name-place-animal-thing': [{ mode: 'classic' }, { mode: 'categories' }], 'hot-seat': [{}], charades: [{}], 'secret-word': [{}], fishbowl: [{}], trivia: [{}], 'draw-guess': [{}] };
+    const shown = { 'fill-blank': ['family', 'spicy', 'nsfw'].map((pack) => ({ pack })), 'truth-or-dare': [{ mode: 'couples' }, { mode: 'singles' }], 'never-have-i-ever': [{ mode: 'mild' }, { mode: 'spicy' }], 'would-you-rather': [{}], forehead: [{}], 'name-place-animal-thing': [{ mode: 'classic' }, { mode: 'categories' }], 'hot-seat': [{}], charades: [{}], 'secret-word': [{}], fishbowl: [{}], trivia: [{}], 'draw-guess': [{}], 'the-lobbyist': [{}] };
     for (const [id, all] of Object.entries(shown))
       for (const o of all) {
         const def = ok(resolveGame(id, o, 'online')).def;
@@ -114,6 +114,15 @@ describe('game registry', () => {
   it('Would You Rather questions each hold exactly two non-empty choices', () => {
     for (const id of ['would-you-rather', 'hot-seat'])
       for (const q of packFor(findGame(id)!.game.def)!.prompts) expect(q.split('|').filter((c) => c.trim()), q).toHaveLength(2);
+  });
+
+  it('The Lobbyist asks at least 120 different yes/no questions, and has a card to draw for every seat', () => {
+    const { def } = findGame('the-lobbyist')!.game;
+    const p = packFor(def)!;
+    expect(new Set(p.prompts).size).toBe(p.prompts.length);
+    expect(p.prompts.length).toBeGreaterThanOrEqual(120);
+    expect(p.prompts.filter((q) => !/^[A-Z].*\?$/.test(q) || q.length > 80)).toEqual([]);
+    expect(p.answers.length).toBeGreaterThanOrEqual(def.players.max);
   });
 
   it('Secret Word cards each hold a word and 3+ forbidden words', () => {

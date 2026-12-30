@@ -1,10 +1,10 @@
 'use client';
 /**
- * The "stage" look shared by the hidden-role games (Imposter, Mafia): a covered secret card, a full-screen beat between
+ * The "stage" look shared by the hidden-role games (Imposter, The Lobbyist, Mafia): a covered secret card, a full-screen beat between
  * steps and a grid of players to vote for. Art is our own.
  */
 import type { SeatId } from '@cardtable/schema';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { hueOf, initials } from './model';
 
 /** A figure in a hat and dark glasses, in one of three coats. */
@@ -58,13 +58,31 @@ export function SecretCover({ name, ask, children }: { name: string; ask: string
 }
 
 /** A beat between steps: fills the screen, then fades by itself (CSS). It never blocks a tap. Change `key` to replay. */
-export const Flash = ({ icon, title, sub }: { icon: string; title: string; sub?: string }) => (
+export const Flash = ({ icon, title, sub }: { icon?: string; title: string; sub?: string }) => (
   <div className="st-flash" aria-hidden="true">
-    <span className="st-emoji">{icon}</span>
+    {icon && <span className="st-emoji">{icon}</span>}
     <strong>{title}</strong>
     {sub && <span>{sub}</span>}
   </div>
 );
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** The discussion clock. `until` is the server's end time; on one phone there is none, so it counts from when it appeared. */
+export function Ring({ until, seconds }: { until: number | null; seconds: number }) {
+  const [end] = useState(() => Date.now() + seconds * 1000);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.min(seconds, Math.ceil(((until ?? end) - now) / 1000)));
+  return (
+    <div className="st-ring" style={{ ['--left' as string]: `${(left / seconds) * 360}deg` }}>
+      <span role="timer">{clock(left)}</span>
+    </div>
+  );
+}
 
 export function VoteGrid({ players, verb, mine, name, onPick, note }: { players: SeatId[]; verb: string; mine?: SeatId | null; name: (s: SeatId) => string; onPick: (s: SeatId) => void; note?: (s: SeatId) => string | null }) {
   return (

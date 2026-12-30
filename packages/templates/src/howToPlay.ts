@@ -980,6 +980,32 @@ const imposter: HowToPlay = {
   zones: { box: { name: 'Box', purpose: 'Shuffled to deal roles.' }, words: { name: 'Words', purpose: 'Word pairs to come.' }, used: { name: 'Used', purpose: 'Word pairs played.' } },
 };
 
+const theLobbyist: HowToPlay = {
+  summary: 'Everyone secretly answers a yes/no question. One random player, the Lobbyist, must argue for the side they did not pick. Find them.',
+  goal: 'Spot the Lobbyist. If it’s you, don’t get caught.',
+  onScreen: ['The question, and who has answered (never what).', 'The side you argue for, only on your phone. Keep it hidden.', 'A clock for the debate.'],
+  onYourTurn: [
+    'Answer the question Yes or No. Nobody sees your answer.',
+    'Your phone tells you which side to argue for. Most players argue for their own answer. The Lobbyist argues for the other one.',
+    'Debate out loud until the clock runs out, or the host ends it. Listen for someone who doesn’t mean it.',
+    'Everyone, the Lobbyist too, secretly votes for who they think it is. Not yourself.',
+    'The Lobbyist, all answers and all votes are shown. The host taps Next question.',
+  ],
+  winning: [
+    'You voted for the Lobbyist: 1 point.',
+    'The Lobbyist wasn’t caught: 2 points for them. Caught means more votes than anyone else; a tie means they got away.',
+    'Most points after the last round wins. Ties share the win.',
+  ],
+  appChecks: 'The app picks the questions and the Lobbyist, keeps answers and votes secret, runs the clock and keeps score. If everyone gives the same answer, it asks a new question and the round doesn’t count.',
+  variations: ['Choose how many rounds, and how long each debate lasts.'],
+  zones: {
+    box: { name: 'Box', purpose: 'Shuffled to pick the Lobbyist.' },
+    questions: { name: 'Questions', purpose: 'Questions still to come.' },
+    used: { name: 'Used', purpose: 'Shuffled back in once every question has been asked.' },
+    prompt: { name: 'This question', purpose: 'The question everyone answers.' },
+  },
+};
+
 const housie: HowToPlay = {
   summary: 'Tambola: the host calls out numbers, everyone marks their own ticket, first to complete a pattern shouts and wins it.',
   goal: 'Win prizes: First, Second and Third line, Four corners, and Full house 1, 2 and 3.',
@@ -1071,5 +1097,6 @@ export const HELP = {
   mostLikelyTo,
   mafia,
   imposter,
+  theLobbyist,
   housie,
 } as const;

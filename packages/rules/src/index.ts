@@ -30,6 +30,7 @@ export { HAND_SIZE, JUDGE_SECONDS, RANDO, SUBMIT_SECONDS } from './patterns/judg
 export { OPTIONS, REDRAWS, spinResult } from './patterns/spin';
 export { mafiaCounts } from './patterns/mafia';
 export { imposterCounts } from './patterns/imposter';
+export { DEAD_SECONDS } from './patterns/lobbyist';
 export { bingoCard, bingoLines, housieTicket, prizeNumbers } from './patterns/housie';
 export { VOTE_SECONDS, tally } from './patterns/mlt';
 export { nextGuesser } from './patterns/guess';
