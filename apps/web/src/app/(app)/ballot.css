@@ -1,9 +1,4 @@
-/* The Lobbyist: a dark debating chamber, one cream ballot paper, ink stamps. The paper and its inks are artwork: the same in every cafe. */
-body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'] {
-  --felt: #1b1714; --felt-2: #241f1b; --felt-3: #2d2722; --felt-glow: #1b1714; --felt-edge: #1b1714;
-  --ink: #f3ead9; --muted: #b9ad9b; --line: rgba(243, 234, 217, 0.14); --panel: rgba(243, 234, 217, 0.05); --panel-2: rgba(243, 234, 217, 0.08);
-  --accent: #d8a545; --accent-ink: #20170a; --glass: rgba(27, 23, 20, 0.97); --good: #9cc79a;
-}
+/* The Lobbyist: one cream ballot paper, ink stamps. The paper and its inks are artwork: the same in every cafe. */
 .lobbyist { --paper: #f1e7d2; --paper-ink: #211a14; --paper-quiet: #64574a; --paper-line: rgba(33, 26, 20, 0.22); --ink-yes: #1f6644; --ink-no: #a33025; --ink-blue: #24507a; }
 .lobbyist::after { display: none; }
 .lobbyist .thumb { gap: 8px; }

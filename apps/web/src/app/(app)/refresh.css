@@ -1,20 +1,8 @@
 /* Truth or Dare's look. Loaded after globals.css; every rule is scoped to that screen (`.tod`). */
 
-/* ===== Truth or Dare, redesigned: cream and ink like the home screen, a flick-to-spin bottle, a calmer question list. ===== */
-/* Scoped to this screen only: the other party games keep their own felt. */
-body:has(main[data-skin='party']):has(.tod) {
-  --felt: #eef1ea; --felt-2: #e1e7de; --felt-3: #d5dcd2; --felt-glow: #eef1ea; --felt-edge: #eef1ea;
-  --ink: #17302b; --muted: #5e6f6a; --line: rgba(23, 48, 43, 0.14); --panel: rgba(23, 48, 43, 0.06); --panel-2: rgba(23, 48, 43, 0.1);
-  --accent: #17302b; --accent-ink: #ffffff; --glass: rgba(255, 255, 255, 0.97);
-}
-:where(html[data-mode='dark']) body:has(main[data-skin='party']):has(.tod) {
-  --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-glow: #0f1a17; --felt-edge: #0f1a17;
-  --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.16); --panel: rgba(234, 241, 236, 0.06); --panel-2: rgba(234, 241, 236, 0.1);
-  --accent: #d5f25b; --accent-ink: #17302b; --glass: #18262a;
-}
+/* ===== Truth or Dare, redesigned: the party games' colours, a flick-to-spin bottle, a calmer question list. ===== */
 :where(html[data-mode='dark']) .tod .tod-key b:not(.base) { color: #7ee0a1; }
 :where(html[data-mode='dark']) .tod .tod-key b.base { color: #ff8f70; }
-:where(html[data-mode='dark']) .tod .thumb .btn.primary-btn:not(.tod-truth, .tod-dare) { background: #d5f25b; color: #17302b; }
 /* The table: a round wooden top with grain, a darker rim and a soft shadow underneath. */
 .tod-circle {
   background:
@@ -78,7 +66,7 @@ body:has(main[data-skin='party']):has(.tod) {
 .tod .thumb .btn.tod-dare::before { content: 'Do it, on camera'; }
 /* Action buttons: white rounded buttons with a thin edge; the main action is ink. */
 .tod .thumb .btn { min-height: 56px; border-radius: 16px; font: 800 17px/1 var(--b-font); background: #ffffff; color: #17302b; border: 0; box-shadow: inset 0 0 0 1px rgba(23, 48, 43, 0.14); }
-.tod .thumb .btn.primary-btn { background: #17302b; color: #ffffff; box-shadow: none; }
+.tod .thumb .btn.primary-btn { background: var(--button, var(--accent)); color: var(--button-ink, var(--accent-ink)); box-shadow: none; }
 .tod .thumb .btn:disabled { opacity: 0.45; }
 /* The picking options: separate white cards with real gaps; the chosen one is lime with an ink ring. */
 .tod .tod-options { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; background: none; border: 0; border-radius: 0; overflow: visible; }

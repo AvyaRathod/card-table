@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useDismiss } from '../dismiss';
 import { GAME_UI } from '../games/registry';
 import { Home } from '../home/Home';
-import { playersText } from '../home/catalog';
+import { playersText, skinOf } from '../home/catalog';
 import { getPrefs, setPref } from '../profile';
 import { cardsApi } from './api';
 import { startingInput } from './config';
@@ -37,7 +37,7 @@ export function RoomPicker({ code, playing, onPick, onClose }: { code: string; p
     else setSetting(g.id);
   };
   return (
-    <div className="room-picker-full" role="dialog" aria-modal="true" aria-label="Pick the next game">
+    <div className="room-picker-full" data-skin={setting ? skinOf(setting) : undefined} role="dialog" aria-modal="true" aria-label="Pick the next game">
       <div className="room-picker-banner">
         <span>
           You’re still in room <strong>{code}</strong>

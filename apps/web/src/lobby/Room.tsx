@@ -15,7 +15,7 @@ import { NearbyPlayers } from '../nearby/NearbyPlayers';
 import { HostAway, LiveTable, Successor } from '../table/LiveTable';
 import { RulesSheet } from '../table/Rules';
 import { useRoom } from '../table/useRoom';
-import { playersText, skinOf } from '../home/catalog';
+import { type Skin, playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
 import { Between } from './Between';
@@ -225,7 +225,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
       </TableFaces>
     );
   // The host started it: everyone sees that, until the table arrives (the snapshot takes a moment after the start).
-  if (room.lobby?.playing) return <Starting name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
+  if (room.lobby?.playing) return <Starting skin={skinOf(findGame(room.lobby.game?.id ?? '')?.game.id)} name={room.lobby.game?.name} players={seatsNow.filter((s) => s.plays).map((s) => s.name)} />;
   return (
     <TableFaces people={people}>
       {toasts}
@@ -236,7 +236,7 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
 }
 
 /** Between the host's Start and the table: the same card as the join wait, so the flow reads as one thing. */
-function Starting({ name, players }: { name?: string; players: string[] }) {
+function Starting({ name, players, skin }: { skin: Skin; name?: string; players: string[] }) {
   // Someone who joined a cafe's table mid-game has a seat but no part in this game: no table comes until it ends.
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -245,7 +245,7 @@ function Starting({ name, players }: { name?: string; players: string[] }) {
   }, []);
   return (
     <div className="bt">
-      <main className="home bt-home bt-wait">
+      <main className="home bt-home bt-wait" data-skin={skin}>
         <section className="bt-wait-card" role="status" aria-live="polite">
           <span className="bt-pulse" aria-hidden="true">
             <i />
@@ -312,7 +312,7 @@ function Lobby({ code, room, game, tableCode, random, onPick }: { code: string; 
   const wrongCount = !!known && (short > 0 || playing > max);
   const gameNo = (night?.games.length ?? 0) + 1;
   return (
-    <main className={`home lobby${night ? ' gn' : ''}`} data-skin={night ? undefined : skinOf(id ? findGame(id)?.game.id : null)}>
+    <main className={`home lobby${night ? ' gn' : ''}`} data-skin={unpicked ? undefined : skinOf(id ? findGame(id)?.game.id : null)}>
       <header className="lb-top">
         <a href="/" className="back-link">
           ← All games

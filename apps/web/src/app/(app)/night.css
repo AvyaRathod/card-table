@@ -1,20 +1,9 @@
 /* ===== Rooms and game nights. Loaded after globals.css.
-   The layout is for every lobby. The cream, ink and lime (`.gn`, the home screen's colours) is for game nights:
-   they are not one game, so they look like the app itself. Other lobbies keep their game's own colours. ===== */
-.gn {
-  --felt: #eef1ea; --felt-2: #e1e7de; --felt-3: #d5dcd2; --felt-edge: #eef1ea; --ink: #17302b; --muted: #55665f; --line: rgba(23, 48, 43, 0.16);
-  --panel: #ffffff; --panel-2: #f3f6f0; --accent: #17302b; --accent-ink: #ffffff; --lime: #d5f25b; --on-lime: #17302b; --good: #17803d; --edge: rgba(23, 48, 43, 0.1);
-  color: var(--ink); color-scheme: light; min-height: 100dvh;
-}
-body:has(.gn) { background: #eef1ea; color: #17302b; --ink: #17302b; --line: rgba(23, 48, 43, 0.16); }
-:where(html[data-mode='dark']) .gn {
-  --felt: #0f1a17; --felt-2: #18262a; --felt-3: #223330; --felt-edge: #0f1a17; --ink: #eaf1ec; --muted: #a5b8b0; --line: rgba(234, 241, 236, 0.18);
-  --panel: #18262a; --panel-2: #223330; --accent: #d5f25b; --accent-ink: #17302b; --good: #7ee0a1; --edge: rgba(234, 241, 236, 0.1); color-scheme: dark;
-}
-:where(html[data-mode='dark']) body:has(.gn) { background: #0f1a17; color: #eaf1ec; --ink: #eaf1ec; --line: rgba(234, 241, 236, 0.18); }
-/* The in-room game picker opens over a game night: same colours. */
-body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; --muted: #55665f; --panel: #f3f6f0; --panel-2: #e8ede4; --accent: #17302b; --accent-ink: #fff; }
-:where(html[data-mode='dark']) body:has(.gn) .room-picker { background: #18262a; color: #eaf1ec; --ink: #eaf1ec; --muted: #a5b8b0; --panel: #223330; --panel-2: #2b3e3a; --accent: #d5f25b; --accent-ink: #17302b; }
+   The layout is for every lobby. A game night with no game picked yet (`.gn`) wears the app's own colours; every
+   lobby with a game wears that game's. ===== */
+.gn { --lime: #d5f25b; --on-lime: #17302b; --edge: var(--line); min-height: 100dvh; }
+/* A game is picked: from here to the results everything is in that game's colours. */
+.gn[data-skin] { --lime: var(--prompt); --on-lime: var(--prompt-ink); }
 .gn h1, .lobby h1, .gn h2, .lobby h2, .gn h3, .lobby h3 { font-family: var(--head); letter-spacing: -0.02em; }
 .gn .back-link { color: var(--muted); }
 .gn .btn { transition: transform 0.12s ease-out; }
@@ -40,8 +29,8 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn .lb-ticket { background: var(--lime); color: var(--on-lime); }
 .gn .lb-ticket::before, .gn .lb-ticket::after { content: ''; position: absolute; top: 58px; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--felt); }
 .gn .lb-ticket::before { left: -9px; } .gn .lb-ticket::after { right: -9px; }
-.gn .lb-ticket-buttons .btn { background: transparent; color: var(--on-lime); border: 1.5px solid rgba(23, 48, 43, 0.4); }
-.gn .lb-ticket-buttons .lb-invite { background: #17302b; color: #fff; border-color: transparent; }
+.gn .lb-ticket-buttons .btn { background: transparent; color: var(--on-lime); border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); }
+.gn .lb-ticket-buttons .lb-invite { background: var(--on-lime); color: var(--lime); border-color: transparent; }
 .lb-count { margin-left: auto; padding: 3px 11px; border-radius: 999px; background: var(--panel-2); font: 600 13px/1.4 system-ui, sans-serif; letter-spacing: 0; }
 .lb-count.ok { color: var(--good); }
 .lb-table h2 { font-size: 19px; }
@@ -61,13 +50,12 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 .gn .night-scores ol { padding: 0; }
 .gn .night-scores li { position: relative; margin: 0; overflow: hidden; background: var(--panel-2); border-radius: 14px; }
 /* How far along everyone is, next to the leader. */
-.gn .night-scores li::before { content: ''; position: absolute; inset: 0; background: rgba(23, 48, 43, 0.07); transform: scaleX(var(--part)); transform-origin: left; }
+.gn .night-scores li::before { content: ''; position: absolute; inset: 0; background: rgba(var(--tint), 0.07); transform: scaleX(var(--part)); transform-origin: left; }
 .gn .night-scores li > * { position: relative; }
 .gn .night-scores li.top { background: var(--lime); color: var(--on-lime); }
 .gn .night-scores li.top::before { content: none; }
 .gn .night-scores li.top .night-place { color: inherit; }
 .gn .night-scores li.me { outline-color: var(--ink); }
-:where(html[data-mode='dark']) .gn .night-scores li::before { background: rgba(234, 241, 236, 0.07); }
 .night-games ol { counter-reset: g; }
 .lobby .night-games ol { padding: 0; }
 .night-games li { counter-increment: g; }
@@ -100,21 +88,3 @@ body:has(.gn) .room-picker { background: #fff; color: #17302b; --ink: #17302b; -
 @media (prefers-reduced-motion: reduce) { .gn .btn { transition: none; } }
 
 /* ---- Picking the next game, in the room ---- */
-.room-picker { padding-top: 18px; max-width: 520px; }
-.room-picker h2 { margin: 0; font: 700 26px/1.15 var(--head); letter-spacing: -0.02em; }
-.room-picker .muted { margin: 6px 0 14px; font-size: 14px; }
-.room-picker-random { width: 100%; min-height: 54px; border-radius: 16px; font: 700 17px/1.2 var(--head); }
-.room-picker-list { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.room-picker-game {
-  width: 100%; height: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: center; gap: 2px; box-shadow: inset 0 0 0 1px var(--line); transition: transform 0.12s ease-out;
-}
-.room-picker-game:active:not(:disabled) { transform: scale(0.97); }
-.room-picker-game:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.room-picker-game strong { font-size: 16px; line-height: 1.2; }
-.room-picker-game small { color: var(--muted); font-size: 13px; }
-.room-picker-game:disabled { background: transparent; opacity: 0.6; cursor: default; }
-.room-picker-close { position: sticky; bottom: 0; width: 100%; min-height: 50px; border-radius: 16px; background: var(--felt-2); color: var(--ink); }
-body:has(.gn) .room-picker { --felt-2: #fff; --line: rgba(23, 48, 43, 0.14); }
-:where(html[data-mode='dark']) body:has(.gn) .room-picker { --felt-2: #18262a; --line: rgba(234, 241, 236, 0.16); }
-@media (prefers-reduced-motion: reduce) { .room-picker-game { transition: none; } }
