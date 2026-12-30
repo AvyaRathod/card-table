@@ -90,11 +90,14 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   }, [room.fatal, code]);
 
   const [picking, setPicking] = useState(false);
-  /** This phone went from a finished game's leaderboard to the lobby; `game` = which one, so the next one starts afresh. */
-  const [waiting, setWaiting] = useState<{ game: string; ready: boolean } | null>(null);
+  /** After a game: this phone's choice between its leaderboard and the lobby; `game` = which one, so the next one starts afresh. */
+  const [after, setAfter] = useState<{ game: string; view: 'lobby' | 'results'; ready: boolean } | null>(null);
   const finished = room.snapshot?.phase === 'ended';
+  // Whoever saw the game end gets its leaderboard first; whoever comes back to the room later lands in the lobby.
+  const sawGame = useRef(false);
+  if (room.snapshot && !finished) sawGame.current = true;
   useEffect(() => {
-    if (!finished) setWaiting(null);
+    if (!finished) setAfter(null);
   }, [finished]);
   // Let in while a game is on: no table comes for this phone, so it waits in the lobby. Someone who saw the room before the
   // start is only between the start and the table; if the table doesn't come (a cafe's mid-game seat), it's the lobby too.
@@ -191,25 +194,27 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   );
   const toasts = gm && <JoinToasts room={room} gameId={room.lobby?.game?.id ?? null} />;
   const snap = room.snapshot;
-  const toLobby = (ready: boolean) => {
-    if (snap) setWaiting({ game: snap.deckHash ?? '', ready });
+  const show = (view: 'lobby' | 'results', ready = false) => {
+    if (snap) setAfter({ game: snap.deckHash ?? '', view, ready });
     window.scrollTo(0, 0);
   };
+  const toLobby = (ready: boolean) => show('lobby', ready);
   const endNight = () => {
     if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
     room.sendRoom({ type: 'endNight' });
     track('game_night_ended', { games: night?.games.length ?? 0, players: seatsNow.length });
   };
-  if (snap?.phase === 'ended' && waiting && waiting.game === (snap.deckHash ?? ''))
+  const chosen = snap && after?.game === (snap.deckHash ?? '') ? after : null;
+  if (snap?.phase === 'ended' && (chosen ? chosen.view === 'lobby' : !sawGame.current))
     return (
       <TableFaces people={people}>
         {toasts}
         <Between
           room={room}
-          ready={waiting.ready}
+          ready={chosen?.ready}
           game={gameOfDef(snap.def.id)?.name ?? snap.def.name}
           winners={snap.rules?.winners}
-          onBack={() => setWaiting(null)}
+          onResults={() => show('results')}
           onPick={() => setPicking(true)}
           again={() => next('again')}
           random={() => next('random')}

@@ -389,7 +389,8 @@ describe('room', () => {
     await waitFor(() => expect(transport?.heard).toBe(true));
     const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
-    transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
+    transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot: { ...snapshot, phase: 'playing' } });
+    transport.emit({ type: 'snapshot', snapshot });
     expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy(); // a page, not a dialog
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Change game' })).toBeTruthy();
@@ -410,7 +411,7 @@ describe('room', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Lobby');
     expect(screen.getByRole('list', { name: 'In the room' }).textContent).toContain(host.name);
     expect(screen.queryByRole('button', { name: 'Pick a game' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '← Results' }));
+    fireEvent.click(screen.getByRole('button', { name: /See the leaderboard/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
     expect(screen.getByText('You’re in for the next game.')).toBeTruthy();
     expect(fetch.mock.calls.length).toBe(calls); // only the host moves the room on
@@ -419,13 +420,27 @@ describe('room', () => {
     expect(screen.queryByRole('heading', { name: 'Lobby' })).toBeNull();
   });
 
-  it('the host changes the game from the leaderboard: the list opens over the lobby, and closing it stays there', async () => {
+  it('coming back to a room after a game: the lobby, with a way home and to the leaderboard', async () => {
     await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
     render(<Room code="ABCDEF" connect={connect} />);
     await waitFor(() => expect(transport?.heard).toBe(true));
     const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
     transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Lobby');
+    expect(screen.getByRole('link', { name: '← Home' }).getAttribute('href')).toBe('/');
+    fireEvent.click(screen.getByRole('button', { name: /See the leaderboard/ }));
+    expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy();
+  });
+
+  it('the host changes the game from the leaderboard: the list opens over the lobby, and closing it stays there', async () => {
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'gm-tok' });
+    render(<Room code="ABCDEF" connect={connect} />);
+    await waitFor(() => expect(transport?.heard).toBe(true));
+    const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
+    const host = snapshot.seats.find((s) => s.role === 'gm')!;
+    transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot: { ...snapshot, phase: 'playing' } });
+    transport.emit({ type: 'snapshot', snapshot });
     fireEvent.click(screen.getByRole('button', { name: 'Change game' }));
     expect(screen.getByRole('heading', { name: 'Lobby' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Pick a game' })).toBeTruthy();

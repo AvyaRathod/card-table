@@ -9,7 +9,7 @@ import { useState } from 'react';
  * The lobby between games: nobody leaves the room. Who is here, what was played, three small numbers, and the host's
  * buttons for what comes next. Once the host has picked, the room moves every phone on to that game's own lobby.
  */
-export function Between({ room, ready = false, game, winners = [], now, onBack, onPick, again, random, endNight, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; onBack?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
+export function Between({ room, ready = false, game, winners = [], now, onResults, onPick, again, random, endNight, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; /** Open the leaderboard of the game that just ended. */ onResults?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -30,15 +30,9 @@ export function Between({ room, ready = false, game, winners = [], now, onBack, 
   return (
     <main className="home gn lobby between">
       <header className="lb-top">
-        {onBack ? (
-          <button type="button" className="back-link" onClick={onBack}>
-            ← Results
-          </button>
-        ) : (
-          <a className="back-link" href="/">
-            ← Home
-          </a>
-        )}
+        <a className="back-link" href="/">
+          ← Home
+        </a>
         {endNight && (
           <button type="button" className="btn small night-end" aria-label="End game night" onClick={endNight}>
             End night
@@ -99,6 +93,11 @@ export function Between({ room, ready = false, game, winners = [], now, onBack, 
               </li>
             ))}
           </ol>
+          {onResults && (
+            <button type="button" className="btn" onClick={onResults}>
+              🏆 {night && games.length > 1 ? 'Last leaderboard' : 'See the leaderboard'}
+            </button>
+          )}
         </section>
       )}
       <PoweredBy />

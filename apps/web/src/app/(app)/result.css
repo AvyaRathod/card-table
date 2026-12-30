@@ -51,10 +51,9 @@ body:has(.result, .between) .xp-award-backdrop { position: static; padding: 12px
 body:has(.xp-award) .play:has(> .result) { min-height: auto; }
 
 /* ---- The lobby between games ---- */
-.between .back-link { border: 0; padding: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
 .between h1 { margin: 4px 0 14px; text-align: center; font-size: 34px; }
-.bw-people { list-style: none; margin: 18px 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 92px)); justify-content: center; gap: 16px 8px; }
-.bw-people li { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bw-people { list-style: none; margin: 18px auto 20px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 6px; }
+.bw-people li { flex: 0 0 82px; margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .bw-people .avatar { width: 62px; height: 62px; margin-bottom: 8px; }
 .bw-people strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .bw-people small { color: var(--muted); font-size: 13px; }
@@ -70,6 +69,7 @@ body:has(.xp-award) .play:has(> .result) { min-height: auto; }
 .bw-games li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; }
 .bw-games li + li { border-top: 1px solid var(--line); }
 .bw-games li span:not(.avatar) { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
+.bw-games > .btn { width: 100%; margin-top: 10px; }
 .bw-games .avatar { width: 30px; height: 30px; }
 .bw-games .avatar + .avatar { margin-left: -16px; }
 .between .start-bar .lobby-wait { margin: 0; }
