@@ -7,6 +7,7 @@ import type { GameDef, SeatId } from '@cardtable/schema';
 import { backdrop } from './backdrop';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../avatar/Avatar';
+import { barsOf, useChart, useResultPage } from './Result';
 import { RulesSheet } from './Rules';
 
 /** The top bar: leave and the game's name on the left; any extra, the rules button and the host menu on the right; the players (a PlayerStrip) on a line below. Owns the rules sheet. */
@@ -146,14 +147,32 @@ export function PlayerVote({ players, verb, mine, name, onPick, note }: { player
   );
 }
 
-/** A result list for the game-over box: label and value per row; `ranked` = numbered, best first as given. */
-export function Standings({ rows, ranked }: { rows: readonly (readonly [key: string, label: ReactNode, value: ReactNode])[]; ranked?: boolean }) {
+/** key = the seat (else any id), label, value, and for a team its name and who is on it. */
+type StandingsRow = readonly [key: string, label: ReactNode, value: ReactNode, team?: { name: string; seats: readonly string[] }];
+/**
+ * A result list: label and value per row; `ranked` = numbered, best first as given. On the leaderboard page a ranked
+ * list also draws the chart on top, and players get their picture.
+ */
+export function Standings({ rows, ranked }: { rows: readonly StandingsRow[]; ranked?: boolean }) {
+  const names = useResultPage()?.names ?? {};
+  useChart(
+    ranked
+      ? barsOf(
+          rows.map(([key, label, value, team]) => ({
+            who: (team?.seats ?? [key]).filter((s) => names[s]).map((s) => ({ seat: s, name: s === key && typeof label === 'string' ? label : names[s]! })),
+            title: team?.name,
+            value: typeof value === 'number' ? value : String(value),
+          })),
+        )
+      : null,
+  );
   let place = 1;
   const items = rows.map(([key, label, value], i) => {
     // Equal values share a place: 1, 1, 3.
     if (i > 0 && value !== rows[i - 1]![2]) place = i + 1;
     return (
       <li key={key} {...(ranked ? { value: place, className: place === 1 ? 'top' : undefined } : {})}>
+        {names[key] && <Avatar name={names[key]} seat={key} small />}
         {label} <strong>{value}</strong>
       </li>
     );

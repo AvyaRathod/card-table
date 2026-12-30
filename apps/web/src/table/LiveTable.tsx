@@ -8,7 +8,7 @@ import { claimPattern, plainReason, toPick } from './model';
 import { type LocalControls, uiOfDef } from '../games/registry';
 import { Table } from './Table';
 import type { useRoom } from './useRoom';
-import { Confetti } from './Confetti';
+import { ResultPage } from './Result';
 import { noteStarted, recordFinished } from '../progress';
 import { track } from '../analytics';
 import { NightScores } from '../lobby/Night';
@@ -45,10 +45,10 @@ const hasRules = (s: Snapshot) => s.def.turn !== undefined || !!s.def.rules?.len
 
 /**
  * Table plus live-game chrome (C5): reconnecting banner, plain-language refusals, paused/ended overlay, and the Host menu.
- * Online, `again` restarts the game with everyone still here, `random` moves on to a random one and `pickHref` is where
- * the host picks another.
+ * Online, `again` restarts the game with everyone still here, `random` moves on to a random one, `pick` opens the host's
+ * list of games, and `toLobby` is where the others wait for the next one (`ready`: they asked to play again).
  */
-export function LiveTable({ room, online = false, local, again, random, pick, pickHref }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pick?: () => void; pickHref?: string }) {
+export function LiveTable({ room, online = false, local, again, random, pick, toLobby }: { room: Room; online?: boolean; local?: LocalControls; again?: () => Promise<void>; random?: () => Promise<void>; pick?: () => void; toLobby?: (ready: boolean) => void }) {
   const { snapshot: snap, seat, send, sendRules, status, error, info, pending, log, lobby } = room;
   const [toast, setToast] = useState<string | null>(null);
   // Ten Rush: losing a race for a card, or for the game, is no mistake, and its screen shows it.
@@ -90,8 +90,10 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
   const { Screen, Result } = uiOfDef(snap.def) ?? {};
   const hostMenu = gm && snap.phase !== 'ended' ? <HostMenu room={room} online={online} /> : undefined;
   const afterGame = snap.phase === 'ended' && (
-    <AfterGame local={local} {...(gm && { again, random, pick, pickHref })} {...(lobby?.night && { night: lobby.night, me: seat, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
+    <AfterGame local={local} {...(gm ? { again, random, pick } : { toLobby })} {...(lobby?.night && { night: lobby.night, endNight: gm ? () => room.sendRoom({ type: 'endNight' }) : undefined })} waitingFor={online && !gm ? { name: gmSeat?.name ?? 'the host', here: !gmOffline } : undefined} />
   );
+  // The leaderboard page takes the table's place. A finished Bluff game shows its own from inside the Table.
+  const over = ended && !looking && !(claimPattern(snap.def) && rv?.winners.length);
   const connected = online && lobby ? Object.fromEntries(lobby.seats.map((s) => [s.id, s.connected])) : undefined;
 
   return (
@@ -121,7 +123,16 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
           </button>
         </div>
       )}
-      {Screen ? (
+      {over ? (
+        // One boundary for the whole page: the game's own scorecard loads lazily, so the page appears in one piece.
+        <Suspense fallback={null}>
+          <ResultPage snap={snap} title={overTitle(snap, seat)} kicker={gameOfDef(snap.def.id)?.name ?? snap.def.name} foot={afterGame}>
+            {!!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
+            {Result && <Result snap={snap} viewer={seat} />}
+            {lobby?.night && <NightScores night={lobby.night} me={seat} />}
+          </ResultPage>
+        </Suspense>
+      ) : Screen ? (
         <Suspense fallback={<div className="loading">Loading…</div>}>
           <Screen snap={snap} viewer={seat} sendRules={sendRules} hostMenu={hostMenu} turnAt={room.turnAt} drawing={room.drawing} sendDraw={room.sendDraw} local={local} />
         </Suspense>
@@ -132,63 +143,59 @@ export function LiveTable({ room, online = false, local, again, random, pick, pi
         turnAt={room.turnAt}
         hostMenu={hostMenu}
         afterGame={afterGame}
+        night={lobby?.night && <NightScores night={lobby.night} me={seat} />}
         looking={looking}
       />
       )}
-      {/* A finished Bluff game shows its standings (with these buttons) inside the Table instead. */}
-      {snap.phase !== 'playing' && !looking && !(snap.phase === 'ended' && claimPattern(snap.def) && snap.rules?.winners.length) && (
-        // One boundary for the whole panel: the game's own scorecard loads lazily, so the panel appears in one piece
-        // (box, scorecard and confetti together) instead of growing once the scorecard arrives.
-        <Suspense fallback={null}>
-          <div className="overlay" role="dialog" aria-label={snap.phase === 'paused' ? 'Paused' : 'Game over'}>
-            {snap.phase === 'ended' && !!snap.rules?.winners?.length && <Confetti />}
-            <div className={`overlay-box over-box${snap.phase === 'ended' ? ' ended' : ''}`}>
-              <span className="over-icon" aria-hidden="true">
-                {snap.phase === 'paused' ? '⏸' : '🏆'}
-              </span>
-              <h2>{snap.phase === 'paused' ? 'Paused' : 'Game over'}</h2>
-              {snap.phase === 'ended' && !!snap.rules?.history?.length && <FinalStandings snap={snap} viewer={seat} />}
-              {snap.phase === 'ended' && Result && <Result snap={snap} viewer={seat} />}
-              {snap.phase === 'paused' &&
-                (gm ? (
-                  <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>
-                    Resume
-                  </button>
-                ) : (
-                  <p>Waiting for the host to resume.</p>
-                ))}
-              {afterGame}
-            </div>
+      {snap.phase === 'paused' && (
+        <div className="overlay" role="dialog" aria-label="Paused">
+          <div className="overlay-box over-box">
+            <span className="over-icon" aria-hidden="true">
+              ⏸
+            </span>
+            <h2>Paused</h2>
+            {gm ? (
+              <button type="button" className="btn primary-btn" onClick={() => send({ type: 'resume' })}>
+                Resume
+              </button>
+            ) : (
+              <p>Waiting for the host to resume.</p>
+            )}
           </div>
-        </Suspense>
+        </div>
       )}
     </>
   );
 }
 
-/** What to do once a game is over: play again, pick another game (online: the host decides, the others wait), or leave. */
+/** The page's title: who won, or for a whole side winning (Mafia) just that it is over; the game says the rest. */
+const overTitle = (snap: Snapshot, viewer: SeatId) => {
+  const n = snap.rules?.winners.length ?? 0;
+  return n > 0 && n < 4 ? winLine(snap, viewer) : 'Game over';
+};
+
+/** What to do once a game is over. The host: play again or change the game. The others: play again or wait in the lobby. */
 type AfterGameProps = {
   local?: LocalControls;
   again?: () => Promise<void>;
   random?: () => Promise<void>;
   pick?: () => void;
-  pickHref?: string;
+  toLobby?: (ready: boolean) => void;
   waitingFor?: { name: string; here: boolean };
-  /** Game night: the wins so far, and the host's way to finish it. */
+  /** Game night: the host's way to finish it. */
   night?: Night;
-  me?: SeatId;
   endNight?: () => void;
 };
-function AfterGame({ local, again, random, pick, pickHref, waitingFor, night, me, endNight }: AfterGameProps): ReactNode {
+function AfterGame({ local, again, random, pick, toLobby, waitingFor, night, endNight }: AfterGameProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
     setBusy(true);
     setError(null);
-    // On success the room sends everyone to the lobby, which takes this panel away.
+    // On success the room sends everyone to the lobby, which takes this page away.
     move().catch((e: Error) => (setError(e.message), setBusy(false)));
   };
-  const onAgain = local?.restart ?? (again && go(again));
+  const onAgain = local?.restart ?? (again && go(again)) ?? (toLobby && (() => toLobby(true)));
   const end = endNight && night && (() => {
     if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
     endNight();
@@ -196,44 +203,48 @@ function AfterGame({ local, again, random, pick, pickHref, waitingFor, night, me
   });
   return (
     <>
-      {night && <NightScores night={night} me={me} />}
       {waitingFor?.here && (
         <p className="over-wait" role="status">
-          Stay here: {waitingFor.name} can start another game.
+          {waitingFor.name} picks the next game.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="over-buttons">
+        {pick && (
+          <button type="button" className="btn" disabled={busy} onClick={pick}>
+            Change game
+          </button>
+        )}
+        {toLobby && (
+          <button type="button" className="btn" onClick={() => toLobby(false)}>
+            Go to the lobby
+          </button>
+        )}
+        {!pick && !toLobby && (
+          <a className={`btn${onAgain ? '' : ' primary-btn'}`} href="/">
+            {local ? 'Change game' : 'Back to home'}
+          </a>
+        )}
         {onAgain && (
           <button type="button" className="btn primary-btn" disabled={busy} onClick={onAgain}>
             {busy ? 'One moment…' : 'Play again'}
           </button>
         )}
-        {pick && (
-          <button type="button" className="btn" disabled={busy} onClick={pick}>
-            Another game
-          </button>
-        )}
-        {!pick && pickHref && (
-          <a className="btn" href={pickHref}>
-            Another game
-          </a>
-        )}
-        {random && (
-          <button type="button" className="btn" disabled={busy} onClick={go(random)}>
-            🎲 Random game
-          </button>
-        )}
-        {end ? (
-          <button type="button" className="btn" disabled={busy} onClick={end}>
-            End game night
-          </button>
-        ) : (
-        <a className={`btn${onAgain || waitingFor?.here ? '' : ' primary-btn'}`} href="/">
-          Back to home
-        </a>
-        )}
       </div>
+      {(random || end) && (
+        <div className="over-more">
+          {random && (
+            <button type="button" disabled={busy} onClick={go(random)}>
+              🎲 Random game
+            </button>
+          )}
+          {end && (
+            <button type="button" disabled={busy} onClick={end}>
+              End game night
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

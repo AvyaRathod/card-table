@@ -1,4 +1,5 @@
 'use client';
+import { barsOf, useChart } from './Result';
 import type { HousiePrize, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
@@ -58,6 +59,10 @@ function Ticket({ ticket, marked = [], hit, need, onTap, label }: { ticket: numb
 /** Prize winners, for the game-over overlay. */
 export function HousieWinners({ snap, viewer }: { snap: Snapshot; viewer: SeatId }) {
   const h = snap.rules?.housie;
+  // The chart: who took the most prizes.
+  const won: Record<SeatId, number> = {};
+  for (const p of h?.prizes ?? []) if (p.winner) won[p.winner] = (won[p.winner] ?? 0) + 1;
+  useChart(barsOf(Object.entries(won).sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ who: [{ seat: s, name: seatName(snap, viewer, s) }], value: `${n} ${n === 1 ? 'prize' : 'prizes'}` }))));
   if (!h) return null;
   return (
     <Standings rows={h.prizes.map((p) => [p.prize, prizeName(h.prizes, p.prize), p.winner ? seatName(snap, viewer, p.winner) : '—'])} />

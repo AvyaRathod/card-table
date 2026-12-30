@@ -34,8 +34,6 @@ app/(app)/bluff.css | .bluff .mine .card.fresh:not(.selected) | #ffb3bf
 app/(app)/bluff.css | .bluff .mine .card.selected::after | #1f1a00
 app/(app)/bluff.css | .bluff .stage::before | #35200f
 app/(app)/bluff.css | .bluff .stage::before | #4a2c17
-app/(app)/bluff.css | .bluff .standings-list .first .tag | rgba(0,0,0,0.12)
-app/(app)/bluff.css | .bluff .standings-list .first | #1f1a00
 app/(app)/bluff.css | .bluff .tossed-zone header .count | rgba(0,0,0,0.45)
 app/(app)/bluff.css | .table.bluff | #ffd54f #ff5d73 #d92f4b #7ee0a1 rgba(7,24,17,0.92)
 app/(app)/globals.css | .back-bg | rgba(255,255,255,0.85)

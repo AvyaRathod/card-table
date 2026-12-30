@@ -10,6 +10,7 @@ import './refresh.css';
 import './bluff.css';
 import './ballot.css';
 import './night.css';
+import './result.css';
 import './cafe.css';
 import './partner.css';
 import './staff.css';

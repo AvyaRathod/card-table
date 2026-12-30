@@ -6,6 +6,8 @@ import { NEXT_ROUND_SECONDS } from '@cardtable/rules';
 import { type RedactedEvent, type RulesIntent, type RulesView, type SeatId, type Snapshot, counterKey } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { nextRoundDeadline, secondsLeft } from './hints';
+import { Avatar } from '../avatar/Avatar';
+import { barsOf, useChart, useResultPage } from './Result';
 import { claimPattern, ordinal, seatName, suitSymbol } from './model';
 
 type History = NonNullable<RulesView['history']>;
@@ -229,15 +231,17 @@ export function FinalStandings({ snap, viewer }: { snap: Snapshot; viewer: SeatI
   const order = [...players(snap)].sort((x, y) => total(snap, y) - total(snap, x));
   const place = (s: SeatId) => 1 + order.filter((o) => total(snap, o) > total(snap, s)).length;
   const winners = snap.rules?.winners ?? [];
+  const page = useResultPage();
+  useChart(barsOf(order.map((s) => ({ who: [{ seat: s, name: seatName(snap, viewer, s) }], value: `${total(snap, s)} pts` }))));
   return (
     <div className="jd-final" aria-label="Final standings">
-      <p className="kt-result-you">
-        {winLine(snap, viewer)}
-      </p>
+      {/* The leaderboard page says it in its title. */}
+      {!page && <p className="kt-result-you">{winLine(snap, viewer)}</p>}
       <ol className="standings-list">
         {order.map((s) => (
           <li key={s} className={winners.includes(s) ? 'first' : undefined}>
             <span className="place">{ordinal(place(s))}</span>
+            {page && <Avatar name={page.names[s] ?? ''} seat={s} small />}
             <span className="who">{seatName(snap, viewer, s)}</span>
             <span className="tag">{total(snap, s)} pts</span>
           </li>

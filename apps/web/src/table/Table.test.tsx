@@ -332,8 +332,10 @@ describe('Bluff (rules game)', () => {
   it('at the end: standings 1st…last with the loser marked; the line says where you came', () => {
     const end = fixtures.find((f) => f.name === 'Bluff: game over')!;
     setup(end);
-    const s = screen.getByRole('dialog', { name: 'Standings' });
-    expect([...s.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+    const s = screen.getByRole('region', { name: 'Standings' });
+    // The chart: 2nd, 1st, 3rd as drawn; read out best first.
+    expect(within(within(s).getByRole('list', { name: 'Podium' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Meera1', 'You2', 'Kabir3']);
+    expect([...s.querySelectorAll('.standings-list li')].map((li) => li.textContent)).toEqual([
       '1stMeeraWinner',
       '2ndYou',
       '3rdKabir',
@@ -341,11 +343,13 @@ describe('Bluff (rules game)', () => {
       '5thDevLoser: still had cards',
     ]);
     expect(s.querySelector('li.loser')?.textContent).toMatch(/Dev/);
+    fireEvent.click(within(s).getByRole('button', { name: 'See the table' }));
     const dev = [...document.querySelectorAll('.opponent')].find((o) => o.textContent?.includes('Dev'))!;
     expect(within(dev as HTMLElement).getByText('Last')).toBeTruthy();
     expect(screen.getByRole('status', { name: 'What to do now' }).textContent).toBe('Game over · You: 2nd');
-    fireEvent.click(within(s).getByRole('button', { name: 'See the table' }));
-    expect(screen.queryByRole('dialog', { name: 'Standings' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Standings' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+    expect(screen.getByRole('region', { name: 'Standings' })).toBeTruthy();
   });
 
   it('you may pass instead of playing; End turn is not shown (turns move by themselves)', () => {

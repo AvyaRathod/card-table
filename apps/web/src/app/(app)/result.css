@@ -1,0 +1,51 @@
+/* ===== The leaderboard page. Loaded after night.css.
+   One layout for every game, in that game's own quiet colours. ===== */
+.play:has(> .result) { max-width: 480px; padding: calc(12px + var(--safe-t)) max(16px, var(--safe-r)) 0 max(16px, var(--safe-l)); box-sizing: border-box; }
+.play:has(> .result) > .seats { display: none; }
+.result { flex: 1; display: flex; flex-direction: column; }
+.result-head { margin: 8px 0 0; text-align: center; }
+.result-head p { margin: 0 0 4px; color: var(--muted); font-size: 15px; font-weight: 600; }
+.result-head h1 { margin: 0; font: 700 32px/1.1 var(--head); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+
+/* The chart: 2nd, 1st, 3rd, the players standing on their bars. */
+.podium { list-style: none; margin: 24px 0 0; padding: 0; display: flex; align-items: flex-end; justify-content: center; gap: 8px; border-bottom: 2px solid var(--line); }
+.podium li { flex: 1 1 0; max-width: 132px; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.podium-faces { display: flex; justify-content: center; }
+.podium-faces .avatar { width: 58px; height: 58px; }
+.podium-faces .avatar + .avatar { margin-left: -20px; }
+.podium .bar1 .podium-faces .avatar { width: 78px; height: 78px; }
+.podium .bar1 .podium-faces .avatar + .avatar { margin-left: -28px; }
+.podium li > strong { max-width: 100%; margin: 8px 0; font-size: 15px; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.podium-bar { box-sizing: border-box; width: 100%; height: 56px; padding: 8px 4px; border-radius: 12px 12px 0 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: var(--felt-3); color: var(--ink); transform-origin: bottom; animation: podium-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(0.1s + var(--i) * 0.15s); }
+.podium-bar b { font: 700 24px/1.1 var(--head); }
+.podium-bar small { font-size: 14px; font-weight: 600; }
+.podium .bar2 .podium-bar { height: 92px; }
+.podium .bar1 .podium-bar { height: 136px; padding-top: 12px; background: var(--lime, var(--accent)); color: var(--on-lime, var(--accent-ink)); }
+.podium .bar1 .podium-bar b { font-size: 40px; }
+@keyframes podium-rise { from { transform: scaleY(0.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .podium-bar { animation: none; } }
+
+/* The game's own stats. */
+.result-stats { margin: 20px 0 16px; }
+.result-stats > p { margin: 0 0 10px; text-align: center; color: var(--muted); }
+.result-stats > .mafia-win { color: inherit; font-size: 19px; }
+.result-stats :is(.fb-standings, .standings-list) { width: 100%; max-width: none; box-sizing: border-box; margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 6px; text-align: left; }
+.result-stats :is(.fb-standings, .standings-list) li { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 6px 14px; border-radius: 14px; background: var(--panel-2); font-size: 16px; overflow-wrap: anywhere; }
+.result-stats .fb-standings strong { float: none; flex: none; max-width: 60%; margin-left: auto; font-variant-numeric: tabular-nums; }
+.result-stats ol.fb-standings li::before { content: attr(value); flex: none; min-width: 1.1em; font-weight: 800; color: var(--muted); }
+.result-stats .standings-list .place { min-width: 2em; color: var(--muted); }
+.result-stats .standings-list .who { min-width: 0; }
+.result-stats .standings-list .tag { color: inherit; font-size: 14px; }
+.result-stats .night-scores { margin: 0 0 14px; }
+.result-stats .jd-sheet-wrap { margin-bottom: 14px; }
+.result-link { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* What to do next stays in reach, however long the stats are. */
+.result-foot { position: sticky; bottom: 0; z-index: 5; margin: auto calc(-1 * max(16px, var(--safe-l))) 0; padding: 12px max(16px, var(--safe-r)) calc(12px + var(--safe-b)) max(16px, var(--safe-l)); background: var(--felt); border-top: 1px solid var(--line); }
+.result-foot .over-buttons { margin: 0; }
+.result-foot > p { margin: 0 0 10px; text-align: center; font-weight: 600; }
+.over-more { display: flex; justify-content: center; gap: 8px 20px; margin: 4px 0 -8px; }
+.over-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+/* The XP a game earned comes after the page, never over the chart. */
+body:has(.result) .xp-award-backdrop { position: static; padding: 12px 16px calc(16px + var(--safe-b)); }
+body:has(.xp-award) .play:has(> .result) { min-height: auto; }

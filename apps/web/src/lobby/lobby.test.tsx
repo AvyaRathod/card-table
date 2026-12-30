@@ -371,7 +371,9 @@ describe('room', () => {
     const snapshot = { ...fixtures[2]!.snapshot, phase: 'ended' as const };
     const host = snapshot.seats.find((s) => s.role === 'gm')!;
     transport.emit({ type: 'welcome', seat: host.id, role: 'gm', seatToken: 'gm-tok', snapshot });
-    expect(screen.getByRole('button', { name: 'Another game' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy(); // a page, not a dialog
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change game' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(fetch.mock.calls[0]![0]).toBe('http://localhost:8787/rooms/ABCDEF/next');
@@ -382,8 +384,8 @@ describe('room', () => {
 
     const guest = snapshot.seats.find((s) => s.role !== 'gm')!;
     transport.emit({ type: 'welcome', seat: guest.id, role: 'player', seatToken: 't', snapshot });
-    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
-    expect(screen.getByText(/can start another game/).textContent).toContain(host.name);
+    expect(screen.queryByRole('button', { name: 'Change game' })).toBeNull();
+    expect(screen.getByText(`${host.name} picks the next game.`)).toBeTruthy();
   });
 
   it('a game won in front of you leaves the table in view first: the winner in a bar, the panel 8 seconds later or on tap', async () => {
@@ -394,7 +396,7 @@ describe('room', () => {
     const over = fixtures.find((f) => f.name === 'Bluff: game over')!.snapshot;
     const show = (snapshot: typeof over) => transport.emit({ type: 'welcome', seat: 's1', role: 'player', seatToken: 'tok', snapshot });
     const playing = { ...over, phase: 'playing' as const, rules: { ...over.rules!, phase: 'play' as const, winners: [] } };
-    const panel = () => screen.queryByRole('dialog', { name: 'Standings' });
+    const panel = () => screen.queryByRole('region', { name: 'Standings' });
     vi.useFakeTimers();
     try {
       show(playing);
@@ -423,7 +425,7 @@ describe('room', () => {
 
       show(playing); // ended by the host, nobody won: nothing to look at
       show({ ...over, rules: { ...over.rules!, winners: [] } });
-      expect(screen.getByRole('dialog', { name: 'Game over' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Game over' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

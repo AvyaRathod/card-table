@@ -44,9 +44,9 @@ import { AuctionResult, AuctionStrip, BidPanel, HandToast, PartnerPicker, Secret
 import { BidChips, BidsStrip, NextRound, bidLine, partnerOf } from './Judgement';
 import { WhistStrip } from './Whist';
 import { HeartsPass, HeartsStrip, passLine } from './Hearts';
-import { RoundSummary, Scoreboard } from './Rounds';
+import { RoundSummary, Scoreboard, winLine } from './Rounds';
 import { OrientationPrompt } from './Orientation';
-import { Confetti } from './Confetti';
+import { ResultPage } from './Result';
 import { RulesSheet } from './Rules';
 import { type TurnSound, shouldChime, turnChime, unlockAudio } from './sound';
 
@@ -62,7 +62,9 @@ export interface TableProps {
   online?: Record<SeatId, boolean>;
   /** Host-only menu, shown in the guide bar next to Rules. */
   hostMenu?: ReactNode;
-  /** Buttons for a finished game (play again, home), shown under the standings. */
+  /** Game night: the wins so far, on the leaderboard page. */
+  night?: ReactNode;
+  /** Buttons for a finished game (play again, change game), shown under the standings. */
   afterGame?: ReactNode;
   /** The game (or its last round) has just ended and the player is still looking at the table: the scores wait. */
   looking?: boolean;
@@ -95,7 +97,7 @@ const TOAST_MS = 2000;
 type Focus = { sel: Selection; pile?: false } | { pile: ZoneRef; sel?: undefined } | null;
 
 /** The table screen (R5–R8): a "what to do now" line, opponents, shared piles, your cards, and a named-action bar. */
-export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, looking, coach = true, turnSound = 'mine', turnAt = null }: TableProps) {
+export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], online, hostMenu, afterGame, night, looking, coach = true, turnSound = 'mine', turnAt = null }: TableProps) {
   const [focus, setFocus] = useState<Focus>(null);
   /** Bluff, leading a round: the number picked in the row, and whether cards were dropped on the pile before one was. */
   const [leadRank, setLeadRank] = useState<Rank | null>(null);
@@ -625,8 +627,21 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       </div>
     ) : null;
 
+  if (over && rv && rv.winners.length > 0 && !looking && !standingsClosed) {
+    const last = stillIn(snap, rv.winners);
+    const whole = fromStart && log.every((e, i) => !i || e.seq === log[i - 1]!.seq + 1);
+    return <Standings snap={snap} order={[...rv.winners, ...last]} last={last} onClose={() => setStandingsClosed(true)} afterGame={afterGame} night={night} moments={bluffMoments(log, whole, name, lastChallenge)} me={viewer} />;
+  }
   return (
     <DeckBack.Provider value={isColourDeck(def) ? 'colour' : 'standard'}>
+    {over && standingsClosed && (
+      <div className="banner over-look">
+        <span>The final table</span>
+        <button type="button" className="btn small" onClick={() => setStandingsClosed(false)}>
+          See results
+        </button>
+      </div>
+    )}
     <div className={`table game-${def.id}${hand ? ' seated' : ''}${isColourDeck(def) ? ' deck-colour' : ''}${claim ? ` bluff others-${opponents.length}` : ''}`} data-coach={tour >= 0 ? COACH[tour]!.at : undefined}>
       {turnToast && (
         // A tap dismisses it at once; it's removed from the DOM after TOAST_MS, so it never blocks taps once faded.
@@ -925,7 +940,6 @@ export function Table({ def, snapshot: snap, viewer, send, sendRules, log = [], 
       {scoresOpen && <Scoreboard snap={snap} viewer={viewer} onClose={() => setScoresOpen(false)} />}
       {!(me >= 0 && (eachZones.length > 0 || seatCounters.length > 0)) && dock}
 
-      {over && rv && rv.winners.length > 0 && !looking && !standingsClosed && <Standings order={[...rv.winners, ...stillIn(snap, rv.winners)]} last={stillIn(snap, rv.winners)} name={name} onClose={() => setStandingsClosed(true)} afterGame={afterGame} moments={bluffMoments(log, fromStart && log.every((e, i) => !i || e.seq === log[i - 1]!.seq + 1), name, lastChallenge)} me={viewer} />}
       {trick && me >= 0 && snap.phase === 'playing' && (
         <OrientationPrompt want={rv?.phase === 'play' || rv?.phase === 'idle' ? 'landscape' : rv?.phase === 'bid' || rv?.phase === 'chooseTrump' ? 'portrait' : null} />
       )}
@@ -1005,40 +1019,37 @@ function ActionBar(props: {
   );
 }
 
-/** Play-to-last games (Bluff), at the end: everyone in finishing order, the player left holding cards marked as the loser. */
-function Standings({ order, last, name, me, moments, onClose, afterGame }: { me: SeatId; moments: { icon: string; text: string }[]; order: SeatId[]; last: SeatId[]; name: (s: SeatId) => string; onClose: () => void; afterGame?: ReactNode }) {
+/** Play-to-last games (Bluff), at the end: the leaderboard page, everyone in finishing order, the player left holding cards marked as the loser. */
+function Standings({ snap, order, last, me, moments, onClose, afterGame, night }: { snap: Snapshot; me: SeatId; moments: { icon: string; text: string }[]; order: SeatId[]; last: SeatId[]; onClose: () => void; afterGame?: ReactNode; night?: ReactNode }) {
+  const name = (s: SeatId) => seatName(snap, me, s);
+  const real = (s: SeatId) => snap.seats.find((x) => x.id === s)?.name ?? '';
   return (
-    <div className="overlay standings-backdrop">
-      {order.length > 0 && <Confetti />}
-      <div className="overlay-box standings" role="dialog" aria-label="Standings">
-        <h2>Game over</h2>
-        <ol className="standings-list">
-          {order.map((s, i) => (
-            <li key={s} className={`${last.includes(s) ? 'loser' : i === 0 ? 'first' : ''}${s === me ? ' me' : ''}`} style={{ ['--i' as string]: i }}>
-              <span className="place">{ordinal(i + 1)}</span>
-              <span className="who">{name(s)}</span>
-              {last.includes(s) && <span className="tag">Loser: still had cards</span>}
-              {i === 0 && <span className="tag">Winner</span>}
+    <ResultPage snap={snap} label="Standings" title={winLine(snap, me)} kicker={snap.def.name} bars={order.map((s, i) => ({ place: i + 1, who: [{ seat: s, name: name(s) }] }))} foot={afterGame}>
+      <ol className="standings-list">
+        {order.map((s, i) => (
+          <li key={s} className={`${last.includes(s) ? 'loser' : i === 0 ? 'first' : ''}${s === me ? ' me' : ''}`}>
+            <span className="place">{ordinal(i + 1)}</span>
+            <Avatar name={real(s)} seat={s} small />
+            <span className="who">{name(s)}</span>
+            {last.includes(s) && <span className="tag">Loser: still had cards</span>}
+            {i === 0 && <span className="tag">Winner</span>}
+          </li>
+        ))}
+      </ol>
+      {moments.length > 0 && (
+        <ul className="moments" aria-label="Moments">
+          {moments.map((m) => (
+            <li key={m.text}>
+              <span aria-hidden="true">{m.icon}</span> {m.text}
             </li>
           ))}
-        </ol>
-        {moments.length > 0 && (
-          <ul className="moments" aria-label="Moments">
-            {moments.map((m) => (
-              <li key={m.text}>
-                <span aria-hidden="true">{m.icon}</span> {m.text}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="standings-buttons">
-          <button type="button" className="btn" onClick={onClose}>
-            See the table
-          </button>
-        </div>
-        {afterGame}
-      </div>
-    </div>
+        </ul>
+      )}
+      {night}
+      <button type="button" className="result-link" onClick={onClose}>
+        See the table
+      </button>
+    </ResultPage>
   );
 }
 
