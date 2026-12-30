@@ -18,6 +18,7 @@ import { useRoom } from '../table/useRoom';
 import { playersText, skinOf } from '../home/catalog';
 import { joinLink, nextGame } from './api';
 import { RoomPicker } from './RoomPicker';
+import { Between } from './Between';
 import { AutoAccept, JoinToasts, useAutoAccept } from './JoinRequests';
 import { NightGames, NightOver, NightScores } from './Night';
 import { type Pick, randomGame } from './random';
@@ -89,6 +90,12 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
   }, [room.fatal, code]);
 
   const [picking, setPicking] = useState(false);
+  /** This phone went from a finished game's leaderboard to the lobby; `game` = which one, so the next one starts afresh. */
+  const [waiting, setWaiting] = useState<{ game: string; ready: boolean } | null>(null);
+  const finished = room.snapshot?.phase === 'ended';
+  useEffect(() => {
+    if (!finished) setWaiting(null);
+  }, [finished]);
   /** The host's pick from the in-room picker: the room goes back to the lobby with that game; the sheet closes once it has. */
   const pickGame = async (pick: Pick) => {
     await nextGame(code, (await getSeat(code))?.token ?? '', pick);
@@ -173,13 +180,46 @@ export function Room({ code, connect = (o) => new WsTransport({ onUnreadable, ..
     />
   );
   const toasts = gm && <JoinToasts room={room} gameId={room.lobby?.game?.id ?? null} />;
+  const snap = room.snapshot;
+  const toLobby = (ready: boolean) => {
+    if (snap) setWaiting({ game: snap.deckHash ?? '', ready });
+    window.scrollTo(0, 0);
+  };
+  const endNight = () => {
+    if (!confirm('End the game night? Everyone sees the final leaderboard, and the room closes.')) return;
+    room.sendRoom({ type: 'endNight' });
+    track('game_night_ended', { games: night?.games.length ?? 0, players: seatsNow.length });
+  };
+  if (snap?.phase === 'ended' && waiting && waiting.game === (snap.deckHash ?? ''))
+    return (
+      <TableFaces people={people}>
+        {toasts}
+        <Between
+          room={room}
+          ready={waiting.ready}
+          game={gameOfDef(snap.def.id)?.name ?? snap.def.name}
+          winners={snap.rules?.winners ?? []}
+          onBack={() => setWaiting(null)}
+          onPick={() => setPicking(true)}
+          again={() => next('again')}
+          random={() => next('random')}
+          endNight={gm && night ? endNight : undefined}
+          atTable={!!ourTable}
+        />
+        {picker}
+      </TableFaces>
+    );
   if (room.snapshot)
     return (
       <TableFaces people={people}>
         {toasts}
         {room.snapshot.phase === 'ended' && <TableBar offers={false} className="over" />}
         <main className="play" data-skin={skinOf(gameOfDef(room.snapshot.def.id)?.id)}>
-          <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => setPicking(true)} />
+          <LiveTable room={room} online again={() => next('again')} random={() => next('random')} pick={() => {
+              // The list opens over the lobby, so closing it leaves the host where everyone waits.
+              toLobby(false);
+              setPicking(true);
+            }} toLobby={toLobby} />
         </main>
         {picker}
       </TableFaces>

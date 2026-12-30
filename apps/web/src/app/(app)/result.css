@@ -1,4 +1,4 @@
-/* ===== The leaderboard page. Loaded after night.css.
+/* ===== The leaderboard page and the lobby between games. Loaded after night.css.
    One layout for every game, in that game's own quiet colours. ===== */
 .play:has(> .result) { max-width: 480px; padding: calc(12px + var(--safe-t)) max(16px, var(--safe-r)) 0 max(16px, var(--safe-l)); box-sizing: border-box; }
 .play:has(> .result) > .seats { display: none; }
@@ -47,5 +47,29 @@
 .over-more { display: flex; justify-content: center; gap: 8px 20px; margin: 4px 0 -8px; }
 .over-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 /* The XP a game earned comes after the page, never over the chart. */
-body:has(.result) .xp-award-backdrop { position: static; padding: 12px 16px calc(16px + var(--safe-b)); }
+body:has(.result, .between) .xp-award-backdrop { position: static; padding: 12px 16px calc(16px + var(--safe-b)); }
 body:has(.xp-award) .play:has(> .result) { min-height: auto; }
+
+/* ---- The lobby between games ---- */
+.between .back-link { border: 0; padding: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+.between h1 { margin: 4px 0 14px; text-align: center; font-size: 34px; }
+.bw-people { list-style: none; margin: 18px 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 92px)); justify-content: center; gap: 16px 8px; }
+.bw-people li { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bw-people .avatar { width: 62px; height: 62px; margin-bottom: 8px; }
+.bw-people strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.bw-people small { color: var(--muted); font-size: 13px; }
+.bw-people .off { opacity: 0.5; }
+.bw-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 14px; padding: 14px 4px; border-radius: 18px; background: var(--panel); text-align: center; }
+.bw-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 0 6px; min-width: 0; }
+.bw-stats div + div { border-left: 1px solid var(--line); }
+.bw-stats dt { color: var(--muted); font-size: 13px; }
+.bw-stats dd { margin: 0; font: 700 22px/1.25 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-games { padding: 14px 16px; border-radius: 18px; background: var(--panel); text-align: left; }
+.bw-games h2 { margin: 0 0 4px; font-size: 17px; }
+.bw-games ol { list-style: none; margin: 0; padding: 0; }
+.bw-games li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; }
+.bw-games li + li { border-top: 1px solid var(--line); }
+.bw-games li span:not(.avatar) { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
+.bw-games .avatar { width: 30px; height: 30px; }
+.bw-games .avatar + .avatar { margin-left: -16px; }
+.between .start-bar .lobby-wait { margin: 0; }
