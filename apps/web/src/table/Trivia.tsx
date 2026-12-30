@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /**
@@ -50,11 +50,11 @@ export function Trivia({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scr
   return (
     <div className="table fb trivia">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (right answers)">
+        <PlayerStrip label="Players (right answers)">
           {players.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} score={t.scores[s] ?? 0} scoreTitle="Right answers" done={t.step === 'answer' && t.answered.includes(s) && 'answered'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} score={t.scores[s] ?? 0} scoreTitle="Right answers" done={t.step === 'answer' && t.answered.includes(s) && 'answered'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'answer' && turnAt !== null && <Countdown deadline={turnAt} seconds={t.seconds} label={(n) => `${n}s left`} />}

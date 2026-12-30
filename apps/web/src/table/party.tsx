@@ -5,16 +5,18 @@
  */
 import type { GameDef, SeatId } from '@cardtable/schema';
 import { backdrop } from './backdrop';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Avatar } from '../avatar/Avatar';
 import { RulesSheet } from './Rules';
 
-/** The top bar: the players (or prizes) on the left; the rules button, any extra and the host menu on the right. Owns the rules sheet. */
+/** The top bar: leave and the game's name on the left; any extra, the rules button and the host menu on the right; the players (a PlayerStrip) on a line below. Owns the rules sheet. */
 export function PartyTop({ def, hostMenu, extra, className = '', children }: { def: Pick<GameDef, 'id' | 'name' | 'notes'>; hostMenu?: ReactNode; extra?: ReactNode; className?: string; children: ReactNode }) {
   const [rules, setRules] = useState(false);
   return (
     <>
       <header className={`fb-top${className ? ` ${className}` : ''}`}>
         <LeaveButton />
+        <span className="fb-game">{def.name}</span>
         {children}
         <div className="guide-buttons">
           {extra}
@@ -29,9 +31,42 @@ export function PartyTop({ def, hostMenu, extra, className = '', children }: { d
   );
 }
 
-/** One player in the top bar: name, an optional score, a role badge and a ✓ once they have acted this step. */
-export function PlayerChip({ name, me, lead, out, score, scoreTitle, badge, done }: {
+/** Keeps a sideways-scrolling row on its highlighted item: when that becomes another one, the row (never the page) moves to it. */
+export function useFollow<T extends HTMLElement>(lead: string) {
+  const row = useRef<T>(null);
+  const shown = useRef(-1);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const now = [...el.children].findIndex((c) => c.matches(lead));
+    if (now === shown.current) return;
+    const first = shown.current === -1;
+    shown.current = now;
+    const item = el.children[now] as HTMLElement | undefined;
+    if (!item) return;
+    const still = first || matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo?.({ left: item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+  });
+  return row;
+}
+
+/**
+ * Everyone in the game, on one line of its own under the top bar. It never wraps: a long table scrolls sideways, and it moves
+ * by itself to whoever is highlighted (the one whose turn it is) when that changes.
+ */
+export function PlayerStrip({ label, children }: { label: string; children: ReactNode }) {
+  const strip = useFollow<HTMLUListElement>('.judge');
+  return (
+    <ul ref={strip} className="fb-scores" aria-label={label} tabIndex={0}>
+      {children}
+    </ul>
+  );
+}
+
+/** One player in the strip: their picture, name below, an optional score, a role badge and a ✓ once they have acted this step. Without a `seat` (a prize) it is a plain pill. */
+export function PlayerChip({ name, seat, me, lead, out, score, scoreTitle, badge, done }: {
   name: string;
+  seat?: SeatId;
   me?: boolean;
   /** Highlighted (the judge, the asker). */
   lead?: boolean;
@@ -43,9 +78,10 @@ export function PlayerChip({ name, me, lead, out, score, scoreTitle, badge, done
   /** Acted this step: the ✓ and what it means to a screen reader. */
   done?: string | false;
 }) {
-  const cls = [me && 'me', lead && 'judge', out && 'mafia-out'].filter(Boolean).join(' ');
+  const cls = [seat && 'face', me && 'me', lead && 'judge', out && 'mafia-out'].filter(Boolean).join(' ');
   return (
     <li className={cls}>
+      {seat && <Avatar name={name} seat={seat} />}
       <span className="fb-name">{name}</span>
       {score !== undefined && (
         <>
@@ -54,8 +90,8 @@ export function PlayerChip({ name, me, lead, out, score, scoreTitle, badge, done
         </>
       )}
       {badge && <span className="badge">{badge}</span>}
-      {done !== undefined && (
-        <span className="fb-done" {...(done ? { 'aria-label': done } : { 'aria-hidden': true, style: { visibility: 'hidden' as const } })}>
+      {done && (
+        <span className="fb-done" aria-label={done}>
           ✓
         </span>
       )}
@@ -98,10 +134,9 @@ export function PlayerVote({ players, verb, mine, name, onPick, note }: { player
         const n = note?.(s);
         return (
           <li key={s}>
-            <button type="button" className={`btn mafia-choice${mine === s ? ' picked' : ''}`} aria-pressed={mine === s} onClick={() => onPick(s)}>
-              <span>
-                {verb} {name(s)}
-              </span>
+            <button type="button" className={`btn mafia-choice${mine === s ? ' picked' : ''}`} aria-pressed={mine === s} aria-label={[`${verb} ${name(s)}`, n].filter(Boolean).join(', ')} onClick={() => onPick(s)}>
+              <Avatar name={name(s)} seat={s} small />
+              <span>{name(s)}</span>
               {n && <small>{n}</small>}
             </button>
           </li>

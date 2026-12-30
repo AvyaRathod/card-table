@@ -2,7 +2,7 @@
 import type { HousiePrize, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useState } from 'react';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, Standings } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, Standings } from './party';
 
 export const PRIZE_NAME: Record<string, string> = {
   line1: 'First line', line2: 'Second line', line3: 'Third line', corners: 'Four corners', full1: 'Full house 1', full2: 'Full house 2', full3: 'Full house 3',
@@ -96,11 +96,11 @@ export function Housie({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; 
   return (
     <div className="table fb housie">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Prizes">
+        <PlayerStrip label="Prizes">
           {h.prizes.map((p) => (
             <PlayerChip key={p.prize} name={prizeName(h.prizes, p.prize)} lead={!!p.winner} score={p.winner ? name(p.winner) : undefined} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {check && (

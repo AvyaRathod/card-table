@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import type { CardId, SeatId } from '@cardtable/schema';
 import { GOLF_FLIPS, golfPairs, golfScore } from '@cardtable/rules';
 import type { ReactNode } from 'react';
@@ -59,6 +60,7 @@ export function Golf({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scree
     return (
       <section key={s} className={`gf-seat${big ? ' big' : ''}${g.turn === s ? ' turn' : ''}`} aria-label={s === viewer ? 'Your cards' : `${name(s)}'s cards`}>
         <p className="gf-who">
+          <Avatar name={name(s)} seat={s} small />
           <span className="gf-name">{name(s)}</span>
           <strong title="Points in the cards turned up">{golfScore(cards)}</strong>
           {g.closer === s && <span className="badge">All up</span>}

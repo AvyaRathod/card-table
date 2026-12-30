@@ -4,7 +4,7 @@ import { RANDO } from '@cardtable/rules';
 import { packFor } from '@cardtable/templates';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, PlayerChip, PromptCard, Standings, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, PlayerChip, PlayerStrip, PromptCard, Standings, StatusLine } from './party';
 
 /** A text card's words, from the pack its game registered (none for an unregistered game: '…'); the last `customAnswers.length` answers are the host's own cards. */
 export function cardText(def: GameDef, id: CardId): string {
@@ -70,10 +70,11 @@ export function FillBlank({ snap, viewer, sendRules, hostMenu }: { snap: Snapsho
   return (
     <div className="table fb">
       <PartyTop def={def} hostMenu={hostMenu} extra={<span className="fb-target">to {j.target}</span>}>
-        <ul className="fb-scores" aria-label="Scores">
+        <PlayerStrip label="Scores">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={!j.vote && s === j.judge}
@@ -82,7 +83,7 @@ export function FillBlank({ snap, viewer, sendRules, hostMenu }: { snap: Snapsho
               done={phase === 'play' && j.submitted.includes(s) && 'played'}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {j.last && (

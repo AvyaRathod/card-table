@@ -4,7 +4,7 @@ import type { ResultProps, ScreenProps } from '../games/registry';
 import { HOTSEAT_SECONDS } from '@cardtable/rules';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, Standings, StatusLine, twoChoices } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Recap, Standings, StatusLine, twoChoices } from './party';
 import { Countdown } from './Rounds';
 
 /**
@@ -40,10 +40,11 @@ export function HotSeat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Sc
   return (
     <div className="table fb nhie hotseat">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (right guesses)">
+        <PlayerStrip label="Players (right guesses)">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={s === t.seat}
@@ -53,7 +54,7 @@ export function HotSeat({ snap, viewer, sendRules, hostMenu, turnAt = null }: Sc
               done={t.step === 'answer' && t.answered.includes(s) && 'answered'}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'answer' && turnAt !== null && <Countdown deadline={turnAt} seconds={HOTSEAT_SECONDS} label={(n) => `${n}s left`} />}

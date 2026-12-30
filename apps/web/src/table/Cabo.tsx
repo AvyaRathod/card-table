@@ -5,7 +5,7 @@ import type { CardId, RulesIntent, RulesView, SeatId, Snapshot } from '@cardtabl
 import { type ReactNode, useEffect, useState } from 'react';
 import { CardFace } from './Card';
 import { cardText, seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, Standings, StatusLine } from './party';
 
 type View = NonNullable<RulesView['cabo']>;
 type Mine = NonNullable<RulesView['caboMine']>[string];
@@ -174,11 +174,11 @@ export function Cabo({ snap, viewer, sendRules, hostMenu }: { snap: Snapshot; vi
   return (
     <div className="table cabo">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Scores">
+        <PlayerStrip label="Scores">
           {c.order.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={c.turn === s} score={c.scores[s] ?? 0} scoreTitle="points (lowest wins)" badge={c.caller === s && 'Cabo!'} done={c.step === 'peek' && c.ready.includes(s) && 'ready'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={c.turn === s} score={c.scores[s] ?? 0} scoreTitle="points (lowest wins)" badge={c.caller === s && 'Cabo!'} done={c.step === 'peek' && c.ready.includes(s) && 'ready'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       <section className="cb-felt" aria-label="Table">

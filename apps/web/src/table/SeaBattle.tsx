@@ -4,7 +4,7 @@ import { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from '@c
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, StatusLine } from './party';
 import { TurnClock } from './Rounds';
 import { Missile, Ship } from './SeaShips';
 import { missileSound, saveSound, soundOn, unlockAudio } from './sound';
@@ -275,11 +275,11 @@ export function SeaBattle({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
           </button>
         }
       >
-        <ul className="fb-scores" aria-label="Ships afloat">
+        <PlayerStrip label="Ships afloat">
           {b.order.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={b.turn === s} score={b.seas[s]!.afloat} scoreTitle="Ships afloat" done={b.step === 'place' && b.ready.includes(s) && 'ready'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={b.turn === s} score={b.seas[s]!.afloat} scoreTitle="Ships afloat" done={b.step === 'place' && b.ready.includes(s) && 'ready'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       {body}

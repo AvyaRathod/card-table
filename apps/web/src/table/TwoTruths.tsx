@@ -4,7 +4,7 @@ import { TT_VOTE_SECONDS } from '@cardtable/rules';
 import { useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, Recap, Standings, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PlayerStrip, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 /** How long typing pauses before the statements are saved to the server (so the clock running out keeps them). */
@@ -81,10 +81,11 @@ export function TwoTruths({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
   return (
     <div className="table fb npat twotruths">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (points)">
+        <PlayerStrip label="Players (points)">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={s === t.subject}
@@ -94,7 +95,7 @@ export function TwoTruths({ snap, viewer, sendRules, hostMenu, turnAt = null }: 
               done={(t.step === 'write' && t.done.includes(s) && 'done') || (t.step === 'vote' && t.voted.includes(s) && 'voted')}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       <p className="tt-key">Spot the lie: 1 point. Fool someone with yours: 1 point for each.</p>

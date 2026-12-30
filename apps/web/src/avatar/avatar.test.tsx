@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { PlayerChip, PlayerStrip } from '../table/party';
 import { Avatar, TableFaces } from './Avatar';
 import { FACES, faceOf, facesOf } from './faces';
 
@@ -25,4 +26,21 @@ it('shows the seat’s picture at a table, the name’s own elsewhere', () => {
   const [a, b] = [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'));
   expect(a).toBe(`/avatars/${faceOf('Asha')}.svg`);
   expect(b).not.toBe(a);
+});
+
+it('the strip of players moves to whoever’s turn it is, and only when that changes', () => {
+  const seats = Array.from({ length: 9 }, (_, i) => `s${i + 1}`);
+  const strip = (turn: string) => (
+    <PlayerStrip label="Players">
+      {seats.map((s) => <PlayerChip key={s} seat={s} name={s} lead={s === turn} />)}
+    </PlayerStrip>
+  );
+  const to: unknown[] = [];
+  HTMLElement.prototype.scrollTo = ((o: unknown) => void to.push(o)) as never;
+  const { rerender, getByLabelText } = render(strip('s1'));
+  rerender(strip('s1'));
+  expect(to).toHaveLength(1);
+  rerender(strip('s7'));
+  expect(to).toHaveLength(2);
+  expect(getByLabelText('Players').querySelector('.judge')?.textContent).toBe('s7');
 });

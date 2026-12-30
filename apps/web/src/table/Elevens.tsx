@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import type { CardId, RulesView, SeatId } from '@cardtable/schema';
 import { parseCardId } from '@cardtable/schema';
 import { elevensLocked, elevensTakes } from '@cardtable/rules';
@@ -153,6 +154,7 @@ export function Elevens({ snap, viewer, sendRules, hostMenu, turnAt = null, loca
       <ul className="el-seats" aria-label="Cards collected">
         {g.order.map((s) => (
           <li key={s} className={`el-seat${g.turn === s ? ' turn' : ''}`}>
+            <Avatar name={name(s)} seat={s} small />
             <span className="el-name">{name(s)}</span>
             <span className="el-pile" role="img" aria-label={`${plural(g.won[s]!)} collected`}>
               <span className={`el-back${g.won[s] ? '' : ' none'}`} data-spot={`pile:${s}`}>

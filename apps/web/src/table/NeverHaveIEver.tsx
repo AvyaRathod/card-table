@@ -3,7 +3,7 @@ import type { CardId, RulesIntent, SeatId, Snapshot } from '@cardtable/schema';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cardText } from './FillBlank';
 import { isVisible, seatName } from './model';
-import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PromptCard, Recap, StatusLine } from './party';
+import { ActionDock, ChoiceCard, PartyTop, waitingOn, PlayerChip, PlayerStrip, PromptCard, Recap, StatusLine } from './party';
 
 /**
  * Never Have I Ever: whose turn it is and everyone's "I have" count on top; the asker picks 1 of 5 secret options; then
@@ -31,10 +31,11 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
   return (
     <div className="table fb nhie">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (times they have)">
+        <PlayerStrip label="Players (times they have)">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={s === t.asker}
@@ -44,7 +45,7 @@ export function NeverHaveIEver({ snap, viewer, sendRules, hostMenu }: { snap: Sn
               done={t.step === 'answer' && t.answered.includes(s) && 'answered'}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.last && t.step !== 'answer' && (

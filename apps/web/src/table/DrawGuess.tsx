@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, PromptCard, Recap, Standings, StatusLine } from './party';
 import { Countdown } from './Rounds';
 
 type Line = Extract<DrawOp, { kind: 'line' }>;
@@ -141,11 +141,11 @@ export function DrawGuess({ snap, viewer, sendRules, hostMenu, turnAt = null, dr
   return (
     <div className="table fb drawguess">
       <PartyTop def={def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label="Players (points)">
+        <PlayerStrip label="Players (points)">
           {players.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={s === t.drawer} score={t.scores[s] ?? 0} scoreTitle="Points" badge={s === t.drawer && t.step !== 'over' && 'Drawing'} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={s === t.drawer} score={t.scores[s] ?? 0} scoreTitle="Points" badge={s === t.drawer && t.step !== 'over' && 'Drawing'} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'draw' && turnAt !== null && <Countdown deadline={turnAt} seconds={t.seconds} label={(n) => `${n}s left`} />}

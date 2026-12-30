@@ -4,7 +4,7 @@ import { WHO_FACES, WHO_TRAITS } from '@cardtable/rules';
 import { type ReactNode, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { seatName } from './model';
-import { ActionDock, PartyTop, PlayerChip, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, PlayerChip, PlayerStrip, Recap, Standings, StatusLine } from './party';
 import { TurnClock } from './Rounds';
 import { WhoFace } from './WhoFace';
 
@@ -97,11 +97,11 @@ function Round({ snap, viewer, sendRules, hostMenu, turnAt = null, local, w }: S
   return (
     <div className="table fb who">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
-        <ul className="fb-scores" aria-label={`Rounds won, first to ${w.target}; faces left`}>
+        <PlayerStrip label={`Rounds won, first to ${w.target}; faces left`}>
           {w.order.map((s) => (
-            <PlayerChip key={s} name={name(s)} me={s === viewer} lead={w.turn === s} score={w.target > 1 ? (w.wins[s] ?? 0) : undefined} scoreTitle="Rounds won" badge={`${w.left[s] ?? 24} left`} />
+            <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} lead={w.turn === s} score={w.target > 1 ? (w.wins[s] ?? 0) : undefined} scoreTitle="Rounds won" badge={`${w.left[s] ?? 24} left`} />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
       <div className="who-head">

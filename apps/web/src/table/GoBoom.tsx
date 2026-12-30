@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '../avatar/Avatar';
 import { type CardId, type RulesView, type SeatId, parseCardId } from '@cardtable/schema';
 import { boomFits } from '@cardtable/rules';
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -118,6 +119,7 @@ export function GoBoom({ snap, viewer, sendRules, hostMenu, turnAt = null }: Scr
       <ul className="gb-others" aria-label="Other players" style={{ '--n': others.length } as CSSProperties}>
         {others.map((s) => (
           <li key={s} className={b.turn === s ? 'turn' : undefined} data-fly={`seat:${s}`}>
+            <Avatar name={name(s)} seat={s} small />
             <strong>{name(s)}</strong>
             <span>{b.drew[s] ? `Drew ${b.drew[s]}, has ${b.counts[s]}` : count(b.counts[s]!)}</span>
             {Array.from({ length: Math.min(b.drew[s] ?? 0, 10) }, (_, i) => (

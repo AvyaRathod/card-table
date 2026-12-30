@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { cardText } from './FillBlank';
 import { seatName } from './model';
-import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerVote, PromptCard, Recap, Standings, StatusLine } from './party';
+import { ActionDock, PartyTop, waitingOn, PlayerChip, PlayerStrip, PlayerVote, PromptCard, Recap, Standings, StatusLine } from './party';
 
 /** Votes per player, most first. */
 const counts = (votes: Record<SeatId, SeatId>) => {
@@ -43,10 +43,11 @@ export function MostLikelyTo({ snap, viewer, sendRules, hostMenu }: ScreenProps)
   return (
     <div className="table fb mlt">
       <PartyTop def={def} hostMenu={hostMenu} extra={<span className="fb-target">{t.step === 'over' ? 'Done' : `Round ${round} of ${t.rounds}`}</span>}>
-        <ul className="fb-scores" aria-label="Players (rounds won)">
+        <PlayerStrip label="Players (rounds won)">
           {players.map((s) => (
             <PlayerChip
               key={s}
+              seat={s}
               name={name(s)}
               me={s === viewer}
               lead={t.step === 'reveal' && !!t.last?.winners.includes(s)}
@@ -55,7 +56,7 @@ export function MostLikelyTo({ snap, viewer, sendRules, hostMenu }: ScreenProps)
               done={t.step === 'vote' && t.voted.includes(s) && 'voted'}
             />
           ))}
-        </ul>
+        </PlayerStrip>
       </PartyTop>
 
       {t.step === 'vote' && t.prompt && <PromptCard label="Prompt">Who is most likely to {cardText(def, t.prompt)}?</PromptCard>}

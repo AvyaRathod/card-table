@@ -40,7 +40,7 @@ export function Lobbyist({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   const who = (done: SeatId[], what: string) => (
     <ul className="fb-scores lob-who" aria-label={`Who has ${what}`}>
       {players.map((s) => (
-        <PlayerChip key={s} name={name(s)} me={s === viewer} done={done.includes(s) && what} />
+        <PlayerChip key={s} seat={s} name={name(s)} me={s === viewer} done={done.includes(s) && what} />
       ))}
     </ul>
   );

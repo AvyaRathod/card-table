@@ -47,9 +47,7 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'] {
 .lobbyist .st-pick.picked .st-pick-name { font-weight: 700; }
 .lobbyist .st-pick:focus-visible { outline-color: var(--ink-blue); outline-offset: -2px; }
 
-.lobbyist .lob-who { flex: none; justify-content: center; gap: 8px; }
-.lobbyist .lob-who li { max-width: 100%; box-sizing: border-box; padding: 4px 12px; border-radius: 8px; }
-.lobbyist .lob-who .fb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobbyist .lob-who { flex: none; order: 0; flex-wrap: wrap; justify-content: center; gap: 12px 8px; margin: 0; padding: 0; overflow: visible; }
 
 .lob-reveal { gap: 12px; }
 .lob-reveal p { font-size: 16px; line-height: 1.4; color: var(--paper-quiet); text-wrap: balance; }
