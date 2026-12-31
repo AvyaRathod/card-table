@@ -26,6 +26,12 @@
 @keyframes st-bob { 50% { transform: translateY(-6px); } }
 @keyframes st-rise { from { opacity: 0; transform: translateY(12px); } }
 
+.imposter .st-secret .st-figure { width: auto; height: clamp(64px, 16dvh, 140px); }
+.st-role { font: 800 34px/1.1 var(--head); }
+.st-role.civilian { color: #7db4ff; }
+.st-role.imposter { color: #ff7a85; }
+.st-role.white { color: #ffffff; }
+
 /* ===== The other steps ===== */
 .play:has(> .imposter) { min-height: 100dvh; }
 .play > .imposter { flex: 1; }
@@ -46,6 +52,8 @@
 .imposter .st-ring { width: min(72vw, 36dvh, 300px); height: min(72vw, 36dvh, 300px); background: conic-gradient(#fff var(--left), rgba(255, 255, 255, 0.22) 0); }
 .imposter .st-ring span { width: calc(100% - 20px); height: calc(100% - 20px); font: 800 clamp(48px, 17vw, 72px)/1 var(--head); }
 .imposter .st-pick { min-height: 128px; border-radius: 22px; }
+.imposter .st-pick.picked { border-color: var(--good); background: var(--dock); }
+.imposter .st-peek { padding-inline: 28px; min-height: 48px; }
 .imposter .st-pick:hover { background: rgba(255, 255, 255, 0.14); }
 .st-who { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 16px; border-radius: 22px; background: var(--panel-2); font-size: 20px; }
 .st-who span:last-child { color: var(--muted); }
@@ -53,6 +61,7 @@
 .st-board li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 20px 8px 12px; border-radius: 20px; background: var(--panel-2); font-size: 18px; font-weight: 700; text-align: left; }
 .st-board li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imposter .st-tiles > div { border-radius: 20px; padding: 14px 16px; }
+.st-board small { padding: 2px 10px; border-radius: 999px; background: var(--good); color: var(--good-ink); font-size: 14px; font-weight: 800; }
 .st-face { display: flex; align-items: center; gap: 8px; }
 .st-face + .st-face { margin-top: 6px; }
 .imposter .st-guess input { min-height: 58px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #fff; }
@@ -84,6 +93,12 @@ main[data-skin] fieldset.variants.mode-tiles > label.option.variant:has(> input:
 main[data-skin='imposter'] .mode-art img { display: block; width: auto; height: 104px; }
 main[data-skin='imposter'] .mode-emoji { display: block; font-size: 56px; line-height: 1.15; }
 main[data-skin] fieldset.variants.mode-tiles strong { font-size: 17px; }
+main[data-skin='imposter'] label.rounds-step.hint-switch { display: flex; flex-direction: row; align-items: center; justify-content: space-between; cursor: pointer; }
+main[data-skin='imposter'] label.rounds-step.hint-switch input { appearance: none; flex: none; position: relative; width: 56px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 999px; background: var(--felt-2); cursor: pointer; transition: background 0.2s; }
+main[data-skin='imposter'] label.rounds-step.hint-switch input::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 22px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+main[data-skin='imposter'] label.rounds-step.hint-switch input:checked { background: var(--accent); border-color: var(--good); }
+main[data-skin='imposter'] label.rounds-step.hint-switch input:checked::before { transform: translateX(24px); }
+main[data-skin='imposter'] label.rounds-step.hint-switch input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 main[data-skin='imposter'] .rounds-n { min-width: 3ch; white-space: nowrap; }
 main[data-skin='imposter'] .start-bar :is(.primary, .secondary) { min-height: 58px; border-radius: 999px; font-size: 18px; font-weight: 800; }
 
@@ -110,6 +125,7 @@ main[data-skin='imposter'] .start-bar :is(.primary, .secondary) { min-height: 58
   .st-foot { padding-block: 8px 12px; flex-direction: row; align-items: center; max-width: 640px; }
   .st-foot .primary { flex: 0 0 200px; }
   .st-secret { gap: 2px; }
+  .imposter .st-secret .st-figure { display: none; }
   .play:has(.st-lift) .st-round { margin-left: 0; }
   .imposter .st-emoji { font-size: 44px; }
   .st-count { height: 120px; }

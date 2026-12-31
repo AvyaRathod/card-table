@@ -15,19 +15,42 @@ const rows = (snap: Snapshot, scores: Record<SeatId, number>, name: (s: SeatId) 
     .map((s): [SeatId, string, string] => [s.id, name(s.id), String(scores[s.id] ?? 0)])
     .sort((a, b) => Number(b[2]) - Number(a[2]));
 
+/** What is under the card: who you are, and the word, the hint or nothing. */
+function RoleCard({ role, word, hint }: { role: ImposterRole; word: string | null; hint: string | null }) {
+  const text = word ?? hint;
+  return (
+    <>
+      <Figure who={role} size={110} />
+      <strong className={`st-role ${role}`}>{ROLE[role]}</strong>
+      {text ? (
+        <>
+          <span>{word ? 'Your word is:' : 'Your hint is:'}</span>
+          <strong className="st-big">“{text}”</strong>
+        </>
+      ) : (
+        <span>{role === 'white' ? 'No word and no hint.' : 'You don’t get the word.'} Listen, bluff, blend in.</span>
+      )}
+    </>
+  );
+}
+
 /**
- * Imposter: look at your word (under a card, only while you hold it up), clues and argument against the clock, the host enters the
- * group's vote, a caught Mr. White guesses, then the words, the roles and the leaderboard. One phone or one each.
+ * Imposter: look at your role and word (under a card, only while you hold it up), clues and argument against the clock, the host
+ * enters the group's vote, a caught Mr. White guesses, then the word, the roles and the leaderboard. One phone or one each.
  */
 export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, local }: ScreenProps) {
   const t = snap.rules?.imposter;
   const [voting, setVoting] = useState(false);
   const [board, setBoard] = useState(false);
   const [guess, setGuess] = useState('');
+  const [pick, setPick] = useState<SeatId | null>(null);
+  const [peek, setPeek] = useState(false);
   useEffect(() => {
     setVoting(false);
     setBoard(false);
     setGuess('');
+    setPick(null);
+    setPeek(false);
   }, [t?.step, t?.round, t?.cycle]);
   if (!t) return null;
   // On one phone "You" means nothing: always the name.
@@ -38,17 +61,9 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
   const at = `${t.round}:${t.cycle}`;
   const me = local ? name(viewer) : 'You';
   const first = t.first ? (t.first === viewer && !local ? 'You go first' : `${name(t.first)} goes first`) : '';
-  const word = mine && (mine.word === null ? (
-    <>
-      <strong className="st-big">Mr. White</strong>
-      <span>You have no word. Listen, bluff, blend in.</span>
-    </>
-  ) : (
-    <>
-      <span>Your word is:</span>
-      <strong className="st-big">“{mine.word}”</strong>
-    </>
-  ));
+  const card = mine && <RoleCard {...mine} />;
+  const hidden = t.counts.imposters + t.counts.white;
+  const left = hidden - t.out.filter((o) => o.role !== 'civilian').length;
 
   let body;
   if (t.step === 'deal') body = <StatusLine>Picking the words…</StatusLine>;
@@ -58,7 +73,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
       <SecretCover
         key={`${viewer}:${at}`}
         name={me}
-        ask={local ? `Only ${me} looks. Swipe the card up and hold it to see your secret word.` : 'Swipe the card up and hold it to see your secret word. Keep it to yourself.'}
+        ask={local ? `Only ${me} looks. Swipe the card up and hold it to see your secret role.` : 'Swipe the card up and hold it to see your secret role. Keep it to yourself.'}
         again={local ? (waiting.length > 1 ? 'Got it? Pass the phone to the next player.' : 'Got it? Put the phone where everyone can see it.') : 'Got it? You can swipe up again to check.'}
         action={
           <button type="button" className="primary" onClick={() => send({ type: 'done' })}>
@@ -66,28 +81,50 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
           </button>
         }
       >
-        {word}
+        {card}
       </SecretCover>
     ) : (
       <>
         <Trio />
         <h2>Keep it secret</h2>
-        <StatusLine>Waiting for {waitingOn(waiting, name)} to look at their word…</StatusLine>
+        <StatusLine>Waiting for {waitingOn(waiting, name)} to look at their card…</StatusLine>
       </>
+    );
+  } else if (t.step === 'talk' && peek && mine) {
+    body = (
+      <SecretCover
+        key={`peek:${at}`}
+        before
+        name={me}
+        ask=""
+        again="Swipe the card up and hold it to check your role."
+        action={
+          <button type="button" className="primary" onClick={() => setPeek(false)}>
+            Back to the discussion
+          </button>
+        }
+      >
+        {card}
+      </SecretCover>
     );
   } else if ((t.step === 'talk' && voting) || t.step === 'vote') {
     body = (
       <>
         <span className="st-emoji" aria-hidden="true">🗳️</span>
         <h2>{t.step === 'vote' ? 'Time’s up: vote' : 'Time to vote'}</h2>
-        <StatusLine>{host ? 'Agree as a group, then tap the player you are voting out.' : 'Agree as a group. The host enters the vote.'}</StatusLine>
-        <p className="st-first">Who do you think is the imposter?</p>
-        {host && <VoteGrid players={t.alive} verb="Vote out" name={name} onPick={(seat) => send({ type: 'target', seat })} />}
-        {t.step === 'talk' && (
+        <StatusLine>{host ? 'Agree as a group, then pick who you are voting out.' : 'Agree as a group. The host enters the vote.'}</StatusLine>
+        <p className="st-first">Who do you think is {t.counts.imposters ? 'the Imposter' : 'Mr. White'}?</p>
+        {host && <VoteGrid players={t.alive} verb="Vote out" mine={pick} name={name} onPick={setPick} />}
+        {host && (
           <ActionDock>
-            <button type="button" className="secondary" onClick={() => setVoting(false)}>
-              Keep talking
+            <button type="button" className="primary" disabled={!pick} onClick={() => pick && send({ type: 'target', seat: pick })}>
+              {pick ? `Vote out ${name(pick)}` : 'Pick a player'}
             </button>
+            {t.step === 'talk' && (
+              <button type="button" className="secondary" onClick={() => (setVoting(false), setPick(null))}>
+                Keep talking
+              </button>
+            )}
           </ActionDock>
         )}
       </>
@@ -98,14 +135,13 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
         <Flash key={`first:${at}`} title={first} sub="Get ready!" count />
         <span className="st-emoji" aria-hidden="true">💬</span>
         <h2>Discussion</h2>
-        <p>One by one, say a word or phrase about your secret word. Then argue about who sounded off.</p>
+        <p>One by one, say a word or phrase about the secret word. Then argue about who sounded off.</p>
         <p className="st-first">{first}</p>
         <Ring key={at} until={turnAt} seconds={t.seconds} />
         {mine && !local && (
-          <details className="st-peek">
-            <summary>Check my word</summary>
-            {mine.word === null ? 'You are Mr. White: no word.' : `“${mine.word}”`}
-          </details>
+          <button type="button" className="secondary st-peek" onClick={() => setPeek(true)}>
+            Check my card
+          </button>
         )}
         {!t.alive.includes(viewer) && !local && <StatusLine>You are out. Watch quietly, and no hints!</StatusLine>}
         {host && (
@@ -124,7 +160,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
         <Flash key={at} icon="👀" title="Someone’s about to get caught" />
         <Figure who="white" />
         <h2>{up && !local ? 'You are caught, Mr. White!' : 'You caught Mr. White!'}</h2>
-        <StatusLine>{up ? `${local ? `Pass the phone to ${name(viewer)}. ` : ''}Guess the civilians’ word to win the round.` : `${name(t.last.seat)} gets one guess at the word…`}</StatusLine>
+        <StatusLine>{up ? `${local ? `Pass the phone to ${name(viewer)}. ` : ''}Guess the secret word to win the round.` : `${name(t.last.seat)} gets one guess at the word…`}</StatusLine>
         {up && (
           <form
             className="st-guess"
@@ -150,13 +186,17 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
       <>
         <Flash key={`${at}:${seat}`} icon="👀" title="Someone’s about to get caught" />
         <Figure who={role} />
-        <h2>{role === 'white' ? 'Wrong guess! Mr. White is out.' : role === 'imposter' ? 'An Imposter is out!' : 'That was a civilian!'}</h2>
+        <h2>{role === 'white' ? 'Mr. White didn’t know the word!' : role === 'imposter' ? 'You caught an Imposter!' : 'Wrong guess!'}</h2>
         <p className="st-who">
           <Avatar name={name(seat)} seat={seat} />
           <strong>{name(seat)}</strong>
           <span>{ROLE[role]}</span>
         </p>
-        <StatusLine>{host ? 'Keep playing: same word, new clues.' : 'Keep playing. Waiting for the host.'}</StatusLine>
+        <p>
+          {role === 'civilian' ? 'You voted out a civilian. ' : ''}
+          {left === 1 ? '1 faker is' : `${left} fakers are`} still among you. Same word, new clues.
+        </p>
+        {!host && <StatusLine>Waiting for the host…</StatusLine>}
         {host && (
           <ActionDock>
             <button type="button" className="primary" onClick={() => send({ type: 'done' })}>
@@ -176,23 +216,27 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
           {name(s)}
         </span>
       ));
+    const them = t.counts.imposters && t.counts.white ? 'the fakers' : t.counts.white ? (hidden > 1 ? 'every Mr. White' : 'Mr. White') : hidden > 1 ? 'the Imposters' : 'the Imposter';
     body = (
       <>
-        <Flash key={`${t.round}:result`} icon="👀" title="And the answer is…" />
+        <Flash key={`${t.round}:result`} icon="👀" title={t.last?.role === 'white' ? 'And the answer is…' : 'Someone’s about to get caught'} />
         <Trio />
-        <h2>{r.winner === 'civilians' ? 'Civilians win!' : r.winner === 'white' ? 'Mr. White guessed the word!' : 'The fakers got away with it!'}</h2>
+        <h2>{r.winner === 'white' ? 'Mr. White guessed the word!' : r.winner === 'civilians' ? `You caught ${them}!` : `${them[0]!.toUpperCase()}${them.slice(1)} got away!`}</h2>
+        <p>{r.winner === 'civilians' ? 'Civilians win this round.' : r.winner === 'white' ? 'Mr. White wins this round.' : 'Only one civilian is left.'}</p>
         <dl className="st-tiles">
           <div>
             <dt>Secret word</dt>
             <dd>{r.word}</dd>
           </div>
-          <div>
-            <dt>Imposter’s word</dt>
-            <dd>{r.other}</dd>
-          </div>
+          {t.hints && seats('imposter').length > 0 && (
+            <div>
+              <dt>Imposter’s hint</dt>
+              <dd>{r.hint}</dd>
+            </div>
+          )}
           {seats('imposter').length > 0 && (
             <div>
-              <dt>Imposter</dt>
+              <dt>{seats('imposter').length > 1 ? 'Imposters' : 'Imposter'}</dt>
               <dd>{faces('imposter')}</dd>
             </div>
           )}
@@ -211,17 +255,25 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
       </>
     );
   } else {
-    const left = t.rounds - t.round;
+    const more = t.rounds - t.round;
+    const won = (s: SeatId) => {
+      const r = t.result;
+      if (!r) return 0;
+      if (r.winner === 'white') return s === t.last?.seat ? 10 : 0;
+      if (r.winner === 'civilians') return r.roles[s] === 'civilian' ? 5 : 0;
+      return r.roles[s] !== 'civilian' && t.alive.includes(s) ? 10 : 0;
+    };
     body = (
       <>
         <span className="st-emoji" aria-hidden="true">🏆</span>
         <h2>Leaderboard</h2>
-        <p>{left ? `${left} word${left === 1 ? '' : 's'} left` : 'That was the last word'}</p>
+        <p>{more ? `${more} round${more === 1 ? '' : 's'} left` : 'That was the last round'}</p>
         <ol className="st-board">
           {rows(snap, t.scores, name).map(([s, label, score]) => (
             <li key={s}>
               <Avatar name={label} seat={s} />
               <span>{label}</span>
+              {won(s) > 0 && <small>+{won(s)}</small>}
               <strong>{score}</strong>
             </li>
           ))}
@@ -230,7 +282,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
           <ActionDock>
             {host ? (
               <button type="button" className="primary" onClick={() => send({ type: 'done' })}>
-                {left ? 'Next word' : 'Finish'}
+                {more ? 'Next round' : 'Finish'}
               </button>
             ) : (
               <StatusLine>Waiting for the host…</StatusLine>
@@ -247,7 +299,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
     <div className={`table fb stage imposter${mood}`}>
       <PartyTop def={snap.def} hostMenu={hostMenu}>
         <span className="st-round">
-          Word {t.round} of {t.rounds}
+          Round {t.round} of {t.rounds}
         </span>
       </PartyTop>
       <div className="st-body">{body}</div>

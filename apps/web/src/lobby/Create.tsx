@@ -1,6 +1,6 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { ALL_GAMES, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
+import { ALL_GAMES, type GameId, findGame, packsFor, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { track } from '../analytics';
 import { useCafe } from '../cafe/look';
@@ -8,6 +8,7 @@ import { getPrefs, getProfile, setName as saveName, setPref, usePrefs } from '..
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
+import { PackStep } from './GameOptions';
 import { cardsApi, createRoom, nextGame, refreshOffGames } from './api';
 import { refreshContent, useContent } from './content';
 import { getSeat, saveSeat } from './db';
@@ -41,6 +42,13 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   const setup = resolveGame(id, input, 'online', content);
   const sharedCards = findGame(id)!.game.sharedCards;
   const ui = GAME_UI[id];
+  const [picking, setPicking] = useState(false); // on the pack step
+  const packStep = !!ui.packsNext && packsFor(id, content).length > 1;
+  const goPick = (on: boolean) => {
+    setPicking(on);
+    const page = document.querySelector('main');
+    if (page) page.scrollTop = 0;
+  };
   const blocked = ui.blocked(input, shared);
   useEffect(() => {
     if (sharedCards) cardsApi().then((c) => setShared(c.length), () => setShared(null));
@@ -61,6 +69,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!setup.ok) return;
+    if (packStep && !picking) return goPick(true);
     setBusy(true);
     setError(null);
     const clock = timer && !ui.ownClock ? { turnSeconds: Number(timer) } : {};
@@ -86,6 +95,10 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
 
   return (
     <form className="form setup" onSubmit={submit}>
+      {packStep && picking ? (
+        <PackStep game={findGame(id)!.game} value={input} onChange={setInput} onBack={() => goPick(false)} />
+      ) : (
+      <>
       <h1>{room ? `Next game${game ? `: ${findGame(id)!.game.name}` : ''}` : game ? `New ${findGame(id)!.game.name.replace(/^The /, '')} room` : 'New game'}</h1>
       {game ? (
         <p className="muted">
@@ -135,12 +148,14 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
           <input type="number" inputMode="numeric" min={5} max={3600} placeholder="off" value={timer} onChange={(e) => setTimer(e.target.value)} />
         </label>
       )}
+      </>
+      )}
       {rules && <RulesSheet def={rules} onClose={() => setRules(null)} />}
       {/* Pinned to the bottom, with what went wrong above it, in view. */}
       <div className="start-bar">
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary" disabled={busy || (!room && !name.trim()) || !setup.ok || !!blocked}>
-          {room ? (busy ? 'One moment…' : 'Play this next') : busy ? 'Creating…' : 'Create room'}
+          {packStep && !picking ? 'Next: pick your words' : room ? (busy ? 'One moment…' : 'Play this next') : busy ? 'Creating…' : 'Create room'}
         </button>
       </div>
     </form>

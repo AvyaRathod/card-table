@@ -6,7 +6,9 @@ import { room } from './harness';
 
 describe('imposter', () => {
   it('keeps civilians in the majority', () => {
-    expect(imposterCounts(3, { imposters: 2, white: 1 })).toEqual({ imposters: 1, white: 0 });
+    expect(imposterCounts(3, { imposters: 2, white: 0 })).toEqual({ imposters: 1, white: 0 });
+    // Mr. White is the mode: a small group keeps him and drops the Imposter.
+    expect(imposterCounts(4, { imposters: 1, white: 1 })).toEqual({ imposters: 0, white: 1 });
     expect(imposterCounts(6, { imposters: 1, white: 1 })).toEqual({ imposters: 1, white: 1 });
     expect(imposterCounts(5, { imposters: 0, white: 0 })).toEqual({ imposters: 1, white: 0 });
   });
@@ -24,15 +26,15 @@ const def = {
   id: 'imposter',
   name: 'Imposter',
   players: { min: 3, max: 20 },
-  deck: { base: 'text', pack: 'test', prompts: [1, 1, 1], answers: 20, text: { prompts: ['Sky|Blue', 'Tea|Coffee', 'Dog|Wolf'], answers: Array(20).fill('r') } },
+  deck: { base: 'text', pack: 'test', prompts: [1, 1, 1], answers: 20, text: { prompts: ['Sky|Looking up', 'Tea|Hot drink', 'Dog|Pet'], answers: Array(20).fill('r') } },
   zones: ['box', 'words', 'used'].map((id) => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} })),
   setup: [{ move: { from: 'box', to: 'words', count: 3 } }, { shuffle: 'words' }],
   turns: { order: 'clockwise', enforce: true },
   turn: { pattern: 'imposter', imposters: 1, white: 1, rounds: 2, seconds: 180 },
   counters: [],
 };
-const start = () => {
-  const r = room(def, 6, 3);
+const start = (turn = {}, players = 6) => {
+  const r = room({ ...def, turn: { ...def.turn, ...turn } }, players, 3);
   for (const s of r.rs.imposter!.alive) r.rule(s, { type: 'done' });
   const t = () => r.rs.imposter!;
   const who = (role: string) => Object.keys(t().roles).filter((s) => t().roles[s] === role);
@@ -40,14 +42,34 @@ const start = () => {
 };
 
 describe('imposter round', () => {
-  it('sends each phone its own word only, and no roles before the round is won', () => {
+  it('sends each phone its own card only, and no roles before the round is won', () => {
     const { r, t, who } = start();
     const v = viewOf(r.rs);
     expect(t().step).toBe('talk');
-    expect(redactRulesView(v, who('white')[0]!).imposterMine).toEqual({ [who('white')[0]!]: { word: null } });
-    expect(redactRulesView(v, who('imposter')[0]!).imposterMine).toEqual({ [who('imposter')[0]!]: { word: t().words!.other } });
+    expect(redactRulesView(v, who('white')[0]!).imposterMine).toEqual({ [who('white')[0]!]: { role: 'white', word: null, hint: null } });
+    expect(redactRulesView(v, who('imposter')[0]!).imposterMine).toEqual({ [who('imposter')[0]!]: { role: 'imposter', word: null, hint: t().words!.hint } });
+    expect(redactRulesView(v, who('civilian')[0]!).imposterMine).toEqual({ [who('civilian')[0]!]: { role: 'civilian', word: t().words!.word, hint: null } });
     expect(JSON.stringify(v.imposter)).not.toContain(t().words!.word);
+    expect(JSON.stringify(v.imposter)).not.toContain(t().words!.hint);
     expect(JSON.stringify(v.imposter)).not.toContain('civilian');
+  });
+
+  it('classic: hints can be off, and catching the only Imposter ends the round', () => {
+    const { r, t, who } = start({ white: 0, hints: false }, 4);
+    const fake = who('imposter')[0]!;
+    expect(viewOf(r.rs).imposterMine![fake]).toEqual({ role: 'imposter', word: null, hint: null });
+    r.rule('s1', { type: 'target', seat: fake });
+    expect(t()).toMatchObject({ step: 'result', result: { winner: 'civilians' } });
+  });
+
+  it('classic: the Imposter wins once one civilian is left', () => {
+    const { r, t, who } = start({ white: 0 }, 4);
+    const [a, b] = who('civilian');
+    r.rule('s1', { type: 'target', seat: a! });
+    expect(t().step).toBe('out');
+    r.rule('s1', { type: 'done' });
+    r.rule('s1', { type: 'target', seat: b! });
+    expect(t()).toMatchObject({ result: { winner: 'hidden' }, scores: { [who('imposter')[0]!]: 10 } });
   });
 
   it('plays on past the Imposter until Mr. White has had a guess, then scores the civilians', () => {

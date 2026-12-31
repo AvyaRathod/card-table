@@ -202,6 +202,11 @@ app/(app)/imposter.css | .play:has(.st-lift) .fb-top .btn.icon-btn | rgba(12,7,2
 app/(app)/imposter.css | .play:has(.st-lift) .st-round | rgba(12,7,22,0.5) #fff
 app/(app)/imposter.css | .st-cover:focus-visible | #fff
 app/(app)/imposter.css | .st-lift | #0c0716 #fff
+app/(app)/imposter.css | .st-role.civilian | #7db4ff
+app/(app)/imposter.css | .st-role.imposter | #ff7a85
+app/(app)/imposter.css | .st-role.white | #ffffff
+app/(app)/imposter.css | main[data-skin='imposter'] label.rounds-step.hint-switch input::before | #fff
+app/(app)/imposter.css | main[data-skin='imposter'] label.rounds-step.hint-switch input:focus-visible | #fff
 app/(app)/imposter.css | :where(html[data-mode='dark']:not([data-cafe='cafe'])) .st-cover | #43189b
 app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.lost) | #a81a3a #6b0c23 rgba(60,2,18,0.5)
 app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.won) | #0b5fc4 #073a85 rgba(2,25,66,0.5)

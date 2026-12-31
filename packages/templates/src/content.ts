@@ -48,7 +48,7 @@ export const CONTENT = {
   'secret-word': { prompt: { label: 'Words', one: 'word', parts: ['Word', 'Forbidden words (comma-separated)'], min: 10 } },
   trivia: { prompt: { label: 'Questions', one: 'question', parts: ['Question', 'Right answer', 'Wrong answer', 'Wrong answer', 'Wrong answer'], min: 5 } },
   'name-place-animal-thing': { prompt: { label: 'Letters', one: 'letter', hint: 'One capital letter each.', min: 3 }, answer: { label: 'Categories', one: 'category', min: 4 } },
-  imposter: { prompt: { label: 'Word pairs', one: 'word pair', hint: 'Two words that are easy to mix up, like Lion and Tiger.', parts: ['Word', 'Close word'], min: 10 } },
+  imposter: { prompt: { label: 'Words', one: 'word', hint: 'A secret word, and a loose hint for the Imposter, like Car and Transport.', parts: ['Word', 'Hint'], min: 10 } },
   'the-lobbyist': { prompt: { label: 'Questions', one: 'question', hint: 'A yes or no question that people can argue about.', min: 10 } },
 } as const satisfies Record<string, ContentFormat>;
 export type ContentGame = keyof typeof CONTENT;
