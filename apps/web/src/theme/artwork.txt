@@ -202,6 +202,8 @@ app/(app)/imposter.css | .play:has(.st-lift) .fb-top .btn.icon-btn | rgba(12,7,2
 app/(app)/imposter.css | .play:has(.st-lift) .st-round | rgba(12,7,22,0.5) #fff
 app/(app)/imposter.css | .st-cover:focus-visible | #fff
 app/(app)/imposter.css | .st-lift | #0c0716 #fff
+app/(app)/imposter.css | .imposter:is(.won, .lost) .st-flash | #5f22d6
+app/(app)/imposter.css | :where(html[data-mode='dark']) .imposter:is(.won, .lost) .st-flash | #1c0b40
 app/(app)/imposter.css | .st-role.civilian | #7db4ff
 app/(app)/imposter.css | .st-role.imposter | #ff7a85
 app/(app)/imposter.css | .st-role.white | #ffffff

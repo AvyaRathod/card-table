@@ -82,6 +82,10 @@
 body:has(main[data-skin='imposter'] .imposter.won) { --felt: #0b5fc4; --felt-edge: #0b5fc4; --dock: #073a85; --panel-2: rgba(2, 25, 66, 0.5); }
 body:has(main[data-skin='imposter'] .imposter.lost) { --felt: #a81a3a; --felt-edge: #a81a3a; --dock: #6b0c23; --panel-2: rgba(60, 2, 18, 0.5); }
 
+/* The beat before it stays violet: a new colour would give the ending away. */
+.imposter:is(.won, .lost) .st-flash { background: #5f22d6; }
+:where(html[data-mode='dark']) .imposter:is(.won, .lost) .st-flash { background: #1c0b40; }
+
 /* ===== Setup: modes and packs as picture tiles. ===== */
 main[data-skin] fieldset.variants.mode-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 main[data-skin] fieldset.variants.mode-tiles legend { grid-column: 1 / -1; width: 100%; text-align: center; color: var(--muted); }
