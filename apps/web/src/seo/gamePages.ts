@@ -243,7 +243,6 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     ],
     sources: [
       ['Wikipedia: Bagh-chal', 'https://en.wikipedia.org/wiki/Bagh-chal'],
-      ['Lim and Nievergelt: Tigers and Goats is a draw', 'https://library2.msri.org/books/Book56/files/22jin.pdf'],
       ['Kathmandu Post: Bagh Chal', 'https://kathmandupost.com/art-culture/2021/09/09/bagh-chal-a-native-board-game-on-the-brink-of-extinction'],
     ],
   },

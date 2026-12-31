@@ -975,7 +975,7 @@ const trivia: HowToPlay = {
   goal: 'Get the most answers right.',
   onScreen: ['The question and four answers.', 'Who has answered (never what), and the clock.', 'After each question: the right answer and who got it.'],
   onYourTurn: [
-    'Read the question and tap the answer you think is right. You can’t change it, and nobody sees it yet.',
+    'Read the question and tap the answer you think is right. Nobody sees it yet, and you can change it until everyone is in.',
     'Once everyone has answered (or time runs out), the right answer shows. A point for each right answer.',
     'The host taps Next question.',
   ],
