@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, baghLegal, reversiMoves, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, baghLegal, reversiMoves, latAll, latHeld, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -126,6 +126,12 @@ export function pickCpuIntent(
   if (want('bagh')) options.push(...baghLegal(rs.bagh!).ok.map((m): RulesIntent => ({ type: 'bagh', from: m.from, to: m.to })));
   if (rs.reversi && want('disc')) options.push(...reversiMoves(rs.reversi, seat).map((at): RulesIntent => ({ type: 'disc', at })));
   if (want('drop')) for (let col = 0; col < FOUR_COLS; col++) options.push({ type: 'drop', col });
+  if (want('latrunculi')) {
+    const l = rs.latrunculi!;
+    const act = (at: number, how: 'place' | 'take' | 'move', to?: number): RulesIntent => ({ type: 'latrunculi', act: how, at, ...(to !== undefined && { to }) });
+    if (l.step === 'place') options.push(...l.cells.flatMap((s, i) => (s ? [] : [act(i, 'place')])));
+    else options.push(...latHeld(l, seat).map((i) => act(i, 'take')), ...latAll(l, seat).map(([from, to]) => act(from, 'move', to)));
+  }
   if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
   if (want('fire')) {
     const { order, fired, salvo } = rs.battle!;

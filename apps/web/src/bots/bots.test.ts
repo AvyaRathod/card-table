@@ -50,7 +50,7 @@ describe('the computer opponent', () => {
     }, 60_000);
 
   // Who-is-it is the closest (73% won), so it plays more games: over 20, luck failed it one run in eight.
-  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['bagh-chal', 6], ['who-is-it', 200], ['reversi', 10]] as const)('%s: hard beats easy far more often than not', (id, games) => {
+  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['latrunculi', 10], ['bagh-chal', 6], ['who-is-it', 200], ['reversi', 10]] as const)('%s: hard beats easy far more often than not', (id, games) => {
     let wins = 0;
     for (let i = 0; i < games; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
     expect(wins).toBeGreaterThanOrEqual(games * 0.62);

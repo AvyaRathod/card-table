@@ -30,6 +30,7 @@ import {
   FourOptions,
   BaghChalOptions,
   ReversiOptions,
+  LatrunculiOptions,
   SeaBattleOptions,
   WhoIsItOptions,
   SameSameOptions,
@@ -220,6 +221,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/Reversi').then((m) => m.Reversi)),
     Result: load(() => import('../table/Reversi').then((m) => m.ReversiStandings)),
     handoff: (snap) => snap.rules?.reversi?.turn ?? null,
+  }),
+  latrunculi: ui(gameById('latrunculi'), {
+    art: { text: ['You’re surrounded.', 'So are you.'] },
+    Options: LatrunculiOptions,
+    Screen: load(() => import('../table/Latrunculi').then((m) => m.Latrunculi)),
+    Result: load(() => import('../table/Latrunculi').then((m) => m.LatrunculiStandings)),
+    handoff: (snap) => snap.rules?.latrunculi?.turn ?? null,
   }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },

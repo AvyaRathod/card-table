@@ -2,11 +2,11 @@
  * The computer opponent of the two-player games (easy, medium, hard). A bot uses only what a person in its seat could
  * know: its own cards, what lies open, and (hard) what it has seen go by. Never the other hand, fleet or face.
  */
-import { BAGH_EATEN, type BaghMove, type BaghSide, baghAfter, baghLegal, baghMoves, baghSide, baghTrapped, BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, REVERSI_SIZE, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, reversiMoves, reversiCatch, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
+import { BAGH_EATEN, type BaghMove, type BaghSide, baghAfter, baghLegal, baghMoves, baghSide, baghTrapped, BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, REVERSI_SIZE, type LatBoard, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, reversiMoves, reversiCatch, latAll, latHeld, latLeft, latMoves, latStep, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, parseCardId } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 
-export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'bagh-chal', 'reversi', 'sea-battle', 'who-is-it']);
+export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'bagh-chal', 'reversi', 'latrunculi', 'sea-battle', 'who-is-it']);
 export const BOT_LEVELS = [
   { id: 'easy', name: 'Easy', about: 'Slow, and often misses things.' },
   { id: 'medium', name: 'Medium', about: 'Plays sensibly.' },
@@ -197,6 +197,45 @@ export function reversiMove(level: BotLevel, r: NonNullable<RulesState['reversi'
   return pick;
 }
 
+// ---- Latrunculi ----
+
+/** Soldiers ahead with `next` to move: what `next` holds is as good as taken, their own prisoners may still be saved. */
+function latScore(b: LatBoard, me: SeatId, foe: SeatId, next: SeatId): number {
+  const held = (by: SeatId) => latHeld(b, by).length * (by === next ? 1 : 0.5);
+  return latLeft(b.cells, me) - latLeft(b.cells, foe) + held(me) - held(foe);
+}
+/** Closing in: armies that stay apart never fight. */
+const latNear = ({ cells }: LatBoard, to: number, foe: SeatId) => -Math.min(...cells.flatMap((s, i) => (s === foe ? [Math.abs((i >> 3) - (to >> 3)) + Math.abs((i % 8) - (to % 8))] : [])));
+
+export function latMove(level: BotLevel, rs: RulesState, seat: SeatId): RulesIntent | null {
+  const l = rs.latrunculi!;
+  const foe = l.order.find((s) => s !== seat)!;
+  if (l.wait || l.turn !== seat) return null;
+  if (l.step === 'place') {
+    // Don't make someone who is done wait for 20 soldiers.
+    if (l.fill.includes(foe)) return l.fill.includes(seat) ? null : { type: 'latrunculi', act: 'fill' };
+    const open = l.cells.flatMap((s, i) => (s ? [] : [i]));
+    // Soldiers side by side are hard to trap.
+    const friends = (at: number) => [at - 8, at + 8, ...(at % 8 ? [at - 1] : []), ...(at % 8 < 7 ? [at + 1] : [])].filter((i) => l.cells[i] === seat).length;
+    return { type: 'latrunculi', act: 'place', at: level === 'easy' ? any(open) : best(open, (at) => Math.min(2, friends(at)) + Math.random() * 1.5) };
+  }
+  if (l.step === 'take') return { type: 'latrunculi', act: 'take', at: any(latHeld(l, seat)) };
+  const all = latAll(l, seat);
+  // Easy looks at the board only half the time.
+  const [at, to] =
+    level === 'easy' && Math.random() < 0.5
+      ? any(all)
+      : best(all, ([a, b]) => {
+          const next = latStep(l, a, b, l.simple);
+          const luck = Math.random() * 0.02 + latNear(next, b, foe) * 0.01;
+          if (level !== 'hard' || latLeft(next.cells, foe) < 2) return latScore(next, seat, foe, foe) + luck;
+          // Hard also looks at the best answer.
+          const answers = next.cells.flatMap((s, i) => (s === foe ? latMoves(next, i, l.simple).map((x) => latScore(latStep(next, i, x, l.simple), seat, foe, seat)) : []));
+          return Math.min(...answers, 40) + luck;
+        });
+  return { type: 'latrunculi', act: 'move', at, to };
+}
+
 // ---- Sea Battle ----
 
 /** `n` squares to fire at, from the shots so far: `hits` not yet sunk, `dead` squares no ship still afloat can use. */
@@ -375,6 +414,7 @@ export function makeBot(level: BotLevel, now: () => number = Date.now): Bot {
         return { type: 'bagh', from, to };
       }
       if (rs.reversi) return !rs.reversi.late && rs.reversi.turn === seat ? { type: 'disc', at: reversiMove(level, rs.reversi, seat) } : null;
+      if (rs.latrunculi) return latMove(level, rs, seat);
       if (rs.battle) return seaMove(level, rs, seat);
       if (rs.who) return whoMove(level, rs, seat);
       if (rs.speed) {
@@ -395,6 +435,7 @@ export function makeBot(level: BotLevel, now: () => number = Date.now): Bot {
     },
     delay(rs) {
       if (rs?.speed || rs?.ten) return 150 + Math.random() * 200;
+      if (rs?.latrunculi?.step === 'place') return 500;
       const w = rs?.who;
       // Turning faces down is quick; everything else gets a moment to be followed.
       if (w && w.step !== 'answer' && w.log.length && w.down[w.order[1]!]?.length) return 500;

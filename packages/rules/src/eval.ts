@@ -96,6 +96,8 @@ export interface RulesState {
   reversi?: NonNullable<RulesView['reversi']>;
   /** mansion pattern. All public (RulesView.mansion). */
   mansion?: NonNullable<RulesView['mansion']>;
+  /** latrunculi pattern. All public (RulesView.latrunculi). */
+  latrunculi?: NonNullable<RulesView['latrunculi']>;
   /** four pattern. All public (RulesView.four). */
   four?: NonNullable<RulesView['four']>;
   /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */

@@ -1,0 +1,43 @@
+/* ===== Latrunculi: ink squares on paper, engraved soldiers. The board and the soldiers look the same in light and dark. ===== */
+.latrunculi { display: flex; flex-direction: column; gap: 8px; }
+.latrunculi .fb-status { font-size: 17px; min-height: 1.4em; margin: 0; display: grid; place-content: center; }
+.lt-news { margin: 0; min-height: 1.4em; font-size: 14px; line-height: 1.4; text-align: center; color: var(--muted); }
+.lt-board { align-self: center; display: grid; grid-template-columns: repeat(8, 1fr); box-sizing: border-box; padding: 0; width: max(296px, min(100% + 24px, 100dvh - 290px, 620px)); margin-inline: -12px; border: 3px solid #221f1c; border-radius: 4px; background: #221f1c; gap: 1px; }
+.lt-cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: #fbf8ef; touch-action: manipulation; }
+.lt-board.mine .lt-cell { cursor: pointer; }
+.lt-cell.last { background: #efe3c4; }
+.lt-cell.from { background: #bfe0c4; }
+.lt-cell.open::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: #1f7a3f; }
+.lt-cell.open { background: #dcefdd; }
+.lt-cell:focus-visible { outline: 3px solid #1f7a3f; outline-offset: -3px; z-index: 2; }
+
+.lt-man { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.lt-man > span { position: relative; width: 86%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #221f1c; background: #fbf8ef url('/latrunculi/light.webp') center / cover; box-shadow: 0 1px 2px rgba(34, 31, 28, 0.35); }
+.lt-man.red > span { border-color: #982a2a; background: #dc9c94 url('/latrunculi/red.webp') center / cover; }
+/* A prisoner: his blank back, behind bars. */
+.lt-man.captive > span::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-linear-gradient(90deg, transparent 0 14%, #221f1c 14% 22%, transparent 22% 25%) #d9d3c2; }
+.lt-man.red.captive > span::after { background: repeating-linear-gradient(90deg, transparent 0 14%, #982a2a 14% 22%, transparent 22% 25%) #f0c9c2; }
+/* The ones that can be tapped now. */
+.lt-cell.can .lt-man > span { box-shadow: 0 0 0 2px #1f7a3f; }
+
+.lt-man.came { z-index: 3; animation: lt-came 0.35s ease-out; }
+.lt-man.put { animation: lt-put 0.25s ease-out; }
+.lt-man.turned > span { animation: lt-turn 0.4s ease-in-out 0.3s backwards; }
+.lt-man.turned.captive > span::after { animation: lt-back 0.4s steps(1) 0.3s backwards; }
+.lt-man.gone { z-index: 1; animation: lt-gone 0.5s ease-in 0.35s both; }
+@keyframes lt-came { from { transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%)); } }
+@keyframes lt-put { from { transform: scale(1.35); opacity: 0; } }
+@keyframes lt-turn { 50% { transform: rotateY(90deg); } }
+@keyframes lt-back { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes lt-gone { to { transform: scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lt-man, .lt-man > span, .lt-man.captive > span::after { animation: none !important; }
+  .lt-man.gone { display: none; }
+}
+
+/* Beside a name: that player's soldier. */
+.latrunculi .badge .lt-man { position: relative; inset: auto; display: inline-grid; width: 20px; height: 20px; vertical-align: -5px; }
+.latrunculi .badge .lt-man > span { width: 100%; border-width: 1px; box-shadow: none; }
+.latrunculi .fb-scores li.face { width: 88px; }
+/* Room for the "taken" labels side by side. */
+.latrunculi .fb-scores li { min-width: 96px; }

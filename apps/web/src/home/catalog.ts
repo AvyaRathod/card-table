@@ -31,6 +31,7 @@ export const CATALOG: Record<GameId, Entry> = {
   goose: { cat: 'Board Games', sub: 'Race games', vibe: 'Silly', length: 'Medium' },
   'bagh-chal': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   reversi: { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
+  latrunculi: { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   'sea-battle': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   'who-is-it': { cat: 'Board Games', sub: 'Two players', vibe: 'Chill', length: 'Quick' },
   'mansion-of-happiness': { cat: 'Board Games', sub: 'Race games', vibe: 'Silly', length: 'Medium' },
@@ -77,6 +78,6 @@ export function gameOfTheWeek(off: readonly string[], now = Date.now()): GameId 
  * A game's look on its sheet, setup, lobby and game screens. Card games keep the felt; the others get their
  * category's colours; the ones named in skinOf have their own.
  */
-export type Skin = 'cards' | 'mafia' | 'imposter' | 'ballot' | 'goose' | 'bagh-chal' | 'reversi' | 'mansion' | 'party' | 'guess' | 'bluff' | 'quiz';
+export type Skin = 'cards' | 'mafia' | 'imposter' | 'ballot' | 'goose' | 'bagh-chal' | 'reversi' | 'mansion' | 'latrunculi' | 'party' | 'guess' | 'bluff' | 'quiz';
 const SKIN_OF: Record<Category, Skin> = { Cards: 'cards', 'Party & Conversation': 'party', 'Guess, Act & Create': 'guess', 'Bluff & Lies': 'bluff', 'Quiz & Luck': 'quiz', 'Board Games': 'quiz' };
-export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'the-lobbyist' ? 'ballot' : id === 'mansion-of-happiness' ? 'mansion' : id === 'mafia' || id === 'imposter' || id === 'goose' || id === 'bagh-chal' || id === 'reversi' ? id : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);
+export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'the-lobbyist' ? 'ballot' : id === 'mansion-of-happiness' ? 'mansion' : id === 'mafia' || id === 'imposter' || id === 'goose' || id === 'bagh-chal' || id === 'reversi' || id === 'latrunculi' ? id : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);

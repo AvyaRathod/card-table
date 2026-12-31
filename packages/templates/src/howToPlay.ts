@@ -456,6 +456,25 @@ const mansion: HowToPlay = {
   zones: { deck: { name: 'Die', purpose: 'The app shuffles these cards to throw the die. Nothing to do here.' } },
 };
 
+const latrunculi: HowToPlay = {
+  summary: 'A Roman war game for two. Place 20 soldiers each, then trap the enemy’s soldiers between yours.',
+  goal: 'Leave the other player with one soldier.',
+  onScreen: ['Light and red are the two armies. Your colour is beside your name.', 'The number beside each name is their soldiers. Under it: how many they have taken.', 'A soldier behind bars is a prisoner. His ring still shows whose he is.'],
+  onYourTurn: [
+    'First, take turns putting a soldier on any empty square, until all 40 are down. Nobody is trapped yet. In a hurry? Tap Place the rest for me.',
+    'Then march: tap a soldier, and tap a marked square. He goes one square forward, back or sideways, or jumps over one friend if the square behind is empty.',
+    'Trap an enemy between two of your soldiers, in a row or a column. In a corner, hold the two squares next to him. He is now your prisoner: he can’t move or help.',
+    'On your next turn, your prisoner is taken away, and then you move. If you hold several, you pick one each turn.',
+    'To save a friend, trap one of his two guards before he is taken away. He is free at once, and the guard is your prisoner.',
+  ],
+  winning: ['Leave the enemy with one soldier and you win.', 'If a player can’t move at all, the game stops and whoever took more soldiers wins. The same goes after 100 moves in a row with no capture. Taken the same number? You share the win.'],
+  example: ['Your soldiers stand on both sides of a red one: he is trapped.', 'Red traps one of those two soldiers. The first red soldier is free again, and now yours is a prisoner.'],
+  appChecks: 'The app marks where a soldier can go, spots every trap and takes prisoners away. If the room has a turn timer and it runs out, it plays a random move for you.',
+  tips: ['You can step between two enemies safely. Only the player who moves can trap.', 'If a guard walks away, his prisoner is free.', 'The same soldier can’t go there and back a third time running.', 'Nobody wrote down the full Roman rules. These follow the historian Ulrich Schädler’s reconstruction.'],
+  variations: ['Simple: a trapped soldier leaves the board at once, even several in one move. Nobody is taken prisoner, freed or jumps.'],
+  zones: deckZone,
+};
+
 const seaBattle: HowToPlay = {
   summary: 'Two players hide five ships each, then fire at squares they can’t see. A hit earns another shot.',
   goal: 'Sink all five of the other player’s ships first.',
@@ -1156,6 +1175,7 @@ export const HELP = {
   baghChal,
   reversi,
   mansion,
+  latrunculi,
   seaBattle,
   whoIsIt,
   sameSame,
