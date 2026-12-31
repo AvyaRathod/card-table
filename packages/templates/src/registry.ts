@@ -808,9 +808,11 @@ export const GAMES = [
       white: z.number().int().min(0).max(3).default(0),
       rounds: z.number().int().min(1).max(10).default(5),
       seconds: z.union([z.literal(90), z.literal(180), z.literal(360)]).default(180),
+      hints: z.boolean().default(true),
       pack,
     }),
-    build: ({ imposters, white, rounds, seconds }, src) => imposterDef({ imposters, white, rounds, seconds }, src),
+    // Before the packs have loaded from the server (offline), the picked one is still the one that plays.
+    build: ({ pack: id = '', ...o }, src) => imposterDef(o, src ?? (IMPOSTER_PACKS[id] && { id, pack: IMPOSTER_PACKS[id] })),
     packOf: (o) => o.pack ?? 'imposter-mixed',
     packs: IMPOSTER_PACKS,
     version: 1,

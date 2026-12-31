@@ -833,14 +833,14 @@ export function mostLikelyToDef(rounds = 10, src?: PackSource): GameDef {
 }
 
 /** Imposter: hidden players, words to play, and the discussion clock. */
-export type ImposterOptions = { imposters: number; white: number; rounds: number; seconds: number };
+export type ImposterOptions = { imposters: number; white: number; rounds: number; seconds: number; hints: boolean };
 export const IMPOSTER_MAX_PLAYERS = 20;
 
 /**
- * Imposter: most players get one word, the imposters a close one, Mr. White none (packages/rules `imposter` pattern).
- * The pairs travel in `deck.text` so the rules can read them; each phone is sent only its own word.
+ * Imposter: civilians get the word, the Imposters a hint (or nothing, with hints off), Mr. White nothing (packages/rules `imposter` pattern).
+ * The words and hints travel in `deck.text` so the rules can read them; each phone is sent only its own word.
  */
-export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 180 }: Partial<ImposterOptions> = {}, src?: PackSource): GameDef {
+export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 180, hints = true }: Partial<ImposterOptions> = {}, src?: PackSource): GameDef {
   const { id: pack, pack: p } = src ?? { id: 'imposter-mixed', pack: IMPOSTER_PACKS['imposter-mixed']! };
   const pile = (id: string): ZoneDef => ({ id, owner: 'table', layout: 'stack', visibility: 'none', perms: {} });
   return {
@@ -852,7 +852,7 @@ export function imposterDef({ imposters = 1, white = 0, rounds = 5, seconds = 18
     zones: [pile('box'), pile('words'), pile('used')],
     setup: [{ move: { from: 'box', to: 'words', count: p.prompts.length } }, { shuffle: 'words' }],
     turns: { order: 'clockwise', enforce: true },
-    turn: { pattern: 'imposter', imposters, white, rounds, seconds },
+    turn: { pattern: 'imposter', imposters, white, rounds, seconds, hints },
     counters: [],
   };
 }

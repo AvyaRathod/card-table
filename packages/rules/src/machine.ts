@@ -78,7 +78,7 @@ export type Pattern =
   | { pattern: 'npat'; rounds: number; seconds: number; pick: number; letters: string }
   | { pattern: 'housie'; bingo: boolean }
   | { pattern: 'mafia'; mafia: number; police: number; doctor: number }
-  | { pattern: 'imposter'; imposters: number; white: number; rounds: number; seconds: number }
+  | { pattern: 'imposter'; imposters: number; white: number; rounds: number; seconds: number; hints: boolean }
   | { pattern: 'lobbyist'; rounds: number; seconds: number }
   | { pattern: 'cabo'; cards: 4 | 6; easy: boolean; target: number };
 
@@ -174,7 +174,7 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
     case 'mafia':
       return 'mafia' in t ? { pattern: 'mafia', mafia: t.mafia, police: t.police, doctor: t.doctor } : { pattern: 'mafia', mafia: 1, police: 1, doctor: 1 };
     case 'imposter':
-      return 'white' in t ? { pattern: 'imposter', imposters: t.imposters, white: t.white, rounds: t.rounds, seconds: t.seconds } : { pattern: 'imposter', imposters: 1, white: 0, rounds: 5, seconds: 180 };
+      return 'white' in t ? { pattern: 'imposter', imposters: t.imposters, white: t.white, rounds: t.rounds, seconds: t.seconds, hints: t.hints ?? true } : { pattern: 'imposter', imposters: 1, white: 0, rounds: 5, seconds: 180, hints: true };
     case 'lobbyist':
       return 'seconds' in t && 'rounds' in t ? { pattern: 'lobbyist', rounds: t.rounds, seconds: t.seconds } : { pattern: 'lobbyist', rounds: 5, seconds: 120 };
     case 'cabo':

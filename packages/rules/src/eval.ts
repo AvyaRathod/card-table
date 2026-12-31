@@ -182,7 +182,7 @@ export interface RulesState {
   imposter?: Omit<NonNullable<RulesView['imposter']>, 'counts'> & {
     counts: { imposters: number; white: number };
     roles: Record<SeatId, ImposterRole>;
-    words: { word: string; other: string } | null;
+    words: { word: string; hint: string } | null;
     /** The deal's shuffled order, until the word lands too. */
     perm: number[] | null;
   };

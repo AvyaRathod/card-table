@@ -1,12 +1,13 @@
 'use client';
 import type { GameDef } from '@cardtable/schema';
-import { type GameId, gameById, resolveGame, rulesFor } from '@cardtable/templates';
+import { type GameId, gameById, packsFor, resolveGame, rulesFor } from '@cardtable/templates';
 import { type FormEvent, useEffect, useState } from 'react';
 import { BOT_LEVELS, type BotLevel } from '../bots';
 import { getPrefs, getProfile, setName, setPref } from '../profile';
 import { RulesSheet } from '../table/Rules';
 import { GAME_UI } from '../games/registry';
 import { startingInput } from './config';
+import { PackStep } from './GameOptions';
 import { getContent, refreshContent, useContent } from './content';
 import { TEST_MODE, playModeFor } from '../testMode';
 import { CPU_NAMES } from '../testBots/words';
@@ -28,6 +29,7 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
   const [count, setCount] = useState(0);
   const [names, setNames] = useState<string[]>([]);
   const [rules, setRules] = useState(false);
+  const [picking, setPicking] = useState(false); // on the pack step
   const content = useContent();
   useEffect(() => void refreshContent(), []);
   useEffect(() => {
@@ -67,11 +69,18 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
   const def = setup.ok ? setup.def : gameById(game).def;
   const n = clamp(count, def);
   const nameOf = (i: number) => names[i]?.trim() || (TEST_MODE && i > 0 ? CPU_NAMES[(i - 1) % CPU_NAMES.length]! : `Player ${i + 1}`);
-  const Options = GAME_UI[game].Options;
+  const { Options, packsNext } = GAME_UI[game];
+  const packStep = !!packsNext && packsFor(game, content).length > 1;
+  const goPick = (on: boolean) => {
+    setPicking(on);
+    const page = document.querySelector('main');
+    if (page) page.scrollTop = 0;
+  };
 
   const start = (e: FormEvent) => {
     e.preventDefault();
     if (!setup.ok) return;
+    if (packStep && !picking) return goPick(true);
     const all = Array.from({ length: n }, (_, i) => nameOf(i));
     if (names[0]?.trim()) setName(names[0]);
     setPref('lastGame', game);
@@ -82,6 +91,19 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
     setPref('local', { game, players: n, names: names.slice(0, Math.max(n, names.length)), options: input });
     onStart(def, all);
   };
+
+  if (packStep && picking)
+    return (
+      <form className="form setup" onSubmit={start}>
+        <PackStep game={gameById(game)} value={input} onChange={setInput} onBack={() => goPick(false)} />
+        {!setup.ok && <p role="alert">{setup.error}</p>}
+        <div className="start-bar">
+          <button type="submit" className="primary" disabled={!setup.ok}>
+            Start game
+          </button>
+        </div>
+      </form>
+    );
 
   return (
     <form className="form setup" onSubmit={start}>
@@ -110,6 +132,7 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
           ))}
         </fieldset>
       )}
+      {packsNext && <Options value={input} onChange={setInput} />}
       {def.players.max > 1 && !computer && (
         <fieldset>
           <legend>Players</legend>
@@ -146,7 +169,7 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
           </div>
         </fieldset>
       )}
-      <Options value={input} onChange={setInput} />
+      {!packsNext && <Options value={input} onChange={setInput} />}
       {!setup.ok && <p role="alert">{setup.error}</p>}
       {linkError && <p role="alert">{linkError}</p>}
       {rules && <RulesSheet def={def} onClose={() => setRules(false)} />}
@@ -157,7 +180,7 @@ export function PlaySetup({ game, computer = false, onStart, onResume }: { game:
           </button>
         )}
         <button type="submit" className={onResume ? 'secondary' : 'primary'} disabled={!setup.ok}>
-          {onResume ? 'Start a new game' : 'Start game'}
+          {onResume ? 'Start a new game' : packStep ? 'Next: pick your words' : 'Start game'}
         </button>
       </div>
     </form>

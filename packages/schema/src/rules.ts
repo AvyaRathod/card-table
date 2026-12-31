@@ -460,11 +460,11 @@ export const TurnDef = z.union([
     /** Housie; `bingo`: 75-ball Bingo instead, 5×5 cards with a free centre, prizes 1st and 2nd line then a full house. */
     z.strictObject({ pattern: z.literal('housie'), bingo: z.literal(true).optional() }),
     /**
-     * Imposter (text deck: prompts = "word|close word" pairs, read from deck.text): each round most players see one
+     * Imposter (text deck: prompts = "word|hint", read from deck.text): each round most players see one
      * word, `imposters` the other, `white` none; clues and argument out loud, the host enters the group's vote.
      * Fixed zones: box (only shuffled: the role deal), words, used.
      */
-    z.strictObject({ pattern: z.literal('imposter'), imposters: z.number().int().min(0).max(6), white: z.number().int().min(0).max(3), rounds: z.number().int().min(1).max(10), seconds: z.number().int().min(10).max(600) }),
+    z.strictObject({ pattern: z.literal('imposter'), imposters: z.number().int().min(0).max(6), white: z.number().int().min(0).max(3), rounds: z.number().int().min(1).max(10), seconds: z.number().int().min(10).max(600), hints: z.boolean().optional() }),
     /**
      * The Lobbyist (text deck: prompts = yes/no questions). Everyone answers in secret; one random player is the
      * Lobbyist and argues the other side for `seconds`; everyone votes for who it is. A question all answer alike is
@@ -1369,6 +1369,8 @@ export const RulesView = z.strictObject({
       rounds: z.number().int().positive(),
       cycle: z.number().int().positive(),
       seconds: z.number().int().positive(),
+      /** Imposters are shown a hint. */
+      hints: z.boolean(),
       counts: z.strictObject({ imposters: z.number().int(), white: z.number().int() }),
       alive: z.array(seat),
       seen: z.array(seat),
@@ -1376,11 +1378,11 @@ export const RulesView = z.strictObject({
       out: z.array(z.strictObject({ seat, role: ImposterRole })),
       last: z.strictObject({ seat, role: ImposterRole, guess: z.string().nullable() }).nullable(),
       scores: z.record(seat, z.number().int()),
-      result: z.strictObject({ winner: z.enum(['civilians', 'white', 'hidden']), word: z.string(), other: z.string(), roles: z.record(seat, ImposterRole) }).nullable(),
+      result: z.strictObject({ winner: z.enum(['civilians', 'white', 'hidden']), word: z.string(), hint: z.string(), roles: z.record(seat, ImposterRole) }).nullable(),
     })
     .optional(),
-  /** imposter pattern: your own word this round (null = you are Mr. White). Imposters are not told they are. */
-  imposterMine: perSeat(z.record(seat, z.strictObject({ word: z.string().nullable() })).optional()),
+  /** imposter pattern: your own role this round, with the word (civilians only) or the hint (Imposters, when hints are on). */
+  imposterMine: perSeat(z.record(seat, z.strictObject({ role: ImposterRole, word: z.string().nullable(), hint: z.string().nullable() })).optional()),
   /**
    * lobbyist pattern, public part. `step`: answer → (pick, while the Lobbyist is drawn) → talk → vote → reveal → next
    * question; `dead` = why this question was dropped instead (all said yes / no, nobody answered, the Lobbyist left).

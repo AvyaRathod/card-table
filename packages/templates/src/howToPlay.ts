@@ -1095,18 +1095,18 @@ const mafia: HowToPlay = {
 const imposter: HowToPlay = {
   summary: 'Most players share a secret word. A few don’t. Give clues, argue, and vote out the fakers.',
   goal: 'Civilians: vote out every Imposter and Mr. White. They: stay in until only one civilian is left.',
-  onScreen: ['Your word, only on your phone. Keep it hidden.', 'A clock for the clues and the argument.'],
+  onScreen: ['A card over your role and word. It covers them again when you let go.', 'A clock for the clues and the argument.'],
   onYourTurn: [
-    'Look at your word. Imposters get a close but different word and are not told. Mr. White gets no word at all.',
-    'One at a time, starting with the player named, say a word or short phrase about your word. Don’t say the word itself.',
+    'Swipe your card up to look. Civilians see the secret word. An Imposter is told so and sees only a hint. Mr. White gets no word and no hint.',
+    'One at a time, starting with the player named, say a word or short phrase about the secret word. Don’t say the word itself. Got no word? Bluff.',
     'Argue about who sounded off. The group agrees on one person and the host enters that name.',
     'The player voted out shows their role. A caught Mr. White gets one guess at the civilians’ word.',
     'Nobody has won yet? Those still in give new clues about the same word.',
   ],
-  winning: ['Civilians win when no Imposter or Mr. White is left: 5 points each.', 'Mr. White wins at once by guessing the word: 10 points.', 'Imposters and Mr. White still in when one civilian is left: 10 points each.', 'Most points after the last word wins.'],
+  winning: ['Civilians win when no Imposter or Mr. White is left: 5 points each.', 'Mr. White wins at once by guessing the word: 10 points.', 'Imposters and Mr. White still in when one civilian is left: 10 points each.', 'Most points after the last round wins.'],
   appChecks: 'The app picks the words and roles, keeps them secret, runs the clock, counts the points and says who won.',
-  variations: ['Choose how many Imposters and Mr. Whites, how many words, the clock and the word pack. Too many hidden players for the group? The app lowers them.'],
-  zones: { box: { name: 'Box', purpose: 'Shuffled to deal roles.' }, words: { name: 'Words', purpose: 'Word pairs to come.' }, used: { name: 'Used', purpose: 'Word pairs played.' } },
+  variations: ['Classic: Imposters among the civilians. You can switch their hint off.', 'Mr. White: one player has nothing to go on. Add Imposters too if the group is big enough.', 'Choose the rounds, the clock and the word pack. Too many hidden players for the group? The app lowers them.'],
+  zones: { box: { name: 'Box', purpose: 'Shuffled to deal roles.' }, words: { name: 'Words', purpose: 'Words to come.' }, used: { name: 'Used', purpose: 'Words played.' } },
 };
 
 const theLobbyist: HowToPlay = {

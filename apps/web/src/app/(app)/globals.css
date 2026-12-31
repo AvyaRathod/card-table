@@ -1593,10 +1593,10 @@ body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'], .room-picker-full[
   --prompt: #dadeea; --prompt-ink: #1c2436; --shade: 255, 255, 255; --tint: 28, 36, 54; --halo: 179, 50, 58; color-scheme: light;
 }
 body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker-full[data-skin='imposter'] {
-  --felt: #5f22d6; --felt-2: #4716a8; --felt-3: #521bbf; --felt-glow: #5f22d6; --felt-edge: #5f22d6; --dock: #35107f;
-  --ink: #ffffff; --muted: #e0d3ff; --line: rgba(255, 255, 255, 0.28); --panel: rgba(24, 4, 74, 0.38); --panel-2: rgba(24, 4, 74, 0.38);
-  --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #4716a8; --good: #6ff0a6; --good-ink: #1b0b3d; --suit-red: #ff9d9d;
-  --prompt: #4716a8; --prompt-ink: #ffffff; --shade: 24, 4, 74; --tint: 255, 255, 255; --halo: 111, 240, 166; color-scheme: dark;
+  --felt: #ebf3f2; --felt-2: #ffffff; --felt-3: #ffffff; --felt-glow: #ebf3f2; --felt-edge: #ebf3f2; --dock: #dce8e6;
+  --ink: #17302f; --muted: #4f6665; --line: rgba(23, 48, 47, 0.14); --panel: #ffffff; --panel-2: rgba(23, 48, 47, 0.06);
+  --accent: #a84a22; --accent-ink: #ffffff; --link: #a84a22; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff; --suit-red: #c62828;
+  --prompt: #cfe3e0; --prompt-ink: #17302f; --shade: 255, 255, 255; --tint: 23, 48, 47; --halo: 168, 74, 34; color-scheme: light;
 }
 body:has(main[data-skin='latrunculi']), .sheet[data-skin='latrunculi'], .room-picker-full[data-skin='latrunculi'] {
   --felt: #f3efe4; --felt-2: #fffdf7; --felt-3: #fffdf7; --felt-glow: #f3efe4; --felt-edge: #f3efe4; --dock: #e7e0cf;
@@ -1671,10 +1671,10 @@ body:has(main[data-skin='kriegsspiel']), .sheet[data-skin='kriegsspiel'], .room-
   --prompt: #2c3852; --prompt-ink: #eef1f7; --shade: 0, 0, 0; --tint: 238, 241, 247; --halo: 243, 161, 156; color-scheme: dark;
 }
 :where(html[data-mode='dark']) body:has(main[data-skin='imposter']), :where(html[data-mode='dark']) .sheet[data-skin='imposter'], :where(html[data-mode='dark']) .room-picker-full[data-skin='imposter'] {
-  --felt: #1c0b40; --felt-2: #2a1459; --felt-3: #351b6e; --felt-glow: #1c0b40; --felt-edge: #1c0b40; --dock: #2a1459;
-  --ink: #f6f1ff; --muted: #c5b5ea; --line: rgba(246, 241, 255, 0.2); --panel: rgba(246, 241, 255, 0.08); --panel-2: rgba(246, 241, 255, 0.1);
-  --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #2a1459; --good: #6ff0a6; --good-ink: #1c0b40; --suit-red: #ff9d9d;
-  --prompt: #351b6e; --prompt-ink: #f6f1ff; --shade: 0, 0, 0; --tint: 246, 241, 255; --halo: 111, 240, 166; color-scheme: dark;
+  --felt: #162627; --felt-2: #203335; --felt-3: #2b4143; --felt-glow: #162627; --felt-edge: #162627; --dock: #203335;
+  --ink: #eff8f6; --muted: #b0cdc9; --line: rgba(239, 248, 246, 0.16); --panel: rgba(239, 248, 246, 0.06); --panel-2: rgba(239, 248, 246, 0.1);
+  --accent: #ffb08e; --accent-ink: #162627; --link: #ffb08e; --glass: #203335; --good: #7ee0a1; --good-ink: #162627; --suit-red: #ff8a8a;
+  --prompt: #2c4a4c; --prompt-ink: #eff8f6; --shade: 0, 0, 0; --tint: 239, 248, 246; --halo: 255, 176, 142; color-scheme: dark;
 }
 :where(html[data-mode='dark']) body:has(main[data-skin='latrunculi']), :where(html[data-mode='dark']) .sheet[data-skin='latrunculi'], :where(html[data-mode='dark']) .room-picker-full[data-skin='latrunculi'] {
   --felt: #1c1918; --felt-2: #282322; --felt-3: #342e2c; --felt-glow: #1c1918; --felt-edge: #1c1918; --dock: #282322;
@@ -1758,7 +1758,6 @@ main[data-skin] .mafia-phase { font-family: var(--head); letter-spacing: -0.02em
 .st-body .thumb { width: 100%; }
 .st-ring { display: grid; place-items: center; width: 220px; height: 220px; border-radius: 50%; background: conic-gradient(rgba(var(--tint), 0.55) var(--left), rgba(var(--tint), 0.14) 0); }
 .st-ring span { display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: var(--felt); font: 800 52px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.st-peek summary { min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 600; color: var(--muted); }
 .st-grid { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .st-pick {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; min-height: 112px; padding: 12px 8px;

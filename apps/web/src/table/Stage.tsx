@@ -17,13 +17,13 @@ const LOOKED = 0.6;
 
 /**
  * A secret under a card that covers the screen's upper part. The card goes up with the finger (or while Enter or Space is held) and
- * falls back the moment it is let go. `action` appears once its owner has looked. Give it a `key` so it starts again for the next person.
+ * falls back the moment it is let go. `action` appears once its owner has looked (at once with `before`: they have already). Give it a `key` so it starts again for the next person.
  */
-export function SecretCover({ name, ask, again, children, action }: { name: string; ask: string; again: string; children: ReactNode; action: ReactNode }) {
+export function SecretCover({ name, ask, again, children, action, before = false }: { before?: boolean; name: string; ask: string; again: string; children: ReactNode; action: ReactNode }) {
   const from = useRef<number | null>(null);
   const [up, setUp] = useState(0);
   const [held, setHeld] = useState(false);
-  const [seen, setSeen] = useState(false);
+  const [seen, setSeen] = useState(before);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const max = () => innerHeight * LIFT;

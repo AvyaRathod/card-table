@@ -32,6 +32,17 @@ export function PackPicker({ game, value, onChange }: { game: Game<GameId>; valu
   return <Modes legend="Pack" name={`${game.id}-pack`} value={current} onChange={(id) => onChange({ ...value, ...packChoice(id) })} modes={packs.map((p) => [p.id, p.name, p.about] as const)} art={pictures} />;
 }
 
+/** The step after the settings, for games registered with `packsNext`: which words to play with. */
+export const PackStep = ({ onBack, ...p }: Parameters<typeof PackPicker>[0] & { onBack: () => void }) => (
+  <>
+    <button type="button" className="back-link" onClick={onBack}>
+      ← Settings
+    </button>
+    <h1>Pick your words</h1>
+    <PackPicker {...p} />
+  </>
+);
+
 /** A game's variations (from its registration); each says in one line what it changes. The pick is remembered on this device. */
 export function VariantPicker({ game, value, onChange }: { game: Game<GameId>; value: string; onChange: (v: string) => void }) {
   return (
@@ -290,18 +301,27 @@ export function ImposterOptions({ value, onChange }: OptionsProps<OptionsOf<'imp
         legend="Game mode"
         name="imposter-mode"
         value={value.white ? 'white' : 'classic'}
-        onChange={(m) => set(m === 'white' ? { white: 1 } : { white: 0, imposters: Math.max(1, value.imposters) })}
+        onChange={(m) => set(m === 'white' ? { white: 1, imposters: 0 } : { white: 0, imposters: 1 })}
         modes={[
-          ['classic', 'Original', 'Imposters get a close, different word.'],
-          ['white', 'Mr. White', 'Someone gets no word at all. 5+ players.'],
+          ['classic', 'Classic', 'The Imposter gets only a hint.'],
+          ['white', 'Mr. White', 'No word, no hint. Pure bluff.'],
         ]}
         art={(m) => <img src={`/imposter/${m === 'white' ? 'white' : 'imposter'}.svg`} width={300} height={340} alt="" />}
       />
       <fieldset>
         <legend>Game settings</legend>
-        <Stepper label="Imposters" about="Get a close, different word." noun="imposters" value={value.imposters} min={value.white ? 0 : 1} max={6} onChange={(imposters) => set({ imposters })} />
-        {value.white > 0 && <Stepper label="Mr. White" about="Gets no word; can win by guessing it." noun="Mr. White" value={value.white} min={1} max={3} onChange={(white) => set({ white })} />}
-        <Stepper label="Words" about="Secret words in the match." noun="words" value={value.rounds} min={1} max={10} onChange={(rounds) => set({ rounds })} />
+        <Stepper label="Imposters" about={value.white ? 'Added on top, for bigger groups.' : 'They don’t get the word.'} noun="imposters" value={value.imposters} min={value.white ? 0 : 1} max={6} onChange={(imposters) => set({ imposters })} />
+        {value.white > 0 && <Stepper label="Mr. White" about="Can win by guessing the word." noun="Mr. White" value={value.white} min={1} max={3} onChange={(white) => set({ white })} />}
+        {value.imposters > 0 && (
+          <label className="rounds-step hint-switch">
+            <span className="rounds-label">
+              Hint for Imposters
+              <small>A loose clue about the word.</small>
+            </span>
+            <input type="checkbox" role="switch" checked={value.hints} onChange={(e) => set({ hints: e.target.checked })} />
+          </label>
+        )}
+        <Stepper label="Rounds" about="A new word each round." noun="rounds" value={value.rounds} min={1} max={10} onChange={(rounds) => set({ rounds })} />
         <Stepper label="Discussion" about="Time for clues and arguing, each vote." noun="minutes" value={clock} min={0} max={CLOCKS.length - 1} onChange={(i) => set({ seconds: CLOCKS[i]! })} show={['1½ min', '3 min', '6 min'][clock]!} />
       </fieldset>
       <p className="hint">Too many hidden players for the group? The game lowers them.</p>
