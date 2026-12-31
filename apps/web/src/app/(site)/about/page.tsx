@@ -51,7 +51,7 @@ export default function About() {
         <h2>Something for two, something for twenty</h2>
         <Games ids={GAMES} />
         <p>
-          <a href="/">See every game</a>
+          <a href="/all-games">See every game</a>
         </p>
       </section>
       <section className="band split" id="ask">
