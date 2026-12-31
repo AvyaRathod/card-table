@@ -1,0 +1,18 @@
+/* The Mansion of Happiness: green and cream from its board. */
+body:has(main[data-skin='mansion']), .sheet[data-skin='mansion'], .room-picker-full[data-skin='mansion'] {
+  --felt: #f1f3ea; --felt-2: #ffffff; --felt-3: #ffffff; --felt-glow: #f1f3ea; --felt-edge: #f1f3ea; --dock: #dfe7d6;
+  --ink: #23301f; --muted: #55634f; --line: rgba(35, 48, 31, 0.14); --panel: #ffffff; --panel-2: rgba(35, 48, 31, 0.06);
+  --accent: #3f6b35; --accent-ink: #ffffff; --link: #3f6b35; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff; --suit-red: #a8283c;
+  --prompt: #cfe2c4; --prompt-ink: #23301f; --shade: 255, 255, 255; --tint: 35, 48, 31; --halo: 63, 107, 53; color-scheme: light;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='mansion']), :where(html[data-mode='dark']) .sheet[data-skin='mansion'], :where(html[data-mode='dark']) .room-picker-full[data-skin='mansion'] {
+  --felt: #171c15; --felt-2: #22291f; --felt-3: #2d3629; --felt-glow: #171c15; --felt-edge: #171c15; --dock: #22291f;
+  --ink: #edf2e6; --muted: #afbda6; --line: rgba(237, 242, 230, 0.16); --panel: rgba(237, 242, 230, 0.06); --panel-2: rgba(237, 242, 230, 0.1);
+  --accent: #a4cd92; --accent-ink: #171c15; --link: #a4cd92; --glass: #22291f; --good: #7ee0a1; --good-ink: #171c15; --suit-red: #ff8a8a;
+  --prompt: #34502c; --prompt-ink: #edf2e6; --shade: 0, 0, 0; --tint: 237, 242, 230; --halo: 164, 205, 146; color-scheme: dark;
+}
+/* The pieces are plain counters. */
+.mh-counter { display: block; width: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.rb-piece .mh-counter { width: calc(52 * var(--u)); margin: auto; }
+.mansion .badge { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; background: none; color: inherit; }
+.mansion .badge .mh-counter { width: 16px; }

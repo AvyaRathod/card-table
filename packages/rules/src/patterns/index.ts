@@ -28,6 +28,7 @@ import { imposter } from './imposter';
 import { lobbyist } from './lobbyist';
 import { mafia } from './mafia';
 import { guess } from './guess';
+import { mansion } from './mansion';
 import { mlt } from './mlt';
 import { nhie } from './nhie';
 import { npat } from './npat';
@@ -40,7 +41,7 @@ import { ten } from './ten';
 import { trick } from './trick';
 
 /** Every party pattern, by name. A name in PartyName without a pattern here does not compile. */
-const PARTY: { [N in PartyName]: PartyPattern<N> } = { scat, judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike, speed, elevens, golf, ten, boom, four, battle, who, same, land, cabo, imposter, lobbyist, goose };
+const PARTY: { [N in PartyName]: PartyPattern<N> } = { scat, judge, spin, nhie, mafia, housie, mlt, guess, npat, hotseat, twotruths, trivia, draw, klondike, speed, elevens, golf, ten, boom, four, battle, who, same, land, cabo, imposter, lobbyist, goose, mansion };
 const ALL = Object.values(PARTY);
 
 export const isParty = (p: Pattern): p is PartyDef<PartyName> => Object.hasOwn(PARTY, p.pattern);

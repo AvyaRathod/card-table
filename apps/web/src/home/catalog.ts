@@ -31,6 +31,7 @@ export const CATALOG: Record<GameId, Entry> = {
   goose: { cat: 'Board Games', sub: 'Race games', vibe: 'Silly', length: 'Medium' },
   'sea-battle': { cat: 'Board Games', sub: 'Two players', vibe: 'Competitive', length: 'Medium' },
   'who-is-it': { cat: 'Board Games', sub: 'Two players', vibe: 'Chill', length: 'Quick' },
+  'mansion-of-happiness': { cat: 'Board Games', sub: 'Race games', vibe: 'Silly', length: 'Medium' },
   'same-same': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Competitive', length: 'Quick' },
   'last-card-colour': { cat: 'Cards', sub: 'Matching & collecting', vibe: 'Chill', length: 'Quick' },
   klondike: { cat: 'Cards', sub: 'Solo', vibe: 'Chill', length: 'Quick' },
@@ -74,6 +75,6 @@ export function gameOfTheWeek(off: readonly string[], now = Date.now()): GameId 
  * A game's look on its sheet, setup, lobby and game screens. Card games keep the felt; the others get their
  * category's colours; Mafia, Imposter, The Lobbyist and Goose each have their own.
  */
-export type Skin = 'cards' | 'mafia' | 'imposter' | 'ballot' | 'goose' | 'party' | 'guess' | 'bluff' | 'quiz';
+export type Skin = 'cards' | 'mafia' | 'imposter' | 'ballot' | 'goose' | 'mansion' | 'party' | 'guess' | 'bluff' | 'quiz';
 const SKIN_OF: Record<Category, Skin> = { Cards: 'cards', 'Party & Conversation': 'party', 'Guess, Act & Create': 'guess', 'Bluff & Lies': 'bluff', 'Quiz & Luck': 'quiz', 'Board Games': 'quiz' };
-export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'the-lobbyist' ? 'ballot' : id === 'mafia' || id === 'imposter' || id === 'goose' ? id : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);
+export const skinOf = (id: GameId | null | undefined): Skin => (!id ? 'cards' : id === 'the-lobbyist' ? 'ballot' : id === 'mansion-of-happiness' ? 'mansion' : id === 'mafia' || id === 'imposter' || id === 'goose' ? id : id === 'bluff' ? 'cards' : SKIN_OF[CATALOG[id].cat]);

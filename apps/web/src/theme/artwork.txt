@@ -207,6 +207,9 @@ app/(app)/imposter.css | .st-lift | #0c0716 #fff
 app/(app)/imposter.css | :where(html[data-mode='dark']:not([data-cafe='cafe'])) .st-cover | #43189b
 app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.lost) | #a81a3a #6b0c23 rgba(60,2,18,0.5)
 app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.won) | #0b5fc4 #073a85 rgba(2,25,66,0.5)
+app/(app)/mansion.css | body:has(main[data-skin='mansion']), .sheet[data-skin='mansion'], .room-picker-full[data-skin='mansion'] | #f1f3ea #ffffff #dfe7d6 #23301f #55634f rgba(35,48,31,0.14) rgba(35,48,31,0.06) #3f6b35 #17803d #a8283c #cfe2c4
+app/(app)/mansion.css | :where(html[data-mode='dark']) body:has(main[data-skin='mansion']), :where(html[data-mode='dark']) .sheet[data-skin='mansion'], :where(html[data-mode='dark']) .room-picker-full[data-skin='mansion'] | #171c15 #22291f #2d3629 #edf2e6 #afbda6 rgba(237,242,230,0.16) rgba(237,242,230,0.06) rgba(237,242,230,0.1) #a4cd92 #7ee0a1 #ff8a8a #34502c
+table/Mansion.tsx | drawing
 app/(app)/invite/layout.tsx | drawing
 app/(app)/layout.tsx | drawing
 app/(app)/night.css | .gn | #d5f25b #17302b

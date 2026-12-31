@@ -90,6 +90,8 @@ export interface RulesState {
   boom?: Omit<NonNullable<RulesView['boom']>, 'counts' | 'stock'> & { hands: Record<SeatId, CardId[]>; draw: CardId[]; todo: SeatId[] };
   /** goose pattern. All public (RulesView.goose). */
   goose?: NonNullable<RulesView['goose']>;
+  /** mansion pattern. All public (RulesView.mansion). */
+  mansion?: NonNullable<RulesView['mansion']>;
   /** four pattern. All public (RulesView.four). */
   four?: NonNullable<RulesView['four']>;
   /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */

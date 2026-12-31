@@ -19,6 +19,7 @@ import {
   tenRush,
   fourDef,
   gooseDef,
+  mansionDef,
   seaBattleDef,
   whoIsItDef,
   sameSameDef,
@@ -488,6 +489,18 @@ export const GAMES = [
     local: false, // the faces are secret
     options: z.strictObject({ wins: z.number().int().min(1).max(5).default(1) }),
     build: ({ wins }) => whoIsItDef(wins),
+    version: 1,
+  }),
+  defineGame({
+    id: 'mansion-of-happiness',
+    help: HELP.mansion,
+    name: 'The Mansion of Happiness',
+    pitch: 'Race for the Mansion. Mind your manners.',
+    category: 'party',
+    online: true,
+    local: true,
+    options: z.strictObject({}),
+    build: () => mansionDef,
     version: 1,
   }),
   defineGame({

@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'goose']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'goose', 'mansion']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -393,6 +393,11 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('goose') }),
     /**
+     * The Mansion of Happiness (2–6 players): throw one die and race to square 67; virtues, vices and other pictures move
+     * you on or back. Fixed zone: deck (only shuffled: its order is the throw).
+     */
+    z.strictObject({ pattern: z.literal('mansion') }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -505,7 +510,7 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('passCards'), cards: z.array(CardId).length(3) }),
   /** judge pattern: the judge picks (or, voting, a player votes for) revealed submission `group` (index in RulesView.judge.groups). */
   z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative() }),
-  /** spin pattern: spin the bottle (the last asker, or the GM). goose pattern: throw the dice. */
+  /** spin pattern: spin the bottle (the last asker, or the GM). goose and mansion patterns: throw the dice. */
   z.strictObject({ type: z.literal('spin') }),
   /** spin pattern: the answerer picks dare (true) or truth (false). */
   z.strictObject({ type: z.literal('choose'), dare: z.boolean() }),
@@ -1007,6 +1012,36 @@ export const RulesView = z.strictObject({
           moves: z.array(z.strictObject({ seat, from: z.number().int(), legs: z.array(z.strictObject({ to: z.number().int(), why: z.enum(['throw', 'goose', 'back', 'dice', 'bridge', 'maze', 'death']) })) })),
           freed: seat.nullable(),
           opened: z.boolean(),
+        })
+        .nullable(),
+    })
+    .optional(),
+  /**
+   * mansion pattern, all public. `seated` = everyone who started, in order: their colours. `pos` = each player's square (0 = outside, 67 wins); `locked` = the turns prisoners still
+   * miss; `over` = who has thrown too much at the end once. `last` = throw number `n`: the pieces it moved, one after
+   * another, and each stop on the way with its reason.
+   */
+  mansion: z
+    .strictObject({
+      step: z.enum(['play', 'rolling', 'over']),
+      order: z.array(seat),
+      seated: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      pos: z.record(seat, z.number().int().min(0).max(67)),
+      locked: z.record(seat, z.number().int().nonnegative()),
+      over: z.array(seat),
+      last: z
+        .strictObject({
+          n: z.number().int().positive(),
+          dice: z.array(z.number().int().min(1).max(6)),
+          moves: z.array(
+            z.strictObject({
+              seat,
+              from: z.number().int().min(0).max(67),
+              legs: z.array(z.strictObject({ to: z.number().int().min(0).max(67), why: z.enum(['throw', 'virtue', 'vice', 'sent', 'crime', 'freed', 'served', 'guarded', 'over', 'again', 'swap']) })),
+            }),
+          ),
         })
         .nullable(),
     })
