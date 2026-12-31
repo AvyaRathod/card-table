@@ -523,6 +523,19 @@ export function SameSameOptions({ value, onChange }: OptionsProps<OptionsOf<'sam
   );
 }
 
+export const BaghChalOptions = ({ value, onChange }: OptionsProps<OptionsOf<'bagh-chal'>>) => (
+  <Modes
+    legend="Games"
+    name="bagh-games"
+    value={value.games === 1 ? 'one' : 'two'}
+    onChange={(m) => onChange({ games: m === 'one' ? 1 : 2 })}
+    modes={[
+      ['two', 'Two games, swap sides', 'Whoever’s tigers eat more goats wins.'],
+      ['one', 'One game', 'The first player has the goats.'],
+    ]}
+  />
+);
+
 export function SeaBattleOptions({ value, onChange }: OptionsProps<OptionsOf<'sea-battle'>>) {
   return (
     <Modes

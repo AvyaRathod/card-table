@@ -162,3 +162,22 @@ The Game of the Goose, asked for on 2026-12-31. The board is "Speelbord voor gan
 - If every player is in the well or the prison, nobody could ever move: everyone comes out and play goes on.
 - If all the others are waiting, the last player keeps throwing.
 - Turn timer runs out: the app throws. A player who leaves is taken off the board; the last one left wins.
+
+## Bagh Chal (2 players, pattern `bagh`)
+
+The tigers and goats game of Nepal, asked for on 2026-12-31.
+
+- Board: 5 × 5 points. Lines run along every row and column; diagonals only through points where row + column is even.
+- 4 tigers start on the corners. 20 goats wait beside the empty board. Goats play first, then turns alternate.
+- **Goats:** put 1 goat on any empty point a turn. No goat moves until all 20 are in. After that, 1 goat a turn, 1 step along a line.
+- **Tigers:** from the first turn, 1 tiger a turn: 1 step along a line, or a jump in a straight line over 1 goat right next to it to the empty point behind. That goat is eaten. 1 goat a turn, never forced, never over a tiger.
+- The tigers win a game at 5 goats eaten. The goats win when no tiger can move or jump.
+- Once all the goats are in, no move may bring back a position already seen.
+- **Match (default):** two games with sides swapped. Whoever's tigers ate more goats wins; the same number is a draw. The setup screen can make it one game, where the winner of that game wins.
+
+**Decisions the source rules leave open**
+- The first seat plays goats in the first game, and tigers in the second.
+- A position is the board plus whose turn it is. The two goat pictures count as the same goat.
+- Goats with no legal move: the tigers win that game. Tigers that are not trapped but could only repeat a position: the goats win it.
+- Someone leaves: the other player wins the match.
+- Turn timer runs out: the app makes a random legal move.

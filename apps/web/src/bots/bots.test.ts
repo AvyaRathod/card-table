@@ -3,11 +3,11 @@ import { type Seat, ServerMsg } from '@cardtable/schema';
 import { gameById, resolveGame } from '@cardtable/templates';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
-import { BOT_GAMES, BOT_LEVELS, type BotLevel, fourMove, makeBot, seaShots } from '.';
+import { BOT_GAMES, BOT_LEVELS, type BotLevel, baghMove, fourMove, makeBot, seaShots } from '.';
 
 afterEach(() => vi.useRealTimers());
 
-/** One game between two bots (the phone's seat only watches). Returns the winners' seats. */
+/** One game between two bots (the phone's seat only watches), played to its end. Returns the winners' seats (none = a draw). */
 function play(id: string, levels: [BotLevel, BotLevel]): string[] {
   vi.useFakeTimers();
   const r = resolveGame(gameById(id as 'speed').id, {}, 'online');
@@ -19,24 +19,26 @@ function play(id: string, levels: [BotLevel, BotLevel]): string[] {
   ];
   const t = new InProcessTransport(engine, r.def, seats, cryptoRng());
   let winners: string[] = [];
+  let over = false;
   let rejects = 0;
   t.onMessage((m: ServerMsg) => {
     if (m.type === 'reject') rejects++;
-    if (m.type === 'event' && m.event.kind === 'rules') winners = m.event.view.winners;
+    if (m.type === 'event' && m.event.kind === 'rules') (winners = m.event.view.winners), (over = m.event.view.phase === 'over');
     if (m.type === 'snapshot') winners = m.snapshot.rules?.winners ?? winners;
   });
   const bots = { s1: makeBot(levels[0]), s2: makeBot(levels[1]) };
   t.enableBots(
     (def, state, rs, seat, rng, memory) => {
       // Between rounds a person taps on; here the first bot does.
-      if (seat === 's1' && (rs?.four?.step === 'reveal' || rs?.who?.step === 'reveal')) return { type: 'done' };
+      if (seat === 's1' && (rs?.bagh?.step === 'reveal' || rs?.four?.step === 'reveal' || rs?.who?.step === 'reveal')) return { type: 'done' };
       return bots[seat as 's1'].pick(def, state, rs, seat, rng, memory);
     },
     bots.s1.delay,
   );
-  for (let i = 0; i < 20000 && !winners.length; i++) vi.advanceTimersByTime(1000);
+  for (let i = 0; i < 20000 && !winners.length && !over; i++) vi.advanceTimersByTime(1000);
   t.close();
   expect(rejects, `${id}: a bot's move was refused`).toBe(0);
+  expect(over || winners.length > 0, `${id}: never ended`).toBe(true);
   return winners;
 }
 
@@ -44,11 +46,11 @@ describe('the computer opponent', () => {
   for (const id of BOT_GAMES)
     it(`${id}: every level plays a game to the end, only with legal moves`, () => {
       // Against Easy: two Hard players of Four in a Row can draw for ever.
-      for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(0);
+      for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(id === 'bagh-chal' ? -1 : 0); // Bagh Chal can be drawn
     }, 60_000);
 
   // Who-is-it is the closest (73% won), so it plays more games: over 20, luck failed it one run in eight.
-  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['who-is-it', 200]] as const)('%s: hard beats easy far more often than not', (id, games) => {
+  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['bagh-chal', 6], ['who-is-it', 200]] as const)('%s: hard beats easy far more often than not', (id, games) => {
     let wins = 0;
     for (let i = 0; i < games; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
     expect(wins).toBeGreaterThanOrEqual(games * 0.62);
@@ -60,6 +62,16 @@ describe('the computer opponent', () => {
     for (const level of ['medium', 'hard'] as const) {
       expect(fourMove(level, cells, 'b', 'a')).toBe(3);
       expect(fourMove(level, cells, 'a', 'b')).toBe(3);
+    }
+  });
+
+  it('bagh chal: eats a goat, and does not leave one to be eaten', () => {
+    const at = (rows: string) => [...rows.replace(/ /g, '')].map((x) => (x === '.' ? null : (x as 'T' | 'G')));
+    const base = { step: 'play' as const, games: 1, game: 1, order: ['g', 't'], tigers: 't', turns: 9, eaten: 0, last: null, result: null, scores: {}, seen: [] };
+    for (const level of ['medium', 'hard'] as const) {
+      expect(baghMove(level, { ...base, turn: 't', left: 9, cells: at('T..GT ..... ..... ..... T...T') }, 't')).toEqual({ from: 4, to: 2, ate: 3 });
+      // The goat on 3 can be jumped to 2: only a goat there saves it.
+      expect(baghMove(level, { ...base, turn: 'g', left: 9, cells: at('T..GT ..... ..... ..... T...T') }, 'g').to).toBe(2);
     }
   });
 

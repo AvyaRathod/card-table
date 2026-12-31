@@ -1610,6 +1610,12 @@ body:has(main[data-skin='goose']), .sheet[data-skin='goose'], .room-picker-full[
   --accent: #b83224; --accent-ink: #ffffff; --link: #a32a1d; --glass: #fbfaf0; --good: #17703a; --good-ink: #ffffff; --suit-red: #b83224;
   --prompt: #f3c9b9; --prompt-ink: #2a2420; --shade: 255, 255, 255; --tint: 42, 36, 32; --halo: 184, 50, 36; color-scheme: light;
 }
+body:has(main[data-skin='bagh-chal']), .sheet[data-skin='bagh-chal'], .room-picker-full[data-skin='bagh-chal'] {
+  --felt: #f7efdc; --felt-2: #fffbf1; --felt-3: #fffbf1; --felt-glow: #f7efdc; --felt-edge: #f7efdc; --dock: #eee0c0;
+  --ink: #2b1f14; --muted: #695a46; --line: rgba(43, 31, 20, 0.16); --panel: #fffbf1; --panel-2: rgba(43, 31, 20, 0.06);
+  --accent: #b04a0c; --accent-ink: #ffffff; --link: #a04209; --glass: #fffbf1; --good: #17703a; --good-ink: #ffffff; --suit-red: #b3202b;
+  --prompt: #f6cfa0; --prompt-ink: #2b1f14; --shade: 255, 255, 255; --tint: 43, 31, 20; --halo: 176, 74, 12; color-scheme: light;
+}
 :where(html[data-mode='dark']) body:has(main[data-skin='cards']), :where(html[data-mode='dark']) .sheet[data-skin='cards'], :where(html[data-mode='dark']) .room-picker-full[data-skin='cards'] {
   --felt: #14231c; --felt-2: #1e3027; --felt-3: #293d32; --felt-glow: #14231c; --felt-edge: #14231c; --dock: #1e3027;
   --ink: #e8f1eb; --muted: #a9c2b4; --line: rgba(232, 241, 235, 0.16); --panel: rgba(232, 241, 235, 0.06); --panel-2: rgba(232, 241, 235, 0.1);
@@ -1663,6 +1669,12 @@ body:has(main[data-skin='goose']), .sheet[data-skin='goose'], .room-picker-full[
   --ink: #f0ecd9; --muted: #b8b19b; --line: rgba(240, 236, 217, 0.16); --panel: rgba(240, 236, 217, 0.06); --panel-2: rgba(240, 236, 217, 0.1);
   --accent: #f08a78; --accent-ink: #1d1a16; --link: #f08a78; --glass: #2a2621; --good: #7ee0a1; --good-ink: #1d1a16; --suit-red: #ff8a8a;
   --prompt: #54281f; --prompt-ink: #f0ecd9; --shade: 0, 0, 0; --tint: 240, 236, 217; --halo: 240, 138, 120; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='bagh-chal']), :where(html[data-mode='dark']) .sheet[data-skin='bagh-chal'], :where(html[data-mode='dark']) .room-picker-full[data-skin='bagh-chal'] {
+  --felt: #1e1812; --felt-2: #2b231b; --felt-3: #372d23; --felt-glow: #1e1812; --felt-edge: #1e1812; --dock: #2b231b;
+  --ink: #f5ead6; --muted: #bfae95; --line: rgba(245, 234, 214, 0.16); --panel: rgba(245, 234, 214, 0.06); --panel-2: rgba(245, 234, 214, 0.1);
+  --accent: #f3a04c; --accent-ink: #1e1812; --link: #f3a04c; --glass: #2b231b; --good: #7ee0a1; --good-ink: #1e1812; --suit-red: #ff8a8a;
+  --prompt: #54361a; --prompt-ink: #f5ead6; --shade: 0, 0, 0; --tint: 245, 234, 214; --halo: 243, 160, 76; color-scheme: dark;
 }
 body:has(main[data-skin]) { color: var(--ink); }
 main[data-skin] .btn.icon-btn { background: var(--panel-2); }

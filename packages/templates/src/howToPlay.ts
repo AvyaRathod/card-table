@@ -380,6 +380,32 @@ const goose: HowToPlay = {
   zones: { deck: { name: 'Dice', purpose: 'Used by the app to throw the dice. Nothing to do here.' } },
 };
 
+const baghChal: HowToPlay = {
+  summary: 'A board game from Nepal for two. One plays 4 tigers, the other 20 goats. Tigers hunt, goats surround.',
+  goal: 'Tigers: eat 5 goats. Goats: trap all 4 tigers so that none can move.',
+  onScreen: [
+    'The board has 25 points joined by lines. The tigers start on the red corners.',
+    'Above the board: goats still to come in, goats eaten out of 5, and tigers trapped out of 4.',
+    'Your side is shown beside your name. When you can choose, the points you may tap are marked.',
+  ],
+  onYourTurn: [
+    'Goats: tap any empty point to put a goat there. No goat can move until all 20 are in.',
+    'Goats, once all are in: tap a goat, then an empty point next to it along a line.',
+    'Tigers: tap a tiger, then an empty point next to it along a line.',
+    'Or jump over a goat right next to the tiger, in a straight line, to the empty point behind it. That goat is eaten. One goat a turn, and you never have to jump.',
+    'Tigers can’t jump over a tiger, or over 2 goats in a row.',
+  ],
+  winning: [
+    'The tigers win a game when they have eaten 5 goats. The goats win it when no tiger can move.',
+    'Then you swap sides and play again. Whoever’s tigers ate more goats wins. The same number is a draw.',
+    'Playing just one game? Whoever wins it, wins.',
+  ],
+  appChecks: 'The app shows every point a piece can go to and takes eaten goats off. Once all the goats are in, it refuses a move that brings back a position you have already seen. If the room has a turn timer and it runs out, it makes a random move for you.',
+  tips: ['Goats: start along the edges, where a tiger can’t jump over you.', 'Tigers: stay near the middle. The corners are traps.'],
+  variations: ['One game only: choose it on the setup screen.'],
+  zones: deckZone,
+};
+
 const four: HowToPlay = {
   summary: 'Two players take turns dropping discs into a board of 7 columns. Get four of yours in a line.',
   goal: 'Line up four of your discs: across, up and down, or diagonally.',
@@ -1089,6 +1115,7 @@ export const HELP = {
   tenRush,
   four,
   goose,
+  baghChal,
   seaBattle,
   whoIsIt,
   sameSame,
