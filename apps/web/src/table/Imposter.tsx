@@ -295,10 +295,8 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
     );
   }
 
-  // Blue when the civilians win, red when the fakers do.
-  const mood = t.step === 'result' && t.result && !board ? (t.result.winner === 'civilians' ? ' won' : ' lost') : '';
   return (
-    <div className={`table fb stage imposter${mood}`}>
+    <div className="table fb stage imposter">
       <PartyTop def={snap.def} hostMenu={hostMenu}>
         <span className="st-round">
           Round {t.round} of {t.rounds}

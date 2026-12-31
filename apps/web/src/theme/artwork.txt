@@ -176,7 +176,7 @@ app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='bluff']), :where(html[data-mode='dark']) .sheet[data-skin='bluff'], :where(html[data-mode='dark']) .room-picker-full[data-skin='bluff'] | #1a1821 #25222e #302c3b #f0edf6 #b4aec4 rgba(240,237,246,0.16) rgba(240,237,246,0.06) rgba(240,237,246,0.1) #c3b1ec #7ee0a1 #ff8a8a #3a3152
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='cards']), :where(html[data-mode='dark']) .sheet[data-skin='cards'], :where(html[data-mode='dark']) .room-picker-full[data-skin='cards'] | #14231c #1e3027 #293d32 #e8f1eb #a9c2b4 rgba(232,241,235,0.16) rgba(232,241,235,0.06) rgba(232,241,235,0.1) #9fd8b8 #7ee0a1 #ff8a8a #2b4a3a
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='guess']), :where(html[data-mode='dark']) .sheet[data-skin='guess'], :where(html[data-mode='dark']) .room-picker-full[data-skin='guess'] | #1d1a15 #29251e #342f26 #f4efe6 #bdb3a2 rgba(244,239,230,0.16) rgba(244,239,230,0.06) rgba(244,239,230,0.1) #e8bd7f #7ee0a1 #ff8a8a #47391f
-app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='imposter']), :where(html[data-mode='dark']) .sheet[data-skin='imposter'], :where(html[data-mode='dark']) .room-picker-full[data-skin='imposter'] | #1c0b40 #2a1459 #351b6e #f6f1ff #c5b5ea rgba(246,241,255,0.2) rgba(246,241,255,0.08) rgba(246,241,255,0.1) #15803d #ffffff #ffc53d #6ff0a6 #ff9d9d
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='imposter']), :where(html[data-mode='dark']) .sheet[data-skin='imposter'], :where(html[data-mode='dark']) .room-picker-full[data-skin='imposter'] | #162627 #203335 #2b4143 #eff8f6 #b0cdc9 rgba(239,248,246,0.16) rgba(239,248,246,0.06) rgba(239,248,246,0.1) #ffb08e #7ee0a1 #ff8a8a #2c4a4c
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='mafia']), :where(html[data-mode='dark']) .sheet[data-skin='mafia'], :where(html[data-mode='dark']) .room-picker-full[data-skin='mafia'] | #111826 #1a2334 #232e43 #eef1f7 #aab4c6 rgba(238,241,247,0.16) rgba(238,241,247,0.06) rgba(238,241,247,0.1) #f3a19c #7ee0a1 #ff8a8a #2c3852
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='party']), :where(html[data-mode='dark']) .sheet[data-skin='party'], :where(html[data-mode='dark']) .room-picker-full[data-skin='party'] | #1e1719 #2a2023 #35292d #f5ecee #c0adb2 rgba(245,236,238,0.16) rgba(245,236,238,0.06) rgba(245,236,238,0.1) #eaa5b7 #7ee0a1 #ff8a8a #4a3037
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='quiz']), :where(html[data-mode='dark']) .sheet[data-skin='quiz'], :where(html[data-mode='dark']) .room-picker-full[data-skin='quiz'] | #151b20 #1f272e #29333b #ebf1f5 #a6b4bf rgba(235,241,245,0.16) rgba(235,241,245,0.06) rgba(235,241,245,0.1) #9ac6e4 #7ee0a1 #ff8a8a #24425a
@@ -186,32 +186,13 @@ app/(app)/globals.css | body:has(main[data-skin='ballot']), .sheet[data-skin='ba
 app/(app)/globals.css | body:has(main[data-skin='bluff']), .sheet[data-skin='bluff'], .room-picker-full[data-skin='bluff'] | #f3f1f7 #ffffff #e8e4f0 #28233a #625b76 rgba(40,35,58,0.14) rgba(40,35,58,0.06) #66509a #17803d #c62828 #ddd4ee
 app/(app)/globals.css | body:has(main[data-skin='cards']), .sheet[data-skin='cards'], .room-picker-full[data-skin='cards'] | #e1ebe3 #ffffff #d3e0d6 #1a3328 #50665a rgba(26,51,40,0.14) rgba(26,51,40,0.06) #23664a #17803d #c62828 #c3dccb
 app/(app)/globals.css | body:has(main[data-skin='guess']), .sheet[data-skin='guess'], .room-picker-full[data-skin='guess'] | #f7f3eb #ffffff #efe8da #2e271d #6d6251 rgba(46,39,29,0.14) rgba(46,39,29,0.06) #97591f #17803d #c62828 #f3dfb9
-app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker-full[data-skin='imposter'] | #5f22d6 #4716a8 #521bbf #35107f #ffffff #e0d3ff rgba(255,255,255,0.28) rgba(24,4,74,0.38) #15803d #ffc53d #6ff0a6 #1b0b3d #ff9d9d
+app/(app)/globals.css | body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker-full[data-skin='imposter'] | #ebf3f2 #ffffff #dce8e6 #17302f #4f6665 rgba(23,48,47,0.14) rgba(23,48,47,0.06) #a84a22 #17803d #c62828 #cfe3e0
 app/(app)/globals.css | body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'], .room-picker-full[data-skin='mafia'] | #eff0f5 #ffffff #e2e4ec #1c2436 #575f73 rgba(28,36,54,0.14) rgba(28,36,54,0.06) #b3323a #17803d #c62828 #dadeea
 app/(app)/globals.css | body:has(main[data-skin='party']), .sheet[data-skin='party'], .room-picker-full[data-skin='party'] | #f7f1f1 #ffffff #f0e6e7 #2f2227 #70595f rgba(47,34,39,0.14) rgba(47,34,39,0.06) #a84a68 #17803d #c62828 #f2d3da
 app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz'], .room-picker-full[data-skin='quiz'] | #eff3f6 #ffffff #e2e9ee #1d2a35 #546471 rgba(29,42,53,0.14) rgba(29,42,53,0.06) #2f6286 #17803d #c62828 #cfe0ec
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
-app/(app)/imposter.css | .imposter .secondary | rgba(255,255,255,0.18)
-app/(app)/imposter.css | .imposter .st-guess input | rgba(255,255,255,0.2) #fff
-app/(app)/imposter.css | .imposter .st-pick:hover | rgba(255,255,255,0.14)
-app/(app)/imposter.css | .imposter .st-ring | #fff rgba(255,255,255,0.22)
-app/(app)/imposter.css | main[data-skin] fieldset.variants.mode-tiles > label.option.variant:has(> input:focus-visible) | #fff
-app/(app)/imposter.css | .play:has(.st-lift) .fb-top .btn.icon-btn | rgba(12,7,22,0.5) #fff
-app/(app)/imposter.css | .play:has(.st-lift) .st-round | rgba(12,7,22,0.5) #fff
-app/(app)/imposter.css | .st-cover:focus-visible | #fff
-app/(app)/imposter.css | .st-lift | #0c0716 #fff
-app/(app)/imposter.css | .imposter:is(.won, .lost) .st-flash | #5f22d6
-app/(app)/imposter.css | :where(html[data-mode='dark']) .imposter:is(.won, .lost) .st-flash | #1c0b40
-app/(app)/imposter.css | .st-role.civilian | #7db4ff
-app/(app)/imposter.css | .st-role.imposter | #ff7a85
-app/(app)/imposter.css | .st-role.white | #ffffff
-app/(app)/imposter.css | main[data-skin='imposter'] label.rounds-step.hint-switch input::before | #fff
-app/(app)/imposter.css | main[data-skin='imposter'] label.rounds-step.hint-switch input:focus-visible | #fff
-app/(app)/imposter.css | :where(html[data-mode='dark']:not([data-cafe='cafe'])) .st-cover | #43189b
-app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.lost) | #a81a3a #6b0c23 rgba(60,2,18,0.5)
-app/(app)/imposter.css | body:has(main[data-skin='imposter'] .imposter.won) | #0b5fc4 #073a85 rgba(2,25,66,0.5)
 app/(app)/invite/layout.tsx | drawing
 app/(app)/layout.tsx | drawing
 app/(app)/night.css | .gn | #d5f25b #17302b
