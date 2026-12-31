@@ -1,0 +1,32 @@
+/* ===== Reversi: a pale green board, black and white discs, red for what just happened. ===== */
+.reversi { display: flex; flex-direction: column; gap: 10px; }
+.reversi .fb-status { min-height: 2.8em; margin: 0; display: grid; place-items: center; font-size: 17px; line-height: 1.4; text-align: center; }
+.rv-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #1d221c; vertical-align: -1px; background: #1d221c; }
+.rv-key.white { background: #fff; }
+.rv-board { align-self: center; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); width: min(100%, 640px, max(304px, 100dvh - 310px)); aspect-ratio: 1; min-height: 0; background: #cddbc7; border: 2px solid #1d221c; user-select: none; -webkit-user-select: none; }
+.rv-square { position: relative; min-width: 0; min-height: 0; padding: 9%; border: 0; border-radius: 0; background: none; box-shadow: inset 0 0 0 0.5px #1d221c; color: #1d221c; }
+.rv-square:not(:disabled) { cursor: pointer; }
+/* The four dots of the printed board, on the corners of the middle 4 x 4. */
+.rv-square:is(:nth-child(19), :nth-child(23), :nth-child(51), :nth-child(55))::after { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #1d221c; z-index: 1; }
+.rv-square.open::before { content: ''; position: absolute; inset: 26%; border-radius: 50%; border: 2px dashed #1d221c; background: rgba(29, 34, 28, 0.32); }
+.rv-square.open.white::before { background: #fff; }
+.rv-square.open:is(:hover, :focus-visible) { background: #b5cbac; }
+.rv-square:focus-visible { outline: 3px solid #b01e2c; outline-offset: -3px; }
+.rv-disc { position: relative; display: block; width: 100%; aspect-ratio: 1; transform-style: preserve-3d; }
+.rv-disc.white { transform: rotateY(180deg); }
+.rv-disc i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #1d221c; background: #1d221c; box-shadow: inset 0 0 0 2px #1d221c, inset 0 0 0 3px #7d877a; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rv-disc i.back { background: #fff; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #a9b5a4; transform: rotateY(180deg); }
+/* Red dot: the discs just caught. Ring and dot: the disc that caught them. */
+.rv-disc:is(.last, .caught) i::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: #e0303f; }
+.rv-disc.last i::after { inset: 33%; }
+.rv-disc.last i { border-color: #e0303f; border-width: 3px; }
+.rv-disc.land { animation: rv-land 0.25s ease-out; }
+.rv-disc.turn { animation: 0.4s ease-in-out calc(0.12s + var(--d) * 0.16s) backwards rv-to-black; }
+.rv-disc.turn.white { animation-name: rv-to-white; }
+@keyframes rv-land { from { scale: 1.5; opacity: 0; } }
+@keyframes rv-to-black { from { transform: rotateY(180deg); } }
+@keyframes rv-to-white { from { transform: rotateY(0); } }
+/* A phone: edge to edge. */
+@media (max-width: 480px) { .rv-board { width: 100vw; margin-inline: calc(50% - 50vw); border-inline-width: 0; } }
+@media (max-width: 360px) { .reversi { gap: 4px; } .reversi .fb-status { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .rv-disc.land, .rv-disc.turn { animation: none; } }

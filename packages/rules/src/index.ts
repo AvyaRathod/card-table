@@ -46,6 +46,7 @@ export { BEATEN, TEN_COUNT_SECONDS, TEN_DROP_SECONDS, tenPair } from './patterns
 export { boomFits } from './patterns/boom';
 export { GEESE, GOOSE_END, goosePath, twoDice } from './patterns/goose';
 export { BAGH_EATEN, BAGH_GOATS, type BaghMove, type BaghSide, baghAfter, baghLegal, baghMoves, baghSide, baghTrapped } from './patterns/bagh';
+export { REVERSI_MIDDLE, REVERSI_SIZE, reversiCatch, reversiMoves } from './patterns/reversi';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
 export { SAME_LOCK_MS, SAME_SECONDS, sameMatch, sameSymbols } from './patterns/same';

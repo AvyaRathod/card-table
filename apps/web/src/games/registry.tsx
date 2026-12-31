@@ -29,6 +29,7 @@ import {
   SolitaireOptions,
   FourOptions,
   BaghChalOptions,
+  ReversiOptions,
   SeaBattleOptions,
   WhoIsItOptions,
   SameSameOptions,
@@ -212,6 +213,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/BaghChal').then((m) => m.BaghChal)),
     Result: load(() => import('../table/BaghChal').then((m) => m.BaghStandings)),
     handoff: (snap) => snap.rules?.bagh?.turn ?? null,
+  }),
+  reversi: ui(gameById('reversi'), {
+    art: { text: ['I’m winning 40 to 3!', '…and now I’m not.'] },
+    Options: ReversiOptions,
+    Screen: load(() => import('../table/Reversi').then((m) => m.Reversi)),
+    Result: load(() => import('../table/Reversi').then((m) => m.ReversiStandings)),
+    handoff: (snap) => snap.rules?.reversi?.turn ?? null,
   }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },

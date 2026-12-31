@@ -1,5 +1,5 @@
 import { engine } from '@cardtable/engine';
-import { FOUR_COLS, baghLegal, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
+import { FOUR_COLS, baghLegal, reversiMoves, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
@@ -124,6 +124,7 @@ export function pickCpuIntent(
   }
   if (rs.goose && want('spin')) options.push({ type: 'spin' }); // every turn is one throw
   if (want('bagh')) options.push(...baghLegal(rs.bagh!).ok.map((m): RulesIntent => ({ type: 'bagh', from: m.from, to: m.to })));
+  if (rs.reversi && want('disc')) options.push(...reversiMoves(rs.reversi, seat).map((at): RulesIntent => ({ type: 'disc', at })));
   if (want('drop')) for (let col = 0; col < FOUR_COLS; col++) options.push({ type: 'drop', col });
   if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
   if (want('fire')) {

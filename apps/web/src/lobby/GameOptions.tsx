@@ -506,6 +506,20 @@ const Wins = ({ value, onChange }: { value: number; onChange: (wins: number) => 
   <Stepper label="Play to" about="Rounds to win the game." noun="wins" value={value} min={1} max={5} onChange={onChange} />
 );
 export const FourOptions = ({ value, onChange }: OptionsProps<OptionsOf<'four-in-a-row'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
+export function ReversiOptions({ value, onChange }: OptionsProps<OptionsOf<'reversi'>>) {
+  return (
+    <Modes
+      legend="Start"
+      name="reversi-start"
+      value={value.start}
+      onChange={(start) => onChange({ start })}
+      modes={[
+        ['standard', 'Standard', 'Two discs each are already in the middle.'],
+        ['london', 'The old London way', 'An empty board. Take turns filling the four middle squares, with 32 discs each.'],
+      ]}
+    />
+  );
+}
 export const WhoIsItOptions = ({ value, onChange }: OptionsProps<OptionsOf<'who-is-it'>>) => <Wins value={value.wins} onChange={(wins) => onChange({ wins })} />;
 
 export function SameSameOptions({ value, onChange }: OptionsProps<OptionsOf<'same-same'>>) {

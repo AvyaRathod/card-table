@@ -3,7 +3,7 @@ import { type Seat, ServerMsg } from '@cardtable/schema';
 import { gameById, resolveGame } from '@cardtable/templates';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
-import { BOT_GAMES, BOT_LEVELS, type BotLevel, baghMove, fourMove, makeBot, seaShots } from '.';
+import { BOT_GAMES, BOT_LEVELS, type BotLevel, baghMove, fourMove, makeBot, reversiMove, seaShots } from '.';
 
 afterEach(() => vi.useRealTimers());
 
@@ -50,7 +50,7 @@ describe('the computer opponent', () => {
     }, 60_000);
 
   // Who-is-it is the closest (73% won), so it plays more games: over 20, luck failed it one run in eight.
-  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['bagh-chal', 6], ['who-is-it', 200]] as const)('%s: hard beats easy far more often than not', (id, games) => {
+  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['bagh-chal', 6], ['who-is-it', 200], ['reversi', 10]] as const)('%s: hard beats easy far more often than not', (id, games) => {
     let wins = 0;
     for (let i = 0; i < games; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
     expect(wins).toBeGreaterThanOrEqual(games * 0.62);
@@ -73,6 +73,13 @@ describe('the computer opponent', () => {
       // The goat on 3 can be jumped to 2: only a goat there saves it.
       expect(baghMove(level, { ...base, turn: 'g', left: 9, cells: at('T..GT ..... ..... ..... T...T') }, 'g').to).toBe(2);
     }
+  });
+
+  it('reversi: takes a corner', () => {
+    const cells = Array<string | null>(64).fill(null);
+    [cells[0], cells[1], cells[2], cells[18], cells[19], cells[20]] = [null, 'b', 'a', 'a', 'b', 'b'];
+    const r = { step: 'play' as const, order: ['a', 'b'], turn: 'a', turns: 9, cells, left: null, last: null, passed: null, late: false };
+    expect(reversiMove('medium', r, 'a')).toBe(0);
   });
 
   it('sea battle: follows a line of hits', () => {
