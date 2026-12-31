@@ -18,7 +18,7 @@ export default function About() {
           <h1>Nobody brought cards. Play anyway.</h1>
           <p className="lead">Card games and party games for the people you’re already sitting with. Everyone plays on their own phone.</p>
           <p className="actions">
-            <a className="button" href="/">
+            <a className="button" href="/all-games">
               Pick a game
             </a>
             <span>Free. No app, no account.</span>
