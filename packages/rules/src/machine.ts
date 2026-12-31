@@ -65,6 +65,7 @@ export type Pattern =
   | { pattern: 'ten' }
   | { pattern: 'boom' }
   | { pattern: 'four'; wins: number }
+  | { pattern: 'goose' }
   | { pattern: 'battle'; salvo: boolean }
   | { pattern: 'who'; wins: number }
   | { pattern: 'same'; cards: number }
@@ -133,6 +134,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'boom' };
     case 'four':
       return { pattern: 'four', wins: 'wins' in t ? t.wins : 2 };
+    case 'goose':
+      return { pattern: 'goose' };
     case 'battle':
       return { pattern: 'battle', salvo: 'salvo' in t && t.salvo };
     case 'who':

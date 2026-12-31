@@ -146,3 +146,19 @@ Each kind reads at arm's length on a phone, in colour and in words (never colour
 - Land Grab: the publisher's rules leaflet for the original (deck list on its last panel).
 - Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
 - Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).
+
+## Goose (2–6 players, pattern `goose`)
+
+The Game of the Goose, asked for on 2026-12-31. The board is "Speelbord voor ganzenbord met een familie", 1850–1899, Rijksmuseum, CC0. The goose is "Gans", Rijksmuseum, CC0, with our own scarves in six colours.
+
+- Everyone starts off the board, before square 1. Throw two dice and move the total. Geese can share a square.
+- **First throw:** 6 and 3 → 26; 4 and 5 → 53. (A first 9 would fly from goose to goose to 63.)
+- **Geese** on 5, 9, 14, 18, 23, 27, 32, 36, 41, 45, 50, 54, 59: fly on by the same number, again and again.
+- **6 bridge** → 12. **19 inn:** miss a turn. **31 well** and **52 prison:** wait until another player lands there and takes your place. **42 maze** → 30 (the printed Dutch rules say 39; most boards say 30). **58 death** → 1.
+- **63** must be hit exactly. Too much: count up to 63, then step back for the rest.
+
+**Decisions the source rules leave open**
+- A goose met while stepping back sends you further back by the throw. Forwards could bounce for ever.
+- If every player is in the well or the prison, nobody could ever move: everyone comes out and play goes on.
+- If all the others are waiting, the last player keeps throwing.
+- Turn timer runs out: the app throws. A player who leaves is taken off the board; the last one left wins.

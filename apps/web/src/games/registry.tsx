@@ -199,6 +199,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Result: load(() => import('../table/FourInARow').then((m) => m.FourStandings)),
     handoff: (snap) => snap.rules?.four?.turn ?? null,
   }),
+  goose: ui(gameById('goose'), {
+    art: { text: ['A goose! Fly on…', '…into the well.'] },
+    Screen: load(() => import('../table/Goose').then((m) => m.Goose)),
+    Result: load(() => import('../table/Goose').then((m) => m.GooseStandings)),
+    handoff: (snap) => snap.rules?.goose?.turn ?? null,
+  }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },
     Options: SeaBattleOptions,

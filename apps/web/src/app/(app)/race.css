@@ -1,0 +1,74 @@
+/* ===== Race games (table/RaceBoard.tsx): a printed board, hopping pieces, squares that open. ===== */
+/* --w, --h: the picture's own size. --u: one of its pixels on screen. Portrait screens show it upright, wide ones on its side. */
+.race { display: flex; flex-direction: column; gap: 8px; }
+.race-say { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; }
+.race-say .fb-status { margin: 0; font-size: 17px; text-align: left; }
+.race-say p:not(.fb-status) { margin: 2px 0 0; font-size: 14px; color: var(--muted); text-align: left; }
+.rb-dice { display: inline-flex; gap: 6px; flex: none; }
+.rb-die { display: grid; grid-template-columns: repeat(3, 1fr); width: 36px; height: 36px; padding: 5px; border-radius: 8px; background: #fffdf6; border: 1px solid #1c1a17; }
+.rb-die i { width: 6px; height: 6px; place-self: center; border-radius: 50%; }
+.rb-die i.p { background: #1c1a17; }
+.rb-dice.roll .rb-die { animation: rb-tumble 0.4s linear infinite; }
+.rb-dice.roll .rb-die:nth-child(2) { animation-direction: reverse; }
+@keyframes rb-tumble { 50% { transform: translateY(-7px) rotate(180deg); } to { transform: rotate(360deg); } }
+
+.rb-room { display: grid; place-items: center; }
+.rb { --u: calc(100cqw / var(--w)); container-type: inline-size; position: relative; width: max(280px, min(100%, (100dvh - 270px) * 0.77)); aspect-ratio: 0.77; aspect-ratio: var(--w) / var(--h); user-select: none; -webkit-user-select: none; }
+.rb > picture > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; }
+.rb-square { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--sw) * var(--u)); height: calc(var(--sh) * var(--u)); padding: 0; border: 0; border-radius: calc(14 * var(--u)); background: none; cursor: pointer; transform: translate(-50%, -50%) rotate(calc(var(--a) * 1deg)); }
+.rb-square.big i { right: 24%; }
+.rb-square:hover { background: rgba(255, 255, 255, 0.28); }
+.rb-square:focus-visible { outline: 3px solid #1c1a17; outline-offset: -2px; }
+.rb-square.on { box-shadow: 0 0 0 calc(5 * var(--u)) #ffd23f; }
+.rb-square i { position: absolute; right: calc(3 * var(--u)); bottom: calc(3 * var(--u)); display: grid; place-items: center; width: max(13px, calc(18 * var(--u))); height: max(13px, calc(18 * var(--u))); border-radius: 50%; background: #1c1a17; color: #fff; font: 700 max(10px, calc(14 * var(--u))) / 1 Georgia, serif; transform: rotate(calc(var(--a) * -1deg)); }
+/* --i: a place in the row of pieces sharing a square. Its feet stand a little below the middle. */
+.rb-piece { position: absolute; left: 0; top: 0; width: max(46px, calc(104 * var(--u))); pointer-events: none; scroll-margin: 90px 0 130px; transform: translate(calc(var(--x) * var(--u) + var(--i) * 14px - 50%), calc(var(--y) * var(--u) - 62%)); transition: transform calc(var(--ms) * 1ms) linear; }
+.rb-piece > span { display: block; }
+.rb-piece .hop0 { animation: rb-hop0 calc(var(--ms) * 1ms) ease-in-out; }
+.rb-piece .hop1 { animation: rb-hop1 calc(var(--ms) * 1ms) ease-in-out; }
+@keyframes rb-hop0 { 50% { transform: translateY(-45%); } }
+@keyframes rb-hop1 { 50% { transform: translateY(-45%); } }
+@media (orientation: landscape) {
+  .rb { --u: calc(100cqw / var(--h)); aspect-ratio: var(--h) / var(--w); }
+  /* On its side: turned a quarter left (-90) or right (90). */
+  .rb-square { left: calc((var(--h) / 2 - var(--side) * (var(--y) - var(--h) / 2)) * var(--u)); top: calc((var(--w) / 2 + var(--side) * (var(--x) - var(--w) / 2)) * var(--u)); transform: translate(-50%, -50%) rotate(calc((var(--a) + var(--turn)) * 1deg)); }
+  .rb-square i { transform: rotate(calc((var(--a) + var(--turn)) * -1deg)); }
+  .rb-piece { transform: translate(calc((var(--h) / 2 - var(--side) * (var(--y) - var(--h) / 2)) * var(--u) + var(--i) * 14px - 50%), calc((var(--w) / 2 + var(--side) * (var(--x) - var(--w) / 2)) * var(--u) - 62%)); }
+}
+
+.rb-backdrop { align-items: center; padding: 16px; }
+.rb-card { display: grid; justify-items: center; gap: 10px; width: min(100%, 340px); max-height: 100%; overflow: auto; padding: 20px; border-radius: 20px; background: var(--felt-2); color: var(--ink); text-align: center; animation: rb-lift 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes rb-lift { from { transform: translate(var(--fx), var(--fy)) scale(0.15); opacity: 0.4; } }
+.rb-card h2 { margin: 6px 0 0; font-size: 22px; }
+.rb-card p { margin: 0; font-size: 17px; line-height: 1.4; }
+.rb-card .btn { width: 100%; margin-top: 6px; }
+.rb-big { position: relative; max-width: 100%; overflow: hidden; border-radius: 14px; }
+.rb-big img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
+/* The winner is not named before the winning piece has arrived. */
+body:has(.race.walking) .over-look { display: none; }
+
+/* ===== Goose ===== */
+.goose-token { position: relative; display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.goose-token img { display: block; width: 100%; height: auto; }
+.goose-token svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #fff; stroke-width: 14; stroke-linejoin: round; }
+.goose-token .fold { fill: none; stroke: rgba(0, 0, 0, 0.28); stroke-width: 9; }
+.goose-token.red svg { fill: #d8232a; }
+.goose-token.blue svg { fill: #1f5fc4; }
+.goose-token.green svg { fill: #1f8a3b; }
+.goose-token.gold svg { fill: #f2b01e; }
+.goose-token.purple svg { fill: #7b3fb0; }
+.goose-token.black svg { fill: #26231f; }
+.goose .badge { background: none; color: inherit; padding: 0; margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+.goose .badge .goose-token { width: 30px; }
+@media (prefers-reduced-motion: reduce) { .rb-piece { transition: none; } .rb-piece > span, .rb-dice.roll .rb-die, .rb-card { animation: none; } }
+/* Wide screens: players, dice and the button on the left, the board as tall as the screen on the right. */
+@media (orientation: landscape) {
+  .play:has(.race) { max-width: 1240px; }
+  .table.fb.race { display: grid; grid-template-columns: clamp(200px, 27vw, 300px) minmax(0, 1fr); padding-right: 12px; grid-auto-rows: min-content; column-gap: 20px; max-width: none; align-content: start; }
+  .table.fb.race > * { grid-column: 1; margin-block: 0; }
+  .table.fb.race > .rb-room { grid-column: 2; grid-row: 1 / span 6; }
+  .table.fb.race > .thumb:not(:empty) { position: static; margin: 8px 0 0; padding: 0; background: none; }
+  .table.fb.race > .thumb .btn { flex: 1 1 100%; max-width: none; }
+  .race-say { flex-direction: column; align-items: flex-start; min-height: 150px; }
+  .rb { width: min(100%, max(420px, (100dvh - 90px) * 1.3)); }
+}

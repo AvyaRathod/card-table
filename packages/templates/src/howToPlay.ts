@@ -359,6 +359,27 @@ const tenRush: HowToPlay = {
   zones: { deck: { name: 'Deck', purpose: 'Split in half to deal.' } },
 };
 
+const goose: HowToPlay = {
+  summary: 'An old race game for 2 to 6. Throw two dice and hop round the board. First to land on 63 wins.',
+  goal: 'Land on square 63, exactly.',
+  onScreen: ['Your goose wears the scarf colour shown beside your name. The number beside each name is their square.', 'Squares marked i do something. Tap one to see it up close and read what it does.', 'Geese can share a square.'],
+  onYourTurn: [
+    'Tap Throw the dice. Your goose hops that many squares.',
+    'Land on a goose and you fly on by the same number again. Another goose? Keep going.',
+    'First throw: a 9 is special. A 6 and a 3 take you to 26, a 4 and a 5 to 53.',
+    '6 The bridge: across to 12.',
+    '19 The inn: miss a turn.',
+    '31 The well and 52 The prison: wait until another player lands there and takes your place.',
+    '42 The maze: back to 30. 58 Death: back to square 1.',
+  ],
+  winning: ['The first to land on 63 wins.', 'Throw too much and you count up to 63, then step back for the rest.'],
+  example: ['You throw 6 on your first turn and land on the bridge: it takes you across to 12.', 'Next you throw 6 again and land on 18, a goose: you fly on 6 more, to 24.'],
+  variations: [],
+  appChecks: 'The app throws the dice, moves the geese and keeps track of who is waiting. If nobody at the table could move, it lets everyone out. If the room has a turn timer and it runs out, it throws for you.',
+  tips: ['Close to 63, a big throw can bounce you back onto Death.', 'Stuck in the well? Hope for company.'],
+  zones: { deck: { name: 'Dice', purpose: 'Used by the app to throw the dice. Nothing to do here.' } },
+};
+
 const four: HowToPlay = {
   summary: 'Two players take turns dropping discs into a board of 7 columns. Get four of yours in a line.',
   goal: 'Line up four of your discs: across, up and down, or diagonally.',
@@ -1067,6 +1088,7 @@ export const HELP = {
   golf,
   tenRush,
   four,
+  goose,
   seaBattle,
   whoIsIt,
   sameSame,

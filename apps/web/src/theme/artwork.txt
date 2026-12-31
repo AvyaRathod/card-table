@@ -193,6 +193,8 @@ app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='goose']), :where(html[data-mode='dark']) .sheet[data-skin='goose'], :where(html[data-mode='dark']) .room-picker-full[data-skin='goose'] | #1d1a16 #2a2621 #353029 #f0ecd9 #b8b19b rgba(240,236,217,0.16) rgba(240,236,217,0.06) rgba(240,236,217,0.1) #f08a78 #7ee0a1 #ff8a8a #54281f
+app/(app)/globals.css | body:has(main[data-skin='goose']), .sheet[data-skin='goose'], .room-picker-full[data-skin='goose'] | #e6e6cc #fbfaf0 #dadab9 #2a2420 #5a5346 rgba(42,36,32,0.16) rgba(42,36,32,0.07) #b83224 #ffffff #a32a1d #17703a #f3c9b9
 app/(app)/imposter.css | .imposter .secondary | rgba(255,255,255,0.18)
 app/(app)/imposter.css | .imposter .st-guess input | rgba(255,255,255,0.2) #fff
 app/(app)/imposter.css | .imposter .st-pick:hover | rgba(255,255,255,0.14)
@@ -215,6 +217,19 @@ app/(app)/partner.css | .qr-print-bar .btn:not(.primary-btn) | #fff
 app/(app)/partner.css | .qr-print-bar | #1b1b1b #fff
 app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
 app/(app)/partner/layout.tsx | drawing
+app/(app)/race.css | .goose-token .fold | rgba(0,0,0,0.28)
+app/(app)/race.css | .goose-token svg | #fff
+app/(app)/race.css | .goose-token.black svg | #26231f
+app/(app)/race.css | .goose-token.blue svg | #1f5fc4
+app/(app)/race.css | .goose-token.gold svg | #f2b01e
+app/(app)/race.css | .goose-token.green svg | #1f8a3b
+app/(app)/race.css | .goose-token.purple svg | #7b3fb0
+app/(app)/race.css | .goose-token.red svg | #d8232a
+app/(app)/race.css | .rb-die | #fffdf6 #1c1a17
+app/(app)/race.css | .rb-die i.p | #1c1a17
+app/(app)/race.css | .rb-square i | #1c1a17 #fff
+app/(app)/race.css | .rb-square:focus-visible | #1c1a17
+app/(app)/race.css | .rb-square:hover | rgba(255,255,255,0.28)
 app/(app)/refresh.css | .tod .thumb .btn | #ffffff #17302b
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-dare | #2a0b08
 app/(app)/refresh.css | .tod .thumb .btn.primary-btn.tod-truth | #0b1f1a

@@ -122,6 +122,7 @@ export function pickCpuIntent(
     const up = rs.ten!.spots.map((s) => s.card);
     options.push(...up.flatMap((a, i) => up.slice(i + 1).map((b): RulesIntent => ({ type: 'cover', cards: [a, b] }))), ...up.map((_, spot): RulesIntent => ({ type: 'lay', spot })));
   }
+  if (rs.goose && want('spin')) options.push({ type: 'spin' }); // every turn is one throw
   if (want('drop')) for (let col = 0; col < FOUR_COLS; col++) options.push({ type: 'drop', col });
   if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
   if (want('fire')) {

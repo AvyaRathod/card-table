@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'goose']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -388,6 +388,11 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Goose (2–6 players): throw two dice along 63 squares; geese fly you on by the same throw, dangers hold you up or
+     * send you back, and landing on 63 exactly wins. Fixed zone: deck (only shuffled: its order is the dice).
+     */
+    z.strictObject({ pattern: z.literal('goose') }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -500,7 +505,7 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('passCards'), cards: z.array(CardId).length(3) }),
   /** judge pattern: the judge picks (or, voting, a player votes for) revealed submission `group` (index in RulesView.judge.groups). */
   z.strictObject({ type: z.literal('pick'), group: z.number().int().nonnegative() }),
-  /** spin pattern: spin the bottle (the last asker, or the GM). */
+  /** spin pattern: spin the bottle (the last asker, or the GM). goose pattern: throw the dice. */
   z.strictObject({ type: z.literal('spin') }),
   /** spin pattern: the answerer picks dare (true) or truth (false). */
   z.strictObject({ type: z.literal('choose'), dare: z.boolean() }),
@@ -978,6 +983,32 @@ export const RulesView = z.strictObject({
       last: z.number().int().nullable(),
       line: z.array(z.number().int()).nullable(),
       wins: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * goose pattern, all public. `pos` = each player's square (0 = not on the board yet); `scarves` = everyone who started,
+   * for their colours; `stuck` = in the well or the prison; `resting` = misses their next turn. `last` = the latest throw
+   * (`n` counts them): each move stop by stop from `from`, who it let out, and `opened` = nobody could move, so all came out.
+   */
+  goose: z
+    .strictObject({
+      step: z.enum(['play', 'rolling', 'over']),
+      order: z.array(seat),
+      scarves: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      pos: z.record(seat, z.number().int().min(0).max(63)),
+      stuck: z.array(seat),
+      resting: z.array(seat),
+      last: z
+        .strictObject({
+          n: z.number().int().positive(),
+          dice: z.array(z.number().int().min(1).max(6)),
+          moves: z.array(z.strictObject({ seat, from: z.number().int(), legs: z.array(z.strictObject({ to: z.number().int(), why: z.enum(['throw', 'goose', 'back', 'dice', 'bridge', 'maze', 'death']) })) })),
+          freed: seat.nullable(),
+          opened: z.boolean(),
+        })
+        .nullable(),
     })
     .optional(),
   /**

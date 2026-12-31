@@ -3,11 +3,12 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { gooseDef, lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
+import { Goose } from './Goose';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
@@ -576,6 +577,20 @@ describe('Golf screen', () => {
 describe('board games', () => {
   const button = (name: string | RegExp) => screen.getByRole('button', { name });
   const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Goose: only the turn player can throw; the throw moves their goose and names the next player', () => {
+    const { ui } = game(gooseDef, ['Ravi', 'Asha'], Goose);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi to throw…')).toBeTruthy();
+    expect((button('Ravi throws next') as HTMLButtonElement).disabled).toBe(true);
+    ui('s1');
+    expect(screen.getByRole('img', { name: 'You, not on the board yet' })).toBeTruthy();
+    press('Throw the dice');
+    const at = ui('s1').rules!.goose!.pos.s1!;
+    expect(at).toBeGreaterThan(2);
+    expect(screen.getByRole('img', { name: `You, on ${at}` })).toBeTruthy();
+    expect(screen.getByText('Waiting for Asha to throw…')).toBeTruthy();
+  });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {
     const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);
