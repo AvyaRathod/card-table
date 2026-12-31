@@ -2,7 +2,7 @@ import { type Event, type ImposterRole, type RulesIntent, type RulesView, type S
 import { type RulesState, type Run, emit, isGm, moveCards, refill, turnOrder } from '../eval';
 import { type Allowed, NO_CLOCK, type Pattern, type PartyPattern } from './contract';
 
-// ---- imposter: a word each (Mr. White none) → everyone looks → clues and argument → the group votes one out → … until a side wins → next word ----
+// ---- imposter: civilians get the word, Imposters only a hint, Mr. White nothing → everyone looks → clues and argument → the group votes one out → … until a side wins → next word ----
 
 /** The pattern's fixed table zones. `box` is only shuffled: the order of its cards deals the roles. */
 const Z = { box: 'box', words: 'words', used: 'used' };
@@ -10,11 +10,11 @@ const POINTS = { civilians: 5, white: 10, hidden: 10 } as const;
 
 type Imposter = NonNullable<RulesState['imposter']>;
 
-/** Hidden players for `n` at the table: at least one, and civilians always outnumber them. */
+/** Hidden players for `n` at the table: at least one, and civilians always outnumber them. Mr. White comes first: picking him is picking a mode. */
 export function imposterCounts(n: number, want: { imposters: number; white: number }): Imposter['counts'] {
   const max = Math.max(1, Math.floor((n - 1) / 2));
-  const imposters = Math.max(0, Math.min(want.imposters, max));
-  const white = Math.max(0, Math.min(want.white, max - imposters));
+  const white = Math.max(0, Math.min(want.white, max));
+  const imposters = Math.max(0, Math.min(want.imposters, max - white));
   return imposters + white ? { imposters, white } : { imposters: 1, white: 0 };
 }
 
@@ -61,8 +61,6 @@ function seatRoles(t: Imposter) {
   const perm = t.perm!.filter((n) => n < order.length);
   const { imposters, white } = t.counts;
   perm.forEach((at, i) => (t.roles[order[at]!] = i < imposters ? 'imposter' : i < imposters + white ? 'white' : 'civilian'));
-  // Which of the pair the civilians get is random too.
-  if (t.perm![0]! % 2) t.words = { word: t.words!.other, other: t.words!.word };
   let first = perm.at(-1)!;
   // Mr. White has nothing to go on when speaking first: half as likely.
   if (t.roles[order[first]!] === 'white' && t.perm![1]! % 2) first = (first + 1) % order.length;
@@ -161,8 +159,8 @@ function event(run: Run, e: Event) {
   if (t.step === 'deal') {
     if (e.kind === 'shuffled' && e.zone.zone === Z.box) t.perm = e.cards.map((c) => parseTextCard(c.id)).filter((c) => c?.kind === 'A').map((c) => c!.n);
     if (e.kind === 'moved' && e.actor === null && e.to.zone === Z.used && e.cards.length && run.def.deck.base === 'text') {
-      const [word = '', other = ''] = (run.def.deck.text?.prompts[parseTextCard(e.cards.at(-1)!.id)?.n ?? -1] ?? '').split('|');
-      t.words = { word, other };
+      const [word = '', hint = ''] = (run.def.deck.text?.prompts[parseTextCard(e.cards.at(-1)!.id)?.n ?? -1] ?? '').split('|');
+      t.words = { word, hint };
     }
     if (t.perm && t.words) seatRoles(t);
   }
@@ -181,10 +179,10 @@ function event(run: Run, e: Event) {
   allSeen(t);
 }
 
-/** Public part, plus each seat's own word (the engine sends every phone only its own). */
+/** Public part, plus each seat's own role and word or hint (the engine sends every phone only its own). */
 function view({ roles, words, perm: _perm, ...t }: Imposter): Pick<RulesView, 'imposter' | 'imposterMine'> {
   const mine: NonNullable<RulesView['imposterMine']> = {};
-  if (words) for (const [s, role] of Object.entries(roles)) mine[s] = { word: role === 'white' ? null : role === 'imposter' ? words.other : words.word };
+  if (words) for (const [s, role] of Object.entries(roles)) mine[s] = { role, word: role === 'civilian' ? words.word : null, hint: role === 'imposter' && t.hints ? words.hint : null };
   return { imposter: t, imposterMine: mine };
 }
 
@@ -197,7 +195,7 @@ export const imposter: PartyPattern<'imposter'> = {
     const counts = imposterCounts(turnOrder(run.state).length, p);
     if (counts.imposters !== p.imposters || counts.white !== p.white) run.log.push(`roles adjusted: ${counts.imposters} imposters, ${counts.white} Mr. White`);
     run.rs.phase = 'play';
-    run.rs.imposter = { step: 'deal', round: 1, rounds: p.rounds, cycle: 1, seconds: p.seconds, counts, roles: {}, words: null, perm: null, alive: [], seen: [], first: null, out: [], last: null, scores: {}, result: null };
+    run.rs.imposter = { step: 'deal', round: 1, rounds: p.rounds, cycle: 1, seconds: p.seconds, hints: p.hints, counts, roles: {}, words: null, perm: null, alive: [], seen: [], first: null, out: [], last: null, scores: {}, result: null };
     deal(run);
   },
   allowed: (state, rs, seat) => allowed(isGm(state, seat), rs.imposter!, seat),

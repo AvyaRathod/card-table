@@ -86,6 +86,8 @@ interface GameUi<O> {
   handoff?: (snap: Snapshot) => SeatId | null;
   /** The game times its own turns (from its options): Create hides the room's turn timer, which it would ignore. */
   ownClock?: true;
+  /** The pack is picked on its own screen, after the settings. */
+  packsNext?: true;
   /** Local play saves the game on this device after every move; the setup screen offers Continue. */
   saves?: true;
   /** Local play: the shuffle to deal with (e.g. one known to be winnable); none = a random one. */
@@ -108,7 +110,7 @@ function ui<O extends Record<string, unknown>>(game: Game<GameId, O>, { Options,
       const p = game.parseOptions(value);
       return (
         <>
-          {isContentGame(game.id) && <PackPicker game={game} value={value} onChange={onChange} />}
+          {isContentGame(game.id) && !rest.packsNext && <PackPicker game={game} value={value} onChange={onChange} />}
           {p.ok && Options && <Options value={p.options} onChange={onChange} {...(shared !== undefined ? { shared } : {})} />}
         </>
       );
@@ -317,6 +319,7 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Result: load(() => import('../table/Imposter').then((m) => m.ImposterStandings)),
     ownClock: true,
     ownPass: true,
+    packsNext: true,
     // Looking goes round the table; a caught Mr. White guesses; the rest is the host's phone.
     handoff: (snap) => {
       const t = snap.rules?.imposter;
