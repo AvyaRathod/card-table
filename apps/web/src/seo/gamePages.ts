@@ -46,7 +46,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
   cabo: {
     also: ['Cambio'],
     about: [
-      'Cabo is a memory card game for 2 to 5 players. Everyone has face-down cards, and you see only two of your own at the start. On your turn you draw, swap high cards for low ones, and use special cards to peek, spy or trade. When you think you have the lowest hand, you call Cabo and everyone else gets one more turn.',
+      'Cabo is a memory card game for 2 to 5 players. Everyone has face-down cards, and you see only half of your own at the start. On your turn you draw, swap high cards for low ones, and use special cards to peek, spy or trade. When you think you have the lowest hand, you call Cabo and everyone else gets one more turn.',
       'It is played with an ordinary deck. Low cards are good, a red king is worth nothing and a black king costs 13. The hard part is remembering where everything went after a few swaps.',
     ],
     faq: [
@@ -56,21 +56,21 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     ],
   },
   'kaali-teeri': {
-    also: ['Kali Teeri', '3 of Spades', 'Kali Ni Tidi', '250'],
+    also: ['Kali Teeri', '3 of Spades', 'Kali Ni Tidi'],
     about: [
       'Kaali Teeri is an Indian trick-taking card game for 4 to 8 players, named after the black three: the 3 of spades, worth 30 points on its own. Players bid for how many of the 250 points they can take. The winner of the bidding picks the trump suit and calls partner cards. Whoever holds a called card is secretly on their side.',
-      'The secret partners make the game. Nobody knows the teams until a called card is played, so half the table is guessing who to help. Families know it by many names and spellings, including Kali Teeri, Kali Ni Tidi and 3 of Spades.',
+      'The secret partners make the game. Only the partners themselves know who they are until a called card is played, so the rest of the table is guessing who to help. Families know it by many names and spellings, including Kali Teeri, Kali Ni Tidi and 3 of Spades.',
     ],
     faq: [
       ['How are points counted in Kaali Teeri?', 'The 3 of spades is worth 30. Every ace, king, queen, jack and 10 is worth 10, and every 5 is worth 5. That makes 250 with one deck.'],
-      ['How many partners do you call?', 'One with 4 players, two with 5 to 7, and three with 8. The host can change it before the game.'],
-      ['Can you play Kaali Teeri with two decks?', 'Yes. With 6 or 8 players the host can choose two decks. There are then 500 points to play for and the bidding opens at 250.'],
+      ['How many partners do you call?', 'One with 4 players, two with 5 to 7, and three with 8. With 5 or more players the host can change it before the game.'],
+      ['Can you play Kaali Teeri with two decks?', 'Yes. With 6 to 8 players the host can choose two decks. There are then 500 points to play for and the bidding opens at 250.'],
     ],
   },
   elevens: {
     also: [],
     about: [
-      'Elevens is a card game for 2 to 4 players about making 11. You play a card from your hand, and it takes any face-up cards in the centre that add up to 11 with it, such as 8 and 3 or 2, 4 and 5. Whoever has collected the most cards when the deck runs out wins.',
+      'Elevens is a card game for 2 to 4 players about making 11. You play a card from your hand, and it takes any face-up cards in the centre that add up to 11 with it, such as 8 and 3 or 2, 4 and 5. Whoever has collected the most cards when the cards run out wins.',
       'It is a fishing game, the same family as Pasur, a favourite in Iran where cards are also captured by making 11. This version keeps the scoring simple: you count cards, not special points.',
     ],
     faq: [
@@ -83,7 +83,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
   judgement: {
     also: ['Kachuful', 'Oh Hell', 'Forecasting', 'Judgment'],
     about: [
-      'Judgement is a trick-taking card game for 3 to 7 players in which you say exactly how many tricks you will win, and score only if you are right. Winning too many is as bad as winning too few. The hands get smaller every round, and the trump suit changes each time.',
+      'Judgement is a trick-taking card game for 3 to 7 players in which you say exactly how many tricks you will win, and score only if you are right. Winning too many is as bad as winning too few. The hands usually get smaller every round, and the trump suit changes each time.',
       'In India it is widely known as Kachuful, and elsewhere as Oh Hell. The dealer bids last and may not make the bids add up to the number of tricks, so somebody at the table always has to miss.',
     ],
     faq: [
@@ -198,7 +198,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     faq: [
       ['How is Cut Throat different from Land Grab?', 'The cards are harsher, debts carry on as IOUs, and three full sets win at once instead of only on your own turn.'],
       ['Is a big bank safe in Cut Throat?', 'No, it makes you a target. Spread your cards about.'],
-      ['How do you pay off an IOU?', 'With cards from your table. Pay with one that is no use to the player you owe.'],
+      ['How do you pay off an IOU?', 'With a card from your hand at the start of your next turn, which also uses one of your three plays. Pay with one that is no use to the player you owe.'],
     ],
   },
   'four-in-a-row': {
@@ -234,7 +234,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     also: ['Tigers and Goats', 'Baghchal'],
     about: [
       'Bagh Chal is a board game from Nepal for two players with unequal sides. One player has 4 tigers and tries to eat 5 goats by jumping over them. The other has 20 goats and tries to surround the tigers until none can move. It is played on 25 points joined by lines.',
-      'The name means roughly “moving tiger”. The two sides feel like different games, so here a match is two games and you swap sides in between. In 2009 Lim Yew Jin and Jurg Nievergelt showed by computer that perfect play by both sides ends in a draw.',
+      'The name means roughly “moving tiger”. The two sides feel like different games, so here a match is usually two games and you swap sides in between. In 2009 Lim Yew Jin and Jurg Nievergelt showed by computer that perfect play by both sides ends in a draw.',
     ],
     faq: [
       ['Who wins more often, tigers or goats?', 'With perfect play neither does. Beginners usually find the tigers easier, because one careless goat is enough to be eaten.'],
@@ -243,6 +243,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     ],
     sources: [
       ['Wikipedia: Bagh-chal', 'https://en.wikipedia.org/wiki/Bagh-chal'],
+      ['Lim and Nievergelt: Tigers and Goats is a draw', 'https://library2.msri.org/books/Book56/files/22jin.pdf'],
       ['Kathmandu Post: Bagh Chal', 'https://kathmandupost.com/art-culture/2021/09/09/bagh-chal-a-native-board-game-on-the-brink-of-extinction'],
     ],
   },
@@ -250,7 +251,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     also: [],
     about: [
       'Reversi is a two-player board game played with black and white discs on an 8 by 8 board. You place a disc so that it traps a line of the other player’s discs between two of yours, and every trapped disc turns over to your colour. When nobody can move, the player with the most discs wins.',
-      'It went on sale in London in 1883. Lewis Waterman later swore in court that he had devised it, though a rival, John Mollett, claimed it too. You can play today’s usual opening here, or the old London way, which starts on an empty board.',
+      'It went on sale in London in 1883. Lewis Waterman and John Mollett both claimed to have invented it, and each called the other a fraud. You can play today’s usual opening here, or the old London way, which starts on an empty board.',
     ],
     faq: [
       ['Why are corners so important in Reversi?', 'A disc in a corner can never be turned over. Be careful with the squares beside one, because playing there often gives the corner away.'],
@@ -290,10 +291,10 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     also: [],
     about: [
       'Kriegsspiel is the war game that Prussian officers trained with in the 1820s. Two players each command an army they can see and an enemy they mostly cannot. You write orders in secret, both sides move at once, and an umpire tells each side only what its own troops would know. Here the app is the umpire.',
-      'Georg von Reisswitz presented his version in 1824, building on his father’s, and the king had sets sent to the army’s regiments. Ours is a short game in that spirit, with our own map: 12 turns, a secret mission for each side and dice for the fighting. It is not Kriegspiel, the chess variant with hidden pieces.',
+      'Georg von Reisswitz presented his version in 1824, building on his father’s, and the king had sets sent to the army’s regiments. Ours is a short game in that spirit, with our own map: up to 12 turns, a secret mission for each side and dice for the fighting. It is not Kriegspiel, the chess variant with hidden pieces.',
     ],
     faq: [
-      ['How long does a game of Kriegsspiel take here?', 'It lasts 12 turns, with up to three orders each turn. It is one of the longer and more demanding games on Card Table.'],
+      ['How long does a game of Kriegsspiel take here?', 'Up to 12 turns, with up to three orders each turn. It is one of the longer and more demanding games on Card Table.'],
       ['Can both players win Kriegsspiel?', 'Yes. Each side has its own secret mission. You can both carry yours out, or neither of you.'],
       ['Can you play Kriegsspiel alone?', 'Yes, against the computer on Easy, Medium or Hard. Afterwards you can watch the whole battle again with both armies visible.'],
     ],
@@ -336,7 +337,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     faq: [
       ['Is there always a match?', 'Yes, always exactly one. It may be a different size and turned another way.'],
       ['What happens if you tap the wrong picture?', 'You have to wait 2 seconds before you can tap again.'],
-      ['How long does a game take?', 'The short game uses 20 cards and takes a few minutes. The full game uses all 57.'],
+      ['How long does a game take?', 'The short game plays for 20 centre cards and takes a few minutes. The full game uses all 57.'],
     ],
   },
   'last-card-colour': {
@@ -346,7 +347,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
       'Groups argue about the house rules, so you can pick yours before you start: Classic, Stacking, Draw till you play, Seven-Zero or Liar’s. The app then keeps everyone to them.',
     ],
     faq: [
-      ['Can you play a Wild +4 at any time?', 'Only if you have no card of the colour in play. The next player may challenge you: if you broke the rule you draw 4, and if you did not they draw 6.'],
+      ['Can you play a Wild +4 at any time?', 'In the Classic game, only if you have no card of the colour in play. The next player may challenge you: if you broke the rule you draw 4, and if you did not they draw 6.'],
       ['Can you stack draw cards?', 'Yes, if you choose the Stacking variation before the game.'],
       ['Do you have to say “Last card”?', 'That is up to your group. The app does not check it.'],
     ],
@@ -376,7 +377,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     ],
   },
   'never-have-i-ever': {
-    also: ['Ten Fingers', 'I Have Never'],
+    also: ['Ten Fingers', 'I’ve Never'],
     about: [
       'Never Have I Ever is a party game for 2 to 20 players in which somebody reads out a thing they claim never to have done, and everyone admits whether they have. Here all the answers are given in secret and shown together, so nobody can wait to see what the others say.',
       'There is no winner. The point is the story behind each surprising “I have”. The app offers five statements to choose from on every turn, and counts how often each player has confessed.',
@@ -438,7 +439,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
   fishbowl: {
     also: ['Salad Bowl', 'The Hat Game', 'Celebrity'],
     about: [
-      'Fishbowl is a team party game played in three rounds with the same words each time. First you describe them, then you may say only one word, and in the last round you act them out in silence. The team that guesses the most across all three rounds wins. It is for 4 to 20 players.',
+      'Fishbowl is a team party game played in three rounds with the same words each time. First you describe them, then you may say only one word, and in the last round you act them out in silence. The team with the most points across all three rounds wins. It is for 4 to 20 players.',
       'By the third round everyone knows what is in the bowl, so a raised eyebrow can be enough. You may know it as Salad Bowl, the Hat Game or Celebrity. The app fills the bowl for you, so there are no slips of paper to write.',
     ],
     faq: [
@@ -504,14 +505,14 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
     ],
     faq: [
       ['Do faster answers score more?', 'No. Every right answer is worth one point, as long as it arrives before time runs out.'],
-      ['Can you change your answer?', 'No. The first one you tap is final.'],
+      ['Can you change your answer?', 'Yes, until everyone has answered or the time runs out. After that it is final.'],
       ['Can a team share one phone?', 'Yes. Join once for each team, with the team’s name as the player name.'],
     ],
   },
   'most-likely-to': {
     also: [],
     about: [
-      'Most Likely To is a party game for 3 to 20 players. A prompt goes up, such as who is most likely to miss a flight, and everybody secretly votes for the player it suits best. Then all the votes are shown, and whoever got the most wins the round, whether they like it or not.',
+      'Most Likely To is a party game for 3 to 20 players. A prompt goes up, such as who is most likely to fall asleep at a party, and everybody secretly votes for the player it suits best. Then all the votes are shown, and whoever got the most wins the round, whether they like it or not.',
       'It is at its best with people who know each other well. Because the votes are secret until the end, you get honest opinions and not just the first name somebody shouts.',
     ],
     faq: [
