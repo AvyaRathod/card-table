@@ -3,7 +3,7 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { gooseDef, baghChalDef, reversiDef, lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { gooseDef, baghChalDef, reversiDef, lobbyistDef, fourDef, mansionDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
@@ -11,6 +11,7 @@ import { Golf, GolfStandings } from './Golf';
 import { Goose } from './Goose';
 import { BaghChal } from './BaghChal';
 import { Reversi } from './Reversi';
+import { Mansion, MansionStandings } from './Mansion';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
@@ -633,6 +634,26 @@ describe('board games', () => {
     expect(button('Row 3, column 4: black, the latest disc')).toBeTruthy();
     expect(button('Row 4, column 4: black')).toBeTruthy();
     expect(screen.getByText('Your turn: tap a marked square to catch black discs.')).toBeTruthy();
+  });
+
+  it('The Mansion of Happiness: the turn player throws, the board says what a square does, the winner is named', () => {
+    const { ui } = game(mansionDef, ['Ravi', 'Asha'], Mansion);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi to throw…')).toBeTruthy();
+    expect((button('Ravi throws next') as HTMLButtonElement).disabled).toBe(true);
+    press('34, Cheat: what it does');
+    expect(screen.getByRole('dialog').textContent).toContain('locked in the House of Correction, 30: miss 1 turn');
+    press('Got it');
+    let snap = ui('s1');
+    press('Throw the die');
+    snap = ui('s1');
+    const thrown = snap.rules!.mansion!;
+    expect(screen.getByText(`You threw ${thrown.last!.dice[0]} and are on ${thrown.pos.s1}.`)).toBeTruthy();
+    expect(screen.getByText('Waiting for Asha to throw…')).toBeTruthy();
+    expect(screen.getByRole('img', { name: `You, on ${thrown.pos.s1}` })).toBeTruthy();
+    cleanup();
+    render(<MansionStandings snap={{ ...snap, rules: { ...snap.rules!, mansion: { ...thrown, step: 'over', pos: { s1: 40, s2: 67 } } } }} viewer="s1" />);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Asha 67', 'You 40']);
   });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {

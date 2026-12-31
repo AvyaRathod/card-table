@@ -51,7 +51,7 @@ html[data-cafe] .join-toasts :is(.join-yes, .join-all) { background: var(--t-pag
 /* ---- The card table. Party, quiz, bluff and stage games keep their own colours unless the cafe chose its own for them ('cafe').
    Those skins set the same variables on <body>, so this must be on <body> too, and stronger. ---- */
 html[data-cafe='cafe'] body:has(main.play),
-html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='mafia'], [data-skin='imposter'], [data-skin='ballot'], [data-skin='goose'], [data-skin='bagh-chal'], [data-skin='reversi'], [data-skin='party'], [data-skin='guess'], [data-skin='bluff'], [data-skin='quiz']))) {
+html[data-cafe='own'] body:has(main.play):not(:has(main.play:is([data-skin='mafia'], [data-skin='imposter'], [data-skin='ballot'], [data-skin='goose'], [data-skin='bagh-chal'], [data-skin='reversi'], [data-skin='mansion'], [data-skin='party'], [data-skin='guess'], [data-skin='bluff'], [data-skin='quiz']))) {
   --felt: var(--t-table); --felt-2: var(--t-table-2); --felt-3: var(--t-table-3); --felt-glow: var(--t-table); --felt-edge: var(--t-table-edge); --glass: var(--t-table-3); --dock: var(--t-table-3);
   --ink: var(--t-table-text); --muted: var(--t-table-muted); --line: var(--t-table-line); --edge: var(--t-table-line); --panel: rgba(var(--t-table-shade), 0.18); --panel-2: rgba(var(--t-table-shade), 0.3);
   --button: var(--t-table-button); --button-ink: var(--t-table-button-ink); --accent: var(--t-table-mark); --accent-ink: var(--t-table-mark-ink); --halo: var(--t-table-halo); --link: var(--t-table-mark);

@@ -233,6 +233,12 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/WhoIsIt').then((m) => m.WhoIsIt)),
     Result: load(() => import('../table/WhoIsIt').then((m) => m.WhoStandings)),
   }),
+  'mansion-of-happiness': ui(gameById('mansion-of-happiness'), {
+    art: { text: ['Only the guilty…', '…are punished.'] },
+    Screen: load(() => import('../table/Mansion').then((m) => m.Mansion)),
+    Result: load(() => import('../table/Mansion').then((m) => m.MansionStandings)),
+    handoff: (snap) => snap.rules?.mansion?.turn ?? null,
+  }),
   'same-same': ui(gameById('same-same'), {
     art: { text: ['Where is it…', 'Kite!'] },
     Options: SameSameOptions,

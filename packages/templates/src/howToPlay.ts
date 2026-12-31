@@ -434,6 +434,28 @@ const four: HowToPlay = {
   zones: deckZone,
 };
 
+const mansion: HowToPlay = {
+  summary: 'A race of 67 squares for 2 to 6 players with one die, from a board of the 1840s. Virtues carry you on, vices send you back.',
+  goal: 'Be the first to land on the Mansion of Happiness, square 67.',
+  onScreen: ['The whole board. Everyone has a counter in their own colour, and starts outside, before square 1.', 'The number beside each name is the square they are on.', 'The squares with a small “i” do something: tap one to see it up close and read what it does.'],
+  onYourTurn: [
+    'Throw the die. Your counter moves that many squares.',
+    'A virtue carries you 6 further: 2, 4, 13, 15, 18, 23, 31, 33, 38, 42, 45, 52 and 54.',
+    'A vice sends you back where you were: 7, 20, 25 and 61.',
+    'Other pictures send you on or back: 6 to 10, 9 to 12, 14 to 6, 17 to 11, 26 to 18, 28 to 22, 43 to 36, 47 to 40 and 63 to 55.',
+    'Cheat (34) locks you in the House of Correction for 1 turn, Robber (57) in Prison for 2. Then you start the game again.',
+  ],
+  winning: ['Land on 67 exactly. Throw too much and you go back to the Seat of Expectation, 60. Throw too much a second time and you start again.', 'First on 67 wins.'],
+  appChecks: 'The app throws the die, moves the counters and keeps the prisoners. If the room has a turn timer and it runs out, it throws for you.',
+  tips: [
+    'Land on another player’s square and you take it: they go back to where you came from.',
+    'Poverty, the Whipping Post, the Stocks and the other punishments do nothing if the die takes you there. Only the guilty are punished.',
+    'While someone is locked in 30 or 50, a throw that lands there sends you back. If you are sent there for the same crime you take their cell, and they start again.',
+  ],
+  variations: [],
+  zones: { deck: { name: 'Die', purpose: 'The app shuffles these cards to throw the die. Nothing to do here.' } },
+};
+
 const seaBattle: HowToPlay = {
   summary: 'Two players hide five ships each, then fire at squares they can’t see. A hit earns another shot.',
   goal: 'Sink all five of the other player’s ships first.',
@@ -1133,6 +1155,7 @@ export const HELP = {
   goose,
   baghChal,
   reversi,
+  mansion,
   seaBattle,
   whoIsIt,
   sameSame,

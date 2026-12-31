@@ -13,6 +13,7 @@ import './imposter.css';
 import './race.css';
 import './bagh.css';
 import './reversi.css';
+import './mansion.css';
 import './night.css';
 import './result.css';
 import './cafe.css';

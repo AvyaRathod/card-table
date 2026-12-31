@@ -7,7 +7,7 @@ import { backdrop } from './backdrop';
 /** A race game's board (Goose, …): a printed picture, pieces that hop square by square, and squares that open when tapped. */
 
 /** The picture upright and turned on its side for wide screens (`turn` = degrees). Sizes and spots are in its own pixels. */
-export type RaceArt = { src: string; wide: string; w: number; h: number; turn: 90 | -90 };
+export type RaceArt = { src: string; wide: string; w: number; h: number; turn: 90 | -90; /** The numbers are at the foot of the squares, not the top. */ foot?: boolean };
 /** A square: the middle of its number, the middle of its far edge, and how wide it is. */
 export type Spot = readonly [nx: number, ny: number, ex: number, ey: number, wide?: number];
 export type SquareInfo = { title: string; text: string };
@@ -153,7 +153,7 @@ function Square({ n, from, art, spot, info, onClose }: { n: number; from: { x: n
     <div className="sheet-backdrop rb-backdrop" {...backdrop(onClose)}>
       <div className="rb-card" role="dialog" aria-modal="true" aria-labelledby="rb-title" style={{ ['--fx' as string]: `${from.x}px`, ['--fy' as string]: `${from.y}px` }}>
         <div className="rb-big" style={{ width: b.sw * s, height: b.sh * s }}>
-          <img src={art.src} alt="" draggable={false} style={{ width: art.w, height: art.h, transform: `translate(${(b.sw * s) / 2}px, ${(b.sh * s) / 2}px) rotate(${-b.a}deg) scale(${s}) translate(${-b.x}px, ${-b.y}px)` }} />
+          <img src={art.src} alt="" draggable={false} style={{ width: art.w, height: art.h, transform: `translate(${(b.sw * s) / 2}px, ${(b.sh * s) / 2}px) rotate(${(art.foot ? 180 : 0) - b.a}deg) scale(${s}) translate(${-b.x}px, ${-b.y}px)` }} />
         </div>
         <h2 id="rb-title">
           {n} · {info.title}

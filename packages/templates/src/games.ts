@@ -384,6 +384,8 @@ export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in
 export const gooseDef = ownTable('goose', 'Goose', { min: 2, max: 6 }, { pattern: 'goose' });
 export const baghChalDef = (games = 2): GameDef => ownTable('bagh-chal', 'Bagh Chal', TWO, { pattern: 'bagh', games });
 export const reversiDef = (old = false): GameDef => ownTable('reversi', 'Reversi', TWO, { pattern: 'reversi', old });
+/** The Mansion of Happiness: a race of 67 squares with one die. */
+export const mansionDef = ownTable('mansion-of-happiness', 'The Mansion of Happiness', { min: 2, max: 6 }, { pattern: 'mansion' });
 export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
 export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
 /** Ten Rush: two players race to cover pairs. The packages/rules `ten` pattern deals and holds every card. */

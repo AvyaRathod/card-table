@@ -147,6 +147,26 @@ Each kind reads at arm's length on a phone, in colour and in words (never colour
 - Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
 - Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).
 
+## The Mansion of Happiness (2–6 players, pattern `mansion`)
+
+Asked for on 2026-12-31, from the rules and board of the 1843 game. One die, 67 squares, everyone starts outside (square 0). First to land on 67 wins.
+
+- **Virtue** (2, 4, 13, 15, 18, 23, 31, 33, 38, 42, 45, 52, 54): 6 further. **Vice** (7, 20, 25, 61): back where you were.
+- **Sent:** 6→10, 9→12, 14→6, 17→11, 26→18, 28→22, 43→36, 47→40, 63→55. **Cheat** 34→30, miss 1 turn; **Robber** 57→50, miss 2; then start the game again.
+- Only the guilty are punished: landing on 11, 22, 30, 36, 40, 50 or 55 with the die does nothing.
+- Two on one square: the newcomer takes it, the other goes back to where the newcomer came from.
+- Landing on 30 or 50 with the die while someone is locked there: back where you came from. Sent there for the same crime: you take the cell, and they start the game again.
+- Too much at the end: back to 60. A second time: start the game again.
+
+**Decisions the source rules leave open**
+- "Where you were" and "where the newcomer came from" are the square the turn started on.
+- A square you are sent to does nothing more: not a virtue, not the Water.
+- The two-on-one rule also holds on a square you are sent to, except in the cells: a prisoner and a visitor can share 30 or 50.
+- The displaced player just stands there. Any number can be outside the board.
+- A prisoner starts again when their first turn after the missed ones comes, and throws at once.
+- Starting again, for any reason, also clears the first "too much".
+- Turn timer runs out: the app throws. One player left: they win.
+
 ## Goose (2–6 players, pattern `goose`)
 
 The Game of the Goose, asked for on 2026-12-31. The board is "Speelbord voor ganzenbord met een familie", 1850–1899, Rijksmuseum, CC0. The goose is "Gans", Rijksmuseum, CC0, with our own scarves in six colours.
