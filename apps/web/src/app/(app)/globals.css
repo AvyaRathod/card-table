@@ -1593,10 +1593,10 @@ body:has(main[data-skin='mafia']), .sheet[data-skin='mafia'], .room-picker-full[
   --prompt: #dadeea; --prompt-ink: #1c2436; --shade: 255, 255, 255; --tint: 28, 36, 54; --halo: 179, 50, 58; color-scheme: light;
 }
 body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker-full[data-skin='imposter'] {
-  --felt: #ebf3f2; --felt-2: #ffffff; --felt-3: #ffffff; --felt-glow: #ebf3f2; --felt-edge: #ebf3f2; --dock: #dce8e6;
-  --ink: #17302f; --muted: #4f6665; --line: rgba(23, 48, 47, 0.14); --panel: #ffffff; --panel-2: rgba(23, 48, 47, 0.06);
-  --accent: #a84a22; --accent-ink: #ffffff; --link: #a84a22; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff; --suit-red: #c62828;
-  --prompt: #cfe3e0; --prompt-ink: #17302f; --shade: 255, 255, 255; --tint: 23, 48, 47; --halo: 168, 74, 34; color-scheme: light;
+  --felt: #5f22d6; --felt-2: #4716a8; --felt-3: #521bbf; --felt-glow: #5f22d6; --felt-edge: #5f22d6; --dock: #35107f;
+  --ink: #ffffff; --muted: #e0d3ff; --line: rgba(255, 255, 255, 0.28); --panel: rgba(24, 4, 74, 0.38); --panel-2: rgba(24, 4, 74, 0.38);
+  --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #4716a8; --good: #6ff0a6; --good-ink: #1b0b3d; --suit-red: #ff9d9d;
+  --prompt: #4716a8; --prompt-ink: #ffffff; --shade: 24, 4, 74; --tint: 255, 255, 255; --halo: 111, 240, 166; color-scheme: dark;
 }
 body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-full[data-skin='ballot'] {
   --felt: #f5f0e6; --felt-2: #ffffff; --felt-3: #ffffff; --felt-glow: #f5f0e6; --felt-edge: #f5f0e6; --dock: #ebe3d4;
@@ -1641,10 +1641,10 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --prompt: #2c3852; --prompt-ink: #eef1f7; --shade: 0, 0, 0; --tint: 238, 241, 247; --halo: 243, 161, 156; color-scheme: dark;
 }
 :where(html[data-mode='dark']) body:has(main[data-skin='imposter']), :where(html[data-mode='dark']) .sheet[data-skin='imposter'], :where(html[data-mode='dark']) .room-picker-full[data-skin='imposter'] {
-  --felt: #162627; --felt-2: #203335; --felt-3: #2b4143; --felt-glow: #162627; --felt-edge: #162627; --dock: #203335;
-  --ink: #eff8f6; --muted: #b0cdc9; --line: rgba(239, 248, 246, 0.16); --panel: rgba(239, 248, 246, 0.06); --panel-2: rgba(239, 248, 246, 0.1);
-  --accent: #ffb08e; --accent-ink: #162627; --link: #ffb08e; --glass: #203335; --good: #7ee0a1; --good-ink: #162627; --suit-red: #ff8a8a;
-  --prompt: #2c4a4c; --prompt-ink: #eff8f6; --shade: 0, 0, 0; --tint: 239, 248, 246; --halo: 255, 176, 142; color-scheme: dark;
+  --felt: #1c0b40; --felt-2: #2a1459; --felt-3: #351b6e; --felt-glow: #1c0b40; --felt-edge: #1c0b40; --dock: #2a1459;
+  --ink: #f6f1ff; --muted: #c5b5ea; --line: rgba(246, 241, 255, 0.2); --panel: rgba(246, 241, 255, 0.08); --panel-2: rgba(246, 241, 255, 0.1);
+  --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #2a1459; --good: #6ff0a6; --good-ink: #1c0b40; --suit-red: #ff9d9d;
+  --prompt: #351b6e; --prompt-ink: #f6f1ff; --shade: 0, 0, 0; --tint: 246, 241, 255; --halo: 111, 240, 166; color-scheme: dark;
 }
 :where(html[data-mode='dark']) body:has(main[data-skin='ballot']), :where(html[data-mode='dark']) .sheet[data-skin='ballot'], :where(html[data-mode='dark']) .room-picker-full[data-skin='ballot'] {
   --felt: #1b1714; --felt-2: #27211c; --felt-3: #322b25; --felt-glow: #1b1714; --felt-edge: #1b1714; --dock: #27211c;
@@ -1691,20 +1691,10 @@ main[data-skin] .mafia-phase { font-family: var(--head); letter-spacing: -0.02em
 .st-round { margin: 0 auto; align-self: center; font-weight: 700; color: var(--muted); }
 .st-emoji { font-size: 64px; line-height: 1; }
 .st-first { font-size: 20px; font-weight: 800; color: var(--link, #ffb02e); }
-.st-trio { display: flex; justify-content: center; align-items: flex-end; }
-.st-trio > :nth-child(2) { margin: 0 -18px; position: relative; }
-.st-cover {
-  display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 420px); min-height: 62dvh; justify-content: center; padding: 20px 12px;
-  border: 1px solid var(--line); border-radius: 28px; background: var(--panel-2); color: var(--ink); font: inherit; text-align: center; cursor: pointer; touch-action: pan-x;
-}
-.st-name { font: 800 40px/1.1 var(--head); overflow-wrap: anywhere; }
-.st-swipe { font-size: 28px; animation: st-bob 1.4s ease-in-out infinite; }
-.st-ask { max-width: 280px; font-weight: 600; }
-.st-secret { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: min(100%, 420px); margin: 0 auto; min-height: 62dvh; }
+.st-trio { width: min(100%, 230px); height: auto; }
 .st-big { font: 800 42px/1.15 var(--head); overflow-wrap: anywhere; }
 .stage .primary, .stage .secondary { width: 100%; min-height: 56px; border-radius: 18px; font-size: 18px; font-weight: 800; }
 .stage .secondary { background: rgba(var(--tint), 0.18); color: var(--ink); border-color: transparent; }
-.st-go { margin-top: 24px; }
 .st-body .thumb { width: 100%; }
 .st-ring { display: grid; place-items: center; width: 220px; height: 220px; border-radius: 50%; background: conic-gradient(rgba(var(--tint), 0.55) var(--left), rgba(var(--tint), 0.14) 0); }
 .st-ring span { display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: var(--felt); font: 800 52px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
@@ -1719,7 +1709,7 @@ main[data-skin] .mafia-phase { font-family: var(--head); letter-spacing: -0.02em
 .st-pick small { font-size: 12px; font-weight: 700; color: var(--link, #ffd166); }
 .st-pick.picked { border-color: var(--accent); background: rgba(var(--tint), 0.16); }
 .st-pick.picked .st-pick-name::after { content: ' ✓'; }
-.st-pick:focus-visible, .st-cover:focus-visible { outline: 3px solid rgb(var(--tint)); outline-offset: 2px; }
+.st-pick:focus-visible { outline: 3px solid rgb(var(--tint)); outline-offset: 2px; }
 .st-guess { display: grid; gap: 10px; width: 100%; }
 .st-guess input { min-height: 56px; border-radius: 16px; text-align: center; font-size: 18px; }
 .st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 0; }
@@ -1733,8 +1723,6 @@ main[data-skin] .mafia-phase { font-family: var(--head); letter-spacing: -0.02em
 }
 .st-flash strong { font: 800 40px/1.15 var(--head); }
 @keyframes st-flash { 0%, 75% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
-@keyframes st-bob { 50% { transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) { .st-swipe { animation: none; } }
 /* The accent is for buttons: as text it is hard to read. */
 body:has(main:is([data-skin='mafia'], [data-skin='imposter'])) :is(a:not(.btn, .back-link), .rules-body h3) { color: var(--link); }
 /* Setup: the settings as rounded cards. */

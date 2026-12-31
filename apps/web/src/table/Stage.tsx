@@ -7,62 +7,108 @@ import { Avatar } from '../avatar/Avatar';
 import type { SeatId } from '@cardtable/schema';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-/** A figure in a hat and dark glasses, in one of three coats. */
-export function Figure({ coat = '#232a36', hat = '#11151d', size = 96 }: { coat?: string; hat?: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
-      <path d="M14 96c2-22 16-32 34-32s32 10 34 32z" fill={coat} />
-      <path d="M40 66l8 14 8-14z" fill="#fff" opacity=".85" />
-      <circle cx="48" cy="44" r="20" fill="#f0b98d" />
-      <path d="M29 33c0-16 8-24 19-24s19 8 19 24z" fill={hat} />
-      <rect x="16" y="30" width="64" height="8" rx="4" fill={hat} />
-      <g fill="#17131f">
-        <rect x="31" y="40" width="14" height="10" rx="4" />
-        <rect x="51" y="40" width="14" height="10" rx="4" />
-        <rect x="44" y="42" width="8" height="3" />
-      </g>
-      <path d="M41 56q7 4 14 0" fill="none" stroke="#7a3f2a" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+/** Who is under the hat: art in public/imposter, drawn for this app. */
+export const Figure = ({ who, size = 200 }: { who: 'imposter' | 'white' | 'civilian'; size?: number }) => <img className="st-figure" src={`/imposter/${who}.svg`} width={size} height={Math.round((size * 340) / 300)} alt="" />;
+export const Trio = () => <img className="st-trio" src="/imposter/crew.svg" width={600} height={441} alt="" />;
 
-export const Trio = () => (
-  <div className="st-trio">
-    <Figure coat="#e9e4f5" hat="#f6f2ff" size={88} />
-    <Figure size={124} />
-    <Figure coat="#b8323a" hat="#5c1a20" size={88} />
-  </div>
-);
+/** How far the cover can go up, as a part of the screen's height, and how much of that counts as having looked. */
+const LIFT = 0.42;
+const LOOKED = 0.6;
 
-/** A secret kept under a cover until its owner taps or swipes it up. Give it a `key` so it covers again for the next person. */
-export function SecretCover({ name, ask, children }: { name: string; ask: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const from = useRef(0);
-  if (open) return <div className="st-secret">{children}</div>;
+/**
+ * A secret under a card that covers the screen's upper part. The card goes up with the finger (or while Enter or Space is held) and
+ * falls back the moment it is let go. `action` appears once its owner has looked. Give it a `key` so it starts again for the next person.
+ */
+export function SecretCover({ name, ask, again, children, action }: { name: string; ask: string; again: string; children: ReactNode; action: ReactNode }) {
+  const from = useRef<number | null>(null);
+  const [up, setUp] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const max = () => innerHeight * LIFT;
+  const lift = (px: number) => {
+    const y = Math.max(0, Math.min(max(), px));
+    setUp(y);
+    if (y >= max() * LOOKED) setSeen(true);
+  };
+  const drop = () => {
+    clearTimeout(timer.current);
+    from.current = null;
+    setHeld(false);
+    setUp(0);
+  };
+  const isKey = (key: string) => key === 'Enter' || key === ' ';
   return (
-    <>
+    <div className="st-lift">
+      <div className="st-secret" role="status">
+        {up > 0 && children}
+      </div>
       <button
         type="button"
-        className="st-cover"
-        onClick={() => setOpen(true)}
-        onTouchStart={(e) => (from.current = e.touches[0]!.clientY)}
-        onTouchEnd={(e) => from.current - e.changedTouches[0]!.clientY > 40 && setOpen(true)}
+        className={`st-cover${held ? ' held' : ''}`}
+        style={{ transform: `translateY(${-up}px)` }}
+        aria-label={`${name}. ${ask}`}
+        onPointerDown={(e) => {
+          if (e.button) return;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          from.current = e.clientY;
+          setHeld(true);
+        }}
+        onPointerMove={(e) => from.current !== null && lift(from.current - e.clientY)}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+        onLostPointerCapture={drop}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (!isKey(e.key)) return;
+          e.preventDefault();
+          if (!e.repeat) lift(max());
+        }}
+        onKeyUp={(e) => {
+          if (!isKey(e.key)) return;
+          e.preventDefault();
+          drop();
+        }}
+        onBlur={drop}
+        onClick={(e) => {
+          // A screen reader's or switch's press: it can't hold, so the card stays up long enough to read.
+          if (e.detail) return;
+          lift(max());
+          clearTimeout(timer.current);
+          timer.current = setTimeout(drop, 5000);
+        }}
       >
         <strong className="st-name">{name}</strong>
         <Trio />
-        <span className="st-swipe" aria-hidden="true">↑</span>
-        <span className="st-ask">{ask}</span>
+        <span className="st-swipe" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 14l6-6 6 6M6 20l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Swipe up
+        </span>
       </button>
-    </>
+      <div className="st-foot">
+        <p>{seen ? again : ask}</p>
+        {seen && action}
+      </div>
+    </div>
   );
 }
 
 /** A beat between steps: fills the screen, then fades by itself (CSS). It never blocks a tap. Change `key` to replay. */
-export const Flash = ({ icon, title, sub }: { icon?: string; title: string; sub?: string }) => (
-  <div className="st-flash" aria-hidden="true">
+export const Flash = ({ icon, title, sub, count }: { icon?: string; title: string; sub?: string; /** Count 3, 2, 1 under it. */ count?: boolean }) => (
+  <div className={`st-flash${count ? ' counting' : ''}`} aria-hidden="true">
     {icon && <span className="st-emoji">{icon}</span>}
     <strong>{title}</strong>
     {sub && <span>{sub}</span>}
+    {count && (
+      <span className="st-count">
+        <b>3</b>
+        <b>2</b>
+        <b>1</b>
+      </span>
+    )}
   </div>
 );
 

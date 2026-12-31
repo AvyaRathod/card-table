@@ -1,6 +1,7 @@
 'use client';
 /** Each game's setup controls (registered per game in games/registry.tsx). */
 import { type Game, type GameId, LAST_CARD, LAST_CARD_VARIANTS, MIN_ANSWERS, type OptionsOf, SOLITAIRE_LEVELS, type SolitaireLevel, gameById, packChoice, packsFor } from '@cardtable/templates';
+import type { ReactNode } from 'react';
 import { setLastVariant } from './config';
 import { useContent } from './content';
 
@@ -27,7 +28,8 @@ export function PackPicker({ game, value, onChange }: { game: Game<GameId>; valu
   // As the game itself does: nothing picked and the usual pack is off, so the first one plays.
   const current = value.pack === undefined && !packs.some((p) => p.id === asked) ? (packs[0]?.id ?? '') : asked;
   if (packs.length === 1 && packs[0]!.id === current) return null;
-  return <Modes legend="Pack" name={`${game.id}-pack`} value={current} onChange={(id) => onChange({ ...value, ...packChoice(id) })} modes={packs.map((p) => [p.id, p.name, p.about] as const)} />;
+  const pictures = game.id === 'imposter' ? (id: string) => <span className="mode-emoji">{IMPOSTER_PACK_ART[id] ?? '🃏'}</span> : undefined;
+  return <Modes legend="Pack" name={`${game.id}-pack`} value={current} onChange={(id) => onChange({ ...value, ...packChoice(id) })} modes={packs.map((p) => [p.id, p.name, p.about] as const)} art={pictures} />;
 }
 
 /** A game's variations (from its registration); each says in one line what it changes. The pick is remembered on this device. */
@@ -56,17 +58,24 @@ export function VariantPicker({ game, value, onChange }: { game: Game<GameId>; v
   );
 }
 
-/** A radio list of modes, each with a one-line description. */
-function Modes<M extends string>({ legend, name, value, onChange, modes }: { legend: string; name: string; value: M; onChange: (m: M) => void; modes: readonly (readonly [M, string, string])[] }) {
+const IMPOSTER_PACK_ART: Record<string, string> = { 'imposter-mixed': '🎁', 'imposter-nature': '🦁', 'imposter-food': '🍕', 'imposter-daily': '⏰' };
+
+/** A radio list of modes, each with a one-line description; with `art`, tiles with a picture. */
+function Modes<M extends string>({ legend, name, value, onChange, modes, art }: { art?: ((m: M) => ReactNode) | undefined; legend: string; name: string; value: M; onChange: (m: M) => void; modes: readonly (readonly [M, string, string])[] }) {
   return (
-    <fieldset className="variants" role="radiogroup" aria-label={legend.replace(/ \(.*/, '')}>
+    <fieldset className={`variants${art ? ' mode-tiles' : ''}`} role="radiogroup" aria-label={legend.replace(/ \(.*/, '')}>
       <legend>{legend}</legend>
       {modes.map(([m, label, about]) => (
         <label key={m} className={`option variant${value === m ? ' picked' : ''}`}>
           <input type="radio" name={name} checked={value === m} onChange={() => onChange(m)} />
+          {art && (
+            <span className="mode-art" aria-hidden="true">
+              {art(m)}
+            </span>
+          )}
           <span>
             <strong>{label}</strong>
-            <small>{about}</small>
+            {about && <small>{about}</small>}
           </span>
         </label>
       ))}
@@ -75,7 +84,7 @@ function Modes<M extends string>({ legend, name, value, onChange, modes }: { leg
 }
 
 /** A − n + stepper. */
-function Stepper({ label, about, value, min, max, onChange, noun }: { label: string; about: string; value: number; min: number; max: number; onChange: (n: number) => void; noun: string }) {
+function Stepper({ label, about, value, min, max, onChange, noun, show }: { /** What to print for the value. */ show?: string; label: string; about: string; value: number; min: number; max: number; onChange: (n: number) => void; noun: string }) {
   return (
     <div className="rounds-step" role="group" aria-label={label}>
       <span className="rounds-label">
@@ -86,7 +95,7 @@ function Stepper({ label, about, value, min, max, onChange, noun }: { label: str
         −
       </button>
       <output className="rounds-n" aria-live="polite">
-        {value}
+        {show ?? value}
       </output>
       <button type="button" className="btn small" aria-label={`More ${noun}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
         +
@@ -271,9 +280,10 @@ export function FillBlankOptions({ value: fb, onChange, shared }: OptionsProps<O
   );
 }
 
-/** Mafia: how many of each special role; everyone else is a civilian. */
+const CLOCKS = [90, 180, 360] as const;
 export function ImposterOptions({ value, onChange }: OptionsProps<OptionsOf<'imposter'>>) {
   const set = (o: Partial<OptionsOf<'imposter'>>) => onChange({ ...value, ...o });
+  const clock = CLOCKS.indexOf(value.seconds);
   return (
     <div className="st-setup">
       <Modes
@@ -282,27 +292,18 @@ export function ImposterOptions({ value, onChange }: OptionsProps<OptionsOf<'imp
         value={value.white ? 'white' : 'classic'}
         onChange={(m) => set(m === 'white' ? { white: 1 } : { white: 0, imposters: Math.max(1, value.imposters) })}
         modes={[
-          ['classic', '🕵️ Imposters', 'A close word hides among you.'],
-          ['white', '🤍 With Mr. White', 'Someone has no word at all. 5+ players.'],
+          ['classic', 'Original', 'Imposters get a close, different word.'],
+          ['white', 'Mr. White', 'Someone gets no word at all. 5+ players.'],
         ]}
+        art={(m) => <img src={`/imposter/${m === 'white' ? 'white' : 'imposter'}.svg`} width={300} height={340} alt="" />}
       />
       <fieldset>
         <legend>Game settings</legend>
         <Stepper label="Imposters" about="Get a close, different word." noun="imposters" value={value.imposters} min={value.white ? 0 : 1} max={6} onChange={(imposters) => set({ imposters })} />
         {value.white > 0 && <Stepper label="Mr. White" about="Gets no word; can win by guessing it." noun="Mr. White" value={value.white} min={1} max={3} onChange={(white) => set({ white })} />}
         <Stepper label="Words" about="Secret words in the match." noun="words" value={value.rounds} min={1} max={10} onChange={(rounds) => set({ rounds })} />
+        <Stepper label="Discussion" about="Time for clues and arguing, each vote." noun="minutes" value={clock} min={0} max={CLOCKS.length - 1} onChange={(i) => set({ seconds: CLOCKS[i]! })} show={['1½ min', '3 min', '6 min'][clock]!} />
       </fieldset>
-      <Modes
-        legend="Discussion clock"
-        name="imposter-clock"
-        value={String(value.seconds) as '90' | '180' | '360'}
-        onChange={(s) => set({ seconds: Number(s) as 90 | 180 | 360 })}
-        modes={[
-          ['90', '1½ minutes', 'Clues only, quick.'],
-          ['180', '3 minutes', 'Clues and a short argument.'],
-          ['360', '6 minutes', 'Room to argue.'],
-        ]}
-      />
       <p className="hint">Too many hidden players for the group? The game lowers them.</p>
     </div>
   );
@@ -318,6 +319,7 @@ export function LobbyistOptions({ value, onChange }: OptionsProps<OptionsOf<'the
   );
 }
 
+/** Mafia: how many of each special role; everyone else is a civilian. */
 export function MafiaRoles({ value, onChange }: OptionsProps<OptionsOf<'mafia'>>) {
   const rows = [
     ['mafia', 'Mafia', 'Kill one player each night.', 1, 6],
