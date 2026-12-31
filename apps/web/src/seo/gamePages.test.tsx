@@ -4,7 +4,7 @@ import { ALL_GAMES } from '@cardtable/templates';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import GamePage, { generateMetadata } from '../app/(app)/games/[id]/page';
+import GamePage, { generateMetadata } from '../app/(site)/games/[id]/page';
 import { GET as llms } from '../app/llms.txt/route';
 import sitemap from '../app/sitemap';
 import { GAME_PAGES } from './gamePages';
@@ -51,9 +51,9 @@ describe('the games’ public pages', () => {
       for (const [q] of GAME_PAGES[g.id].faq) expect(screen.getByRole('heading', { name: q })).toBeTruthy();
       const data = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!)['@graph'];
       expect(data[0]).toMatchObject({ name: g.name, numberOfPlayers: { minValue: g.def.players.min, maxValue: g.def.players.max }, isAccessibleForFree: true });
-      expect(data[1].itemListElement).toHaveLength(3);
+      expect(data[1].itemListElement.map((x: { name: string }) => x.name)).toEqual(['Card Table', 'Games', g.name]);
       // One way in: the app, with this game's sheet open. And every entry in the contents leads somewhere.
-      expect([...container.querySelectorAll('a')].filter((a) => /play/i.test(a.textContent!) && !/^(#|\/how|\/games)/.test(a.getAttribute('href')!)).map((a) => a.getAttribute('href'))).toEqual([`/?t=${g.id}`]);
+      expect([...container.querySelectorAll('a')].filter((a) => /play/i.test(a.textContent!) && !/^(#|\/games)/.test(a.getAttribute('href')!)).map((a) => a.getAttribute('href'))).toEqual([`/?t=${g.id}`]);
       const jumps = [...container.querySelectorAll('.gp-toc a')].map((a) => a.getAttribute('href')!);
       expect(jumps.length).toBeGreaterThanOrEqual(5);
       for (const j of jumps) expect(container.querySelectorAll(j).length, `${g.id} ${j}`).toBe(1);

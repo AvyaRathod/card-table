@@ -7,23 +7,25 @@ export type Part = readonly [id: string, label: string, sub?: boolean];
 export function Contents({ parts }: { parts: readonly Part[] }) {
   const [at, setAt] = useState(parts[0]![0]);
   const list = useRef<HTMLUListElement>(null);
+  const held = useRef(false);
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) return;
-    const seen = new Set<string>();
-    // The part under a line a quarter of the way down the screen; of two inside each other, the inner one.
-    const o = new IntersectionObserver(
-      (es) => {
-        for (const e of es) e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id);
-        const now = parts.findLast(([id]) => seen.has(id));
-        if (now) setAt(now[0]);
-      },
-      { rootMargin: '-25% 0px -74% 0px' },
-    );
-    for (const [id] of parts) {
-      const el = document.getElementById(id);
-      if (el) o.observe(el);
-    }
-    return () => o.disconnect();
+    const mark = () => {
+      if (held.current) return;
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      // The last heading above a line a quarter of the way down the screen. A short last part never gets that high: at the end it is the one.
+      const now = end ? parts.at(-1)! : (parts.findLast(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= innerHeight / 4) ?? parts[0]!);
+      setAt(now[0]);
+    };
+    // What was clicked stays marked, wherever the page could scroll to, until the reader moves on.
+    const free = () => void (held.current = false);
+    const moves = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
+    mark();
+    addEventListener('scroll', mark, { passive: true });
+    for (const m of moves) addEventListener(m, free, { passive: true });
+    return () => {
+      removeEventListener('scroll', mark);
+      for (const m of moves) removeEventListener(m, free);
+    };
   }, [parts]);
   // The strip on a phone follows along sideways. Not scrollIntoView: that would also move the page.
   useEffect(() => {
@@ -37,7 +39,7 @@ export function Contents({ parts }: { parts: readonly Part[] }) {
       <ul ref={list}>
         {parts.map(([id, label, sub]) => (
           <li key={id} className={sub ? 'sub' : undefined}>
-            <a href={`#${id}`} aria-current={id === at ? 'true' : undefined}>
+            <a href={`#${id}`} aria-current={id === at ? 'true' : undefined} onClick={() => ((held.current = true), setAt(id))}>
               {label}
             </a>
           </li>

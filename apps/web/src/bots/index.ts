@@ -7,7 +7,7 @@ import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, t
 import { randomFleet } from '../table/SeaBattle';
 import { kriegOrders } from './krieg';
 
-export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'bagh-chal', 'reversi', 'latrunculi', 'sea-battle', 'kriegsspiel', 'who-is-it']);
+export { BOT_GAMES } from './games';
 export const BOT_LEVELS = [
   { id: 'easy', name: 'Easy', about: 'Slow, and often misses things.' },
   { id: 'medium', name: 'Medium', about: 'Plays sensibly.' },
