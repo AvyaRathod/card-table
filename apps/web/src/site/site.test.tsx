@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ALL_GAMES } from '@cardtable/templates';
+import AllGamesPage from '../app/(site)/all-games/page';
 import { GameForm } from './GameForm';
 import { VenueForm } from './VenueForm';
 
@@ -15,8 +17,8 @@ const imports = (file: string) =>
 const isSite = (f: string) => f.startsWith('site/') || f.startsWith('app/(site)/');
 
 describe('the marketing site and the app stay apart', () => {
-  it('the site uses its own files and three small shared ones, no game screens or styles', () => {
-    const used = new Set([...files('site'), ...files('app/(site)')].flatMap(imports).filter((f) => !isSite(f)));
+  it('the site uses its own files, the words for search engines (seo/*) and three small shared ones, no game screens or styles', () => {
+    const used = new Set([...files('site'), ...files('app/(site)')].flatMap(imports).filter((f) => !isSite(f) && !f.startsWith('seo/')));
     expect([...used].sort()).toEqual(['analytics', 'home/catalog', 'net/ws']);
   });
 
@@ -24,6 +26,28 @@ describe('the marketing site and the app stay apart', () => {
     const all = files('.');
     expect(all.length).toBeGreaterThan(50);
     expect(all.filter((f) => !isSite(f) && imports(f).some(isSite))).toEqual([]);
+  });
+});
+
+describe('the games page', () => {
+  const links = () => screen.queryAllByRole('link').map((a) => a.getAttribute('href'));
+  const search = (value: string) => fireEvent.change(screen.getByLabelText('Search games'), { target: { value } });
+
+  it('lists every game with a link to its page, and narrows to one category', () => {
+    render(<AllGamesPage />);
+    expect(links().sort()).toEqual(ALL_GAMES.map((g) => `/games/${g.id}`).sort());
+    fireEvent.click(screen.getByRole('button', { name: 'Quiz & Luck' }));
+    expect(links().sort()).toEqual(['/games/housie', '/games/trivia']);
+  });
+
+  it('finds a game by another name, in any category, and says when there is none', () => {
+    render(<AllGamesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    search('tambola');
+    expect(links()).toEqual(['/games/housie']);
+    search('Carrom');
+    expect(screen.getByRole('status').textContent).toMatch(/No game called “Carrom”/);
+    expect(links()).toEqual(['/about?ask=Carrom#ask']);
   });
 });
 

@@ -23,6 +23,7 @@ img { max-width: 100%; height: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }
 .brand { margin: 0; font-size: 22px; text-decoration: none; white-space: nowrap; }
 .top nav { display: flex; align-items: center; gap: 18px; }
+.top nav [aria-current] { font-weight: 700; }
 .top nav a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 10px 24px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .button.small { min-height: 44px; padding: 8px 18px; }
@@ -60,6 +61,16 @@ img { max-width: 100%; height: auto; }
 .covers img { display: block; width: 100%; margin-bottom: 10px; border-radius: 16px; }
 .covers a:hover strong { text-decoration: underline; }
 .covers span { font-size: 15px; color: #45605a; }
+.covers .pitch { margin-block: 4px; line-height: 1.4; color: var(--ink); }
+
+.intro { padding-block: clamp(32px, 5vw, 60px); }
+.intro .lead { margin-bottom: 0; }
+.find { display: grid; gap: 16px; margin-bottom: 36px; }
+.find input { width: 100%; max-width: 520px; min-height: 50px; padding: 12px 14px; border: 1.5px solid #6f8a80; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { flex: none; min-height: 44px; padding: 8px 16px; border: 1.5px solid #6f8a80; border-radius: 22px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.chips [aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.group + .group { margin-top: 48px; }
 
 .faq { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; }
 .faq dt { font-size: 19px; font-weight: 700; }
@@ -88,8 +99,15 @@ img { max-width: 100%; height: auto; }
   .hero { min-height: 0; }
   .fan { width: min(100%, 420px); justify-self: center; }
   .covers { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
+  /* One row to swipe, out to the edges of the screen. */
+  .chips { flex-wrap: nowrap; margin-inline: -20px; padding: 5px 20px; overflow-x: auto; scrollbar-width: none; }
 }
 @media (max-width: 460px) {
   .form { grid-template-columns: 1fr; }
+  .top nav { gap: 14px; }
+  .cafes span { display: none; }
+}
+@media (max-width: 389px) {
+  .top .cafes:not(.button) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

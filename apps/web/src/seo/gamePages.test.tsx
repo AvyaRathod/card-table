@@ -69,6 +69,6 @@ describe('the games’ public pages', () => {
       expect(urls.some((u) => u.endsWith(`/games/${g.id}`)), g.id).toBe(true);
       expect(text).toContain(`/games/${g.id})`);
     }
-    expect(urls.some((u) => u.endsWith('/how-to-play'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/all-games'))).toBe(true);
   });
 });

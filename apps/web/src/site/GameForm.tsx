@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { SiteForm } from './SiteForm';
 
-const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /** A player asks for a game that isn't here. `games` = the ones that are, so nobody asks for those. `?ask=NAME` fills in the name (the app's search). */
 export function GameForm({ games }: { games: readonly { id: string; name: string }[] }) {
