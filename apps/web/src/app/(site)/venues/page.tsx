@@ -7,7 +7,7 @@ import { VenueForm } from '../../../site/VenueForm';
 
 const title = 'Game nights for cafes, breweries and bars | Card Table';
 const description = 'Put a code on every table. Guests scan it and play together on their own phones. No app, no equipment, free for your guests.';
-export const metadata: Metadata = { title, description, alternates: { canonical: '/venues' }, openGraph: { title, description, url: '/venues' } };
+export const metadata: Metadata = { title, description, alternates: { canonical: '/venues' }, openGraph: { title, description, url: '/venues', images: ['/og/card-table.jpg'] } };
 
 const GAMES: GameId[] = ['bluff', 'housie', 'trivia', 'charades', 'draw-guess', 'most-likely-to', 'judgement', 'two-truths'];
 

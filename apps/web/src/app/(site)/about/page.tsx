@@ -5,7 +5,7 @@ import { Games } from '../../../site/Games';
 
 const title = 'Card Table: party and card games on everyone’s own phone';
 const description = 'Pick a game, share a code and play together, each on your own phone. Free, no ads, nothing to install.';
-export const metadata: Metadata = { title, description, alternates: { canonical: '/about' }, openGraph: { title, description, url: '/about' } };
+export const metadata: Metadata = { title, description, alternates: { canonical: '/about' }, openGraph: { title, description, url: '/about', images: ['/og/card-table.jpg'] } };
 
 const FAN: GameId[] = ['charades', 'scat', 'mafia'];
 const GAMES: GameId[] = ['bluff', 'mafia', 'charades', 'judgement', 'draw-guess', 'most-likely-to', 'housie', 'who-is-it'];
