@@ -23,6 +23,7 @@ import {
   reversiDef,
   mansionDef,
   latrunculiDef,
+  kriegsspielDef,
   seaBattleDef,
   whoIsItDef,
   sameSameDef,
@@ -516,6 +517,18 @@ export const GAMES = [
     local: false, // the fleets are secret
     options: z.strictObject({ salvo: z.boolean().default(false) }),
     build: ({ salvo }) => seaBattleDef(salvo),
+    version: 1,
+  }),
+  defineGame({
+    id: 'kriegsspiel',
+    help: HELP.kriegsspiel,
+    name: 'Kriegsspiel',
+    pitch: 'Command an army. The enemy is somewhere in the fog.',
+    category: 'party',
+    online: true,
+    local: false, // the armies are secret
+    options: z.strictObject({}),
+    build: () => kriegsspielDef,
     version: 1,
   }),
   defineGame({

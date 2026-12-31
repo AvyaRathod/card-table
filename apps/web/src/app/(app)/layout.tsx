@@ -15,6 +15,7 @@ import './bagh.css';
 import './reversi.css';
 import './mansion.css';
 import './latrunculi.css';
+import './krieg.css';
 import './night.css';
 import './result.css';
 import './cafe.css';

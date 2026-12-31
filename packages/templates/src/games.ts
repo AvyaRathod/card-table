@@ -388,6 +388,7 @@ export const reversiDef = (old = false): GameDef => ownTable('reversi', 'Reversi
 export const mansionDef = ownTable('mansion-of-happiness', 'The Mansion of Happiness', { min: 2, max: 6 }, { pattern: 'mansion' });
 // Two decks: one random number needs as many cards as there are empty squares (64).
 export const latrunculiDef = (simple = false): GameDef => ownTable('latrunculi', 'Latrunculi', TWO, { pattern: 'latrunculi', simple }, { base: 'standard52', copies: 2, jokers: 0 });
+export const kriegsspielDef = ownTable('kriegsspiel', 'Kriegsspiel', TWO, { pattern: 'krieg' });
 export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
 export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
 /** Ten Rush: two players race to cover pairs. The packages/rules `ten` pattern deals and holds every card. */

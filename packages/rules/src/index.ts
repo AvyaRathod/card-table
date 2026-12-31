@@ -49,6 +49,7 @@ export { BAGH_EATEN, BAGH_GOATS, type BaghMove, type BaghSide, baghAfter, baghLe
 export { REVERSI_MIDDLE, REVERSI_SIZE, reversiCatch, reversiMoves } from './patterns/reversi';
 export { MANSION_CRIMES, MANSION_END, MANSION_SENDS, MANSION_VICES, MANSION_VIRTUES } from './patterns/mansion';
 export { type LatBoard, LAT_QUIET, LAT_SIZE, LAT_SOLDIERS, latAgain, latAll, latHeld, latLeft, latMoves, latStep } from './patterns/latrunculi';
+export * from './patterns/krieg';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
 export { SAME_LOCK_MS, SAME_SECONDS, sameMatch, sameSymbols } from './patterns/same';

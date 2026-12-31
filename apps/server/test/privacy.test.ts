@@ -1,5 +1,5 @@
 import type { RulesView, ServerMsg } from '@cardtable/schema';
-import { lobbyistDef, landGrab, landGrabCutThroat, seaBattleDef, whoIsItDef, charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
+import { lobbyistDef, landGrab, landGrabCutThroat, seaBattleDef, kriegsspielDef, whoIsItDef, charadesDef, drawGuessDef, heartsDef, foreheadDef, twoTruthsDef, hotSeatDef, housie, mafiaDef, mostLikelyToDef, nameplaceDef } from '@cardtable/templates';
 import { describe, expect, it } from 'vitest';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import type { Room } from '../src/room';
@@ -17,7 +17,7 @@ const views = (msgs: ServerMsg[]): RulesView[] =>
 function assertOwnOnly(c: Client, seat: string): number {
   let own = 0;
   for (const v of views(c.all))
-    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.sides, v.lies, v.received, v.fleets, v.boards, v.hands]) {
+    for (const rec of [v.secret, v.tickets, v.ballots, v.words, v.drafts, v.choices, v.sides, v.lies, v.received, v.fleets, v.boards, v.hands, v.kriegMine]) {
       if (!rec) continue;
       expect(Object.keys(rec).filter((s) => s !== seat), `${seat} received another seat's private entry`).toEqual([]);
       if (rec[seat] !== undefined) own++;
@@ -363,6 +363,50 @@ describe('board and property games through the room', () => {
     expect(back.fleets!.s2![0]).toEqual({ at: 5, down: false });
     [gm, p].forEach((c, i) => expect(assertOwnOnly(c, `s${i + 1}`)).toBeGreaterThan(0));
     expect(JSON.stringify(views(p.all).map((v) => v.battle))).not.toContain('"fleet"');
+  });
+
+  it('Kriegsspiel: no unit, order, mission or fight of one side reaches the other phone before the end, reconnects included', async () => {
+    const r = await started(1, { def: kriegsspielDef });
+    const [gm, p] = [r.gm, ...r.players] as [Client, Client];
+    const first = await rulesWhere(gm, (v) => v.krieg?.step === 'orders');
+    const cells = first.kriegMine!.s1!.units.map((u) => u!.at);
+    gm.send(act('d', { type: 'orders', orders: [{ unit: 0, to: 1 }], send: false }));
+    await gm.answer('d');
+    // A draft, then the real thing: nobody is named and nothing is told.
+    const heard = await p.until('rules');
+    expect(heard).toMatchObject({ actor: null });
+    expect(heard.kind === 'rules' && heard.action).toBeFalsy();
+    p.send(act('bad', { type: 'orders', orders: [{ unit: 0, to: 42 }], send: true }));
+    expect(await p.answer('bad')).toMatchObject({ type: 'reject', reason: 'that unit can’t get there' });
+    for (let turn = 1; turn <= 12; turn++) {
+      const armies = await runInDurableObject(r.stub, (room: Room) => room.rs!.krieg!.armies);
+      for (const [i, c] of [gm, p].entries()) {
+        c.send(act(`t${turn}${i}`, { type: 'orders', orders: armies[`s${i + 1}`]![4] ? [{ unit: 4, to: 40 }] : [], send: true }));
+        expect((await c.answer(`t${turn}${i}`)).type).toBe('event');
+      }
+      const over = await runInDurableObject(r.stub, (room: Room) => {
+        const k = room.rs!.krieg!;
+        // What each phone knows of the enemy is only what its side sees.
+        return k.step === 'over' ? null : k.foes;
+      });
+      if (!over) break;
+      gm.send({ type: 'resync', fromSeq: 0 });
+      const back = (await gm.next('snapshot')).snapshot.rules!;
+      expect(Object.keys(back.kriegMine!)).toEqual(['s1']);
+      expect(back.kriegMine!.s1!.foes).toEqual(over.s1);
+      expect(back.krieg!.result).toBeNull();
+    }
+    expect(cells.every((c) => c >= 70)).toBe(true);
+    [gm, p].forEach((c, i) => expect(assertOwnOnly(c, `s${i + 1}`)).toBeGreaterThan(0));
+    for (const c of [gm, p]) {
+      for (const v of views(c.all)) if (v.krieg && v.krieg.step !== 'over') expect(v.krieg.result).toBeNull();
+      // The dice come from shuffles: no phone may see their order, nor a log line that tells on anyone.
+      for (const m of c.all) {
+        if (m.type !== 'event') continue;
+        if (m.event.kind === 'shuffled') expect(m.event.cards.every((x) => 'hidden' in x)).toBe(true);
+        if (m.event.kind === 'ruleFlag') expect(m.event.messages.join()).toMatch(/^(winner: .*|game over)$/);
+      }
+    }
   });
 
   it('Who Is It?: each phone gets only its own face, and nobody hears which faces you turn down', async () => {

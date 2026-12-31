@@ -1,6 +1,7 @@
 import { engine } from '@cardtable/engine';
 import { FOUR_COLS, baghLegal, reversiMoves, latAll, latHeld, type RulesState, WHO_FACES, WHO_TRAITS, allowedIntents, applyRulesIntent, caboValue, checkIntent, elevensTakes, landPayment, patternOf, scatBest, sameMatch, sameSymbols, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, landFace, parseTextCard, zoneKey } from '@cardtable/schema';
+import { kriegOrders } from '../bots/krieg';
 import { randomFleet } from '../table/SeaBattle';
 import { type Draft, nextStep } from '../table/landPlays';
 import { CPU_WORDS } from './words';
@@ -133,6 +134,7 @@ export function pickCpuIntent(
     else options.push(...latHeld(l, seat).map((i) => act(i, 'take')), ...latAll(l, seat).map(([from, to]) => act(from, 'move', to)));
   }
   if (want('fleet') && fresh('fleet')) options.push({ type: 'fleet', ships: randomFleet() });
+  if (want('orders')) options.push({ type: 'orders', send: true, orders: kriegOrders('easy', viewOf(rs).kriegMine![seat]!, seat === rs.krieg!.order[1], rs.krieg!.turn) });
   if (want('fire')) {
     const { order, fired, salvo } = rs.battle!;
     const open = shuffled(Array.from({ length: 100 }, (_, i) => i).filter((c) => !fired[order.find((s) => s !== seat)!]!.includes(c)));

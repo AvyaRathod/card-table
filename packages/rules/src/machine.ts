@@ -70,6 +70,7 @@ export type Pattern =
   | { pattern: 'reversi'; old: boolean }
   | { pattern: 'mansion' }
   | { pattern: 'latrunculi'; simple: boolean }
+  | { pattern: 'krieg' }
   | { pattern: 'battle'; salvo: boolean }
   | { pattern: 'who'; wins: number }
   | { pattern: 'same'; cards: number }
@@ -148,6 +149,8 @@ export function patternOf(def: Pick<GameDef, 'turn'>): Pattern {
       return { pattern: 'reversi', old: 'old' in t && t.old };
     case 'latrunculi':
       return { pattern: 'latrunculi', simple: 'simple' in t && t.simple };
+    case 'krieg':
+      return { pattern: 'krieg' };
     case 'battle':
       return { pattern: 'battle', salvo: 'salvo' in t && t.salvo };
     case 'who':
@@ -216,7 +219,7 @@ export type Allowed =
   | { type: 'submit' }
   | { type: 'passCards' }
   | { type: 'pick' }
-  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'scat' | 'drop' | 'bagh' | 'disc' | 'latrunculi' | 'fleet' | 'fire' | 'who' | 'same' | 'land' | 'cabo' };
+  | { type: 'spin' | 'choose' | 'redraw' | 'ask' | 'done' | 'answer' | 'target' | 'call' | 'mark' | 'check' | 'write' | 'flag' | 'stock' | 'place' | 'autoStep' | 'speed' | 'elevens' | 'golf' | 'cover' | 'lay' | 'boom' | 'scat' | 'drop' | 'bagh' | 'disc' | 'latrunculi' | 'fleet' | 'fire' | 'orders' | 'who' | 'same' | 'land' | 'cabo' };
 
 export function allowedIntents(def: GameDef, state: GameState, rs: RulesState, seat: SeatId): Allowed[] {
   const p = patternOf(def);

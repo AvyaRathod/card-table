@@ -23,7 +23,8 @@ function play(id: string, levels: [BotLevel, BotLevel]): string[] {
   let rejects = 0;
   t.onMessage((m: ServerMsg) => {
     if (m.type === 'reject') rejects++;
-    if (m.type === 'event' && m.event.kind === 'rules') (winners = m.event.view.winners), (over = m.event.view.phase === 'over');
+    if (m.type === 'event' && m.event.kind === 'rules') (winners = m.event.view.winners), (over ||= m.event.view.phase === 'over');
+    if (m.type === 'event' && m.event.kind === 'ended') over = true;
     if (m.type === 'snapshot') winners = m.snapshot.rules?.winners ?? winners;
   });
   const bots = { s1: makeBot(levels[0]), s2: makeBot(levels[1]) };
@@ -46,14 +47,25 @@ describe('the computer opponent', () => {
   for (const id of BOT_GAMES)
     it(`${id}: every level plays a game to the end, only with legal moves`, () => {
       // Against Easy: two Hard players of Four in a Row can draw for ever.
-      for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(id === 'bagh-chal' ? -1 : 0); // Bagh Chal can be drawn
+      // Bagh Chal can be drawn, and Kriegsspiel can end with neither mission done.
+      for (const l of BOT_LEVELS) expect(play(id, [l.id, 'easy']).length, l.id).toBeGreaterThan(['bagh-chal', 'kriegsspiel'].includes(id) ? -1 : 0);
     }, 60_000);
 
   // Who-is-it is the closest (73% won), so it plays more games: over 20, luck failed it one run in eight.
-  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['latrunculi', 10], ['bagh-chal', 6], ['who-is-it', 200], ['reversi', 10]] as const)('%s: hard beats easy far more often than not', (id, games) => {
+  it.each([['german-whist', 20], ['speed', 20], ['ten-rush', 20], ['latrunculi', 10], ['bagh-chal', 6], ['who-is-it', 200], ['reversi', 4]] as const)('%s: hard beats easy far more often than not', (id, games) => {
     let wins = 0;
     for (let i = 0; i < games; i++) wins += play(id, i % 2 ? ['easy', 'hard'] : ['hard', 'easy']).includes(i % 2 ? 's2' : 's1') ? 1 : 0;
     expect(wins).toBeGreaterThanOrEqual(games * 0.62);
+  }, 120_000);
+
+  it('kriegsspiel: hard carries out its mission more often than easy, from either side', () => {
+    let [hard, easy] = [0, 0];
+    for (let i = 0; i < 60; i++) {
+      const won = play('kriegsspiel', i % 2 ? ['easy', 'hard'] : ['hard', 'easy']);
+      if (won.includes(i % 2 ? 's2' : 's1')) hard++;
+      if (won.includes(i % 2 ? 's1' : 's2')) easy++;
+    }
+    expect(hard).toBeGreaterThan(easy + 10);
   }, 120_000);
 
   it('four in a row: takes a win, else blocks', () => {

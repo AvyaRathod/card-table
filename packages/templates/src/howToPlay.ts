@@ -475,6 +475,31 @@ const latrunculi: HowToPlay = {
   zones: deckZone,
 };
 
+const kriegsspiel: HowToPlay = {
+  summary: 'The Prussian officers’ war game of the 1820s, for two. You each command an army and only know what your own troops can see. The app is the umpire.',
+  goal: 'Carry out your secret mission by the end of turn 12. You can both manage it, or neither of you.',
+  onScreen: [
+    'The map, with your own army on it. Blue starts along the bottom edge, Red along the top.',
+    'Enemy blocks are what your troops see right now. A ? means someone is there, but too far off to say who. A faded block is where you last saw them.',
+    'Your mission. Tap Show on the map to mark its squares. The other side has one too, and you won’t know which.',
+    'The umpire’s report: what happened to your troops last turn.',
+  ],
+  onYourTurn: [
+    'Tap one of your units. The marked squares are where it can be this turn. You can tap further away too: it keeps marching until it gets there.',
+    'Give up to three orders, then tap Send orders. The others carry on with their last order. Both sides move at the same time.',
+    'Infantry goes 1 square and has strength 3. Cavalry goes 2, strength 2. Guns go 1, strength 2, and never into a wood. On a road each goes one more. No corners: only up, down and sideways.',
+    'Cross the river on a bridge, or stop in the ford. A wood also ends the move. Two units fit in a square, and your General besides.',
+    'Fire is automatic, at the nearest enemy in sight. Guns that stay put hit on 3 or more next door, 4 at two squares, 5 at three. Infantry hits on 5 or more next door. Woods, villages and hills take 1 off the die. A hit costs 1 strength.',
+    'Go into an enemy’s square to charge. Each side rolls a die: 1 more if you were first in that wood, village or hill, 1 more for cavalry in the open, 1 more with two units. The lower total loses 2 strength and falls back. A tie costs both 1 and they fight on.',
+    'Keep the General near. Units more than 4 squares from him get orders a turn late, and so does everyone when an enemy reaches him. He moves like cavalry, and never fights.',
+  ],
+  winning: ['After turn 12 the app shows both missions. Whoever managed theirs wins.', 'To hold a square you need a unit on it that can fight, and no enemy there.', 'If one side has no troops left, the other side wins at once.', 'Then you can watch the whole battle again, turn by turn, with both sides shown.'],
+  appChecks: 'The app is the umpire. It moves both armies, rolls the dice and tells each side only what its troops can see: 2 squares away, 3 from a hill, 1 into a wood or a village. If the room has a turn timer and it runs out, your orders go as they stand.',
+  tips: ['Put guns on a hill and leave them there: they see further and fire every turn.', 'Cavalry finds the enemy; infantry holds the ground.', 'Fall back into a village or a wood when you are weak.'],
+  variations: [],
+  zones: { deck: { name: 'Dice', purpose: 'Used by the app to throw the dice. Nothing to do here.' } },
+};
+
 const seaBattle: HowToPlay = {
   summary: 'Two players hide five ships each, then fire at squares they can’t see. A hit earns another shot.',
   goal: 'Sink all five of the other player’s ships first.',
@@ -1177,6 +1202,7 @@ export const HELP = {
   mansion,
   latrunculi,
   seaBattle,
+  kriegsspiel,
   whoIsIt,
   sameSame,
   landGrab,
