@@ -1,10 +1,13 @@
 import { ALL_GAMES } from '@cardtable/templates';
 import type { MetadataRoute } from 'next';
 import { SERVER_URL } from '../net/ws';
+import { UPDATED } from '../seo/gamePages';
 
 export const dynamic = 'force-static';
 
 // The Worker serves the site and the API from one address, so SERVER_URL is the site's too.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['/', '/about', '/venues', ...ALL_GAMES.map((g) => `/games/${g.id}`), '/privacy'].map((path) => ({ url: `${SERVER_URL}${path}` }));
+  const at = (path: string) => ({ url: `${SERVER_URL}${path}` });
+  const games = ['/how-to-play', ...ALL_GAMES.map((g) => `/games/${g.id}`)].map((path) => ({ ...at(path), lastModified: UPDATED }));
+  return [...['/', '/about', '/venues', '/privacy'].map(at), ...games];
 }

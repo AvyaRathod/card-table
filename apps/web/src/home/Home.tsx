@@ -682,6 +682,9 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             <details>
               <summary className="bt-more">How to play every game</summary>
               <ul>
+                <li>
+                  <a href="/how-to-play">All games in one list</a>
+                </li>
                 {ALL_GAMES.filter((g) => !hidden.includes(g.id)).map((g) => (
                   <li key={g.id}>
                     <a href={`/games/${g.id}`}>{g.name}</a>

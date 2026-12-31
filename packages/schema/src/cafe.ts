@@ -33,7 +33,7 @@ export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small le
 /** Our own addresses (pages, API routes, and names a later subdomain needs): a cafe at one of them would never open. */
 export const RESERVED_SLUGS = [
   'about', 'admin', 'api', 'app', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'fixtures', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
-  'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'venue-enquiries', 'venues', 'versus', 'www',
+  'how-to-play', 'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'venue-enquiries', 'venues', 'versus', 'www',
 ];
 const Uuid = z.uuid();
 const text = (max: number) => z.string().trim().max(max);

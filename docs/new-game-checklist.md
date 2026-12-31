@@ -16,6 +16,7 @@ Examples: a new text-deck party game on `nhie`/`judge`, or a card game on `trick
 - [ ] **Definition builder:** a `<name>Def(options)` function in `packages/templates/src/games.ts`.
   - Its zone ids must be the ones the pattern expects. Each party pattern lists its fixed zones in its `TurnDef` doc comment in `schema/src/rules.ts`.
 - [ ] **Help sheet:** a `HowToPlay` in `packages/templates/src/howToPlay.ts`, added to `HELP`. Its `zones` names every zone in the definition, and no others (tested both ways).
+- [ ] **Public page:** the game's words for search in `apps/web/src/seo/gamePages.ts`: other names, what it is, three questions, sources for any history. No other maker's brand names.
 - [ ] **Registration:** a `defineGame({...})` in `packages/templates/src/registry.ts`:
   - `id`, `name`, `pitch`, `category`, `help`;
   - `online` / `local`: set `local: false` if the game has secrets, since one shared phone can't keep them;

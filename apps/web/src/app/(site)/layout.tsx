@@ -39,6 +39,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
           <p className="brand">Card Table</p>
           <nav aria-label="More">
             <a href="/">Play</a>
+            <a href="/how-to-play">How to play</a>
             <a href="/about">About</a>
             <a href="/venues">For cafes and bars</a>
             <a href="/privacy">Privacy</a>
