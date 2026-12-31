@@ -143,16 +143,17 @@ export function applyLook(root: HTMLElement, look: Look | null): void {
 
 /**
  * The base address is always Card Table's own. Opened from outside (typed, bookmark, app icon), it forgets the cafe page seen
- * before in this tab; reached by a link inside a cafe's pages ("All games"), it answers with the cafe's page to go to instead.
+ * before in this tab; reached by a link inside a cafe's pages ("All games"), it answers with the cafe's page to go to instead
+ * (and keeps `search`, the game to open).
  * A phone sitting at a cafe's table keeps the cafe. ThemeBoot runs its source text, so it uses nothing from outside itself.
  */
-export function homeFor(path: string, from: string, origin: string): string | null {
+export function homeFor(path: string, from: string, origin: string, search = ''): string | null {
   if (path !== '/') return null;
   const seat = JSON.parse(localStorage.getItem('cardtable.table') || 'null');
   if (seat && Date.now() - seat.at < 12 * 3600000) return null;
   const page = JSON.parse(sessionStorage.getItem('cardtable.cafe') || 'null');
   const inside = from.startsWith(origin + '/') && !/^\/(admin|partner|staff|invite|about|venues)?(\/|$)/.test(from.slice(origin.length));
-  if (page && inside) return '/c#' + page.cafe.slug;
+  if (page && inside) return '/c' + search + '#' + page.cafe.slug;
   sessionStorage.removeItem('cardtable.cafe');
   sessionStorage.removeItem('cardtable.look');
   return null;

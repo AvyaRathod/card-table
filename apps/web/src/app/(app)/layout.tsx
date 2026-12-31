@@ -26,6 +26,7 @@ import './bills.css';
 import './loyalty.css';
 import './work.css';
 import './buttons.css';
+import './game-page.css';
 import { CafeShell } from '../../cafe/CafeShell';
 import { ThemeMode } from '../../theme/ThemeMode';
 import { ThemeBoot } from '../../theme/ThemeBoot';

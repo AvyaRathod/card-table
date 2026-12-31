@@ -52,6 +52,12 @@ describe('the games’ public pages', () => {
       const data = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!)['@graph'];
       expect(data[0]).toMatchObject({ name: g.name, numberOfPlayers: { minValue: g.def.players.min, maxValue: g.def.players.max }, isAccessibleForFree: true });
       expect(data[1].itemListElement).toHaveLength(3);
+      // One way in: the app, with this game's sheet open. And every entry in the contents leads somewhere.
+      expect([...container.querySelectorAll('a')].filter((a) => /play/i.test(a.textContent!) && !/^(#|\/how|\/games)/.test(a.getAttribute('href')!)).map((a) => a.getAttribute('href'))).toEqual([`/?t=${g.id}`]);
+      const jumps = [...container.querySelectorAll('.gp-toc a')].map((a) => a.getAttribute('href')!);
+      expect(jumps.length).toBeGreaterThanOrEqual(5);
+      for (const j of jumps) expect(container.querySelectorAll(j).length, `${g.id} ${j}`).toBe(1);
+      expect(container.querySelectorAll('.gp-cards img').length).toBe(container.querySelectorAll('.gp-cards a').length);
       cleanup();
     }
   });

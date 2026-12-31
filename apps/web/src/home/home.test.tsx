@@ -164,6 +164,25 @@ describe('home flow', () => {
     await waitFor(() => expect(chip.textContent).toBe('Meera'));
   });
 
+  it('an address with a game opens its sheet, once; a hidden or unknown game opens nothing', async () => {
+    setName('Asha');
+    history.replaceState(null, '', '/?t=goose');
+    const { unmount } = render(<Home />);
+    const sheet = await screen.findByRole('dialog', { name: 'Goose' });
+    expect(within(sheet).getByRole('link', { name: /Play online with friends/ })).toBeTruthy();
+    expect(location.search).toBe('');
+    unmount();
+    for (const t of ['goose', 'nonsense']) {
+      setPref('offGames', ['goose']);
+      history.replaceState(null, '', `/?t=${t}`);
+      const { unmount: close } = render(<Home />);
+      await waitFor(() => expect(location.search).toBe(''));
+      expect(screen.queryByRole('dialog', { name: 'Goose' })).toBeNull();
+      close();
+    }
+    setPref('offGames', undefined);
+  });
+
   it("signed out, the profile sheet shows this phone's XP and a sign-in; signed in, the chip opens the profile page", async () => {
     setName('Asha');
     localStorage.setItem('cardtable.progress', JSON.stringify({ pending: [{ id: 'x', gameId: 'hearts', won: true, players: 4, playedAt: new Date().toISOString(), xp: 120 }], seen: [] }));

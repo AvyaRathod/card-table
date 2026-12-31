@@ -109,6 +109,7 @@ it('the base address is Card Table’s: a cafe page seen before is forgotten, un
   seen();
   expect(homeFor('/play', '', O)).toBeNull();
   expect(homeFor('/', `${O}/play?t=trivia`, O)).toBe('/c#hop-house');
+  expect(homeFor('/', `${O}/games/goose`, O, '?t=goose')).toBe('/c?t=goose#hop-house');
   localStorage.setItem('cardtable.table', JSON.stringify({ at: Date.now() }));
   expect(homeFor('/', '', O)).toBeNull();
   expect(sessionStorage.getItem('cardtable.cafe')).not.toBeNull(); // at a table: the cafe stays

@@ -1,6 +1,6 @@
 'use client';
 import { useDismiss } from '../dismiss';
-import { imageUrl, useCafe } from '../cafe/look';
+import { imageUrl, offGames, useCafe } from '../cafe/look';
 import { goToRoom, nav, useTable } from '../cafe/seat';
 import { PoweredBy, TableBar, useAsk } from '../cafe/TableBar';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
@@ -513,7 +513,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
     return onConsent(read);
   }, []);
   // Asked once on a first visit; skipping counts as answered.
-  const askName = !pick && !cookiesOpen && !!profile && !!prefs && !profile.name && !prefs.askedName;
+  const askName = !pick && !cookiesOpen && !!profile && !!prefs && !profile.name && !prefs.askedName && !game;
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {
@@ -522,6 +522,14 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
     if (pick) return pick.onGame(g);
     setGame(g);
   };
+  // `/?t=GAME`, from a game's public page: its sheet opens by itself, once.
+  useEffect(() => {
+    const t = !pick && prefs && new URLSearchParams(location.search).get('t');
+    if (!t) return;
+    history.replaceState(null, '', location.pathname);
+    const g = findGame(t)?.game;
+    if (g && !offGames().includes(g.id)) open('game_page')(g);
+  }, [prefs]);
   const onCode = useCallback((code: string) => router.push(`/join#${code}`), [router]);
 
   useEffect(() => void (refreshOffGames(), refreshContent()), []);

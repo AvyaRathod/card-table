@@ -17,7 +17,7 @@ export function CafePage() {
     if (cafe) rememberCafe(cafe);
     // Offline, a cafe opened here before still works.
     const ready = cafe || (res?.status !== 404 && getCafe()?.slug === slug.data);
-    if (ready) history.replaceState(null, '', `/${slug.data}`); // the short address, to share or save
+    if (ready) history.replaceState(null, '', `/${slug.data}${location.search}`); // the short address, to share or save
     setState(ready ? 'ready' : res?.status === 404 ? 'unknown' : 'offline');
   };
   useEffect(() => {
