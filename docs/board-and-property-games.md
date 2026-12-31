@@ -146,3 +146,18 @@ Each kind reads at arm's length on a phone, in colour and in words (never colour
 - Land Grab: the publisher's rules leaflet for the original (deck list on its last panel).
 - Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
 - Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).
+
+## Reversi (2 players, pattern `reversi`)
+
+Asked for on 2026-12-31. "Reversi" is the old public name; never use the branded one for the same game.
+
+- 8 × 8 board, two discs each in the middle: white top left and bottom right, black the other two. Black plays first.
+- A disc goes on an empty square and must catch at least one of the other player's discs in a straight line (8 directions) between itself and another of your own. Every caught disc turns over, in every direction at once. Discs never move or leave.
+- If you can't catch anything, you pass. If you can, you have to play.
+- The game stops when the board is full or neither can play. Most discs wins, the same number is a draw.
+- **The old London way** (setup option): the board starts empty and the players fill the four middle squares in turn, two each, as they like. Each has 32 discs of their own; with none left they pass.
+
+**Decisions the source rules leave open**
+- The first seat is black. "Play again" keeps the seats, as in the other two-player games.
+- The app passes for a player who can't play and says so.
+- Turn timer runs out: the app plays a random square of theirs. A player who leaves loses.

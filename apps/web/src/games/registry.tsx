@@ -28,6 +28,7 @@ import {
   MostLikelyToOptions,
   SolitaireOptions,
   FourOptions,
+  ReversiOptions,
   SeaBattleOptions,
   WhoIsItOptions,
   SameSameOptions,
@@ -198,6 +199,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/FourInARow').then((m) => m.FourInARow)),
     Result: load(() => import('../table/FourInARow').then((m) => m.FourStandings)),
     handoff: (snap) => snap.rules?.four?.turn ?? null,
+  }),
+  reversi: ui(gameById('reversi'), {
+    art: { text: ['I’m winning 40 to 3!', '…and now I’m not.'] },
+    Options: ReversiOptions,
+    Screen: load(() => import('../table/Reversi').then((m) => m.Reversi)),
+    Result: load(() => import('../table/Reversi').then((m) => m.ReversiStandings)),
+    handoff: (snap) => snap.rules?.reversi?.turn ?? null,
   }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },

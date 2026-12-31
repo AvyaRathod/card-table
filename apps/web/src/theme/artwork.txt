@@ -193,6 +193,8 @@ app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
+app/(app)/globals.css | body:has(main[data-skin='reversi']), .sheet[data-skin='reversi'], .room-picker-full[data-skin='reversi'] | #edf2e9 #fbfdf9 #dfe8d9 #1d221c #515c4e rgba(29,34,28,0.15) rgba(29,34,28,0.06) #b01e2c #ffffff #a31b28 #17703a #cddbc7
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='reversi']), :where(html[data-mode='dark']) .sheet[data-skin='reversi'], :where(html[data-mode='dark']) .room-picker-full[data-skin='reversi'] | #171c16 #222921 #2d362b #e9f0e5 #a9b5a4 rgba(233,240,229,0.16) rgba(233,240,229,0.06) rgba(233,240,229,0.1) #f28a92 #7ee0a1 #33452f
 app/(app)/imposter.css | .imposter .secondary | rgba(255,255,255,0.18)
 app/(app)/imposter.css | .imposter .st-guess input | rgba(255,255,255,0.2) #fff
 app/(app)/imposter.css | .imposter .st-pick:hover | rgba(255,255,255,0.14)
@@ -245,6 +247,19 @@ app/(app)/refresh.css | .tod-circle::after | rgba(255,236,200,0.28)
 app/(app)/refresh.css | .tod-key b.base | #c2410c
 app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b.base | #ff8f70
 app/(app)/refresh.css | :where(html[data-mode='dark']) .tod .tod-key b:not(.base) | #7ee0a1
+app/(app)/reversi.css | .rv-key | #1d221c
+app/(app)/reversi.css | .rv-key.white | #fff
+app/(app)/reversi.css | .rv-board | #cddbc7 #1d221c
+app/(app)/reversi.css | .rv-square | #1d221c
+app/(app)/reversi.css | .rv-square:is(:nth-child(19), :nth-child(23), :nth-child(51), :nth-child(55))::after | #1d221c
+app/(app)/reversi.css | .rv-square.open::before | #1d221c rgba(29,34,28,0.32)
+app/(app)/reversi.css | .rv-square.open.white::before | #fff
+app/(app)/reversi.css | .rv-square.open:is(:hover, :focus-visible) | #b5cbac
+app/(app)/reversi.css | .rv-square:focus-visible | #b01e2c
+app/(app)/reversi.css | .rv-disc i | #1d221c
+app/(app)/reversi.css | .rv-disc i.back | #fff
+app/(app)/reversi.css | .rv-disc:is(.last, .caught) i::after | #e0303f
+app/(app)/reversi.css | .rv-disc.last i | #e0303f
 app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
 app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
 app/(app)/staff/layout.tsx | drawing

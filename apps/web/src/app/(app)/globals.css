@@ -1604,6 +1604,12 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --accent: #84590f; --accent-ink: #ffffff; --link: #84590f; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff; --suit-red: #c62828;
   --prompt: #ecdcb8; --prompt-ink: #2a2119; --shade: 255, 255, 255; --tint: 42, 33, 25; --halo: 132, 89, 15; color-scheme: light;
 }
+body:has(main[data-skin='reversi']), .sheet[data-skin='reversi'], .room-picker-full[data-skin='reversi'] {
+  --felt: #edf2e9; --felt-2: #fbfdf9; --felt-3: #fbfdf9; --felt-glow: #edf2e9; --felt-edge: #edf2e9; --dock: #dfe8d9;
+  --ink: #1d221c; --muted: #515c4e; --line: rgba(29, 34, 28, 0.15); --panel: #fbfdf9; --panel-2: rgba(29, 34, 28, 0.06);
+  --accent: #b01e2c; --accent-ink: #ffffff; --link: #a31b28; --glass: #fbfdf9; --good: #17703a; --good-ink: #ffffff; --suit-red: #b01e2c;
+  --prompt: #cddbc7; --prompt-ink: #1d221c; --shade: 255, 255, 255; --tint: 29, 34, 28; --halo: 176, 30, 44; color-scheme: light;
+}
 :where(html[data-mode='dark']) body:has(main[data-skin='cards']), :where(html[data-mode='dark']) .sheet[data-skin='cards'], :where(html[data-mode='dark']) .room-picker-full[data-skin='cards'] {
   --felt: #14231c; --felt-2: #1e3027; --felt-3: #293d32; --felt-glow: #14231c; --felt-edge: #14231c; --dock: #1e3027;
   --ink: #e8f1eb; --muted: #a9c2b4; --line: rgba(232, 241, 235, 0.16); --panel: rgba(232, 241, 235, 0.06); --panel-2: rgba(232, 241, 235, 0.1);
@@ -1651,6 +1657,12 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --ink: #f3ead9; --muted: #b9ad9b; --line: rgba(243, 234, 217, 0.16); --panel: rgba(243, 234, 217, 0.06); --panel-2: rgba(243, 234, 217, 0.1);
   --accent: #dfb566; --accent-ink: #1b1714; --link: #dfb566; --glass: #27211c; --good: #7ee0a1; --good-ink: #1b1714; --suit-red: #ff8a8a;
   --prompt: #453620; --prompt-ink: #f3ead9; --shade: 0, 0, 0; --tint: 243, 234, 217; --halo: 223, 181, 102; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='reversi']), :where(html[data-mode='dark']) .sheet[data-skin='reversi'], :where(html[data-mode='dark']) .room-picker-full[data-skin='reversi'] {
+  --felt: #171c16; --felt-2: #222921; --felt-3: #2d362b; --felt-glow: #171c16; --felt-edge: #171c16; --dock: #222921;
+  --ink: #e9f0e5; --muted: #a9b5a4; --line: rgba(233, 240, 229, 0.16); --panel: rgba(233, 240, 229, 0.06); --panel-2: rgba(233, 240, 229, 0.1);
+  --accent: #f28a92; --accent-ink: #171c16; --link: #f28a92; --glass: #222921; --good: #7ee0a1; --good-ink: #171c16; --suit-red: #f28a92;
+  --prompt: #33452f; --prompt-ink: #e9f0e5; --shade: 0, 0, 0; --tint: 233, 240, 229; --halo: 242, 138, 146; color-scheme: dark;
 }
 body:has(main[data-skin]) { color: var(--ink); }
 main[data-skin] .btn.icon-btn { background: var(--panel-2); }

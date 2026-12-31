@@ -359,6 +359,22 @@ const tenRush: HowToPlay = {
   zones: { deck: { name: 'Deck', purpose: 'Split in half to deal.' } },
 };
 
+const reversi: HowToPlay = {
+  summary: 'Two players, black and white. Catch a line of the other player’s discs and they all turn to your colour.',
+  goal: 'Have the most discs when nobody can play any more.',
+  onScreen: ['The number beside each name is how many discs they have.', 'On your turn, a ring marks every square you can play.', 'The latest disc has a red ring and dot. The discs it caught have a small red dot.'],
+  onYourTurn: [
+    'Tap a marked square. Your new disc must catch at least one of theirs in a straight line between itself and another of your discs.',
+    'The line can go across, up and down, or diagonally. Every disc you catch turns over, in every direction at once.',
+    'If you can’t catch anything, you pass. If you can, you have to play.',
+  ],
+  winning: ['The game stops when the board is full, or when neither of you can play.', 'Most discs wins. The same number is a draw.'],
+  appChecks: 'The app marks where you can play, turns the discs over, passes for you when you can’t play, and counts. If the room has a turn timer and it runs out, it plays one of your squares at random.',
+  tips: ['Nobody can ever turn over a disc in a corner, so be careful with the squares next to one: they often give it away.', 'Having the most discs early means little. The last ten moves can turn it all round.'],
+  variations: ['The old London way (chosen at setup), as in the 1880s: the board starts empty, you take turns filling the four middle squares, and each player has 32 discs. Out of discs? You pass.'],
+  zones: deckZone,
+};
+
 const four: HowToPlay = {
   summary: 'Two players take turns dropping discs into a board of 7 columns. Get four of yours in a line.',
   goal: 'Line up four of your discs: across, up and down, or diagonally.',
@@ -1067,6 +1083,7 @@ export const HELP = {
   golf,
   tenRush,
   four,
+  reversi,
   seaBattle,
   whoIsIt,
   sameSame,

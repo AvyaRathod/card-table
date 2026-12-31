@@ -3,11 +3,12 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { reversiDef, lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
+import { Reversi } from './Reversi';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
@@ -576,6 +577,22 @@ describe('Golf screen', () => {
 describe('board games', () => {
   const button = (name: string | RegExp) => screen.getByRole('button', { name });
   const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Reversi: marked squares only for the turn player; a wrong square says why; a catch turns the disc', () => {
+    const { ui } = game(reversiDef(), ['Ravi', 'Asha'], Reversi);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /you can play here/ })).toBeNull();
+    ui('s1');
+    expect(screen.getAllByRole('button', { name: /you can play here/ })).toHaveLength(4);
+    press('Row 1, column 1: empty');
+    expect(screen.getByText('A disc there would catch nothing. Tap a marked square.')).toBeTruthy();
+    press('Row 3, column 4: you can play here');
+    ui('s2');
+    expect(button('Row 3, column 4: black, the latest disc')).toBeTruthy();
+    expect(button('Row 4, column 4: black')).toBeTruthy();
+    expect(screen.getByText('Your turn: tap a marked square to catch black discs.')).toBeTruthy();
+  });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {
     const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);

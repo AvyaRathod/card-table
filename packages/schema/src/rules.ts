@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'reversi']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -388,6 +388,12 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Reversi (2 players): play a disc that catches a line of the other's between two of yours; they turn over. `old` = the
+     * London way: an empty board, the four middle squares filled in turn, 32 discs each. Fixed zone: deck (only shuffled:
+     * a random square when the clock runs out).
+     */
+    z.strictObject({ pattern: z.literal('reversi'), old: z.boolean() }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -545,6 +551,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  /** reversi pattern: play a disc on square `at` (row × 8 + column). */
+  z.strictObject({ type: z.literal('disc'), at: z.number().int().min(0).max(63) }),
   /** battle pattern: your five ships, longest first. Secret. */
   z.strictObject({ type: z.literal('fleet'), ships: z.array(BattleShip).length(5) }),
   /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
@@ -627,6 +635,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('lay') }),
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  z.strictObject({ type: z.literal('disc'), at: z.number().int().min(0).max(63) }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
   z.strictObject({ type: z.literal('land'), act: LandMove }),
@@ -704,6 +713,7 @@ export const RULES_ACTIONS: ActionMeta = {
   lay: { show: () => ({ type: 'lay' }), log: false }, // the pile stays secret until both cards land
   boom: { show: as, log: false },
   drop: { show: as, log: false },
+  disc: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
@@ -978,6 +988,25 @@ export const RulesView = z.strictObject({
       last: z.number().int().nullable(),
       line: z.array(z.number().int()).nullable(),
       wins: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * reversi pattern, all public. `order` = black, then white. `cells` = 64 squares from the top left, whose disc is in
+   * each. `step` start: the old London way, the four middle squares are being filled; `left` = its discs still to play, each.
+   * `last` = the latest disc (`n` counts them) and what it turned over; `passed` = who could not play after it. `late` =
+   * the clock ran out and the app is playing for them.
+   */
+  reversi: z
+    .strictObject({
+      step: z.enum(['start', 'play', 'over']),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      cells: z.array(seat.nullable()).length(64),
+      left: z.record(seat, z.number().int().nonnegative()).nullable(),
+      last: z.strictObject({ n: z.number().int().positive(), seat, at: z.number().int(), turned: z.array(z.number().int()) }).nullable(),
+      passed: seat.nullable(),
+      late: z.boolean(),
     })
     .optional(),
   /**

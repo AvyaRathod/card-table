@@ -2,11 +2,11 @@
  * The computer opponent of the two-player games (easy, medium, hard). A bot uses only what a person in its seat could
  * know: its own cards, what lies open, and (hard) what it has seen go by. Never the other hand, fleet or face.
  */
-import { BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
+import { BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, REVERSI_SIZE, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, reversiMoves, reversiCatch, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, parseCardId } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 
-export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'sea-battle', 'who-is-it']);
+export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'reversi', 'sea-battle', 'who-is-it']);
 export const BOT_LEVELS = [
   { id: 'easy', name: 'Easy', about: 'Slow, and often misses things.' },
   { id: 'medium', name: 'Medium', about: 'Plays sensibly.' },
@@ -103,6 +103,55 @@ export function fourMove(level: BotLevel, board: readonly (SeatId | null)[], me:
     return !gift;
   });
   return best(safe.length ? safe : open, (c) => Math.random() * 3 - Math.abs(c - 3));
+}
+
+// ---- Reversi ----
+
+/** What holding a square is worth: corners for good, the squares beside them give a corner away. */
+const REVERSI_WORTH = (() => {
+  const quarter = [[100, -20, 10, 5], [-20, -40, -2, -2], [10, -2, 2, 1], [5, -2, 1, 0]];
+  const near = (i: number) => Math.min(i, REVERSI_SIZE - 1 - i);
+  return Array.from({ length: REVERSI_SIZE ** 2 }, (_, i) => quarter[near(Math.floor(i / REVERSI_SIZE))]![near(i % REVERSI_SIZE)]!);
+})();
+/** Boards the hard player looks at per move: about a tenth of a second on a laptop. Counted, not timed, so it plays the same everywhere. */
+const REVERSI_BOARDS = 4000;
+
+export function reversiMove(level: BotLevel, r: NonNullable<RulesState['reversi']>, me: SeatId): number {
+  const open = reversiMoves(r, me);
+  if (level === 'easy' || r.step === 'start') return any(open);
+  if (level === 'medium') return best(open, (at) => REVERSI_WORTH[at]! + reversiCatch(r.cells, me, at).length + Math.random() * 6);
+  const foe = r.order.find((s) => s !== me)!;
+  const cells = [...r.cells];
+  const movesOf = (who: SeatId) => reversiMoves({ step: 'play', cells, left: null }, who).sort((a, b) => REVERSI_WORTH[b]! - REVERSI_WORTH[a]!);
+  let looked = 0;
+  const look = (who: SeatId, not: SeatId, depth: number, alpha: number, beta: number, passed = false): number => {
+    looked++;
+    const mine = movesOf(who);
+    if (!mine.length && (passed || !movesOf(not).length)) return cells.reduce((n, c) => n + (c === who ? 1000 : c === not ? -1000 : 0), 0);
+    if (depth <= 0) return cells.reduce((n, c, i) => n + (c === who ? REVERSI_WORTH[i]! : c === not ? -REVERSI_WORTH[i]! : 0), 0) + 8 * (mine.length - movesOf(not).length);
+    if (!mine.length) return -look(not, who, depth, -beta, -alpha, true);
+    for (const at of mine) {
+      alpha = Math.max(alpha, tryAt(who, not, at, depth, alpha, beta));
+      if (alpha >= beta || looked > REVERSI_BOARDS) break;
+    }
+    return alpha;
+  };
+  const tryAt = (who: SeatId, not: SeatId, at: number, depth: number, alpha: number, beta: number) => {
+    const caught = reversiCatch(cells, who, at);
+    for (const i of [at, ...caught]) cells[i] = who;
+    const v = -look(not, who, depth - 1, -beta, -alpha);
+    cells[at] = null;
+    for (const i of caught) cells[i] = not;
+    return v;
+  };
+  // One move deeper each time, keeping the last depth that was finished.
+  let pick = any(open);
+  for (let depth = 1; depth <= cells.filter((c) => !c).length; depth++) {
+    const scored = open.map((at) => [at, tryAt(me, foe, at, depth, -Infinity, Infinity)] as const);
+    if (looked > REVERSI_BOARDS) break;
+    pick = best(scored, ([, v]) => v)[0];
+  }
+  return pick;
 }
 
 // ---- Sea Battle ----
@@ -277,6 +326,7 @@ export function makeBot(level: BotLevel, now: () => number = Date.now): Bot {
       if (!rs || rs.phase === 'over') return null;
       if (rs.whist) return whistMove(level, def, state, rs, seat, rng);
       if (rs.four) return rs.four.step === 'play' && rs.four.turn === seat ? { type: 'drop', col: fourMove(level, rs.four.cells, seat, rs.four.order.find((s) => s !== seat)!) } : null;
+      if (rs.reversi) return !rs.reversi.late && rs.reversi.turn === seat ? { type: 'disc', at: reversiMove(level, rs.reversi, seat) } : null;
       if (rs.battle) return seaMove(level, rs, seat);
       if (rs.who) return whoMove(level, rs, seat);
       if (rs.speed) {

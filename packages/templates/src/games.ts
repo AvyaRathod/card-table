@@ -381,6 +381,7 @@ export const scatDef = (lives = 3): GameDef => ownTable('scat', 'Scat', { min: 2
 const TWO = { min: 2, max: 2 };
 /** Rules, decks and names of these five: docs/board-and-property-games.md. */
 export const fourDef = (wins = 2): GameDef => ownTable('four-in-a-row', 'Four in a Row', TWO, { pattern: 'four', wins });
+export const reversiDef = (old = false): GameDef => ownTable('reversi', 'Reversi', TWO, { pattern: 'reversi', old });
 export const seaBattleDef = (salvo = false): GameDef => ownTable('sea-battle', 'Sea Battle', TWO, { pattern: 'battle', salvo });
 export const whoIsItDef = (wins = 1): GameDef => ownTable('who-is-it', 'Who Is It?', TWO, { pattern: 'who', wins });
 /** Ten Rush: two players race to cover pairs. The packages/rules `ten` pattern deals and holds every card. */
