@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Privacy | Card Table', description: 
 export default function PrivacyPage() {
   return (
     <div className="bt">
-      <main className="home bt-home game-page">
+      <main className="home bt-home text-page">
         <a href="/" className="back-link">
           ← All games
         </a>
