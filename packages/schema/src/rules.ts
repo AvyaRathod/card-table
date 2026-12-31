@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'bagh']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -388,6 +388,11 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Bagh Chal (2 players): 4 tigers hunt 20 goats on a board of 5×5 points. `games`: 2 = play it twice, swapping sides,
+     * and whoever's tigers ate more wins. Fixed zone: deck (only shuffled, to pick a move when time runs out).
+     */
+    z.strictObject({ pattern: z.literal('bagh'), games: z.number().int().min(1).max(2) }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -545,6 +550,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  /** bagh pattern: put a goat on point `to` (`from` null), or move your piece at `from` there. Points count from the top left, 0 to 24. */
+  z.strictObject({ type: z.literal('bagh'), from: z.number().int().min(0).max(24).nullable(), to: z.number().int().min(0).max(24) }),
   /** battle pattern: your five ships, longest first. Secret. */
   z.strictObject({ type: z.literal('fleet'), ships: z.array(BattleShip).length(5) }),
   /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
@@ -627,6 +634,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('lay') }),
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  z.strictObject({ type: z.literal('bagh'), from: z.number().int().min(0).max(24).nullable(), to: z.number().int().min(0).max(24) }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
   z.strictObject({ type: z.literal('land'), act: LandMove }),
@@ -704,6 +712,7 @@ export const RULES_ACTIONS: ActionMeta = {
   lay: { show: () => ({ type: 'lay' }), log: false }, // the pile stays secret until both cards land
   boom: { show: as, log: false },
   drop: { show: as, log: false },
+  bagh: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
@@ -978,6 +987,30 @@ export const RulesView = z.strictObject({
       last: z.number().int().nullable(),
       line: z.array(z.number().int()).nullable(),
       wins: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * bagh pattern, all public. `cells` = 25 points from the top left: T a tiger, G or H a goat (two pictures). `left` = goats
+   * still to come in, `eaten` = this game. `last` = the latest move (`from` null = put down, `ate` = the goat jumped over).
+   * `banned` = moves refused only because they bring a position back. `step` reveal: the first of two games is over; auto:
+   * time ran out and the app is moving. `scores` = goats eaten by each player's tigers in a finished game.
+   */
+  bagh: z
+    .strictObject({
+      step: z.enum(['play', 'auto', 'reveal', 'over']),
+      games: z.number().int().min(1).max(2),
+      game: z.number().int().min(1).max(2),
+      order: z.array(seat),
+      tigers: seat,
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      cells: z.array(z.enum(['T', 'G', 'H']).nullable()).length(25),
+      left: z.number().int().min(0).max(20),
+      eaten: z.number().int().min(0).max(5),
+      last: z.strictObject({ from: z.number().int().nullable(), to: z.number().int(), ate: z.number().int().nullable() }).nullable(),
+      banned: z.array(z.strictObject({ from: z.number().int(), to: z.number().int() })),
+      result: z.strictObject({ winner: z.enum(['tigers', 'goats']), why: z.enum(['eaten', 'trapped', 'stuck']) }).nullable(),
+      scores: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
   /**

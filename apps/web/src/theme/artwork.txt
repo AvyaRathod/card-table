@@ -2,6 +2,13 @@
 // game skins), card faces, boards, role and answer colours, dimming, and words on something that is always dark. Checked by colours.test.ts.
 // file | selector | its colours, or: file | drawing
 app/(app)/admin/layout.tsx | drawing
+app/(app)/bagh.css | .bagh-board | #f5e3b8
+app/(app)/bagh.css | .bagh-board path | #17120d
+app/(app)/bagh.css | .bagh-board circle | #17120d
+app/(app)/bagh.css | .bagh-board circle.corner | #b3202b #17120d
+app/(app)/bagh.css | .bagh-points button.to::after | #1c7a3a #fff
+app/(app)/bagh.css | .bagh-points button:focus-visible | #17120d
+app/(app)/bagh.css | .bagh-points button.to.eats::after | #fff #c8202c
 app/(app)/ballot.css | .lobbyist | #f1e7d2 #211a14 #64574a rgba(33,26,20,0.22) #1f6644 #a33025 #24507a
 app/(app)/bluff.css | .bf-buttons .bf-call | #2b0008
 app/(app)/bluff.css | .bf-flip i | #06301a
@@ -193,6 +200,8 @@ app/(app)/globals.css | body:has(main[data-skin='quiz']), .sheet[data-skin='quiz
 app/(app)/globals.css | button.sb-cell:hover | rgba(255,255,255,0.4)
 app/(app)/globals.css | button.ss-pic:active | #e9dfc0
 app/(app)/globals.css | main.bt-join .bt-ticket .form input:not([type='checkbox']):not([type='radio']) | rgba(255,255,255,0.6)
+app/(app)/globals.css | body:has(main[data-skin='bagh-chal']), .sheet[data-skin='bagh-chal'], .room-picker-full[data-skin='bagh-chal'] | #f7efdc #fffbf1 #eee0c0 #2b1f14 #695a46 rgba(43,31,20,0.16) rgba(43,31,20,0.06) #b04a0c #ffffff #a04209 #17703a #b3202b #f6cfa0
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='bagh-chal']), :where(html[data-mode='dark']) .sheet[data-skin='bagh-chal'], :where(html[data-mode='dark']) .room-picker-full[data-skin='bagh-chal'] | #1e1812 #2b231b #372d23 #f5ead6 #bfae95 rgba(245,234,214,0.16) rgba(245,234,214,0.06) rgba(245,234,214,0.1) #f3a04c #7ee0a1 #ff8a8a #54361a
 app/(app)/imposter.css | .imposter .secondary | rgba(255,255,255,0.18)
 app/(app)/imposter.css | .imposter .st-guess input | rgba(255,255,255,0.2) #fff
 app/(app)/imposter.css | .imposter .st-pick:hover | rgba(255,255,255,0.14)

@@ -3,11 +3,12 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { baghChalDef, lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
+import { BaghChal } from './BaghChal';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
@@ -576,6 +577,31 @@ describe('Golf screen', () => {
 describe('board games', () => {
   const button = (name: string | RegExp) => screen.getByRole('button', { name });
   const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Bagh Chal: goats tap an empty point; tigers tap a tiger, then a marked point; other taps say why not', () => {
+    const { ui } = game(baghChalDef(), ['Ravi', 'Asha'], BaghChal);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi to move in a goat…')).toBeTruthy();
+    ui('s1');
+    expect(screen.getByText('Tap an empty point for goat 1 of 20.')).toBeTruthy();
+    press('Row 1, point 1: tiger');
+    expect(screen.getByText('That is a tiger. You play the goats.')).toBeTruthy();
+    press('Row 1, point 2: empty, move here');
+    ui('s2');
+    press('Row 3, point 3: empty');
+    expect(screen.getByText('Tap one of your tigers first.')).toBeTruthy();
+    press('Row 1, point 1: tiger');
+    press('Row 3, point 3: empty');
+    expect(screen.getByText('Too far: one step along a line, or a jump over one goat.')).toBeTruthy();
+    press('Row 1, point 3: empty, eat a goat');
+    const b = ui('s1').rules!.bagh!;
+    expect(b).toMatchObject({ eaten: 1, last: { from: 0, to: 2, ate: 1 }, turn: 's1' });
+    press('Row 2, point 2: empty, move here');
+    ui('s2');
+    ui('s1');
+    press('Row 2, point 2: goat');
+    expect(screen.getByText('Waiting for Asha to move a tiger…')).toBeTruthy();
+  });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {
     const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);

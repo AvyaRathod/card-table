@@ -2,11 +2,11 @@
  * The computer opponent of the two-player games (easy, medium, hard). A bot uses only what a person in its seat could
  * know: its own cards, what lies open, and (hard) what it has seen go by. Never the other hand, fleet or face.
  */
-import { BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
+import { BAGH_EATEN, type BaghMove, type BaghSide, baghAfter, baghLegal, baghMoves, baghSide, baghTrapped, BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, parseCardId } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
 
-export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'sea-battle', 'who-is-it']);
+export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'bagh-chal', 'sea-battle', 'who-is-it']);
 export const BOT_LEVELS = [
   { id: 'easy', name: 'Easy', about: 'Slow, and often misses things.' },
   { id: 'medium', name: 'Medium', about: 'Plays sensibly.' },
@@ -103,6 +103,49 @@ export function fourMove(level: BotLevel, board: readonly (SeatId | null)[], me:
     return !gift;
   });
   return best(safe.length ? safe : open, (c) => Math.random() * 3 - Math.abs(c - 3));
+}
+
+// ---- Bagh Chal ----
+
+type Points = Parameters<typeof baghMoves>[0];
+type Spot = { cells: Points; left: number; eaten: number };
+const flip = (side: BaghSide): BaghSide => (side === 'tigers' ? 'goats' : 'tigers');
+const step = (s: Spot, m: BaghMove): Spot => ({ cells: baghAfter(s.cells, m, s.left), left: s.left - (m.from === null ? 1 : 0), eaten: s.eaten + (m.ate === null ? 0 : 1) });
+/** How good the board is for the tigers. */
+const tigerScore = (s: Spot) => s.eaten * 100 - baghTrapped(s.cells).length * 30 + baghMoves(s.cells, 'tigers', 0).length;
+/** Boards the computer looks at for one move: a count, not a clock, so it plays the same on every phone. */
+const BAGH_LOOKS = 12_000;
+
+/** `sign` 1 = good for `side`. shortcut: repeats are only refused on its own next move, not further ahead. */
+function baghSearch(s: Spot, side: BaghSide, depth: number, alpha: number, beta: number, looks: { left: number }): number {
+  const sign = side === 'tigers' ? 1 : -1;
+  looks.left--;
+  if (s.eaten >= BAGH_EATEN) return sign * (1e5 + depth);
+  const moves = baghMoves(s.cells, side, s.left);
+  if (!moves.length) return -1e5 - depth;
+  if (!depth || looks.left < 0) return sign * tigerScore(s);
+  for (const m of moves.sort((a, b) => Number(b.ate !== null) - Number(a.ate !== null))) {
+    alpha = Math.max(alpha, -baghSearch(step(s, m), flip(side), depth - 1, -beta, -alpha, looks));
+    if (alpha >= beta) break;
+  }
+  return alpha;
+}
+
+export function baghMove(level: BotLevel, b: NonNullable<RulesState['bagh']>, seat: SeatId): BaghMove {
+  const { ok } = baghLegal(b);
+  const side = baghSide(b, seat);
+  // Easy plays anywhere, but sees every other goat it could eat.
+  if (level === 'easy') return any(Math.random() < 0.5 && ok.some((m) => m.ate !== null) ? ok.filter((m) => m.ate !== null) : ok);
+  const looks = { left: BAGH_LOOKS };
+  const rate = (depth: number) => ok.map((m) => -baghSearch(step(b, m), flip(side), depth, -Infinity, Infinity, looks));
+  let scores = rate(1);
+  if (level === 'medium') scores = scores.map((v) => v + Math.random() * 8);
+  else
+    for (let depth = 2; depth < 9 && looks.left > 0; depth++) {
+      const deeper = rate(depth);
+      if (looks.left > 0) scores = deeper;
+    }
+  return ok[best(scores.map((_, i) => i), (i) => scores[i]!)]!;
 }
 
 // ---- Sea Battle ----
@@ -277,6 +320,11 @@ export function makeBot(level: BotLevel, now: () => number = Date.now): Bot {
       if (!rs || rs.phase === 'over') return null;
       if (rs.whist) return whistMove(level, def, state, rs, seat, rng);
       if (rs.four) return rs.four.step === 'play' && rs.four.turn === seat ? { type: 'drop', col: fourMove(level, rs.four.cells, seat, rs.four.order.find((s) => s !== seat)!) } : null;
+      if (rs.bagh) {
+        if (rs.bagh.step !== 'play' || rs.bagh.turn !== seat) return null;
+        const { from, to } = baghMove(level, rs.bagh, seat);
+        return { type: 'bagh', from, to };
+      }
       if (rs.battle) return seaMove(level, rs, seat);
       if (rs.who) return whoMove(level, rs, seat);
       if (rs.speed) {

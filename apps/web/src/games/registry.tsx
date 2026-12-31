@@ -28,6 +28,7 @@ import {
   MostLikelyToOptions,
   SolitaireOptions,
   FourOptions,
+  BaghChalOptions,
   SeaBattleOptions,
   WhoIsItOptions,
   SameSameOptions,
@@ -198,6 +199,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/FourInARow').then((m) => m.FourInARow)),
     Result: load(() => import('../table/FourInARow').then((m) => m.FourStandings)),
     handoff: (snap) => snap.rules?.four?.turn ?? null,
+  }),
+  'bagh-chal': ui(gameById('bagh-chal'), {
+    art: { text: ['Four tigers.', 'Twenty goats.'] },
+    Options: BaghChalOptions,
+    Screen: load(() => import('../table/BaghChal').then((m) => m.BaghChal)),
+    Result: load(() => import('../table/BaghChal').then((m) => m.BaghStandings)),
+    handoff: (snap) => snap.rules?.bagh?.turn ?? null,
   }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },

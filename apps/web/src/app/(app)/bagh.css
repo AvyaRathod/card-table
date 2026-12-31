@@ -1,0 +1,45 @@
+/* ===== Bagh Chal: a cream board of points and lines; 25 equal squares hold the pieces and the taps. ===== */
+.bagh { display: flex; flex-direction: column; gap: 10px; }
+.bagh .fb-status { display: grid; place-content: center; min-height: 2.8em; font-size: 17px; line-height: 1.35; color: var(--ink); text-wrap: balance; }
+.bagh .badge { display: inline-flex; align-items: center; gap: 4px; }
+.bagh .badge img { width: 20px; height: 20px; border-radius: 50%; }
+.bagh-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 520px; margin: 0 auto; padding: 0; list-style: none; }
+.bagh-count li { padding: 6px 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-align: center; font-size: 12px; line-height: 1.25; color: var(--muted); }
+.bagh-count strong { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bagh-board { position: relative; align-self: center; width: max(280px, min(100%, 100dvh - 350px, 560px)); aspect-ratio: 1; border-radius: 14px; background: #f5e3b8; box-shadow: 0 0 0 1px var(--line); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.bagh-board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bagh-board path { fill: none; stroke: #17120d; stroke-width: 2.5; }
+.bagh-board circle { fill: #17120d; }
+.bagh-board circle.corner { fill: #b3202b; stroke: #17120d; stroke-width: 2.5; }
+.bagh-pieces { position: absolute; inset: 0; }
+.bagh-piece { position: absolute; box-sizing: border-box; width: 20%; height: 20%; padding: 1.6%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+.bagh-piece.tiger { padding: 0.8%; }
+.bagh-piece.step { animation: bagh-step 0.28s ease-out; z-index: 1; }
+.bagh-piece.jump { animation: bagh-jump 0.5s ease-in-out; z-index: 2; }
+.bagh-piece.in { animation: bagh-in 0.25s ease-out; }
+.bagh-piece.eaten { animation: bagh-eaten 0.6s 0.15s ease-in both; }
+.bagh-piece.picked { transform: scale(1.14); filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45)); }
+@keyframes bagh-step { from { transform: translate(var(--dx), var(--dy)); } }
+@keyframes bagh-jump { from { transform: translate(var(--dx), var(--dy)); } 50% { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2)) scale(1.35); } }
+@keyframes bagh-in { from { transform: scale(1.5); opacity: 0; } }
+@keyframes bagh-eaten { to { transform: scale(0.2) rotate(40deg); opacity: 0; } }
+.bagh-points { position: absolute; inset: 0; display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); z-index: 3; }
+.bagh-points button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.bagh-points button[aria-disabled='true'] { cursor: default; }
+.bagh-points button.to::after { content: ''; width: 38%; aspect-ratio: 1; border-radius: 50%; background: #1c7a3a; border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+/* A ring, so it can't be taken for a red corner. */
+.bagh-points button.to.eats::after { box-sizing: border-box; width: 64%; background: #fff; border: 7px solid #c8202c; }
+/* Nearly every point is open while goats come in: small marks, so the board still shows. */
+.bagh-points.placing button.to::after { width: 18%; border-width: 2px; }
+.bagh-points button:focus-visible { outline: 3px solid #17120d; outline-offset: -4px; }
+.bagh .fb-scores li { min-width: 78px; }
+.bagh-end { margin: 0 0 10px; text-align: center; }
+@media (max-height: 640px) and (orientation: portrait) {
+  .bagh { gap: 6px; }
+  .bagh .fb-status { min-height: 2.6em; font-size: 16px; line-height: 1.25; }
+  .bagh-count { gap: 5px; }
+  .bagh-count li { padding: 3px 2px; font-size: 11px; }
+  .bagh-count strong { display: inline; font-size: 14px; }
+  .bagh-board { width: max(250px, min(100%, 100dvh - 325px)); }
+}
+@media (prefers-reduced-motion: reduce) { .bagh-piece { animation: none !important; } .bagh-piece.eaten { display: none; } }
