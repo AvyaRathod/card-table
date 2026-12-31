@@ -186,7 +186,7 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
       <>
         <Flash key={`${at}:${seat}`} icon="👀" title="Someone’s about to get caught" />
         <Figure who={role} />
-        <h2>{role === 'white' ? 'Mr. White didn’t know the word!' : role === 'imposter' ? 'You caught an Imposter!' : 'Wrong guess!'}</h2>
+        <h2>{role === 'white' ? 'Mr. White didn’t know the word!' : role === 'imposter' ? (seat === viewer && !local ? 'You got caught!' : 'You caught an Imposter!') : 'Wrong guess!'}</h2>
         <p className="st-who">
           <Avatar name={name(seat)} seat={seat} />
           <strong>{name(seat)}</strong>
@@ -216,12 +216,14 @@ export function Imposter({ snap, viewer, sendRules, hostMenu, turnAt = null, loc
           {name(s)}
         </span>
       ));
+    // On their own phone, a faker reads their own ending.
+    const faker = !local && r.roles[viewer] !== undefined && r.roles[viewer] !== 'civilian';
     const them = t.counts.imposters && t.counts.white ? 'the fakers' : t.counts.white ? (hidden > 1 ? 'every Mr. White' : 'Mr. White') : hidden > 1 ? 'the Imposters' : 'the Imposter';
     body = (
       <>
         <Flash key={`${t.round}:result`} icon="👀" title={t.last?.role === 'white' ? 'And the answer is…' : 'Someone’s about to get caught'} />
         <Trio />
-        <h2>{r.winner === 'white' ? 'Mr. White guessed the word!' : r.winner === 'civilians' ? `You caught ${them}!` : `${them[0]!.toUpperCase()}${them.slice(1)} got away!`}</h2>
+        <h2>{faker && r.winner === 'civilians' ? 'You got caught!' : faker && r.winner === 'hidden' && t.alive.includes(viewer) ? 'You got away with it!' : r.winner === 'white' ? 'Mr. White guessed the word!' : r.winner === 'civilians' ? `You caught ${them}!` : `${them[0]!.toUpperCase()}${them.slice(1)} got away!`}</h2>
         <p>{r.winner === 'civilians' ? 'Civilians win this round.' : r.winner === 'white' ? 'Mr. White wins this round.' : 'Only one civilian is left.'}</p>
         <dl className="st-tiles">
           <div>
