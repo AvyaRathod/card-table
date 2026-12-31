@@ -44,6 +44,7 @@ export { elevensLocked, elevensTakes } from './patterns/elevens';
 export { GOLF_FLIPS, golfPairs, golfPoints, golfScore } from './patterns/golf';
 export { BEATEN, TEN_COUNT_SECONDS, TEN_DROP_SECONDS, tenPair } from './patterns/ten';
 export { boomFits } from './patterns/boom';
+export * from './patterns/krieg';
 export { FOUR_COLS, FOUR_ROWS, fourLine } from './patterns/four';
 export { BATTLE_SHIPS, BATTLE_SIZE, fleetProblem, shipArea, shipCells } from './patterns/battle';
 export { SAME_LOCK_MS, SAME_SECONDS, sameMatch, sameSymbols } from './patterns/same';

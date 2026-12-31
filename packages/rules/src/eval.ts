@@ -27,6 +27,8 @@ import { compareScores, minDeadwood, teenPattiScore } from './forms';
 /** land pattern: a street or building in front of a player, and the colour it counts as. */
 export type LandPlaced = { card: CardId; colour: LandColour };
 
+type KriegMine = NonNullable<RulesView['kriegMine']>[string];
+
 /** Rules-side game state the engine doesn't keep (GameState is frozen). Plain JSON; persist it beside the game. */
 export interface RulesState {
   round: number;
@@ -88,6 +90,16 @@ export interface RulesState {
   ten?: Omit<NonNullable<RulesView['ten']>, 'left' | 'chosen'> & { piles: Record<SeatId, CardId[]>; picks: Record<SeatId, number> };
   /** boom pattern. Every card lives here: `hands` (each their own: RulesView.hands) and the draw pile (`draw`, top last). `todo` = who still plays to this hand after `turn`. */
   boom?: Omit<NonNullable<RulesView['boom']>, 'counts' | 'stock'> & { hands: Record<SeatId, CardId[]>; draw: CardId[]; todo: SeatId[] };
+  /** krieg pattern. Server-only: `armies`, `missions`, `drafts` (this turn's orders), `foes`, `news`, `frames` (the view gives each side its own). */
+  krieg?: Omit<NonNullable<RulesView['krieg']>, 'result'> & {
+    armies: Record<SeatId, KriegMine['units']>;
+    missions: Record<SeatId, number>;
+    drafts: Record<SeatId, KriegMine['orders']>;
+    reached: SeatId[];
+    foes: Record<SeatId, KriegMine['foes']>;
+    news: Record<SeatId, KriegMine['news']>;
+    frames: NonNullable<NonNullable<RulesView['krieg']>['result']>['frames'];
+  };
   /** four pattern. All public (RulesView.four). */
   four?: NonNullable<RulesView['four']>;
   /** battle pattern. `fleets` = where everyone's ships are (each their own: RulesView.fleets); `fired` = the shots at each sea. */

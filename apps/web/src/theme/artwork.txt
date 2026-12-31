@@ -261,3 +261,20 @@ table/TruthOrDare.tsx | drawing
 table/WhoFace.tsx | drawing
 theme/theme.css | html[data-cafe] .bluff .tossed-zone header .claim-badge | #1f1a00
 theme/theme.css | html[data-cafe] .bluff .tossed-zone header .count | #f4f7f5
+app/(app)/globals.css | body:has(main[data-skin='kriegsspiel']), .sheet[data-skin='kriegsspiel'], .room-picker-full[data-skin='kriegsspiel'] | #ece7da #fdfaf1 #ded7c5 #1d2430 #565d68 rgba(29,36,48,0.16) rgba(29,36,48,0.07) #1d4384 #ffffff #17703a #b3262b #cdd8ea
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='kriegsspiel']), :where(html[data-mode='dark']) .sheet[data-skin='kriegsspiel'], :where(html[data-mode='dark']) .room-picker-full[data-skin='kriegsspiel'] | #141a24 #1e2633 #283242 #edeae0 #aab0ba rgba(237,234,224,0.16) rgba(237,234,224,0.06) rgba(237,234,224,0.1) #9dbcf0 #7ee0a1 #ff8a8a #263a5c
+app/(app)/krieg.css | .kg-side | #fff
+app/(app)/krieg.css | .kg-side.blue | #1d4384
+app/(app)/krieg.css | .kg-side.red | #b3262b
+app/(app)/krieg.css | .kg-field | #3d3323
+app/(app)/krieg.css | .kg-arrows path | #1c1a17
+app/(app)/krieg.css | .kg-arrows marker path | #1c1a17
+app/(app)/krieg.css | .kg-arrows .shot | #6e5a37
+app/(app)/krieg.css | .kg-arrows .shot.hit | #c2410c
+app/(app)/krieg.css | .kg-square.goal | rgba(255,196,30,0.5)
+app/(app)/krieg.css | .kg-square.go | rgba(35,110,60,0.3)
+app/(app)/krieg.css | .kg-square.charge | rgba(194,65,12,0.35)
+app/(app)/krieg.css | .kg-square:focus-visible | #1c1a17
+app/(app)/krieg.css | .kg-piece.held .kg-block | #ffc41e
+app/(app)/krieg.css | .kg-clash | #c2410c #fff
+table/KriegMap.tsx | drawing

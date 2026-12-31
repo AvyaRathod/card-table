@@ -1604,6 +1604,12 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --accent: #84590f; --accent-ink: #ffffff; --link: #84590f; --glass: #ffffff; --good: #17803d; --good-ink: #ffffff; --suit-red: #c62828;
   --prompt: #ecdcb8; --prompt-ink: #2a2119; --shade: 255, 255, 255; --tint: 42, 33, 25; --halo: 132, 89, 15; color-scheme: light;
 }
+body:has(main[data-skin='kriegsspiel']), .sheet[data-skin='kriegsspiel'], .room-picker-full[data-skin='kriegsspiel'] {
+  --felt: #ece7da; --felt-2: #fdfaf1; --felt-3: #fdfaf1; --felt-glow: #ece7da; --felt-edge: #ece7da; --dock: #ded7c5;
+  --ink: #1d2430; --muted: #565d68; --line: rgba(29, 36, 48, 0.16); --panel: #fdfaf1; --panel-2: rgba(29, 36, 48, 0.07);
+  --accent: #1d4384; --accent-ink: #ffffff; --link: #1d4384; --glass: #fdfaf1; --good: #17703a; --good-ink: #ffffff; --suit-red: #b3262b;
+  --prompt: #cdd8ea; --prompt-ink: #1d2430; --shade: 255, 255, 255; --tint: 29, 36, 48; --halo: 29, 67, 132; color-scheme: light;
+}
 :where(html[data-mode='dark']) body:has(main[data-skin='cards']), :where(html[data-mode='dark']) .sheet[data-skin='cards'], :where(html[data-mode='dark']) .room-picker-full[data-skin='cards'] {
   --felt: #14231c; --felt-2: #1e3027; --felt-3: #293d32; --felt-glow: #14231c; --felt-edge: #14231c; --dock: #1e3027;
   --ink: #e8f1eb; --muted: #a9c2b4; --line: rgba(232, 241, 235, 0.16); --panel: rgba(232, 241, 235, 0.06); --panel-2: rgba(232, 241, 235, 0.1);
@@ -1651,6 +1657,12 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --ink: #f3ead9; --muted: #b9ad9b; --line: rgba(243, 234, 217, 0.16); --panel: rgba(243, 234, 217, 0.06); --panel-2: rgba(243, 234, 217, 0.1);
   --accent: #dfb566; --accent-ink: #1b1714; --link: #dfb566; --glass: #27211c; --good: #7ee0a1; --good-ink: #1b1714; --suit-red: #ff8a8a;
   --prompt: #453620; --prompt-ink: #f3ead9; --shade: 0, 0, 0; --tint: 243, 234, 217; --halo: 223, 181, 102; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='kriegsspiel']), :where(html[data-mode='dark']) .sheet[data-skin='kriegsspiel'], :where(html[data-mode='dark']) .room-picker-full[data-skin='kriegsspiel'] {
+  --felt: #141a24; --felt-2: #1e2633; --felt-3: #283242; --felt-glow: #141a24; --felt-edge: #141a24; --dock: #1e2633;
+  --ink: #edeae0; --muted: #aab0ba; --line: rgba(237, 234, 224, 0.16); --panel: rgba(237, 234, 224, 0.06); --panel-2: rgba(237, 234, 224, 0.1);
+  --accent: #9dbcf0; --accent-ink: #141a24; --link: #9dbcf0; --glass: #1e2633; --good: #7ee0a1; --good-ink: #141a24; --suit-red: #ff8a8a;
+  --prompt: #263a5c; --prompt-ink: #edeae0; --shade: 0, 0, 0; --tint: 237, 234, 224; --halo: 157, 188, 240; color-scheme: dark;
 }
 body:has(main[data-skin]) { color: var(--ink); }
 main[data-skin] .btn.icon-btn { background: var(--panel-2); }

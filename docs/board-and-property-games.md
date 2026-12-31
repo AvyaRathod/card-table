@@ -146,3 +146,34 @@ Each kind reads at arm's length on a phone, in colour and in words (never colour
 - Land Grab: the publisher's rules leaflet for the original (deck list on its last panel).
 - Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
 - Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).
+
+## Kriegsspiel (2 players, pattern `krieg`)
+
+After the Prussian officers' war game that Lieutenant von Reisswitz showed the General Staff in 1824. Asked for on 2026-12-31, from a printed kit's rule page.
+
+**What is ours and what is not.** The kit says its squares, map and missions are its own, so none of them are used: the map, place names, missions and every word here are ours, and so are the drawings (`KriegMap.tsx`). The way the troop blocks are marked by arm is from 1824. The game's mechanics (hidden armies, written orders, an umpire) are free to use.
+
+- **Armies:** 4 infantry (strength 3), 2 cavalry (2), 2 guns (2) and a General. Blue starts along the bottom edge, Red along the top. Twelve turns.
+- **Orders:** both sides at once, in secret, up to three a turn. A unit keeps its last order. Units more than 4 squares from the General get theirs a turn late, and so do all of them after an enemy reaches him. Moving him is an order too.
+- **Marching:** infantry and guns 1 square, cavalry and General 2, one more if the whole move is on the road. By the sides of squares, never corners. The river is crossed at a bridge, or by stopping at the ford. A wood ends the move; guns never enter one. Two units to a square, and the General besides.
+- **Seeing:** 2 squares in the open, 3 from a hill, 1 into a wood or village.
+- **Fire:** one die for each unit with an enemy in sight and in range. Guns hit on 3+ next door, 4+ at two squares, 5+ at three, and only if they did not move. Infantry hits on 5+ next door. 1 off the die if the target is in a wood, a village or on a hill. A hit costs 1 strength.
+- **Charge:** enemies in one square each roll a die. +1 if you were there first in a wood, village or hill, +1 for cavalry in the open, +1 with two units. The lower total loses 2 and falls back a square. A tie costs both 1 and they fight on.
+- **The end:** both missions are read out. Both sides can win, or neither. Then the battle is played back with both sides shown.
+
+**Two numbers we could not read for certain** in the small picture of the rule page: that infantry hits on **5** or more (it could be a 3), and that the loser of a charge loses **2** (it could be a 1). Both are one constant or one line in `krieg.ts`.
+
+**The map:** 7 by 11 squares, the same when turned half round, so neither side has the better ground. A river with two bridges and a ford, four villages, two hills, ten woods, two long roads and two cross roads.
+
+**Missions** (dealt by a shuffle; both sides may get the same): hold two of the three crossings; hold both bridge villages; hold the enemy's hill; have three units across the river. To hold a square: a unit there that can fight, and no enemy.
+
+**Decisions the source rules leave open**
+- Each army's order along its edge is shuffled and secret.
+- At the very edge of sight you learn only that someone is there (?). Where you last saw an enemy stays on your map, faded, for two turns.
+- Everyone moves square by square at the same time, in a random order at each step. Troops that meet stop and fight.
+- Units fire at the nearest enemy, without orders, but never into a square where their own side is fighting.
+- The strongest unit in the square takes each loss in a charge. After falling back, a unit stays put until ordered. A unit with nowhere to fall back is lost.
+- The General can't be shot at. An enemy in his square makes him fall back.
+- A side with no fighting troops left loses at once. A commander who leaves loses.
+- Turn timer runs out: orders go as they stand.
+- One phone passed round would give everything away, so on one phone you play the computer. The computer uses only what a phone in its seat would be sent.

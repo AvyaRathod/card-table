@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'krieg']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -388,6 +388,12 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Kriegsspiel (2 players): both sides send secret orders, twelve turns; the room is the umpire and tells each side
+     * only what its own units see. A secret mission each: both can win, or neither. Fixed zone: deck (only shuffled: its
+     * order is the dice).
+     */
+    z.strictObject({ pattern: z.literal('krieg') }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -453,6 +459,25 @@ export const TurnDef = z.union([
 export type TurnDef = z.infer<typeof TurnDef>;
 
 const seat = z.string().min(1);
+/** krieg pattern: a square of the 7 × 11 map, a unit's arm, an order, and one line of the umpire's report. */
+const KriegCell = z.number().int().min(0).max(76);
+export const KriegKind = z.enum(['infantry', 'cavalry', 'guns', 'general']);
+export type KriegKind = z.infer<typeof KriegKind>;
+export const KriegOrder = z.strictObject({ unit: z.number().int().min(0).max(8), to: KriegCell });
+export type KriegOrder = z.infer<typeof KriegOrder>;
+export const KriegNews = z.strictObject({
+  what: z.enum(['late', 'blocked', 'hit', 'missed', 'struck', 'gone', 'won', 'beaten', 'tie', 'reached']),
+  /** Your unit. */
+  unit: z.number().int().min(0).max(8),
+  at: KriegCell.optional(),
+  /** The enemy fired at (null = you could not tell). */
+  kind: KriegKind.nullable().optional(),
+  /** Strength lost. */
+  n: z.number().int().positive().optional(),
+  /** A charge: your total, then theirs. */
+  dice: z.tuple([z.number().int(), z.number().int()]).optional(),
+});
+export type KriegNews = z.infer<typeof KriegNews>;
 /** Housie prizes. `full` = the next open full house (1st, 2nd, 3rd). */
 export const HousiePrize = z.enum(['line1', 'line2', 'line3', 'corners', 'full', 'bingo']);
 export type HousiePrize = z.infer<typeof HousiePrize>;
@@ -545,6 +570,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  /** krieg pattern: this turn's orders so far (a unit and the square to go to; its own square = stay), and whether they are final. Secret. */
+  z.strictObject({ type: z.literal('orders'), orders: z.array(KriegOrder).max(3), send: z.boolean() }),
   /** battle pattern: your five ships, longest first. Secret. */
   z.strictObject({ type: z.literal('fleet'), ships: z.array(BattleShip).length(5) }),
   /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
@@ -705,6 +732,7 @@ export const RULES_ACTIONS: ActionMeta = {
   boom: { show: as, log: false },
   drop: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
+  orders: { show: secret, log: false }, // the view says whose are in
   fire: { show: as, log: false },
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
   same: { show: secret, log: false }, // the view tells who took the card, or who missed
@@ -980,6 +1008,52 @@ export const RulesView = z.strictObject({
       wins: z.record(seat, z.number().int().nonnegative()),
     })
     .optional(),
+  /**
+   * krieg pattern, public part. `order[0]` is Blue, along the bottom edge. `sent` = whose orders are in. `result` = both
+   * missions, who managed theirs, and every turn of the battle: only once it is over.
+   */
+  krieg: z
+    .strictObject({
+      step: z.enum(['deal', 'orders', 'rolling', 'over']),
+      order: z.array(seat),
+      turn: z.number().int().positive(),
+      sent: z.array(seat),
+      result: z
+        .strictObject({
+          missions: z.record(seat, z.number().int().min(0).max(3)),
+          done: z.array(seat),
+          frames: z.array(
+            z.strictObject({
+              turn: z.number().int().nonnegative(),
+              units: z.record(seat, z.array(z.strictObject({ at: KriegCell, strength: z.number().int() }).nullable())),
+              shots: z.array(z.strictObject({ from: KriegCell, at: KriegCell, hit: z.boolean() })),
+              charges: z.array(z.strictObject({ at: KriegCell, won: seat.nullable() })),
+            }),
+          ),
+        })
+        .nullable(),
+    })
+    .optional(),
+  /**
+   * krieg pattern: your own army (`to` = where each unit is going, `next` = an order still on its way), your mission, your
+   * orders so far, what the umpire told you last turn, and the enemies you know of: no `kind` = someone is there, `age` =
+   * turns since you saw them. `reached`: an enemy got to your General, so every order is late.
+   */
+  kriegMine: perSeat(
+    z
+      .record(
+        seat,
+        z.strictObject({
+          mission: z.number().int().min(0).max(3),
+          units: z.array(z.strictObject({ at: KriegCell, strength: z.number().int(), to: KriegCell, next: KriegCell.nullable() }).nullable()),
+          orders: z.array(KriegOrder),
+          reached: z.boolean(),
+          foes: z.array(z.strictObject({ at: KriegCell, kind: KriegKind.nullable(), age: z.number().int().nonnegative() })),
+          news: z.array(KriegNews),
+        }),
+      )
+      .optional(),
+  ),
   /**
    * battle pattern. `seas` = each player's own sea as the other sees it: the shots at it (with the squares cleared round a sunk ship), its sunk ships, how many are
    * afloat, and the whole `fleet` only once the game is over. `ready` = whose ships are placed; `shots` = how many the

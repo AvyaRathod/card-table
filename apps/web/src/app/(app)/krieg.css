@@ -1,0 +1,80 @@
+/* ===== Kriegsspiel (table/Kriegsspiel.tsx): a paper map, troop blocks, orders and the umpire's report. ===== */
+.krieg { display: flex; flex-direction: column; gap: 8px; }
+.kg-head { display: grid; gap: 4px; }
+.kg-turn { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+.krieg .thumb .fb-status { margin: 0; font-size: clamp(14px, 4.4vw, 17px); min-height: 1.4em; color: var(--ink); }
+.kg-mission { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 6px 4px 12px; border-radius: 12px; background: var(--prompt); color: var(--prompt-ink); font-size: 14px; }
+.kg-mission p { margin: 0; flex: 1 1 100%; }
+.kg-mission strong { flex: 1; }
+.kg-mission .btn { flex: none; }
+.kg-side { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; }
+.kg-side.blue { background: #1d4384; }
+.kg-side.red { background: #b3262b; }
+.krieg .badge:has(.kg-side) { background: none; padding: 0; }
+
+.kg-field { --s: calc(100cqw / 7); position: relative; container-type: inline-size; align-self: center; width: max(287px, min(100%, (100dvh - 385px) * 0.636)); aspect-ratio: 7 / 11; border: 2px solid #3d3323; border-radius: 4px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.kg-map, .kg-arrows { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kg-arrows { pointer-events: none; z-index: 3; overflow: visible; }
+.kg-arrows path { fill: none; stroke: #1c1a17; stroke-width: 7; }
+.kg-arrows marker path { fill: #1c1a17; stroke: none; }
+.kg-arrows .kept { stroke-width: 4; stroke-dasharray: 9 9; opacity: 0.65; }
+.kg-arrows .shot { stroke: #6e5a37; stroke-width: 4; stroke-dasharray: 5 8; }
+.kg-arrows .shot.hit { stroke: #c2410c; stroke-width: 7; stroke-dasharray: none; }
+.kg-squares { position: absolute; inset: 0; display: grid; grid-template: repeat(11, 1fr) / repeat(7, 1fr); }
+.kg-square { scroll-margin: 70px 0 250px; padding: 0; border: 0; border-radius: 0; background: none; min-width: 0; min-height: 0; }
+button.kg-square { cursor: pointer; }
+.kg-square.goal { background: rgba(255, 196, 30, 0.5); }
+.kg-square.go { background: rgba(35, 110, 60, 0.3); box-shadow: inset 0 0 0 3px #1f6b3a; }
+.kg-square.charge { background: rgba(194, 65, 12, 0.35); box-shadow: inset 0 0 0 3px #c2410c; }
+.kg-square.looked { box-shadow: inset 0 0 0 3px #1c1a17; }
+.kg-square:focus-visible { outline: 3px solid #1c1a17; outline-offset: -3px; }
+.kg-piece { position: absolute; left: 0; top: 0; z-index: 2; width: calc(var(--s) * 0.86); pointer-events: none; transform: translate(calc(var(--s) * (var(--c) + 0.07)), calc(var(--s) * (var(--r) + 0.2))); transition: transform 0.7s ease-in-out; }
+.kg-block { display: block; width: 100%; height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+/* Sharing a square: smaller, one above the other. */
+.kg-piece:is(.of2, .of3, .of4, .of5) { width: calc(var(--s) * 0.62); transform: translate(calc(var(--s) * (var(--c) + 0.05 + 0.28 * min(var(--i), 1) - 0.14 * max(var(--i) - 1, 0))), calc(var(--s) * (var(--r) + 0.03 + 0.5 * var(--i)))); }
+.kg-piece:is(.of3, .of4, .of5) { width: calc(var(--s) * 0.5); transform: translate(calc(var(--s) * (var(--c) + 0.02 + 0.23 * var(--i))), calc(var(--s) * (var(--r) + 0.02 + 0.3 * var(--i)))); }
+.kg-piece:is(.of4, .of5) { transform: translate(calc(var(--s) * (var(--c) + 0.02 + 0.12 * var(--i))), calc(var(--s) * (var(--r) + 0.02 + 0.16 * var(--i)))); }
+.kg-piece.old { opacity: 0.45; }
+.kg-piece.held { z-index: 4; }
+.kg-piece.held .kg-block { outline: 3px solid #ffc41e; outline-offset: 1px; border-radius: 4px; }
+.kg-clash { position: absolute; left: 0; top: 0; z-index: 5; display: grid; place-items: center; width: calc(var(--s) * 0.56); height: calc(var(--s) * 0.56); border-radius: 50%; background: #c2410c; color: #fff; font-size: calc(var(--s) * 0.34); transform: translate(calc(var(--s) * (var(--c) + 0.22)), calc(var(--s) * (var(--r) + 0.22))); }
+
+.kg-report { max-height: 100px; overflow: auto; font-size: 14px; line-height: 1.35; }
+.kg-report h2 { margin: 0 0 2px; font-size: 15px; }
+.kg-report p { margin: 0; }
+.kg-report ul { margin: 0; padding-left: 18px; }
+.kg-card { width: 100%; max-height: 26dvh; overflow: auto; text-align: left; font-size: 15px; line-height: 1.35; }
+.kg-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 17px; }
+.kg-card h2 small { font-weight: 400; color: var(--muted); }
+.kg-card .kg-block { width: 40px; flex: none; }
+.kg-card p { margin: 0 0 4px; }
+.kg-card ul { margin: 0; padding-left: 18px; }
+.kg-acts, .kg-orders { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.table.fb.krieg > .thumb { flex-flow: column; align-items: stretch; gap: 4px; }
+.table.fb.krieg > .thumb > .primary-btn { flex: none; width: 100%; }
+.krieg .kg-orders { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.fb.krieg .thumb :is(.kg-orders, .kg-acts) .btn { flex: none; min-height: 44px; font-size: 15px; white-space: nowrap; }
+.krieg .kg-orders li { flex: none; }
+
+.kg-result { display: grid; gap: 10px; justify-items: center; }
+.kg-result h2 { margin: 6px 0 0; font-size: 18px; }
+.kg-result .kg-field { width: min(100%, 380px, (100dvh - 180px) * 0.636); min-width: 260px; }
+.kg-missions { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.kg-missions li { display: flex; gap: 10px; align-items: flex-start; }
+.kg-missions p { margin: 0; }
+.kg-when { margin: 0; }
+.kg-player { display: flex; gap: 10px; justify-content: center; }
+/* The two commanders side by side on one low line: the map needs the height. */
+.krieg .fb-scores li.face { flex-direction: row; align-items: center; width: auto; gap: 6px; }
+.krieg .fb-scores li.face .avatar { width: 30px; height: 30px; }
+.krieg .fb-scores li.face > .badge { margin: 0; }
+.krieg .fb-scores li.face > .fb-done { top: 16px; left: 18px; width: 16px; height: 16px; font-size: 10px; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .table.krieg { display: grid; grid-template-columns: auto minmax(320px, 420px); grid-template-rows: auto auto 1fr; justify-content: center; align-items: start; gap: 10px 28px; }
+  .krieg > .fb-top, .krieg > .countdown { grid-column: 1 / -1; }
+  .krieg > .kg-field { grid-column: 1; grid-row: 2 / span 3; width: calc((100dvh - 150px) * 0.636); }
+  .krieg > .kg-head { grid-column: 2; grid-row: 2; }
+  .table.fb.krieg > .thumb { position: static; grid-column: 2; grid-row: 3; width: 100%; margin: 0; padding: 0; background: none; }
+  .kg-report { max-height: 34dvh; }
+}
+@media (prefers-reduced-motion: reduce) { .kg-piece { transition: none; } }

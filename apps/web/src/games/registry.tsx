@@ -205,6 +205,11 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/SeaBattle').then((m) => m.SeaBattle)),
     Result: load(() => import('../table/SeaBattle').then((m) => m.SeaBattleResult)),
   }),
+  kriegsspiel: ui(gameById('kriegsspiel'), {
+    art: { text: ['Dust near the bridge…', '…how many of them?'] },
+    Screen: load(() => import('../table/Kriegsspiel').then((m) => m.Kriegsspiel)),
+    Result: load(() => import('../table/Kriegsspiel').then((m) => m.KriegResult)),
+  }),
   'who-is-it': ui(gameById('who-is-it'), {
     art: { text: ['Do they wear glasses?', 'Is it Asha?'] },
     Options: WhoIsItOptions,

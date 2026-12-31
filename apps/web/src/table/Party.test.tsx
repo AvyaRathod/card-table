@@ -3,11 +3,12 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { lobbyistDef, fourDef, landGrab, seaBattleDef, kriegsspielDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
+import { KriegResult, Kriegsspiel } from './Kriegsspiel';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
@@ -576,6 +577,31 @@ describe('Golf screen', () => {
 describe('board games', () => {
   const button = (name: string | RegExp) => screen.getByRole('button', { name });
   const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Kriegsspiel: tap a unit, tap a square, send; the other side only hears that orders are in; the battle is shown at the end', () => {
+    const { ui } = game(kriegsspielDef, ['Ravi', 'Asha'], Kriegsspiel);
+    ui('s1');
+    expect(screen.getByText('Tap one of your units to give it an order.')).toBeTruthy();
+    press(/^A11,.*your /);
+    fireEvent.click(document.querySelector('button.kg-square.go')!);
+    ui('s1');
+    press(/^Send orders \(1 of 3\)/);
+    ui('s1');
+    expect(screen.getByText('Orders sent. Waiting for Asha…')).toBeTruthy();
+    ui('s2');
+    expect(document.querySelectorAll('.kg-piece')).toHaveLength(9);
+    expect(screen.getByLabelText('orders sent')).toBeTruthy();
+    press('Send no new orders');
+    let snap = ui('s1');
+    expect(screen.getByText('The umpire’s report')).toBeTruthy();
+    for (let i = 0; i < 11; i++) for (const s of ['s1', 's2']) (ui(s), press('Send no new orders'));
+    snap = ui('s1');
+    cleanup();
+    render(<KriegResult snap={snap} viewer="s1" />);
+    expect(document.querySelectorAll('.kg-piece')).toHaveLength(18);
+    press('Next');
+    expect(screen.getByText(/^After turn 1 of 12/)).toBeTruthy();
+  });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {
     const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);

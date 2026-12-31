@@ -2,11 +2,12 @@
  * The computer opponent of the two-player games (easy, medium, hard). A bot uses only what a person in its seat could
  * know: its own cards, what lies open, and (hard) what it has seen go by. Never the other hand, fleet or face.
  */
-import { BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, shipArea, shipCells, speedFits, strength, tenPair } from '@cardtable/rules';
+import { BATTLE_SHIPS, BATTLE_SIZE, FOUR_COLS, FOUR_ROWS, type RulesState, WHO_FACES, WHO_TRAITS, checkIntent, fourLine, shipArea, shipCells, speedFits, strength, tenPair, viewOf } from '@cardtable/rules';
 import { type CardId, type GameDef, type GameIntent, type GameState, type Rng, type RulesIntent, type SeatId, parseCardId } from '@cardtable/schema';
 import { randomFleet } from '../table/SeaBattle';
+import { kriegOrders } from './krieg';
 
-export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'sea-battle', 'who-is-it']);
+export const BOT_GAMES = new Set(['german-whist', 'speed', 'ten-rush', 'four-in-a-row', 'sea-battle', 'kriegsspiel', 'who-is-it']);
 export const BOT_LEVELS = [
   { id: 'easy', name: 'Easy', about: 'Slow, and often misses things.' },
   { id: 'medium', name: 'Medium', about: 'Plays sensibly.' },
@@ -278,6 +279,12 @@ export function makeBot(level: BotLevel, now: () => number = Date.now): Bot {
       if (rs.whist) return whistMove(level, def, state, rs, seat, rng);
       if (rs.four) return rs.four.step === 'play' && rs.four.turn === seat ? { type: 'drop', col: fourMove(level, rs.four.cells, seat, rs.four.order.find((s) => s !== seat)!) } : null;
       if (rs.battle) return seaMove(level, rs, seat);
+      if (rs.krieg) {
+        const { step, sent, order, turn } = rs.krieg;
+        if (step !== 'orders' || sent.includes(seat)) return null;
+        // Its own part of the view, exactly as a phone in its seat would get it.
+        return { type: 'orders', send: true, orders: kriegOrders(level, viewOf(rs).kriegMine![seat]!, seat === order[1], turn) };
+      }
       if (rs.who) return whoMove(level, rs, seat);
       if (rs.speed) {
         const { piles, hands } = rs.speed;
