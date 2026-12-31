@@ -1598,6 +1598,12 @@ body:has(main[data-skin='imposter']), .sheet[data-skin='imposter'], .room-picker
   --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #4716a8; --good: #6ff0a6; --good-ink: #1b0b3d; --suit-red: #ff9d9d;
   --prompt: #4716a8; --prompt-ink: #ffffff; --shade: 24, 4, 74; --tint: 255, 255, 255; --halo: 111, 240, 166; color-scheme: dark;
 }
+body:has(main[data-skin='latrunculi']), .sheet[data-skin='latrunculi'], .room-picker-full[data-skin='latrunculi'] {
+  --felt: #f3efe4; --felt-2: #fffdf7; --felt-3: #fffdf7; --felt-glow: #f3efe4; --felt-edge: #f3efe4; --dock: #e7e0cf;
+  --ink: #221f1c; --muted: #635b50; --line: rgba(34, 31, 28, 0.16); --panel: #fffdf7; --panel-2: rgba(34, 31, 28, 0.06);
+  --accent: #982a2a; --accent-ink: #ffffff; --link: #982a2a; --glass: #fffdf7; --good: #17803d; --good-ink: #ffffff; --suit-red: #982a2a;
+  --prompt: #f0d3cd; --prompt-ink: #221f1c; --shade: 255, 255, 255; --tint: 34, 31, 28; --halo: 152, 42, 42; color-scheme: light;
+}
 body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-full[data-skin='ballot'] {
   --felt: #f5f0e6; --felt-2: #ffffff; --felt-3: #ffffff; --felt-glow: #f5f0e6; --felt-edge: #f5f0e6; --dock: #ebe3d4;
   --ink: #2a2119; --muted: #675b4c; --line: rgba(42, 33, 25, 0.14); --panel: #ffffff; --panel-2: rgba(42, 33, 25, 0.06);
@@ -1645,6 +1651,12 @@ body:has(main[data-skin='ballot']), .sheet[data-skin='ballot'], .room-picker-ful
   --ink: #f6f1ff; --muted: #c5b5ea; --line: rgba(246, 241, 255, 0.2); --panel: rgba(246, 241, 255, 0.08); --panel-2: rgba(246, 241, 255, 0.1);
   --accent: #15803d; --accent-ink: #ffffff; --link: #ffc53d; --glass: #2a1459; --good: #6ff0a6; --good-ink: #1c0b40; --suit-red: #ff9d9d;
   --prompt: #351b6e; --prompt-ink: #f6f1ff; --shade: 0, 0, 0; --tint: 246, 241, 255; --halo: 111, 240, 166; color-scheme: dark;
+}
+:where(html[data-mode='dark']) body:has(main[data-skin='latrunculi']), :where(html[data-mode='dark']) .sheet[data-skin='latrunculi'], :where(html[data-mode='dark']) .room-picker-full[data-skin='latrunculi'] {
+  --felt: #1c1918; --felt-2: #282322; --felt-3: #342e2c; --felt-glow: #1c1918; --felt-edge: #1c1918; --dock: #282322;
+  --ink: #f3ece1; --muted: #b8aea2; --line: rgba(243, 236, 225, 0.16); --panel: rgba(243, 236, 225, 0.06); --panel-2: rgba(243, 236, 225, 0.1);
+  --accent: #ee9a92; --accent-ink: #1c1918; --link: #ee9a92; --glass: #282322; --good: #7ee0a1; --good-ink: #1c1918; --suit-red: #ff8a8a;
+  --prompt: #552825; --prompt-ink: #f3ece1; --shade: 0, 0, 0; --tint: 243, 236, 225; --halo: 238, 154, 146; color-scheme: dark;
 }
 :where(html[data-mode='dark']) body:has(main[data-skin='ballot']), :where(html[data-mode='dark']) .sheet[data-skin='ballot'], :where(html[data-mode='dark']) .room-picker-full[data-skin='ballot'] {
   --felt: #1b1714; --felt-2: #27211c; --felt-3: #322b25; --felt-glow: #1b1714; --felt-edge: #1b1714; --dock: #27211c;

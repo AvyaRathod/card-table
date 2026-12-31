@@ -3,13 +3,14 @@ import type { GameDef, Intent, Seat } from '@cardtable/schema';
 import { triviaRight } from '@cardtable/rules';
 import { golfScore } from '@cardtable/rules';
 import { landFace } from '@cardtable/schema';
-import { lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
+import { latrunculiDef, lobbyistDef, fourDef, landGrab, seaBattleDef, whoIsItDef, golf, germanWhist, bingo, charadesDef, drawGuessDef, fishbowlDef, foreheadDef, triviaDef, secretWordDef, twoTruthsDef, hotSeatDef, housie, nameplaceDef, mafiaDef, mostLikelyToDef, neverHaveIEverDef, wouldYouRatherDef } from '@cardtable/templates';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessTransport } from '../net/inProcess';
 import { Golf, GolfStandings } from './Golf';
 import { FourInARow, FourStandings } from './FourInARow';
 import { LandGrab } from './LandGrab';
+import { Latrunculi } from './Latrunculi';
 import { SeaBattle, SeaBattleResult } from './SeaBattle';
 import { WhoIsIt } from './WhoIsIt';
 import { WhistStandings, WhistStrip } from './Whist';
@@ -576,6 +577,30 @@ describe('Golf screen', () => {
 describe('board games', () => {
   const button = (name: string | RegExp) => screen.getByRole('button', { name });
   const press = (name: string | RegExp) => fireEvent.click(button(name));
+
+  it('Latrunculi: place one, let the app place the rest, then tap a soldier and a marked square', () => {
+    const { ui } = game(latrunculiDef(), ['Ravi', 'Asha'], Latrunculi);
+    ui('s2');
+    expect(screen.getByText('Waiting for Ravi to place a soldier…')).toBeTruthy();
+    expect((button('Row 1, column 1: empty') as HTMLButtonElement).disabled).toBe(true);
+    ui('s1');
+    press('Row 1, column 1: empty');
+    ui('s2');
+    press("Row 1, column 1: Ravi’s soldier");
+    expect(screen.getByText('That square is taken. Tap an empty one.')).toBeTruthy();
+    press('Place the rest for me');
+    ui('s1');
+    press('Place the rest for me');
+    ui('s1');
+    expect(screen.queryByRole('button', { name: 'Place the rest for me' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /: your soldier$/ })).toHaveLength(20);
+    const man = screen.getAllByRole('button', { name: /: your soldier$/ }).find((b) => b.classList.contains('can'))!;
+    fireEvent.click(man);
+    expect(screen.getByText('Tap a marked square to move him there.')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /he can go here$/ })[0]!);
+    ui('s1');
+    expect(screen.getByText('Waiting for Asha to move…')).toBeTruthy();
+  });
 
   it('Four in a Row: only the turn player can drop; a line wins the game', () => {
     const { ui } = game(fourDef(1), ['Ravi', 'Asha'], FourInARow);

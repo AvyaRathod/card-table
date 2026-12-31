@@ -202,7 +202,7 @@ export const CardOrder = z.strictObject({
 });
 export type CardOrder = z.infer<typeof CardOrder>;
 
-export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist']);
+export const TurnPatternName = z.enum(['free', 'draw-discard', 'scat', 'play-or-draw', 'play-and-claim', 'trick', 'bet-round', 'judge', 'spin', 'nhie', 'mafia', 'housie', 'mlt', 'guess', 'npat', 'hotseat', 'twotruths', 'trivia', 'draw', 'klondike', 'speed', 'elevens', 'golf', 'ten', 'boom', 'four', 'battle', 'who', 'same', 'land', 'cabo', 'imposter', 'lobbyist', 'latrunculi']);
 export type TurnPatternName = z.infer<typeof TurnPatternName>;
 
 /** Top-level `turn`: a pattern name, or `{ pattern, ...params }`. Param defaults live in packages/rules. */
@@ -388,6 +388,11 @@ export const TurnDef = z.union([
      */
     z.strictObject({ pattern: z.literal('four'), wins: z.number().int().min(1).max(5) }),
     /**
+     * Latrunculi (2 players): place 20 soldiers each on 8×8 squares, then march and trap enemies between two of yours.
+     * `simple`: the trapped leave at once, and nobody is freed or jumps. Fixed zone: deck (only shuffled: the app's random moves).
+     */
+    z.strictObject({ pattern: z.literal('latrunculi'), simple: z.boolean() }),
+    /**
      * Sea Battle (2 players): place five ships in secret on a 10×10 sea, then take turns firing. `salvo`: a shot per
      * ship you still have afloat. Fixed zone: deck (unused).
      */
@@ -545,6 +550,8 @@ export const RulesIntent = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   /** four pattern: drop your disc in column `col`. */
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  /** latrunculi pattern: `place` a soldier on `at`, `fill` = the app places the rest of yours, `take` away the prisoner on `at`, `move` from `at` to `to`. */
+  z.strictObject({ type: z.literal('latrunculi'), act: z.enum(['place', 'fill', 'take', 'move']), at: z.number().int().min(0).max(63).optional(), to: z.number().int().min(0).max(63).optional() }),
   /** battle pattern: your five ships, longest first. Secret. */
   z.strictObject({ type: z.literal('fleet'), ships: z.array(BattleShip).length(5) }),
   /** battle pattern: fire at these squares of the other sea (row × 10 + column). */
@@ -627,6 +634,7 @@ export const RulesAction = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('lay') }),
   z.strictObject({ type: z.literal('boom'), act: z.enum(['play', 'draw']), card: CardId.optional() }),
   z.strictObject({ type: z.literal('drop'), col: z.number().int().min(0).max(6) }),
+  z.strictObject({ type: z.literal('latrunculi'), act: z.enum(['place', 'fill', 'take', 'move']), at: z.number().int().min(0).max(63).optional(), to: z.number().int().min(0).max(63).optional() }),
   z.strictObject({ type: z.literal('fire'), cells: z.array(z.number().int().min(0).max(99)) }),
   z.strictObject({ type: z.literal('who'), act: z.enum(['trait', 'ask', 'yes', 'no', 'guess']) }),
   z.strictObject({ type: z.literal('land'), act: LandMove }),
@@ -704,6 +712,7 @@ export const RULES_ACTIONS: ActionMeta = {
   lay: { show: () => ({ type: 'lay' }), log: false }, // the pile stays secret until both cards land
   boom: { show: as, log: false },
   drop: { show: as, log: false },
+  latrunculi: { show: as, log: false },
   fleet: { show: secret, log: false }, // where the ships are (the view says who is ready)
   fire: { show: as, log: false },
   who: { show: ({ act }) => (act === 'flip' ? undefined : { type: 'who', act }), log: false }, // which faces you turn down stays yours
@@ -978,6 +987,42 @@ export const RulesView = z.strictObject({
       last: z.number().int().nullable(),
       line: z.array(z.number().int()).nullable(),
       wins: z.record(seat, z.number().int().nonnegative()),
+    })
+    .optional(),
+  /**
+   * latrunculi pattern, all public. `cells` = whose soldier is on each of the 64 squares, from the top left; `captives` =
+   * squares of trapped soldiers. `hand` = still to place, `fill` = players the app places for, `wait` = it is choosing.
+   * `trail` = each player's last 4 moves, `quiet` = moves since the last capture. `last` = what just happened: `gone` =
+   * soldiers taken off the board since. `why` it ended: one soldier left, nobody could move, no captures, or a player left.
+   */
+  latrunculi: z
+    .strictObject({
+      step: z.enum(['place', 'take', 'play', 'over']),
+      simple: z.boolean(),
+      order: z.array(seat),
+      turn: seat.nullable(),
+      turns: z.number().int().nonnegative(),
+      cells: z.array(seat.nullable()).length(64),
+      captives: z.array(z.number().int()),
+      hand: z.record(seat, z.number().int().nonnegative()),
+      taken: z.record(seat, z.number().int().nonnegative()),
+      fill: z.array(seat),
+      wait: z.boolean(),
+      trail: z.record(seat, z.array(z.tuple([z.number().int(), z.number().int()]))),
+      quiet: z.number().int().nonnegative(),
+      last: z
+        .strictObject({
+          n: z.number().int().positive(),
+          kind: z.enum(['place', 'move', 'take']),
+          seat,
+          from: z.number().int().nullable(),
+          to: z.number().int().nullable(),
+          trapped: z.array(z.number().int()),
+          freed: z.array(z.number().int()),
+          gone: z.array(z.strictObject({ at: z.number().int(), seat })),
+        })
+        .nullable(),
+      why: z.enum(['last', 'stuck', 'quiet', 'left']).nullable(),
     })
     .optional(),
   /**

@@ -261,3 +261,16 @@ table/TruthOrDare.tsx | drawing
 table/WhoFace.tsx | drawing
 theme/theme.css | html[data-cafe] .bluff .tossed-zone header .claim-badge | #1f1a00
 theme/theme.css | html[data-cafe] .bluff .tossed-zone header .count | #f4f7f5
+app/(app)/globals.css | body:has(main[data-skin='latrunculi']), .sheet[data-skin='latrunculi'], .room-picker-full[data-skin='latrunculi'] | #f3efe4 #fffdf7 #e7e0cf #221f1c #635b50 rgba(34,31,28,0.16) rgba(34,31,28,0.06) #982a2a #ffffff #17803d #f0d3cd
+app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='latrunculi']), :where(html[data-mode='dark']) .sheet[data-skin='latrunculi'], :where(html[data-mode='dark']) .room-picker-full[data-skin='latrunculi'] | #1c1918 #282322 #342e2c #f3ece1 #b8aea2 rgba(243,236,225,0.16) rgba(243,236,225,0.06) rgba(243,236,225,0.1) #ee9a92 #7ee0a1 #ff8a8a #552825
+app/(app)/latrunculi.css | .lt-board | #221f1c
+app/(app)/latrunculi.css | .lt-cell | #fbf8ef
+app/(app)/latrunculi.css | .lt-cell.last | #efe3c4
+app/(app)/latrunculi.css | .lt-cell.from | #bfe0c4
+app/(app)/latrunculi.css | .lt-cell.open::before | #1f7a3f
+app/(app)/latrunculi.css | .lt-cell.open | #dcefdd
+app/(app)/latrunculi.css | .lt-cell:focus-visible | #1f7a3f
+app/(app)/latrunculi.css | .lt-man > span | #221f1c #fbf8ef
+app/(app)/latrunculi.css | .lt-man.red > span | #982a2a #dc9c94 red
+app/(app)/latrunculi.css | .lt-man.captive > span::after | #221f1c #d9d3c2
+app/(app)/latrunculi.css | .lt-man.red.captive > span::after | #982a2a #f0c9c2

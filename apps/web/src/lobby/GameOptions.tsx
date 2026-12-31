@@ -523,6 +523,20 @@ export function SameSameOptions({ value, onChange }: OptionsProps<OptionsOf<'sam
   );
 }
 
+export function LatrunculiOptions({ value, onChange }: OptionsProps<OptionsOf<'latrunculi'>>) {
+  return (
+    <Modes
+      legend="Rules"
+      name="latrunculi-rules"
+      value={value.simple ? 'simple' : 'full'}
+      onChange={(m) => onChange({ simple: m === 'simple' })}
+      modes={[
+        ['full', 'Full', 'Trapped soldiers are taken prisoner. Save them before your turn is over. Soldiers can jump over friends.'],
+        ['simple', 'Simple', 'A trapped soldier leaves the board at once. No rescues, no jumps.'],
+      ]}
+    />
+  );
+}
 export function SeaBattleOptions({ value, onChange }: OptionsProps<OptionsOf<'sea-battle'>>) {
   return (
     <Modes

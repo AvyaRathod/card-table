@@ -28,6 +28,7 @@ import {
   MostLikelyToOptions,
   SolitaireOptions,
   FourOptions,
+  LatrunculiOptions,
   SeaBattleOptions,
   WhoIsItOptions,
   SameSameOptions,
@@ -198,6 +199,13 @@ export const GAME_UI: Record<GameId, RegisteredUi> = {
     Screen: load(() => import('../table/FourInARow').then((m) => m.FourInARow)),
     Result: load(() => import('../table/FourInARow').then((m) => m.FourStandings)),
     handoff: (snap) => snap.rules?.four?.turn ?? null,
+  }),
+  latrunculi: ui(gameById('latrunculi'), {
+    art: { text: ['You’re surrounded.', 'So are you.'] },
+    Options: LatrunculiOptions,
+    Screen: load(() => import('../table/Latrunculi').then((m) => m.Latrunculi)),
+    Result: load(() => import('../table/Latrunculi').then((m) => m.LatrunculiStandings)),
+    handoff: (snap) => snap.rules?.latrunculi?.turn ?? null,
   }),
   'sea-battle': ui(gameById('sea-battle'), {
     art: { text: ['B7?', 'Hit!'] },

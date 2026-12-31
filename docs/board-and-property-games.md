@@ -146,3 +146,30 @@ Each kind reads at arm's length on a phone, in colour and in words (never colour
 - Land Grab: the publisher's rules leaflet for the original (deck list on its last panel).
 - Cut Throat: Geeky Hobbies' walkthrough and component list for the "No Mercy" edition.
 - Sea Battle: the publisher's instructions (salvo version included). Who Is It?: the publisher's instructions (a wrong guess loses).
+
+## Latrunculi (2 players, pattern `latrunculi`)
+
+The Romans' game of little soldiers, asked for on 2026-12-31. Nobody wrote the full rules down. Ancient writers say it was played on squares, that a piece was captured between two enemies, and that a captured piece could still be set free. The rest is the historian Ulrich Schädler's reconstruction. The philosopher Seneca tells of a man named Canus, sentenced by Caligula, who was at a game when the soldiers came for him: he counted the pieces and asked a guard to witness that he was one ahead.
+
+The heads on the soldiers are from an engraving in Hendrick Goltzius's "The Roman Heroes" (1586, public domain).
+
+- **Board:** 8 × 8 squares, 20 soldiers each. Take turns placing one on any empty square. Nobody is trapped yet.
+- **March:** one soldier a turn, one square forward, back or sideways, or a jump over one friend onto the empty square behind.
+- **Take a prisoner:** an enemy between two of your soldiers, in a row or a column; in a corner, on the two squares next to him. He can't move or help.
+- **Take him away:** on your next turn he is removed, then you move. Several prisoners: one a turn, your choice.
+- **Save a friend:** trap one of his two guards before he is removed. He is free at once, and the guard is your prisoner.
+- **Win:** leave the enemy with one soldier. If a player can't move at all, the game stops and whoever took more wins.
+- Stepping between two enemies is safe. Moving the same soldier back and forth again and again is not allowed.
+- **Simple rules** (setup option): the trapped leave at once, even several in one move. No prisoners, rescues or jumps.
+
+**Decisions the source rules leave open**
+- One jump over one friend a turn, no chains. A prisoner can't be jumped, and can't guard.
+- Only the player who moves can trap, and only through the soldier that moved. Pairs formed while placing do nothing by themselves.
+- A prisoner is free as soon as no two free enemies stand on either side of him, for example when a guard walks away.
+- One prisoner is taken away by the app. With several, the player picks first, then moves.
+- A soldier may go there and back twice running, not a third time.
+- "One soldier left" counts everyone still on the board, prisoners too.
+- After 100 moves in a row (50 each) without a trap or a soldier taken away, the game stops as if a player were stuck. Without it, two small armies can dodge each other for ever.
+- Stopped with the same number taken: they share the win.
+- **Place the rest for me** fills in your own soldiers on your turns, on random empty squares.
+- Turn timer runs out: a random legal placement or move. A player who leaves loses.
