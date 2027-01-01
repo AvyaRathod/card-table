@@ -15,7 +15,7 @@ import { isLoyaltyOpen, setLoyaltyOpen } from './loyalty';
 import { lostPage } from './lost';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
-import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } from './progress';
+import { acceptFriend, addFriend, addResults, friendQr, profile, removeFriend, scanFriend, setName } from './progress';
 import type { Room } from './room';
 import { cleanUp, tablesApi } from './tables';
 
@@ -288,6 +288,8 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (url.pathname === '/me/profile' && req.method === 'PATCH') return out(await setName(db(), user, body));
     if (url.pathname === '/me/results' && req.method === 'POST') return out(await addResults(db(), user, body));
     if (url.pathname === '/me/friends' && req.method === 'POST') return out(await addFriend(db(), user, body));
+    if (url.pathname === '/me/friends/qr' && req.method === 'POST') return json(await friendQr(db(), user));
+    if (url.pathname === '/me/friends/scan' && req.method === 'POST') return out(await scanFriend(db(), user, body));
     const friend = /^\/me\/friends\/([0-9a-f-]{36})(\/accept)?$/i.exec(url.pathname);
     if (friend?.[2] && req.method === 'POST') return out(await acceptFriend(db(), user, friend[1]!));
     if (friend && !friend[2] && req.method === 'DELETE') return out(await removeFriend(db(), user, friend[1]!));

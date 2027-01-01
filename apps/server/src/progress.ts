@@ -1,6 +1,7 @@
 import { findGame, nameOfGame, xpFor } from '@cardtable/templates';
 import type { Sql } from 'postgres';
 import type { User } from './admin';
+import { newToken } from './cafe-help';
 import type { Fail } from './content';
 
 // Player progress (finished games, XP) and friends, for the profile page (supabase/migrations/…_progress_friends.sql).
@@ -125,6 +126,30 @@ export async function addFriend(sql: Sql, user: User, body: unknown): Promise<{ 
     INSERT INTO friendships (requester, addressee) VALUES (${user.id}::uuid, ${them.id}::uuid)
     ON CONFLICT (requester, addressee) DO UPDATE SET status = friendships.status RETURNING status`;
   return { ok: true, status: mine!.status };
+}
+
+/**
+ * The secret for this player's friend QR, and how many friends they have (the page showing it asks every few seconds, and sees a new one that way).
+ * It works until 10 minutes after the last ask. Not the friend code: that one is passed around, and only sends a request.
+ */
+export async function friendQr(sql: Sql, user: User): Promise<{ token: string; friends: number }> {
+  const [row] = await sql<{ token: string; friends: number }[]>`
+    UPDATE profiles SET friend_qr = CASE WHEN friend_qr_until > now() THEN friend_qr ELSE ${newToken()} END, friend_qr_until = now() + interval '10 minutes'
+    WHERE id = ${user.id}::uuid
+    RETURNING friend_qr AS token, (SELECT count(*)::int FROM friendships WHERE status = 'accepted' AND ${user.id}::uuid IN (requester, addressee)) AS friends`;
+  return row!;
+}
+
+/** They scanned a friend QR: friends at once, as its owner chose to show it. */
+export async function scanFriend(sql: Sql, user: User, body: unknown): Promise<{ ok: true; name: string } | Fail> {
+  const token = (body as { token?: unknown } | null)?.token;
+  const [them] = typeof token === 'string' ? await sql<{ id: string; name: string }[]>`SELECT id, COALESCE(display_name, 'Player') AS name FROM profiles WHERE friend_qr = ${token} AND friend_qr_until > now()` : [];
+  if (!them) return fail(404, 'This QR code has run out. Ask your friend to open theirs again, then scan it.');
+  if (them.id === user.id) return fail(400, 'This is your own QR code. Let a friend scan it.');
+  const asked = await sql`
+    UPDATE friendships SET status = 'accepted' WHERE (requester = ${user.id}::uuid AND addressee = ${them.id}::uuid) OR (requester = ${them.id}::uuid AND addressee = ${user.id}::uuid)`;
+  if (!asked.count) await sql`INSERT INTO friendships (requester, addressee, status) VALUES (${user.id}::uuid, ${them.id}::uuid, 'accepted') ON CONFLICT (requester, addressee) DO UPDATE SET status = 'accepted'`;
+  return { ok: true, name: them.name };
 }
 
 export async function acceptFriend(sql: Sql, user: User, id: string): Promise<{ ok: true } | Fail> {

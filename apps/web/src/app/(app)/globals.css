@@ -2039,6 +2039,7 @@ main.bt-join .bt-ticket .form .code-input { border-style: dashed; }
 .leaderboard th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .leaderboard td:first-child, .leaderboard th:first-child { width: 2.5em; }
 .leaderboard tr.me td { color: var(--accent); font-weight: 700; }
+.friend-qr { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .friend-code { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .friend-code .code { font-family: ui-monospace, monospace; letter-spacing: 0.08em; font-size: 18px; margin-left: 4px; }
 .friend-add { display: flex; gap: 8px; align-items: flex-end; }

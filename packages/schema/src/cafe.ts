@@ -34,7 +34,7 @@ export type CafeMembership = { id: string; name: string; role: CafeRole };
 export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small letters, numbers and dashes');
 /** Our own addresses (pages, API routes, and names a later subdomain needs): a cafe at one of them would never open. */
 export const RESERVED_SLUGS = [
-  'about', 'admin', 'all-games', 'api', 'app', 'banter', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'dev', 'fixtures', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
+  'about', 'admin', 'all-games', 'api', 'app', 'banter', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'dev', 'fixtures', 'friend', 'friends', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
   'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'test', 'venue-enquiries', 'venues', 'versus', 'www',
 ];
 const Uuid = z.uuid();

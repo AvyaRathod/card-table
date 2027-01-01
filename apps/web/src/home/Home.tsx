@@ -461,6 +461,8 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
           const found = await detector.detect(video.current).catch(() => []);
           const table = found.map((f) => tableFromScan(f.rawValue)).find(Boolean);
           if (table) return nav.go(`/t#${table}`);
+          const friend = found.map((f) => f.rawValue.match(/\/friend\/?#([\w-]{22})$/)?.[1]).find(Boolean);
+          if (friend) return nav.go(`/friend#${friend}`);
           const code = found.map((f) => codeFromScan(f.rawValue)).find(Boolean);
           if (code) return onCode(code);
           await new Promise((r) => setTimeout(r, 250));

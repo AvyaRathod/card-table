@@ -65,6 +65,19 @@ describe('profile page', () => {
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
+  it('shows a QR a friend can scan, and who did', async () => {
+    let friends = 1;
+    const now = () => ({ ...data, friends: friends === 1 ? data.friends : [...data.friends, { id: 'd', name: 'Dev', xp: 0 }] });
+    vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/friends/qr') ? { token: 'abcdefghijklmnopqrstuv', friends } : url.endsWith('/me/results') ? { ok: true, added: 0, xp: 260 } : now())));
+    render(<ProfilePage />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Friends/ }));
+    expect(await screen.findByRole('img', { name: 'Your friend QR code' })).toBeTruthy();
+    expect(screen.queryByText('Dev')).toBeNull();
+    friends = 2;
+    expect(await screen.findByText('Dev', {}, { timeout: 6000 })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('You have a new friend.');
+  }, 10_000);
+
   it('has the light and dark switch on the page itself', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => reply(200, url.endsWith('/me/results') ? { ok: true, added: 0, xp: 260 } : data)));
     render(<ProfilePage />);
