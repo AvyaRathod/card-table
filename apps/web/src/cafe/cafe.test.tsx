@@ -12,6 +12,7 @@ import Play from '../app/(app)/play/page';
 import { CafePage } from './CafePage';
 import { CafeShell } from './CafeShell';
 import { getCafe, rememberCafe } from './look';
+import { scanId } from './scan';
 import { type Seat, VISIT_MS, leaveTable, nav, sendTable, tableSeat, writeSeat } from './seat';
 import { TableBar, stayText } from './TableBar';
 import { TableScan } from './TableScan';
@@ -20,6 +21,7 @@ const setTheme = vi.hoisted(() => vi.fn());
 vi.mock('../theme/theme', async (actual) => ({ ...(await actual<typeof import('../theme/theme')>()), setTheme }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {} }), usePathname: () => location.pathname }));
 
+const UUID = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 const TOKEN = 'abcdefghijklmnopqrstuv';
 const PHONE = 'phonephonephonephone12';
 const cafe: CafePublic = { id: 'c1', slug: 'hop-house', name: 'Hop House', logo: null, theme: null, welcome: 'Good to see you', games: { hidden: ['hearts'], featured: ['trivia', 'bluff'] } };
@@ -108,10 +110,12 @@ describe('scanning a table', () => {
     const { unmount } = scan();
     expect(location.href).not.toContain(TOKEN);
     await screen.findByText('Table 7 at Hop House');
-    expect(bodies('/look')).toEqual([{ token: TOKEN }]);
+    expect(bodies('/look')).toEqual([{ token: TOKEN, scan: UUID }]);
+    expect(JSON.stringify(localStorage)).not.toContain(TOKEN);
     unmount();
     render(<TableScan />);
     await screen.findByText('Table 7 at Hop House');
+    expect(bodies('/look')[1]).toEqual({ token: TOKEN }); // a reload is no scan
     expect(screen.getByRole('link', { name: /Just play/ }).getAttribute('href')).toBe('/');
     expect(getCafe()?.name).toBe('Hop House'); // "Just play" keeps the look
   });
@@ -125,6 +129,7 @@ describe('scanning a table', () => {
     await waitFor(() => expect(go).toHaveBeenCalledWith('/room#XYZ234', true));
     expect(bodies('/open')[0]).toMatchObject({ token: TOKEN, name: 'Asha', proof: { by: 'wifi' } });
     expect(bodies('/open')[0]!.device).not.toBe(getProfile().id);
+    expect(bodies('/open')[0]!.scan).toBe(bodies('/look')[0]!.scan);
     expect(await getSeat('XYZ234')).toEqual({ code: 'XYZ234', name: 'Asha', token: 'seat-tok' });
     expect(tableSeat()).toMatchObject({ phone: PHONE, room: 'XYZ234', code: '4821' });
     expect(getProfile().name).toBe('Asha');
@@ -192,6 +197,7 @@ describe('scanning a table', () => {
     answers['/look'] = looks({ wifi, onWifi: true });
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await screen.findByText(/on the cafe’s Wi-Fi ✓/);
+    expect(bodies('/look').map((b) => 'scan' in b)).toEqual([true, false]);
   });
 
   it('a table in use: the 4-digit code joins; a wrong one can be tried again', async () => {
@@ -207,7 +213,7 @@ describe('scanning a table', () => {
     type(/Table code/, '4821');
     tap('Join this table');
     await waitFor(() => expect(go).toHaveBeenCalledWith('/room#XYZ234', true));
-    expect(bodies('/join').at(-1)).toMatchObject({ token: TOKEN, name: 'Ravi', code: '4821' });
+    expect(bodies('/join').at(-1)).toMatchObject({ token: TOKEN, name: 'Ravi', code: '4821', scan: bodies('/look')[0]!.scan });
   });
 
   it('too many tries: waits as long as the server says', async () => {
@@ -262,6 +268,13 @@ describe('scanning a table', () => {
     answers['/look'] = looks();
     act(() => void window.dispatchEvent(new Event('online')));
     await screen.findByText('Table 7 at Hop House');
+    // The scan that didn't get through is sent again under its number; once it has, it isn't.
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(bodies('/look')).toHaveLength(3));
+    const [first, second, third] = bodies('/look');
+    expect(first!.scan).toEqual(UUID);
+    expect(second!.scan).toBe(first!.scan);
+    expect(third).toEqual({ token: TOKEN });
   });
 
   it('no QR in the link: says what to scan', async () => {
@@ -275,7 +288,7 @@ describe('scanning a table', () => {
     answers = { '/look': looks({ state: 'yours' }), '/tables/api/room': { room: { code: 'NEWRMS', seatToken: 'tok2', host: false } } };
     scan();
     await waitFor(() => expect(go).toHaveBeenCalledWith('/room#NEWRMS', true));
-    expect(bodies('/look')).toEqual([{ token: TOKEN, phone: PHONE }]);
+    expect(bodies('/look')).toEqual([{ token: TOKEN, phone: PHONE, scan: UUID }]);
     expect((await getSeat('NEWRMS'))?.token).toBe('tok2');
     expect(tableSeat()?.room).toBe('NEWRMS');
   });
@@ -501,6 +514,43 @@ describe('whose look and games', () => {
     history.replaceState(null, '', '/c#hop-house');
     render(<CafePage />);
     await screen.findByRole('button', { name: 'Try again' });
+  });
+
+  it('a tagged link is counted once and leaves the address; what else was there stays', async () => {
+    answers = { '/by-slug/hop-house': cafe, '/scans': 'offline' }; // uncounted is no reason not to open
+    history.replaceState(null, '', '/c?via=abcd2345&ref=x#hop-house');
+    const a = render(<CafePage />);
+    await screen.findByText('Hop House');
+    expect(bodies('/cafes/api/scans')).toEqual([{ link: 'abcd2345', scan: UUID }]);
+    expect(location.pathname + location.search).toBe('/hop-house?ref=x');
+    a.unmount();
+    history.replaceState(null, '', '/c?via=Nonsense!#hop-house');
+    render(<CafePage />);
+    await screen.findByText('Hop House');
+    expect(location.pathname + location.search).toBe('/hop-house');
+    expect(bodies('/cafes/api/scans')).toHaveLength(1);
+  });
+});
+
+describe('the number of a scan', () => {
+  it('is the same for an hour, one for each code, and old ones go', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 });
+    const first = scanId(TOKEN);
+    expect(first).toEqual(UUID);
+    expect(scanId('abcd2345')).not.toBe(first);
+    vi.advanceTimersByTime(59 * 60_000);
+    expect(scanId(TOKEN)).toBe(first);
+    vi.advanceTimersByTime(60_000);
+    expect(scanId(TOKEN)).not.toBe(first);
+    expect(Object.keys(JSON.parse(localStorage.getItem('cardtable.scans')!))).toHaveLength(1);
+    expect(localStorage.getItem('cardtable.scans')).not.toContain(TOKEN);
+  });
+  it('storage blocked: a new one every time', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(scanId(TOKEN)).toEqual(UUID);
+    expect(scanId(TOKEN)).not.toBe(scanId(TOKEN));
   });
 });
 

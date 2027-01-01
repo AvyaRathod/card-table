@@ -98,6 +98,11 @@ describe('twenty stays, worked out by hand', () => {
       },
       offers: [],
       compare: null,
+      // Counted in qr.test.ts.
+      scans: {
+        tables: { scans: 0, joined: 0 }, links: 0, byTable: [A1, A2].map(({ id }, i) => ({ id, label: `Table ${i + 1}`, scans: 0, joined: 0 })), byLink: [],
+        byHour: Array(24).fill(0), byDay: MARCH.map((day) => ({ day, scans: 0 })),
+      },
     });
   });
 

@@ -19,6 +19,8 @@
     { "tag": "v4", "new_sqlite_classes": ["Challenge"] },
     { "tag": "v5", "new_sqlite_classes": ["Floor"] }
   ],
+  // Runs beside the database (Neon, Singapore) instead of wherever each visitor's provider enters Cloudflare. Pages and pictures still come from near the visitor.
+  "placement": { "region": "aws:ap-southeast-1" },
   // Daily: old details of table sessions are deleted (src/index.ts scheduled).
   "triggers": { "crons": ["17 3 * * *"] },
   // Neon Postgres, caching off; deploy.sh puts in the id. Tests use a local database (`supabase db start`).

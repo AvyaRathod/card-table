@@ -3,6 +3,7 @@ import type { CafeSettings, CafeTable } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
 import { PrintSheet } from './PrintSheet';
 import { imageUrl, wifiQr } from './lib';
+import { NO_LOGO, logoData, qrSvg, svgUrl } from './qr';
 
 /** Six cards fit an A4 and a Letter page alike. */
 const PER_PAGE = 6;
@@ -10,17 +11,18 @@ type Printable = CafeTable & { token: string };
 
 /** The table cards, as they print. */
 export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables: Printable[]; onClose: () => void }) {
-  const [codes, setCodes] = useState<{ wifi: string | null; of: Record<string, string> } | null>(null);
+  const [codes, setCodes] = useState<{ wifi: string | null; of: Record<string, string>; noLogo: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void (async () => {
-      const QR = (await import('qrcode')).default;
-      // Always dark on white, whatever the cafe's look: cameras need it.
-      const svg = async (text: string) => `data:image/svg+xml;utf8,${encodeURIComponent(await QR.toString(text, { type: 'svg', margin: 2, color: { dark: '#000000', light: '#ffffff' } }))}`;
-      const of = Object.fromEntries(await Promise.all(tables.map(async (t) => [t.id, await svg(`${location.origin}/t#${t.token}`)])));
-      const wifi = cafe.wifiOnCard && cafe.wifi ? await svg(wifiQr(cafe.wifi)) : null;
-      if (live) setCodes({ of, wifi });
+      const wanted = cafe.qrStyle?.logo ? cafe.logoId : null;
+      const middle = await logoData(wanted);
+      const code = async (text: string, inside: string | null) => svgUrl(await qrSvg(text, cafe.qrStyle, inside));
+      const of = Object.fromEntries(await Promise.all(tables.map(async (t) => [t.id, await code(`${location.origin}/t#${t.token}`, middle)])));
+      // Never the logo: a long password makes a dense code, and it prints smaller.
+      const wifi = cafe.wifiOnCard && cafe.wifi ? await code(wifiQr(cafe.wifi), null) : null;
+      if (live) setCodes({ of, wifi, noLogo: !!wanted && !middle });
     })().catch(() => live && setFailed(true));
     return () => void (live = false);
   }, [cafe, tables]);
@@ -29,6 +31,11 @@ export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables:
   return (
     <PrintSheet label="Table cards to print" ready={!!codes} onClose={onClose} hint={`${tables.length === 1 ? 'One card' : `${tables.length} cards`}, ${PER_PAGE} to a page (A4 or Letter). Cut them out and put each one on its own table.`}>
       {failed && <p role="alert">The codes could not be made. Check your connection, then go back and try again.</p>}
+      {codes?.noLogo && (
+        <p role="alert" className="qr-note">
+          {NO_LOGO}
+        </p>
+      )}
       {!codes && !failed && <p>Making the codes…</p>}
       {codes &&
         pages.map((page) => (

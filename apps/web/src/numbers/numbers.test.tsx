@@ -1,4 +1,4 @@
-import type { Numbers as Figures } from '@cardtable/schema';
+import type { Numbers as Figures, ScanNumbers } from '@cardtable/schema';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AllNumbers } from './AllNumbers';
@@ -7,9 +7,10 @@ import { todayIn } from './range';
 import { busyHours } from './words';
 
 const day = (hours: Record<number, number>) => Array.from({ length: 24 }, (_, h) => hours[h] ?? 0);
+const scans = (more: Partial<ScanNumbers> = {}): ScanNumbers => ({ tables: { scans: 0, joined: 0 }, links: 0, byTable: [], byLink: [], byHour: day({}), byDay: [], ...more });
 const figures = (more: Partial<Figures> = {}): Figures => ({
   currency: 'INR', timezone: 'Asia/Kolkata', sessions: 17, leftOut: { restarted: 1, short: 2 }, estimated: 1, averageStaySeconds: 4163, averagePhones: 2.64, averageParty: { people: 3.63, sessions: 8 }, playedShare: 0.5,
-  byHour: day({ 20: 1.5, 23: 0.76, 0: 0.05 }), games: [{ gameId: 'bluff', plays: 3, minutes: 65 }], bills: { paid: 7, average: 208571, perPerson: 54800, perTableHour: 139048 }, offers: [], compare: null, ...more,
+  byHour: day({ 20: 1.5, 23: 0.76, 0: 0.05 }), games: [{ gameId: 'bluff', plays: 3, minutes: 65 }], bills: { paid: 7, average: 208571, perPerson: 54800, perTableHour: 139048 }, offers: [], compare: null, scans: scans(), ...more,
 });
 let urls: string[];
 let answer: () => Response | Promise<Response>;
@@ -69,6 +70,29 @@ it('nothing yet, and a server that can’t be reached', async () => {
   answer = () => Response.json(figures());
   await tap('Try again');
   expect(page()).toContain('₹2,085.71');
+});
+
+it('scans: who sat down, which tables and links brought nobody, and long lists folded', async () => {
+  const table = (n: number, scans: number, joined = 0) => ({ id: `t${n}`, label: `Table ${n}`, scans, joined });
+  const busy = scans({
+    tables: { scans: 40, joined: 30 },
+    links: 5,
+    byTable: [table(1, 20, 15), ...Array.from({ length: 10 }, (_, i) => table(i + 2, 2, 1)), table(12, 0), { id: 'b', label: 'Bar 1', scans: 0, joined: 0 }],
+    byLink: [{ id: 'w', label: 'Window', scans: 5 }, { id: 'm', label: 'Menu', scans: 0 }],
+    byHour: day({ 20: 45 }),
+    byDay: Array.from({ length: 8 }, (_, i) => ({ day: `2026-03-0${i + 1}`, scans: i })),
+  });
+  // No stay at all: the scans still show.
+  answer = () => Response.json(figures({ sessions: 0, byHour: day({}), games: [], scans: busy }));
+  await show();
+  expect(page()).toContain('Went on to sit down30 (75%)');
+  expect(screen.getByRole('list', { name: 'Scans by table' }).children).toHaveLength(10);
+  expect(screen.getByRole('list', { name: 'Scans by table' }).firstChild!.textContent).toBe('Table 120 · 75%');
+  expect(screen.getByText('1 more').closest('details')!.open).toBe(false);
+  expect(page()).toContain('Not scanned in these days: Table 12, Bar 1.');
+  expect(page()).toContain('Links not opened in these days: Menu.');
+  expect(screen.getByText('Day by day').closest('details')!.open).toBe(false);
+  expect(page()).toContain('Counting began in January 2027');
 });
 
 it('downloads the stays of the days on the screen', async () => {

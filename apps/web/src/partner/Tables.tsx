@@ -1,6 +1,8 @@
 'use client';
 import type { CafeSettings, CafeTable } from '@cardtable/schema';
 import { type FormEvent, useEffect, useState } from 'react';
+import { QrDesign } from './QrDesign';
+import { QrDownload } from './QrDownload';
 import { QrSheet } from './QrSheet';
 import { cafeApi } from './lib';
 import { NoteLine, useAction, useUnsaved } from './parts';
@@ -9,7 +11,10 @@ const MOST_AT_ONCE = 60;
 /** After "Table 7" comes 8, so adding more later never repeats a number. */
 export const nextNumber = (tables: { label: string }[]) => Math.max(0, ...tables.map((t) => Number(/^Table (\d+)$/i.exec(t.label)?.[1] ?? 0))) + 1;
 
-export function Tables({ cafe }: { cafe: CafeSettings }) {
+/** What a table's card holds. */
+const tableUrl = (token: string) => `${location.origin}/t#${token}`;
+
+export function Tables({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: CafeSettings) => void }) {
   const [tables, setTables] = useState<CafeTable[] | null>(null);
   const [count, setCount] = useState('10');
   const [own, setOwn] = useState('');
@@ -47,11 +52,13 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
   return (
     <div className="setup offer-setup">
       <p className="lead">Each table gets its own QR card. Guests scan the one on their table to play there.</p>
+      {/* Without a table yet, a made-up code of the same length. */}
+      <QrDesign cafe={cafe} onCafe={onCafe} text={tableUrl(tables.find((t) => t.token)?.token ?? 'Your-first-table-here1')} />
       {tables.length > 0 && (
         <ul className="admin-games" aria-label="Your tables">
           {tables.map((t) =>
             editing === t.id ? (
-              <EditTable key={t.id} cafeId={cafe.id} table={t} onSaved={(x) => (replace(x), setEditing(null))} onDeleted={() => (setTables(tables.filter((x) => x.id !== t.id)), setEditing(null))} onClose={() => setEditing(null)} onPrint={(x) => (replace(x), setEditing(null), print([x]))} />
+              <EditTable key={t.id} cafe={cafe} table={t} onSaved={(x) => (replace(x), setEditing(null))} onDeleted={() => (setTables(tables.filter((x) => x.id !== t.id)), setEditing(null))} onClose={() => setEditing(null)} onPrint={(x) => (replace(x), setEditing(null), print([x]))} />
             ) : (
               <li key={t.id}>
                 <span className="admin-game">
@@ -110,7 +117,8 @@ export function Tables({ cafe }: { cafe: CafeSettings }) {
 /** As the server has it (schema TableLabel). */
 const NAME_MAX = 20;
 
-function EditTable({ cafeId, table, onSaved, onDeleted, onClose, onPrint }: { cafeId: string; table: CafeTable; onSaved: (t: CafeTable) => void; onDeleted: () => void; onClose: () => void; onPrint: (t: CafeTable) => void }) {
+function EditTable({ cafe, table, onSaved, onDeleted, onClose, onPrint }: { cafe: CafeSettings; table: CafeTable; onSaved: (t: CafeTable) => void; onDeleted: () => void; onClose: () => void; onPrint: (t: CafeTable) => void }) {
+  const cafeId = cafe.id;
   const [label, setLabel] = useState(table.label);
   const [seats, setSeats] = useState(String(table.seats ?? ''));
   const { busy, note, run } = useAction();
@@ -130,6 +138,7 @@ function EditTable({ cafeId, table, onSaved, onDeleted, onClose, onPrint }: { ca
           Seats (optional)
           <input type="number" inputMode="numeric" min={1} max={40} value={seats} onChange={(e) => setSeats(e.target.value)} />
         </label>
+        {table.token && <QrDownload cafe={cafe} text={tableUrl(table.token)} name={table.label} />}
         <NoteLine note={note} />
         <span className="sheet-buttons">
           <button type="button" className="btn" onClick={onClose}>

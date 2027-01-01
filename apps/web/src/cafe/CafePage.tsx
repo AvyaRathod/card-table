@@ -1,9 +1,24 @@
 'use client';
-import { CafeSlug, type CafePublic } from '@cardtable/schema';
+import { CafeSlug, LinkCode, type CafePublic } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
 import { Home } from '../home/Home';
 import { SERVER_URL } from '../net/ws';
 import { getCafe, rememberCafe } from './look';
+import { scanId } from './scan';
+
+/** Came by one of the cafe's tagged links (`/q/CODE`): counted once, and `via` leaves the address, so sharing the page doesn't count as that link. */
+function countLink() {
+  const query = new URLSearchParams(location.search);
+  const via = query.get('via');
+  if (via === null) return;
+  query.delete('via');
+  const rest = query.toString();
+  history.replaceState(history.state, '', `${location.pathname}${rest && `?${rest}`}${location.hash}`);
+  const link = LinkCode.safeParse(via);
+  if (!link.success) return;
+  const body = JSON.stringify({ link: link.data, scan: scanId(link.data) });
+  void fetch(`${SERVER_URL}/cafes/api/scans`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
 
 /** `/SLUG`, which the server sends on to `/c#SLUG`: the home page with a cafe's look and games. It has no table: that takes the QR on one. */
 export function CafePage() {
@@ -21,6 +36,7 @@ export function CafePage() {
     setState(ready ? 'ready' : res?.status === 404 ? 'unknown' : 'offline');
   };
   useEffect(() => {
+    countLink();
     const go = () => void (location.hash && load());
     void load();
     window.addEventListener('hashchange', go);

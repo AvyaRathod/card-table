@@ -246,11 +246,18 @@ Also `content_packs.cafe_id` (null = shared) and `game_plays.cafe_id` (null = no
 | `promotion_events` | `promotion_id`, `session_id`, `kind` (`shown`/`closed`/`claimed`/`redeemed`), `at` |
 | `bills` | `session_id` unique, `status`, `amount_minor` bigint, `currency`, `source` default `staff`, `external_ref`, `requested_at`, `ready_at`, `paid_at`, `updated_by` |
 
+**QR scans and links** (contract: `packages/schema/src/qr.ts`)
+
+| Table | Columns that matter |
+|---|---|
+| `cafe_links` | `cafe_id`, `label`, `code` unique (8 characters), `archived_at`. A tagged link to the cafe's page, like one for the window: `/q/<code>` redirects there. It never opens a table. A removed link still redirects but isn't counted. |
+| `qr_scans` | `id` (random, made by the phone, the same for one code within an hour), `cafe_id`, `table_id` or `link_id`, `at`, `joined` (the phone went on to sit at the table) |
+
 Indexes: every foreign key, `table_sessions (cafe_id, started_at)`, and a partial unique index allowing **one open session per table**.
 
-**Privacy of rows:** no guest names, IP addresses, device ids or coordinates in any of these tables. `phone_id` is new for every session, so one person can't be followed across visits.
+**Privacy of rows:** no guest names, IP addresses, device ids or coordinates in any of these tables. `phone_id` is new for every session, and a scan's id after an hour, so one person can't be followed across visits.
 
-**Retention:** a daily scheduled job deletes `session_phones`, `session_games` and `promotion_events` rows older than 12 months. `table_sessions` and `bills` keep their totals.
+**Retention:** a daily scheduled job deletes `session_phones`, `session_games`, `promotion_events` and `qr_scans` rows older than 12 months. `table_sessions` and `bills` keep their totals.
 
 ## 2.5 The theme object
 

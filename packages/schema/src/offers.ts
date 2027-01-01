@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ScanNumbers } from './qr';
 
 // Offers (promotions), bills and numbers of a partner cafe.
 //
@@ -100,5 +101,6 @@ export type Numbers = {
   offers: { id: string; headline: string; shown: number; closed: number; claimed: number; redeemed: number }[];
   /** Sessions with a game against those without; null until both sides have 30 paid ones. */
   compare: { played: Side; didNot: Side } | null;
+  scans: ScanNumbers;
 };
 export const COMPARE_MIN = 30;

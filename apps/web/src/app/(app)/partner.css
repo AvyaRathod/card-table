@@ -55,6 +55,21 @@
 .pc-problem { margin: 4px 0 8px; padding: 10px 12px; border-left: 4px solid var(--danger); border-radius: 8px; background: var(--panel-2); font-size: 15px; }
 .pc-problem i { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; }
 
+/* How the codes look: the preview beside the choices when there is room, else it stays in view above them. */
+.qr-design-cols { display: grid; gap: 16px; }
+.qr-design-cols > * { min-width: 0; }
+.qr-design figure { margin: 0; text-align: center; font-size: 14px; }
+.qr-design figure img { display: block; width: 100%; max-width: 240px; aspect-ratio: 1; margin: 0 auto 6px; border-radius: 12px; }
+@media (min-width: 700px) { .qr-design-cols { grid-template-columns: 240px minmax(0, 1fr); align-items: start; } }
+@media (max-width: 699px) and (min-height: 600px) { .qr-design figure { position: sticky; top: -20px; z-index: 4; margin: 0 -6px; padding: 28px 0 8px; background: var(--felt); } .qr-design figure img { max-width: 180px; } }
+.qr-shapes label svg { flex: none; width: 28px; height: 28px; padding: 3px; background: #fff; fill: #111; }
+.work .form fieldset.qr-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.qr-shapes legend { grid-column: 1 / -1; }
+.home .form fieldset.qr-shapes > label.option:has(> input[type='radio']) { flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; }
+.qr-swatch { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; }
+.qr-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qr-save .toast { flex: 1 1 100%; }
+
 /* The table cards: white paper on the screen too. `break-after` keeps six whole cards on an A4 and on a Letter page. */
 .qr-print { position: fixed; inset: 0; z-index: 61; overflow: auto; padding: 0 12px 24px; background: #fff; color: #111; }
 body:has(> .qr-print) .cookie-banner { display: none; }
@@ -85,7 +100,7 @@ body:has(> .qr-print) .cookie-banner { display: none; }
 @media print {
   @page { margin: 10mm; }
   html:has(.qr-print), body:has(> .qr-print) { min-height: 0; padding: 0; background: #fff; }
-  body:has(> .qr-print) > :not(.qr-print), .qr-print-bar { display: none !important; }
+  body:has(> .qr-print) > :not(.qr-print), .qr-print-bar, .qr-note { display: none !important; }
   .qr-print { position: static; overflow: visible; padding: 0; }
   .qr-page { grid-template-columns: repeat(2, 92mm); margin: 0; break-after: page; }
   .qr-page:last-child { break-after: auto; }

@@ -217,6 +217,7 @@ app/(app)/partner.css | .qr-card | #999 #fff
 app/(app)/partner.css | .qr-print | #fff #111
 app/(app)/partner.css | .qr-print-bar .btn:not(.primary-btn) | #fff
 app/(app)/partner.css | .qr-print-bar | #1b1b1b #fff
+app/(app)/partner.css | .qr-shapes label svg | #fff #111
 app/(app)/partner.css | html:has(.qr-print), body:has(> .qr-print) | #fff
 app/(app)/partner/layout.tsx | drawing
 app/(app)/race.css | .goose-token .fold | rgba(0,0,0,0.28)
@@ -279,6 +280,7 @@ app/(app)/staff.css | .staff-big | rgba(0,0,0,0.28)
 app/(app)/staff.css | .staff-table | rgba(0,0,0,0.24)
 app/(app)/staff/layout.tsx | drawing
 app/(app)/work.css | body:has(main.work) | #f3f3f1 #ffffff #15130f #5a5750 #cfcdc6 #ffc61a #c3271b #b9b5aa #2c2923
+partner/QrDesign.tsx | drawing
 partner/QrSheet.tsx | drawing
 table/DrawGuess.tsx | drawing
 table/Imposter.tsx | drawing

@@ -10,6 +10,7 @@ const IDS = {
   inviteA: '00000000-0000-4000-8000-0000000e0002',
   logoA: '00000000-0000-4000-8000-0000000e0003',
   promoA: '00000000-0000-4000-8000-0000000e0004',
+  linkA: '00000000-0000-4000-8000-0000000e0005',
 };
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const THEME: Theme = {
@@ -26,13 +27,14 @@ async function query<T>(work: (sql: Awaited<ReturnType<typeof testDb>>) => Promi
   }
 }
 let itemA = 0;
-/** Cafe A also has a pack, a network, an invite and two pictures. */
+/** Cafe A also has a pack, a network, a link, an invite and two pictures. */
 beforeEach(async () => {
   vi.restoreAllMocks();
   await twoCafes();
   itemA = await query(async (sql) => {
     await sql`INSERT INTO content_packs (id, game_id, name, position, updated_by, cafe_id) VALUES ('house-a', 'truth-or-dare', 'House', 99, 'test', ${CAFE_A}::uuid)`;
     await sql`INSERT INTO cafe_networks (id, cafe_id, hash, label, added_by) VALUES (${IDS.networkA}::uuid, ${CAFE_A}::uuid, 'some-hash', 'Bar', 'test')`;
+    await sql`INSERT INTO cafe_links (id, cafe_id, label, code) VALUES (${IDS.linkA}::uuid, ${CAFE_A}::uuid, 'Window', 'windowaa')`;
     await sql`INSERT INTO cafe_invites (id, cafe_id, role, token_hash, expires_at, created_by) VALUES (${IDS.inviteA}::uuid, ${CAFE_A}::uuid, 'staff', 'some-hash', now() + interval '1 day', 'test')`;
     for (const [id, kind] of [[IDS.logoA, 'logo'], [IDS.promoA, 'promo']] as const)
       await sql`INSERT INTO cafe_images (id, cafe_id, kind, mime, bytes) VALUES (${id}::uuid, ${CAFE_A}::uuid, ${kind}, 'image/png', ${PNG})`;
@@ -70,6 +72,10 @@ const routes = (): [method: string, path: string, body?: unknown, staff?: 'staff
   ['PATCH', `/tables/${TABLES.A1.id}`, { seats: 4 }],
   ['POST', `/tables/${TABLES.A1.id}/new-qr`],
   ['DELETE', `/tables/${TABLES.A1.id}`],
+  ['GET', '/links'],
+  ['POST', '/links', { label: 'Menu' }],
+  ['PATCH', `/links/${IDS.linkA}`, { label: 'Door' }],
+  ['DELETE', `/links/${IDS.linkA}`],
   ['GET', '/networks', undefined, 'staff'],
   ['POST', '/networks', { label: 'Upstairs' }, 'staff'],
   ['DELETE', `/networks/${IDS.networkA}`],

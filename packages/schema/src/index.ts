@@ -14,3 +14,4 @@ export * from './cafe';
 export * from './floor';
 export * from './loyalty';
 export * from './offers';
+export * from './qr';

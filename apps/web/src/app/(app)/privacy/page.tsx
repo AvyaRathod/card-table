@@ -37,7 +37,11 @@ export default function PrivacyPage() {
         <h2>At a partner cafe’s table</h2>
         <ul>
           <li>
-            When you scan the QR code on a table and join it, we keep a record of that table’s stay for the cafe: when it began and ended, how many phones joined and when, which games were played and for how
+            When you scan the QR code on a table, or open a cafe’s page by one of its own links or codes, we count it, even if you don’t join: which one, when, and for a table whether you sat down. It is kept
+            under a random number, which is a new one after an hour, so it doesn’t say who you are. We delete it after 12 months.
+          </li>
+          <li>
+            When you join a table, we keep a record of that table’s stay for the cafe: when it began and ended, how many phones joined and when, which games were played and for how
             long, offers shown and used, and the bill amount if the cafe enters it.
           </li>
           <li>That record has no names, unless you join the cafe’s loyalty programme (below). Each phone gets a new random number for every stay, so it can’t be followed from one visit to the next.</li>

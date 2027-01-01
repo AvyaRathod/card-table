@@ -1,10 +1,11 @@
-import { type CafeGames, type CafePublic, IMAGE_MAX_BYTES } from '@cardtable/schema';
+import { type CafeGames, type CafePublic, IMAGE_MAX_BYTES, ScanSeen } from '@cardtable/schema';
 import { findGame } from '@cardtable/templates';
 import type { Fragment, Sql } from 'postgres';
 import { currentUser } from './admin';
 import { UUID, bodyOf, fail, reply } from './cafe-help';
 import type { Fail } from './content';
 import type { Env } from './index';
+import { countLinkScan } from './links';
 import { networkKey } from './nearby';
 import { acceptInvite, lookAtInvite } from './people';
 
@@ -86,6 +87,12 @@ export async function cafesApi(req: Request, env: Env, db: () => Sql, url: URL):
     if (!img) return reply(fail(404, 'no such picture'));
     // A changed picture has a new id, so this one can be kept for good.
     return new Response(img.bytes, { headers: { 'Content-Type': img.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  }
+  if (req.method === 'POST' && path === '/scans') {
+    const seen = ScanSeen.safeParse(await bodyOf(req));
+    if (!seen.success) return reply(fail(400, 'send {link, scan}'));
+    countLinkScan(req, env, db(), seen.data.link, seen.data.scan);
+    return reply({ ok: true });
   }
   if (req.method === 'POST' && path === '/invites/look') return reply(await lookAtInvite(db(), await bodyOf(req)));
   if (req.method === 'POST' && path === '/invites/accept') {

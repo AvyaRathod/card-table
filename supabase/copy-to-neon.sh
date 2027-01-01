@@ -9,7 +9,7 @@ TO=$(sed -n 's/^DATABASE_URL_UNPOOLED=//p' "$1" | tr -d "\"'")
 [ -n "${FROM:-}" ] || { read -rsp 'Supabase connection string (hidden): ' FROM; echo; }
 from() { PGOPTIONS='-c default_transaction_read_only=on' "$PG/psql" "$FROM" -v ON_ERROR_STOP=1 -qAt "$@"; }
 to() { "$PG/psql" "$TO" -v ON_ERROR_STOP=1 -qAt "$@"; }
-MIGRATION=20270101000000
+MIGRATION=20270101100000
 [ "$(to -c "select count(*) from pg_tables where schemaname = 'public'")" = 0 ] || { echo 'The Neon branch already has tables; nothing copied.' >&2; exit 1; }
 counts() { # every table and its rows
   "$1" -c "select format('select %L, count(*) from public.%I;', tablename, tablename) from pg_tables where schemaname = 'public' and tablename <> 'old_logins' order by 1" | "$1"
