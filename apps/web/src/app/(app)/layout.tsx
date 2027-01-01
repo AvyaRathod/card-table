@@ -28,6 +28,7 @@ import './work.css';
 import './buttons.css';
 import { CafeShell } from '../../cafe/CafeShell';
 import { ThemeMode } from '../../theme/ThemeMode';
+import { Moved } from '../../seo/Moved';
 import { ThemeBoot } from '../../theme/ThemeBoot';
 
 const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" />
       </head>
       <body>
+        <Moved />
         <ThemeBoot />
         <ThemeMode />
         <CafeShell>{children}</CafeShell>

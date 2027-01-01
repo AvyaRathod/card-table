@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SERVER_URL } from '../../net/ws';
+import { Moved } from '../../seo/Moved';
 import { Nav } from '../../site/Nav';
 import '../../site/site.css';
 
@@ -20,6 +21,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <Moved />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" />
       </head>

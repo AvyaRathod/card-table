@@ -81,15 +81,20 @@ describe('worker', () => {
 
   it('checks Origin on the WebSocket upgrade unless ALLOWED_ORIGIN is *', async () => {
     const { code } = await createRoom();
-    const strict = { ...env, ALLOWED_ORIGIN: 'https://cards.example' };
+    const strict = { ...env, ALLOWED_ORIGIN: 'https://cards.example,https://old.example' };
     const upgrade = (origin?: string) =>
       worker.fetch(new Request(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}) } }), strict, createExecutionContext());
     expect((await upgrade('https://evil.example')).status).toBe(403);
     expect((await upgrade()).status).toBe(403);
-    const ok = await upgrade('https://cards.example');
-    expect(ok.status).toBe(101);
-    ok.webSocket!.accept();
-    ok.webSocket!.close();
+    for (const origin of ['https://cards.example', 'https://old.example']) {
+      const ok = await upgrade(origin);
+      expect(ok.status).toBe(101);
+      ok.webSocket!.accept();
+      ok.webSocket!.close();
+    }
+    // The browser wants its own address back, never the list; a stranger gets the site's.
+    const cors = async (Origin: string) => (await worker.fetch(new Request(`${BASE}/games`, { method: 'OPTIONS', headers: { Origin } }), strict, createExecutionContext())).headers.get('Access-Control-Allow-Origin');
+    expect([await cors('https://old.example'), await cors('https://evil.example')]).toEqual(['https://old.example', 'https://cards.example']);
   });
 });
 

@@ -25,5 +25,7 @@
   "hyperdrive": [
     { "binding": "HYPERDRIVE", "id": "f36d92a3ebaf45c98fc089320616a331", "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:54322/postgres" }
   ],
+  // The old address keeps answering next to the domain (cf:deploy --domain): it forwards people on (web seo/Moved.tsx), and printed QR codes point at it.
+  "workers_dev": true,
   "vars": { "ALLOWED_ORIGIN": "*", "SUPABASE_URL": "https://fodrvlvxdaoddqhwwexb.supabase.co" }
 }

@@ -4,6 +4,7 @@ import { UUID, bodyOf, fail, reply } from './cafe-help';
 import { cafePublic } from './cafes';
 import { isFail } from './content';
 import type { Refusal, StaffAction } from './floor';
+import { originAllowed } from './origin';
 import type { Env } from './index';
 import { networkHash } from './nearby';
 import { memberOf } from './partner';
@@ -60,8 +61,7 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
   if (req.method === 'GET' && (path === '/ws' || path === '/staff-ws')) {
     if (req.headers.get('Upgrade') !== 'websocket') return reply(fail(426, 'expected websocket'));
     // Only the web app may open sockets; browsers always send Origin on an upgrade.
-    const allowed = env.ALLOWED_ORIGIN ?? '*';
-    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return reply(fail(403, 'origin not allowed'));
+    if (!originAllowed(req, env)) return reply(fail(403, 'origin not allowed'));
     const cafeId = url.searchParams.get('cafe') ?? '';
     return UUID.test(cafeId) ? floorOf(env, cafeId).fetch(req) : notActive();
   }
