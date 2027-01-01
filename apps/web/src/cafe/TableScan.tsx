@@ -4,11 +4,15 @@ import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 're
 import { NO_STORAGE, getSeat } from '../lobby/db';
 import { getProfile, newId, setName as saveName } from '../profile';
 import { rememberCafe } from './look';
+import { scanId } from './scan';
 import { TableError, goToRoom, isOut, joinTable, leaveTable, lookAtTable, openTable, sit, tableSeat, troubleText, useTable, writeSeat } from './seat';
 import { WifiBox, useAsk } from './TableBar';
 
 const TOKEN = 'cardtable.scan';
 let token: string | null = null;
+/** This scan's number, and whether the server still has to hear of it: a reload is no scan, one that didn't get through is sent again. */
+let scan: string | undefined;
+let uncounted = false;
 
 /** The table's token leaves the address at once, so it isn't shared or photographed with it; this tab keeps it for a reload. */
 function takeToken() {
@@ -23,6 +27,8 @@ function takeToken() {
   } catch {
     // Storage blocked: only a reload is lost.
   }
+  scan = token ? scanId(token) : undefined;
+  uncounted = !!hash;
 }
 
 /** Only for counting wrong codes. Not the profile's id: phones nearby can see that one. */
@@ -56,8 +62,9 @@ export function TableScan() {
     if (!quiet) setProblem(null);
     const asked = token;
     try {
-      const l = await lookAtTable(asked);
+      const l = await lookAtTable(asked, uncounted ? scan : undefined);
       if (asked !== token) return null; // another table was scanned meanwhile
+      uncounted = false;
       if (l.state === 'yours') return await goToRoom(true).catch((e: unknown) => setProblem(isOut(e) ? 'out' : 'trouble')), null;
       if (tableSeat()?.tableId === l.table.id) writeSeat(null); // that stay is over
       rememberCafe(l.cafe);
@@ -71,13 +78,13 @@ export function TableScan() {
     }
   };
   useEffect(() => {
-    const scan = () => {
+    const arrive = () => {
       takeToken();
       setLook(null);
       void load();
     };
-    scan();
-    const onHash = () => location.hash && scan();
+    arrive();
+    const onHash = () => location.hash && arrive();
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -212,7 +219,7 @@ function Door({ look, reload }: { look: TableLook; reload: (quiet?: boolean) => 
         setStaffCode(true);
         return setError((e as GeolocationPositionError).code === 1 ? 'Your phone didn’t share its location. That’s fine: ask a member of staff for a code.' : 'Your phone couldn’t find where it is. Ask a member of staff for a code.');
       }
-    const base = { token, name: who, device: device() };
+    const base = { token, name: who, device: device(), scan };
     try {
       await sit(await (joining ? joinTable({ ...base, code }) : openTable({ ...base, proof })), look.cafe);
     } catch (e) {

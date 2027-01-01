@@ -117,7 +117,7 @@ export function Look({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: CafeSet
 }
 
 /** A colour by picker, or typed as a brand guide gives it (#1A2B3C). */
-function Colour({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
+export function Colour({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <div className="pc-colour">

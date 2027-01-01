@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CafePublic } from './cafe';
+import { ScanId } from './qr';
 import type { LoyaltyGain, LoyaltyShare, LoyaltyView } from './loyalty';
 
 // A cafe's tables, live: one Floor Durable Object a cafe. Things are done over HTTP (each call is checked);
@@ -27,8 +28,8 @@ export const OPENED_BY = ['wifi', 'location', 'staff_code', 'staff'] as const;
 export type OpenedBy = (typeof OPENED_BY)[number];
 export type EndReason = 'paid' | 'cleared' | 'idle' | 'restarted';
 
-/** `phone`: the token of a seat this phone may still hold there. */
-export const TableLookAt = z.strictObject({ token: Token, phone: Token.optional() });
+/** `phone`: the token of a seat this phone may still hold there. `scan`: only when the code was just scanned. */
+export const TableLookAt = z.strictObject({ token: Token, phone: Token.optional(), scan: ScanId.optional() });
 export type TableLook = {
   cafe: CafePublic;
   table: { id: string; label: string };
@@ -49,8 +50,8 @@ export const Proof = z.discriminatedUnion('by', [
   z.strictObject({ by: z.literal('code'), code: z.string().regex(/^\d{6}$/) }),
 ]);
 export type Proof = z.infer<typeof Proof>;
-export const TableOpen = z.strictObject({ token: Token, name: Name, proof: Proof, device: Device });
-export const TableJoin = z.strictObject({ token: Token, name: Name, code: z.string().regex(/^\d{4}$/), device: Device });
+export const TableOpen = z.strictObject({ token: Token, name: Name, proof: Proof, device: Device, scan: ScanId.optional() });
+export const TableJoin = z.strictObject({ token: Token, name: Name, code: z.string().regex(/^\d{4}$/), device: Device, scan: ScanId.optional() });
 /** `room.seatToken` goes into the phone's normal seat record, so the room page works as for any room. */
 export type TableSeat = { cafeId: string; tableId: string; label: string; phone: string; code: string; room: { code: string; seatToken: string; host: boolean } };
 export const PhoneAuth = z.strictObject({ cafeId: Uuid, phone: Token });

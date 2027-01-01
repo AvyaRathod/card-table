@@ -153,3 +153,12 @@ body:has(main.work) {
   .work .pk-main .admin-game { flex-basis: 120px; }
   .pk-main .admin-games .pc-buttons { order: 1; }
 }
+/* A cafe's tagged links: the code beside the address, above it on a small phone. */
+.work .link-row { align-items: flex-start; }
+.link-row > :is(img, .link-blank) { flex: none; width: 116px; height: 116px; border-radius: 10px; }
+.link-row > div { flex: 1 1 200px; min-width: 0; display: grid; gap: 8px; }
+.link-row > div > strong { font-size: 17px; overflow-wrap: anywhere; }
+.link-row input[readonly] { width: 100%; min-width: 0; min-height: 44px; font: 14px ui-monospace, monospace; }
+.link-row p { margin: 0; }
+.link-row .pc-buttons .btn { min-height: 44px; }
+.work .numbers h3 { margin: 18px 0 8px; font-size: 17px; }

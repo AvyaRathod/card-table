@@ -1,5 +1,5 @@
 'use client';
-import type { Numbers as Figures } from '@cardtable/schema';
+import type { Numbers as Figures, ScanNumbers } from '@cardtable/schema';
 import { nameOfGame } from '@cardtable/templates';
 import { type ReactNode, useEffect, useState } from 'react';
 import { accessToken, signOutLocal } from '../auth/auth';
@@ -8,9 +8,11 @@ import { SERVER_URL } from '../net/ws';
 import { cafeApi } from '../partner/lib';
 import { NoteLine, useAction } from '../partner/parts';
 import { useRange } from './range';
-import { DASH, busyHours, count, hour, percent, stay } from './words';
+import { DASH, busyHours, count, date, hour, percent, stay } from './words';
 
-const GAMES_FIRST = 10;
+/** The rest of a long list waits under "more". */
+const FIRST = 10;
+const DAYS_OPEN = 7;
 
 /** /partner, Numbers: what happened at this cafe's tables. */
 export function Numbers({ cafeId, slug, timezone }: { cafeId: string; slug: string; timezone: string }) {
@@ -51,7 +53,7 @@ export function Numbers({ cafeId, slug, timezone }: { cafeId: string; slug: stri
         <p className="muted">Pick a first and a last day.</p>
       ) : !n ? (
         <p className="muted">Loading…</p>
-      ) : n.sessions === 0 && !n.byHour.some(Boolean) && !n.offers.length ? (
+      ) : n.sessions === 0 && !n.byHour.some(Boolean) && !n.offers.length && !n.scans.tables.scans && !n.scans.links ? (
         <p>No table was opened in these days. A stay appears here when a guest scans a table’s QR, or when staff seat a table.</p>
       ) : (
         <>
@@ -83,9 +85,9 @@ function Tiles({ of }: { of: [string, ReactNode][] }) {
   );
 }
 
+type Row = { key: string | number; name: string; value: number; text: string };
 /** Light rows: a name, a bar, a figure. */
-function Bars({ rows, label }: { label: string; rows: { key: string | number; name: string; value: number; text: string }[] }) {
-  const most = Math.max(...rows.map((r) => r.value));
+function Bars({ rows, label, most = Math.max(...rows.map((r) => r.value)) }: { label: string; rows: Row[]; most?: number }) {
   return (
     <ul className="num-bars" aria-label={label}>
       {rows.map((r) => (
@@ -98,6 +100,22 @@ function Bars({ rows, label }: { label: string; rows: { key: string | number; na
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Most first: the top ones, the rest under "more", measured against the same bar. */
+function TopBars({ rows, label, others }: { label: string; others: string; rows: Row[] }) {
+  const rest = rows.slice(FIRST);
+  return (
+    <>
+      <Bars label={label} rows={rows.slice(0, FIRST)} />
+      {rest.length > 0 && (
+        <details>
+          <summary>{rest.length} more</summary>
+          <Bars label={others} rows={rest} most={rows[0]!.value} />
+        </details>
+      )}
+    </>
   );
 }
 
@@ -131,6 +149,7 @@ function Report({ n }: { n: Figures }) {
         </p>
         <p className="muted">Tables that are open now count as stays, but not in the average stay.</p>
       </section>
+      <Scans s={n.scans} />
       <section>
         <h2>Bills</h2>
         <Tiles
@@ -158,13 +177,7 @@ function Report({ n }: { n: Figures }) {
         <h2>Games</h2>
         {games.length ? (
           <>
-            <Bars label="Games" rows={games.slice(0, GAMES_FIRST)} />
-            {games.length > GAMES_FIRST && (
-              <details>
-                <summary>{games.length - GAMES_FIRST} more</summary>
-                <Bars label="Other games" rows={games.slice(GAMES_FIRST)} />
-              </details>
-            )}
+            <TopBars label="Games" others="Other games" rows={games} />
             <p className="muted">How often each game was started at a table, and for how long in all. Games are kept for 12 months.</p>
           </>
         ) : (
@@ -235,5 +248,69 @@ function Report({ n }: { n: Figures }) {
         )}
       </section>
     </>
+  );
+}
+
+/** Which tables' codes and which links bring people. */
+function Scans({ s }: { s: ScanNumbers }) {
+  const { scans, joined } = s.tables;
+  const never = (of: { label: string; scans: number }[]) => of.filter((x) => !x.scans).map((x) => x.label).join(', ');
+  const noTable = never(s.byTable);
+  const noLink = never(s.byLink);
+  const tables = s.byTable.filter((t) => t.scans).map((t) => ({ key: t.id, name: t.label, value: t.scans, text: `${t.scans.toLocaleString()} · ${percent(t.joined / t.scans)}` }));
+  const links = s.byLink.filter((l) => l.scans).map((l) => ({ key: l.id, name: l.label, value: l.scans, text: l.scans.toLocaleString() }));
+  const hours = busyHours(s.byHour).map((h) => ({ key: h, name: hour(h), value: s.byHour[h]!, text: s.byHour[h]!.toLocaleString() }));
+  const days = <Bars label="Scans by day" rows={s.byDay.map((d) => ({ key: d.day, name: date(d.day), value: d.scans, text: d.scans.toLocaleString() }))} />;
+  return (
+    <section>
+      <h2>QR scans</h2>
+      {scans + s.links > 0 ? (
+        <>
+          <Tiles
+            of={[
+              ['Table scans', scans.toLocaleString()],
+              ['Went on to sit down', scans ? `${joined.toLocaleString()} (${percent(joined / scans)})` : DASH],
+              ['Links opened', s.links.toLocaleString()],
+            ]}
+          />
+          {tables.length > 0 && (
+            <>
+              <h3>By table</h3>
+              <TopBars label="Scans by table" others="Scans of other tables" rows={tables} />
+              <p className="muted">How often its code was scanned, and how many of those phones sat down.</p>
+            </>
+          )}
+          {noTable && <p>Not scanned in these days: {noTable}. Check that the card is still there.</p>}
+          {links.length > 0 && (
+            <>
+              <h3>By link</h3>
+              <TopBars label="Opened by link" others="Other links opened" rows={links} />
+            </>
+          )}
+          {noLink && <p>Links not opened in these days: {noLink}.</p>}
+          <h3>By hour</h3>
+          <Bars label="Scans by hour" rows={hours} />
+          {s.byDay.length > DAYS_OPEN ? (
+            <details>
+              <summary>Day by day</summary>
+              {days}
+            </details>
+          ) : (
+            s.byDay.length > 1 && (
+              <>
+                <h3>By day</h3>
+                {days}
+              </>
+            )
+          )}
+        </>
+      ) : (
+        <p>No table’s code was scanned and no link was opened in these days.</p>
+      )}
+      <p className="muted">
+        The same phone at the same code counts once an hour. A scan is one phone and a stay is a whole group, so the two numbers differ. Scans are kept for 12 months. Counting began in January 2027: days
+        before that show none.
+      </p>
+    </section>
   );
 }

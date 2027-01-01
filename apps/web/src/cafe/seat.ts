@@ -52,9 +52,10 @@ async function post<T>(path: string, body: object): Promise<T> {
   if (!res.ok) throw new TableError(res.status, r.error ?? `server error ${res.status}`, r.waitSeconds);
   return r;
 }
-export const lookAtTable = (token: string) => {
+/** `scan`: only when the code was just scanned, so it is counted (scan.ts). */
+export const lookAtTable = (token: string, scan?: string) => {
   const phone = tableSeat()?.phone;
-  return post<TableLook>('look', { token, ...(phone && { phone }) });
+  return post<TableLook>('look', { token, ...(phone && { phone }), ...(scan && { scan }) });
 };
 export const openTable = (body: object) => post<TableSeat>('open', body);
 export const joinTable = (body: object) => post<TableSeat>('join', body);

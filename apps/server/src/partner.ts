@@ -7,6 +7,7 @@ import { UUID, bodyOf, fail, locked, orClash, problem, reply } from './cafe-help
 import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, showPack } from './content';
 import type { Env } from './index';
+import { addLink, editLink, links, removeLink } from './links';
 import { canSendCodes } from './loyalty';
 import { allNumbers, numbersApi } from './numbers';
 import { cancelInvite, invite, people, removeMember, signedAgreement } from './people';
@@ -42,7 +43,7 @@ async function settings(sql: Sql, cafeId: string, role: CafeRole): Promise<CafeS
   const [row] = await sql<Row[]>`
     SELECT id, slug, status, name, timezone, currency, welcome, website, contact, theme, logo_id AS "logoId", show_bill_amount AS "showBillAmount",
       loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS "loyaltySpend",
-      radius_m AS "radiusM", wifi_on_card AS "wifiOnCard", lat, lng, wifi_name AS "wifiName", wifi_password AS "wifiPassword"
+      radius_m AS "radiusM", wifi_on_card AS "wifiOnCard", qr_style AS "qrStyle", lat, lng, wifi_name AS "wifiName", wifi_password AS "wifiPassword"
     FROM cafes WHERE id = ${cafeId}::uuid`;
   const { lat, lng, wifiName, wifiPassword, ...rest } = row!;
   if (role !== 'admin') return { ...rest, role, contact: '', place: null, wifi: null };
@@ -53,7 +54,7 @@ async function settings(sql: Sql, cafeId: string, role: CafeRole): Promise<CafeS
 async function editCafe(env: Env, sql: Sql, cafeId: string, body: unknown, by: string): Promise<{ ok: true } | Fail> {
   const b = CafeEdit.safeParse(body);
   if (!b.success) return problem(b.error);
-  const { theme, logoId, showBillAmount, loyaltyOn, loyaltySpend, place, radiusM, wifi, wifiOnCard, ...same } = b.data;
+  const { theme, logoId, showBillAmount, loyaltyOn, loyaltySpend, place, radiusM, wifi, wifiOnCard, qrStyle, ...same } = b.data;
   if (loyaltyOn && !canSendCodes(env)) return fail(409, 'The loyalty programme can’t be switched on yet: there is no text message service to send guests their codes. Ask Card Table.');
   const hard = theme && themeProblems(theme);
   if (hard?.length) return fail(400, hard.map((p) => p.text).join(' '));
@@ -69,6 +70,7 @@ async function editCafe(env: Env, sql: Sql, cafeId: string, body: unknown, by: s
     ...(radiusM !== undefined && { radius_m: radiusM }),
     ...(wifi !== undefined && { wifi_name: wifi?.name ?? null, wifi_password: wifi?.password ?? '' }),
     ...(wifiOnCard !== undefined && { wifi_on_card: wifiOnCard }),
+    ...(qrStyle !== undefined && { qr_style: qrStyle && sql.json(qrStyle) }),
     updated_at: new Date(),
     updated_by: by,
   };
@@ -131,6 +133,10 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
       return reply({ tables: await tables(sql, cafeId, me.role) });
     case 'POST /tables':
       return reply(await addTables(env, sql, cafeId, await bodyOf(req)));
+    case 'GET /links':
+      return reply({ links: await links(sql, cafeId) });
+    case 'POST /links':
+      return reply(await addLink(sql, cafeId, await bodyOf(req)));
     case 'GET /networks':
       return reply(await networks(req, env, sql, cafeId));
     case 'POST /networks':
@@ -145,7 +151,7 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
       return reply(await invite(sql, cafeId, await bodyOf(req), me.user));
   }
 
-  const [, what, id = '', more] = /^\/(packs|items|tables|networks|people|invites)\/([\w-]{1,64})(\/items|\/new-qr)?$/.exec(path) ?? [];
+  const [, what, id = '', more] = /^\/(packs|items|tables|links|networks|people|invites)\/([\w-]{1,64})(\/items|\/new-qr)?$/.exec(path) ?? [];
   switch (`${req.method} /${what}${more ?? ''}`) {
     case 'PATCH /packs': {
       const body = await bodyOf(req);
@@ -173,6 +179,10 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
       return reply(await newQr(env, sql, cafeId, id));
     case 'DELETE /tables':
       return reply(await archiveTable(env, sql, cafeId, id));
+    case 'PATCH /links':
+      return reply(await editLink(sql, cafeId, id, await bodyOf(req)));
+    case 'DELETE /links':
+      return reply(await removeLink(sql, cafeId, id));
     case 'DELETE /networks':
       return after(await removeNetwork(sql, cafeId, id), () => networks(req, env, sql, cafeId));
     case 'DELETE /people': {

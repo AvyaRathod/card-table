@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AGREEMENT, RESERVED_SLUGS, type CafeSettings } from '@cardtable/schema';
+import { AGREEMENT, PLAIN_QR, QrStyle, RESERVED_SLUGS, type CafeSettings } from '@cardtable/schema';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SignInPage from '../app/(app)/signin/page';
@@ -13,7 +13,7 @@ import { LOOKS } from './looks';
 const A = '00000000-0000-4000-8000-0000000ca00a';
 const B = '00000000-0000-4000-8000-0000000ca00b';
 const settings = (more: Partial<CafeSettings> = {}): CafeSettings => ({
-  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, loyaltyOn: false, loyaltySpend: 1000, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, ...more,
+  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, loyaltyOn: false, loyaltySpend: 1000, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, qrStyle: null, ...more,
 });
 const table = (n: number) => ({ id: `t${n}`, label: `Table ${n}`, seats: null, position: n, token: `token-${n}` });
 
@@ -203,16 +203,17 @@ describe('tables', () => {
     expect(screen.getByRole('button', { name: 'Edit Table 5' })).toBeTruthy();
   });
   it('prints a card for each table, holding its own address, and the Wi-Fi only when asked for', async () => {
-    const toString = vi.spyOn((await import('qrcode')).default as unknown as { toString: (t: string) => Promise<string> }, 'toString');
+    const create = vi.spyOn((await import('qrcode')).default, 'create');
     const wifi = { name: 'Hop;House', password: 'hops-and-malt' };
     for (const wifiOnCard of [false, true]) {
-      toString.mockClear();
       server({ [`GET ${P}/tables`]: { tables: [table(1), table(2)] } }, settings({ wifi, wifiOnCard }));
       await openTab('Tables');
+      await screen.findByRole('button', { name: 'Edit Table 1' });
+      create.mockClear(); // the preview of how codes look made one too
       await click('Print all QR cards');
       expect(await screen.findByRole('img', { name: 'QR code for Table 2' })).toBeTruthy();
       expect(screen.getByRole('dialog').className).toContain('ph-no-capture');
-      expect(toString.mock.calls.map((c) => c[0])).toEqual(['https://cards.test/t#token-1', 'https://cards.test/t#token-2', ...(wifiOnCard ? ['WIFI:T:WPA;S:Hop\\;House;P:hops-and-malt;;'] : [])]);
+      expect(create.mock.calls.map((c) => c[0])).toEqual(['https://cards.test/t#token-1', 'https://cards.test/t#token-2', ...(wifiOnCard ? ['WIFI:T:WPA;S:Hop\\;House;P:hops-and-malt;;'] : [])]);
       cleanup();
     }
   });
@@ -226,6 +227,59 @@ describe('tables', () => {
     expect(sent('POST', `${P}/tables/t1/new-qr`)).toEqual([]);
     await click('New QR code');
     expect(await screen.findByRole('dialog', { name: 'Table cards to print' })).toBeTruthy();
+  });
+  it('how codes look: a colour too light to scan can’t be saved until its one-tap fix; saving sends the style, plain sends none', async () => {
+    server({ [`GET ${P}/tables`]: { tables: [table(1)] }, [`PATCH ${P}`]: (c: Call) => settings(c.body) });
+    await openTab('Tables');
+    fireEvent.click(await screen.findByText('How your codes look'));
+    const save = () => screen.getByRole('button', { name: 'Save how codes look' }) as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    const src = async () => ((await screen.findByRole('img', { name: 'Preview of a table’s QR code' })) as HTMLImageElement).src;
+    const plain = await src();
+    type('Colour', '#ffcc00');
+    expect(await alertText()).toMatch(/too light/);
+    expect(save().disabled).toBe(true);
+    await click('Use this darker one');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Small squares' })).getByRole('radio', { name: 'Circles' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Three big corners' })).getByRole('radio', { name: 'Rounded' }));
+    await waitFor(async () => expect(await src()).not.toBe(plain));
+    expect((screen.getByLabelText(/^Your logo in the middle/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/Add it under Cafe details first/)).toBeTruthy();
+    // Opening and closing another form leaves these changes guarded.
+    await click('Edit Table 1');
+    await click('Cancel');
+    confirm.mockReturnValueOnce(false);
+    await click('Games', 'tab');
+    expect(confirm).toHaveBeenCalledOnce();
+    await click('Save how codes look');
+    const { qrStyle } = sent('PATCH', P)[0];
+    expect(QrStyle.parse(qrStyle)).toMatchObject({ dots: 'circle', corners: 'rounded', logo: false });
+    expect(screen.getByRole('status').textContent).toMatch(/already printed keep working.*print one and scan it/);
+    await click('Back to plain');
+    await click('Save how codes look');
+    expect(sent('PATCH', P)[1]).toEqual({ qrStyle: null });
+  });
+  it('a logo that can’t be loaded: the cards still get their codes, and both screens say the logo is left out', async () => {
+    server({ [`GET ${P}/tables`]: { tables: [table(1)] } }, settings({ logoId: 'gone', qrStyle: { ...PLAIN_QR, logo: true } }));
+    await openTab('Tables');
+    expect(await alertText()).toMatch(/logo could not be loaded/);
+    await click('Print all QR cards');
+    const cards = await screen.findByRole('dialog', { name: 'Table cards to print' });
+    expect(await within(cards).findByRole('img', { name: 'QR code for Table 1' })).toBeTruthy();
+    expect(within(cards).getByRole('alert').textContent).toMatch(/left out/);
+  });
+  it('one table’s code as a file, named after the cafe and the table', async () => {
+    const files: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { files.push(this.download); });
+    const made = vi.fn((_: Blob) => 'blob:1');
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() });
+    server({ [`GET ${P}/tables`]: { tables: [table(7)] } });
+    await openTab('Tables');
+    await click('Edit Table 7');
+    await click('Download the QR code for Table 7 as SVG');
+    await waitFor(() => expect(files).toEqual(['hop-house-table-7.svg']));
+    expect(made.mock.calls[0]![0].type).toBe('image/svg+xml');
   });
 });
 

@@ -10,6 +10,7 @@ import { originAllowed } from './origin';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
+import { linkTarget } from './links';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
 import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } from './progress';
@@ -49,7 +50,7 @@ export interface Env {
 
 /** 32 symbols, no 0/O/1/I; 32 divides 256 so `byte & 31` is unbiased. */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b & 31]).join('');
+export const newCode = (length = 6) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => ALPHABET[b & 31]).join('');
 
 
 export default {
@@ -236,6 +237,10 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (url.pathname.startsWith('/cafes/api/')) return withCors(await cafesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/tables/api/')) return withCors(await tablesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/partner/api/')) return withCors(await partnerApi(req, env, db, url), cors);
+  // GET /q/CODE: a cafe's tagged link (links.ts). Never kept by the browser, as what it leads to can change.
+  const link = /^\/q\/([^/]*)\/?$/.exec(url.pathname.toLowerCase())?.[1];
+  if (req.method === 'GET' && link !== undefined) return new Response(null, { status: 302, headers: { Location: url.origin + (await linkTarget(db, link)), 'Cache-Control': 'no-store' } });
+
   // /<slug>, the address a cafe gives out (/c/<slug> is the older form). The page reads the cafe from the hash, as a static
   // export has no dynamic routes, and puts the short address back. Only real cafes: any other unknown address stays a 404.
   // Our own pages never get here (they win over the Worker), and RESERVED_SLUGS keeps cafes off them.

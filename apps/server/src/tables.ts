@@ -6,6 +6,7 @@ import { isFail } from './content';
 import type { Refusal, StaffAction } from './floor';
 import { originAllowed } from './origin';
 import type { Env } from './index';
+import { countTableScan, scanJoined } from './links';
 import { networkHash } from './nearby';
 import { memberOf } from './partner';
 import { floorOf } from './places';
@@ -69,6 +70,11 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
   const body = await bodyOf(req);
   const bad = () => reply(fail(400, 'That didn’t work. Scan the table’s code again.'));
   const network = () => networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
+  /** A seat, or why not; a seat marks the scan that led to it. */
+  const seated = (at: Found, scan: string | undefined, r: object) => {
+    if (scan && !isFail(r)) scanJoined(env, db(), at.cafe.id, at.tableId, scan);
+    return answer(r);
+  };
 
   if (path === '/look') {
     const ask = TableLookAt.safeParse(body);
@@ -76,6 +82,8 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     const at = await find(db(), ask.data.token);
     const now = at && (await floorOf(env, at.cafe.id).look(at.tableId, ask.data.phone));
     if (!now) return notActive();
+    // Not a phone that is already sitting there: it only came back to its table.
+    if (ask.data.scan && now.state !== 'yours') countTableScan(req, env, db(), at.cafe.id, at.tableId, ask.data.scan);
     return reply({
       cafe: at.cafe,
       table: { id: at.tableId, label: now.label },
@@ -98,7 +106,7 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
       const here = at.lat !== null && proof.accuracy <= MAX_ACCURACY_M && metres(at.lat, at.lng!, proof.lat, proof.lng) <= at.radius + proof.accuracy;
       if (!here) return answer({ ...fail(403, 'We couldn’t tell that you’re at the cafe. Ask the staff for a code.'), need: 'presence' });
     }
-    return answer(await floorOf(env, at.cafe.id).open(at.tableId, name, proof.by === 'code' ? { code: proof.code } : proof.by));
+    return seated(at, ask.data.scan, await floorOf(env, at.cafe.id).open(at.tableId, name, proof.by === 'code' ? { code: proof.code } : proof.by));
   }
 
   if (path === '/join') {
@@ -106,7 +114,7 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     if (!ask.success) return bad();
     const at = await find(db(), ask.data.token);
     if (!at) return notActive();
-    return answer(await floorOf(env, at.cafe.id).join(at.tableId, ask.data.name, ask.data.code, ask.data.device, await network()));
+    return seated(at, ask.data.scan, await floorOf(env, at.cafe.id).join(at.tableId, ask.data.name, ask.data.code, ask.data.device, await network()));
   }
 
   if (path === '/leave' || path === '/room' || path === '/bill' || path === '/bill/cancel') {
@@ -181,6 +189,7 @@ export async function cleanUp(sql: Sql): Promise<void> {
   await sql`DELETE FROM session_phones WHERE joined_at < now() - interval '12 months'`;
   await sql`DELETE FROM session_games WHERE started_at < now() - interval '12 months'`;
   await sql`DELETE FROM promotion_events WHERE at < now() - interval '12 months'`;
+  await sql`DELETE FROM qr_scans WHERE at < now() - interval '12 months'`;
   // Photos no offer uses. A day's grace: one may just have been added to an offer that isn't saved yet.
   await sql`DELETE FROM cafe_images i WHERE kind = 'promo' AND created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM promotions p WHERE p.cafe_id = i.cafe_id AND p.image_id = i.id)`;
 }

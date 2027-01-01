@@ -6,7 +6,7 @@ import { type Fail, isFail } from './content';
 import type { Env } from './index';
 import { memberOf } from './partner';
 
-// What happened at a cafe's tables, from table_sessions, session_games, bills and promotion_events.
+// What happened at a cafe's tables, from table_sessions, session_games, bills, promotion_events and qr_scans.
 
 /** Stays shorter than this are left out of averages: a mistake, not a visit. */
 const SHORT_SECONDS = 120;
@@ -87,7 +87,20 @@ const report = (sql: Sql, range: Range, cafeId?: string) => sql<{ id: string; na
         COUNT(*) FILTER (WHERE e.kind = 'claimed') AS claimed, COUNT(*) FILTER (WHERE e.kind = 'redeemed') AS redeemed
       FROM promotions p CROSS JOIN span LEFT JOIN promotion_events e ON e.promotion_id = p.id AND e.at >= span.lo AND e.at < span.hi
       WHERE p.cafe_id = c.id GROUP BY p.id HAVING p.state = 'on' OR COUNT(e.id) > 0
-    )
+    ),
+    scans AS (
+      SELECT q.table_id, q.link_id, q.joined, q.at AT TIME ZONE c.timezone AS local FROM qr_scans q, span WHERE q.cafe_id = c.id AND q.at >= span.lo AND q.at < span.hi
+    ),
+    by_table AS (
+      SELECT t.id, t.label, t.position, COUNT(s.table_id) AS scans, COUNT(*) FILTER (WHERE s.joined) AS joined
+      FROM cafe_tables t LEFT JOIN scans s ON s.table_id = t.id WHERE t.cafe_id = c.id GROUP BY t.id HAVING t.archived_at IS NULL OR COUNT(s.table_id) > 0
+    ),
+    by_link AS (
+      SELECT l.id, l.label, l.created_at, COUNT(s.link_id) AS scans
+      FROM cafe_links l LEFT JOIN scans s ON s.link_id = l.id WHERE l.cafe_id = c.id GROUP BY l.id HAVING l.archived_at IS NULL OR COUNT(s.link_id) > 0
+    ),
+    by_hour AS (SELECT EXTRACT(HOUR FROM local)::int AS hour, COUNT(*) AS scans FROM scans GROUP BY 1),
+    by_day AS (SELECT local::date AS day, COUNT(*) AS scans FROM scans GROUP BY 1)
     SELECT json_build_object(
       'currency', c.currency, 'timezone', c.timezone, 'sessions', sessions, 'leftOut', json_build_object('restarted', restarted, 'short', short), 'estimated', estimated,
       'averageStaySeconds', stay, 'averagePhones', phones, 'averageParty', CASE WHEN parties > 0 THEN json_build_object('people', people, 'sessions', parties) END, 'playedShare', played,
@@ -95,7 +108,15 @@ const report = (sql: Sql, range: Range, cafeId?: string) => sql<{ id: string; na
       'games', (SELECT COALESCE(json_agg(json_build_object('gameId', game_id, 'plays', plays, 'minutes', minutes) ORDER BY plays DESC, minutes DESC, game_id), '[]') FROM games),
       'bills', json_build_object('paid', paid, 'average', bill, 'perPerson', per_person, 'perTableHour', per_hour),
       'offers', (SELECT COALESCE(json_agg(json_build_object('id', id, 'headline', headline, 'shown', shown, 'closed', closed, 'claimed', claimed, 'redeemed', redeemed) ORDER BY position, created_at), '[]') FROM offers),
-      'compare', (SELECT json_object_agg(side, numbers) FROM sides HAVING COUNT(*) = 2)
+      'compare', (SELECT json_object_agg(side, numbers) FROM sides HAVING COUNT(*) = 2),
+      'scans', json_build_object(
+        'tables', (SELECT json_build_object('scans', COUNT(table_id), 'joined', COUNT(*) FILTER (WHERE joined)) FROM scans), 'links', (SELECT COUNT(link_id) FROM scans),
+        'byTable', (SELECT COALESCE(json_agg(json_build_object('id', id, 'label', label, 'scans', scans, 'joined', joined) ORDER BY scans DESC, position, label, id), '[]') FROM by_table),
+        'byLink', (SELECT COALESCE(json_agg(json_build_object('id', id, 'label', label, 'scans', scans) ORDER BY scans DESC, created_at, id), '[]') FROM by_link),
+        'byHour', (SELECT json_agg(COALESCE(by_hour.scans, 0) ORDER BY hour) FROM generate_series(0, 23) AS hour LEFT JOIN by_hour USING (hour)),
+        'byDay', (SELECT COALESCE(json_agg(json_build_object('day', to_char(d, 'YYYY-MM-DD'), 'scans', COALESCE(by_day.scans, 0)) ORDER BY d), '[]')
+          FROM generate_series(${range.from}::text::date::timestamp, LEAST(${range.to}::text::date::timestamp, now() AT TIME ZONE c.timezone), interval '1 day') d LEFT JOIN by_day ON by_day.day = d::date)
+      )
     ) AS numbers FROM totals
   ) n ${cafeId ? sql`WHERE c.id = ${cafeId}::uuid` : sql``} ORDER BY c.name, c.id`;
 

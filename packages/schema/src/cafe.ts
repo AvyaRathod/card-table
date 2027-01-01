@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QrStyle } from './qr';
 import { Theme } from './theme';
 
 // Partner cafes: what the API takes and gives. The plan is docs/partner-cafes/BUILD-PROMPT.md.
@@ -18,6 +19,7 @@ import { Theme } from './theme';
 //                   /packs, /packs/:id, /packs/:id/items, /items/:id: like /admin/api, for the cafe's own packs; the shared ones are listed too, to read, copy (POST {copy: id}) and show or hide (PATCH {enabled})
 //                   GET* /tables {tables: CafeTable[]} | POST /tables {labels} → {tables} (the whole list)
 //                   PATCH /tables/:id CafeTableEdit → CafeTable | POST /tables/:id/new-qr → CafeTable | DELETE /tables/:id → {ok}
+//                   /links: see qr.ts
 //                   GET* /networks {networks: CafeNetwork[], here: boolean} | POST* /networks {label} → same | DELETE /networks/:id → same
 //                   POST /images?kind=logo|promo (raw bytes) → {id}
 //                   GET /agreement {signed: SignedAgreement | null}
@@ -94,6 +96,8 @@ export const CafeEdit = z
     }).nullable(),
     /** Print a "Join our Wi-Fi" code on the table cards. */
     wifiOnCard: z.boolean(),
+    /** null = plain. */
+    qrStyle: QrStyle.nullable(),
   })
   .partial();
 export type CafeEdit = z.infer<typeof CafeEdit>;

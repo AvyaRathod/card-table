@@ -12,6 +12,7 @@ import { Cafes } from './Cafes';
 import { Details } from './Details';
 import { Games } from './Games';
 import { Look } from './Look';
+import { Links } from './Links';
 import { Loyalty } from './Loyalty';
 import { People } from './People';
 import { type Step, Setup, setupSteps } from './Setup';
@@ -20,11 +21,11 @@ import { Wifi } from './Wifi';
 import { cafeApi } from './lib';
 import { Unsaved } from './parts';
 
-export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'loyalty' | 'details' | 'wifi' | 'people' | 'numbers';
+export type Tab = 'setup' | 'look' | 'games' | 'questions' | 'tables' | 'offers' | 'loyalty' | 'details' | 'wifi' | 'people' | 'links' | 'numbers';
 const SECTIONS: Section<Tab>[] = [
   { title: 'Your cafe', items: [['setup', 'Setup'], ['details', 'Cafe details'], ['look', 'Look'], ['wifi', 'Wi-Fi'], ['people', 'People']] },
   { title: 'Playing', items: [['tables', 'Tables'], ['games', 'Games'], ['questions', 'Question packs']] },
-  { title: 'Guests', items: [['offers', 'Offers'], ['loyalty', 'Loyalty'], ['numbers', 'Numbers']] },
+  { title: 'Guests', items: [['offers', 'Offers'], ['loyalty', 'Loyalty'], ['links', 'Links'], ['numbers', 'Numbers']] },
 ];
 const hashCafe = () => decodeURIComponent(location.hash.slice(1));
 const toSignIn = () => location.replace(`/signin?next=${encodeURIComponent(`/partner${location.hash}`)}`);
@@ -235,12 +236,13 @@ function Cafe({ id, mayLeave, onLink, pick, foot }: { id: string; mayLeave: () =
           <ContentAdmin api={`/partner/api/${id}`} />
         </>
       )}
-      {tab === 'tables' && <Tables cafe={cafe} />}
+      {tab === 'tables' && <Tables cafe={cafe} onCafe={setCafe} />}
       {tab === 'offers' && <Offers cafe={cafe} />}
       {tab === 'loyalty' && <Loyalty cafe={cafe} onCafe={setCafe} />}
       {tab === 'details' && <Details cafe={cafe} onCafe={setCafe} />}
       {tab === 'wifi' && <Wifi cafe={cafe} onCafe={setCafe} />}
       {tab === 'people' && <People cafe={cafe} />}
+      {tab === 'links' && <Links cafe={cafe} onNumbers={() => open('numbers')} />}
       {tab === 'numbers' && <Numbers cafeId={id} slug={cafe.slug} timezone={cafe.timezone} />}
     </Shell>
   );

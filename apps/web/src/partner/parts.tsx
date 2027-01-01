@@ -42,13 +42,16 @@ export function NoteLine({ note }: { note: Note }) {
   );
 }
 
-/** Whether the open screen has changes that aren't saved; Partner asks before leaving it. */
+/** Whether the open screen has changes that aren't saved; Partner asks before leaving it. A screen may have several forms: `unsavedForms` counts those with changes. */
+let unsavedForms = 0;
 export const Unsaved = createContext<RefObject<boolean>>({ current: false });
 export function useUnsaved(dirty: boolean) {
   const ref = useContext(Unsaved);
   useEffect(() => {
-    ref.current = dirty;
-    return () => void (ref.current = false);
+    if (!dirty) return;
+    unsavedForms++;
+    ref.current = true;
+    return () => void (ref.current = --unsavedForms > 0);
   }, [ref, dirty]);
 }
 
