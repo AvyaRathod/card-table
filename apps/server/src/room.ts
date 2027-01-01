@@ -311,9 +311,32 @@ export class Room extends DurableObject<Env> {
 
   /** Staff restarted the table: the room is deleted, so no seat token, code or join request works again. */
   async closeForTable(sessionId: string) {
-    if (!this.atTable(sessionId)) return;
+    if (this.atTable(sessionId)) await this.close();
+  }
+
+  private async close() {
     for (const { ws } of this.sockets()) this.fail(ws, 'room-closed');
     await this.wipe();
+  }
+
+  /**
+   * RPC from the Worker, for a phone that wants to make another room: what it is in this one, by its seat token. `table` = it sits at
+   * the cafe's table this room belongs to. Null = it isn't in the room: no such room, the seat is gone, or the night or its stay is over.
+   */
+  async roleOf(token: string): Promise<'host' | 'player' | 'table' | null> {
+    const seat = this.meta && (await this.ctx.storage.get<SeatId>(`tok:${token}`));
+    if (!seat || this.meta!.night?.ended || !this.seats().some((s) => s.id === seat)) return null;
+    const phone = this.meta!.table && this.meta!.phones?.[seat];
+    if (phone) return phone.phone ? 'table' : null;
+    return seat === this.gm() ? 'host' : 'player';
+  }
+
+  /** RPC from the Worker: the host closes the room for everyone; anyone else gives up their seat. False = still in it. */
+  async quit(token: string): Promise<boolean> {
+    const role = await this.roleOf(token);
+    if (role === 'host') await this.close();
+    if (role === 'player') await this.intent((await this.ctx.storage.get<SeatId>(`tok:${token}`))!, crypto.randomUUID(), { type: 'leave' });
+    return role !== 'table' && (await this.roleOf(token)) === null;
   }
 
   /** RPC: how the room is now; null = it is no longer this table's. */

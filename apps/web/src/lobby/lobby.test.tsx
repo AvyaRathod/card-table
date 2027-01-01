@@ -9,6 +9,7 @@ import { normalizeCode } from './api';
 import { Create } from './Create';
 import { db, getSeat, saveSeat, NO_STORAGE } from './db';
 import { Join } from './Join';
+import { NightSetup } from './Night';
 import { randomGame } from './random';
 import { Room } from './Room';
 
@@ -121,7 +122,7 @@ describe('create (GM)', () => {
     fireEvent.click(screen.getByLabelText(/2 decks/));
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/rooms'))).toBe(true));
     const body = JSON.parse(fetch.mock.calls.find(([u]) => u.endsWith('/rooms'))![1].body as string);
     expect(body).toMatchObject({ game: 'kaali-teeri', options: { decks: 2, rounds: 3, partners: 0 } });
   });
@@ -156,6 +157,69 @@ describe('create (GM)', () => {
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not allocate/);
+  });
+});
+
+describe('one phone, one room', () => {
+  /** A server with these rooms; what was asked of it, in order. */
+  const serve = (roles: Record<string, string | null>) => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const [, code, what] = /\/rooms\/(\w+)\/(seat|quit)$/.exec(url) ?? [];
+      if (what || url.endsWith('/rooms')) asked.push(what ? `${what} ${code} ${JSON.parse(init!.body as string).seatToken}` : 'create');
+      if (what === 'seat') return Response.json({ role: roles[code!] ?? null });
+      if (what === 'quit') return (roles[code!] = null), Response.json({ ok: true });
+      return Response.json({ code: 'NEW234', gmToken: 'new-tok' }, { status: 201 });
+    });
+    return asked;
+  };
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+  for (const [what, button, page] of [
+    ['a room', 'Create room', (done: (code: string) => void) => <Create onCreated={done} />],
+    ['a game night', 'Make the room', (done: (code: string) => void) => <NightSetup onCreated={done} />],
+  ] as const)
+    it(`${what}: asks first when this phone hosts one already; cancel keeps it, closing it makes the new one`, async () => {
+      await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'old-tok' });
+      await saveSeat({ code: 'GGGGGG', name: 'Ravi', token: 'gone-tok' }); // over long ago: forgotten, not asked about
+      await saveSeat({ code: 'HHHHHH', name: 'Ravi' }); // only asked to join
+      setPref('lastRoom', { code: 'ABCDEF', at: Date.now() });
+      const asked = serve({ ABCDEF: 'host' });
+      const done = vi.fn();
+      render(page(done));
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
+      press(button);
+      const box = await screen.findByRole('dialog', { name: 'You are already in a room' });
+      expect(box.textContent).toMatch(/close room ABCDEF and create a new one\?/);
+      expect(within(box).getByRole('link', { name: /Go back to room/ }).getAttribute('href')).toBe('/room#ABCDEF');
+      press('Cancel');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(asked).not.toContain('create');
+      expect([await getSeat('GGGGGG'), (await getSeat('ABCDEF'))?.token]).toEqual([undefined, 'old-tok']);
+      press(button);
+      await screen.findByRole('dialog');
+      press('Close it and create a new one');
+      await waitFor(() => expect(done).toHaveBeenCalledWith('NEW234'));
+      expect(asked.slice(-2)).toEqual(['quit ABCDEF old-tok', 'create']);
+      expect(await getSeat('ABCDEF')).toBeUndefined();
+      expect(JSON.parse(localStorage.getItem('cardtable.prefs')!).lastRoom).toBeUndefined();
+    });
+
+  it('a guest leaves rather than closes; a room at a cafe’s table can only be gone back to', async () => {
+    await saveSeat({ code: 'ABCDEF', name: 'Ravi', token: 'tok' });
+    const roles: Record<string, string | null> = { ABCDEF: 'player' };
+    const asked = serve(roles);
+    render(<NightSetup onCreated={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ravi' } });
+    press('Make the room');
+    expect((await screen.findByRole('dialog')).textContent).toMatch(/leave room ABCDEF/);
+    expect(screen.getByRole('button', { name: 'Leave it and create a new one' })).toBeTruthy();
+    press('Cancel');
+    roles.ABCDEF = 'table';
+    press('Make the room');
+    expect((await screen.findByRole('dialog')).textContent).toMatch(/Leave the table first/);
+    expect(screen.queryByRole('button', { name: /create a new one/ })).toBeNull();
+    expect(asked.filter((a) => !a.startsWith('seat'))).toEqual([]);
   });
 });
 

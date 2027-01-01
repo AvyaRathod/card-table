@@ -2,7 +2,7 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import postgres from 'postgres';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { PER_DAY, cleanUpLogins } from '../src/login';
+import { cleanUpLogins } from '../src/login';
 import { ADMIN_ID, BASE } from './helpers';
 
 const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, onnotice: () => {} });
@@ -97,23 +97,18 @@ it('texts only Indian mobile numbers, for our own pages, when it is set up', asy
   expect(twilio).not.toHaveBeenCalled();
 });
 
-it('stops paying for codes: again too soon, too many for a number, a network or a day', async () => {
-  const older = (phone: string, n: number, network = 'n') => sql`INSERT INTO codes_sent (phone, network, sent_at) SELECT ${phone}, ${network}, now() - interval '5 minutes' FROM generate_series(1, ${n}::int)`;
-  expect((await post('code', { phone: NEW })).status).toBe(200);
-  expect((await post('code', { phone: NEW })).status).toBe(429);
-  await sql`TRUNCATE codes_sent`;
-  await older(NEW, 5);
-  expect((await post('code', { phone: NEW })).status).toBe(429);
-  expect((await post('code', { phone: ADMIN })).status).toBe(200);
-  await sql`TRUNCATE codes_sent`;
-  const at = { 'CF-Connecting-IP': '203.0.113.9' };
-  await post('code', { phone: NEW }, at);
-  await sql`INSERT INTO codes_sent (phone, network) SELECT 'x', network FROM codes_sent, generate_series(1, 19)`;
-  expect((await post('code', { phone: ADMIN }, at)).status).toBe(429);
-  expect((await post('code', { phone: ADMIN })).status).toBe(200);
-  await older('y', PER_DAY);
-  expect((await post('code', { phone: '+919812345679' })).status).toBe(429);
-  expect(twilio).toHaveBeenCalledTimes(4);
+it('limits codes for one number only: too soon, 5 an hour, 10 a day', async () => {
+  const older = (phone: string, n: number, minutes: number) => sql`INSERT INTO codes_sent (phone, network, sent_at) SELECT ${phone}, 'n', now() - ${minutes}::int * interval '1 minute' FROM generate_series(1, ${n}::int)`;
+  const ask = async (phone: string) => (await post('code', { phone }, { 'CF-Connecting-IP': '203.0.113.9' })).status;
+  expect([await ask(NEW), await ask(NEW)]).toEqual([200, 429]);
+  for (const [n, minutes, status] of [[4, 5, 200], [5, 5, 429], [9, 90, 200], [10, 90, 429]] as const) {
+    await sql`TRUNCATE codes_sent`;
+    await older(NEW, n, minutes);
+    expect(await ask(NEW), `${n} codes ${minutes} minutes ago`).toBe(status);
+  }
+  await older('x', 200, 5); // other people's, on any network
+  expect(await ask(ADMIN)).toBe(200);
+  for (let i = 0; i < 35; i++) expect((await post('check', { phone: ADMIN, code: '000000' }, { 'CF-Connecting-IP': '203.0.113.9' })).status).toBe(400); // tries aren't limited
 });
 
 it('says why when Twilio refuses, and the daily clean-up forgets old numbers and sessions', async () => {

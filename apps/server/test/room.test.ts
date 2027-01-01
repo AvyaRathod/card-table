@@ -45,6 +45,41 @@ const next = async (code: string, body: unknown) => {
 
 afterEach(() => vi.restoreAllMocks());
 
+describe('one phone, one room', () => {
+  const ask = async (code: string, what: 'seat' | 'quit', seatToken: unknown) => {
+    const res = await SELF.fetch(`${BASE}/rooms/${code}/${what}`, { method: 'POST', body: JSON.stringify({ seatToken }) });
+    return { status: res.status, ...((await res.json()) as { role?: string | null; ok?: boolean }) };
+  };
+  const NOBODY = 'x'.repeat(22);
+
+  it('a player leaves, in the lobby or mid-game, and the others stay; the host closes the room for everyone', async () => {
+    for (const r of [await lobby(2), await started(2)]) {
+      const [host, leaver, stayer] = [r.gmWelcome, r.welcomes[0]!, r.welcomes[1]!].map((w) => w.seatToken) as [string, string, string];
+      expect([(await ask(r.code, 'seat', host)).role, (await ask(r.code, 'seat', leaver)).role]).toEqual(['host', 'player']);
+      expect(await ask(r.code, 'quit', leaver)).toEqual({ status: 200, ok: true });
+      expect([(await ask(r.code, 'seat', leaver)).role, (await ask(r.code, 'seat', stayer)).role]).toEqual([null, 'player']);
+      expect(await ask(r.code, 'quit', host)).toEqual({ status: 200, ok: true });
+      expect(await r.players[1]!.closed).toBe(4000);
+      expect([(await ask(r.code, 'seat', host)).role, (await ask(r.code, 'seat', stayer)).role]).toEqual([null, null]);
+    }
+  });
+
+  it('a wrong token closes nothing, and a room at a cafe’s table is not closed from outside', async () => {
+    const { code, gmToken } = await createRoom();
+    expect(await ask(code, 'seat', NOBODY)).toEqual({ status: 200, role: null });
+    await ask(code, 'quit', NOBODY);
+    expect((await ask(code, 'quit', undefined)).status).toBe(400);
+    expect((await ask(code, 'seat', gmToken)).role).toBe('host');
+    const stub = env.ROOM.get(env.ROOM.idFromName('TABLE2'));
+    const token = await stub.createForTable('TABLE2', { cafeId: 'c', tableId: 't', sessionId: 's' }, 'phone', 'Asha');
+    await runInDurableObject(stub, (room) => void (room.tellFloor = () => {}));
+    expect((await ask('TABLE2', 'seat', token)).role).toBe('table');
+    expect((await ask('TABLE2', 'quit', token)).status).toBe(409);
+    await stub.forgetPhone('s', 'phone'); // it left the table
+    expect((await ask('TABLE2', 'seat', token)).role).toBeNull();
+  });
+});
+
 describe('worker', () => {
   it('creates rooms with a 6-char code from the safe alphabet', async () => {
     const { code, gmToken } = await createRoom();

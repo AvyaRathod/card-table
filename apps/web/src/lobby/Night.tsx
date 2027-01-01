@@ -9,6 +9,7 @@ import { Avatar } from '../avatar/Avatar';
 import { createNight } from './api';
 import { saveSeat } from './db';
 import { AutoAccept } from './JoinRequests';
+import { type MyRoom, OneRoom, myRooms } from './OneRoom';
 
 const wins = (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`;
 
@@ -17,13 +18,16 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inRooms, setInRooms] = useState<MyRoom[] | null>(null);
   useEffect(() => setName(getProfile().name), []);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
     setBusy(true);
     setError(null);
     try {
       saveName(name);
+      const mine = await myRooms();
+      if (mine.length) return setInRooms(mine), setBusy(false);
       const { code, gmToken } = await createNight(name.trim());
       await saveSeat({ code, name: name.trim(), token: gmToken });
       track('game_night_started');
@@ -35,6 +39,7 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
     }
   };
   return (
+    <>
     <form className="form setup" onSubmit={submit}>
       <span className="gn-moon" aria-hidden="true">
         🌙
@@ -64,6 +69,8 @@ export function NightSetup({ onCreated }: { onCreated: (code: string) => void })
         </button>
       </div>
     </form>
+      {inRooms && <OneRoom rooms={inRooms} onClose={() => setInRooms(null)} onFree={() => (setInRooms(null), void submit())} />}
+    </>
   );
 }
 

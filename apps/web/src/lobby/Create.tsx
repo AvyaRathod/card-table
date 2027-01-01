@@ -13,6 +13,7 @@ import { cardsApi, createRoom, nextGame, refreshOffGames } from './api';
 import { refreshContent, useContent } from './content';
 import { getSeat, saveSeat } from './db';
 import { AutoAccept } from './JoinRequests';
+import { type MyRoom, OneRoom, myRooms } from './OneRoom';
 import { useSeatHeld } from './useSeatHeld';
 
 /**
@@ -35,6 +36,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   const [timer, setTimer] = useState(''); // seconds per turn; empty = no timer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inRooms, setInRooms] = useState<MyRoom[] | null>(null);
   const [rules, setRules] = useState<GameDef | null>(null);
   const [input, setInput] = useState<Record<string, unknown>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -66,8 +68,8 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
 
   if (game !== undefined && !asked) return <p role="alert">Unknown game “{game}”. <a className="btn small" href="/">Pick a game</a></p>;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
     if (!setup.ok) return;
     if (packStep && !picking) return goPick(true);
     setBusy(true);
@@ -82,6 +84,8 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
         return onCreated(room);
       }
       saveName(name);
+      const mine = await myRooms();
+      if (mine.length) return setInRooms(mine), setBusy(false);
       const { code, gmToken } = await createRoom(id, setup.options, name.trim(), plays, clock);
       await saveSeat({ code, name: name.trim(), token: gmToken, game: id });
       track('room_created', { game_id: id, host_plays: plays, has_turn_timer: !!clock.turnSeconds, from_game_page: game !== undefined });
@@ -94,6 +98,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
   };
 
   return (
+    <>
     <form className="form setup" onSubmit={submit}>
       {packStep && picking ? (
         <PackStep game={findGame(id)!.game} value={input} onChange={setInput} onBack={() => goPick(false)} />
@@ -159,5 +164,7 @@ export function Create({ onCreated, game, room }: { onCreated: (code: string) =>
         </button>
       </div>
     </form>
+      {inRooms && <OneRoom rooms={inRooms} onClose={() => setInRooms(null)} onFree={() => (setInRooms(null), void submit())} />}
+    </>
   );
 }

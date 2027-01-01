@@ -212,6 +212,18 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status);
   }
 
+  // For a phone that is about to make another room: one phone, one room. POST /rooms/CODE/seat {seatToken} → {role: host|player|table|null};
+  // POST /rooms/CODE/quit {seatToken} → {ok}: the host closes the room, anyone else leaves it.
+  // shortcut: the app asks; a script that makes rooms without it isn't stopped. Use Cloudflare's rate limiting rules if that happens.
+  const seated = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/(seat|quit)$/.exec(url.pathname);
+  if (req.method === 'POST' && seated) {
+    const token = ((await req.json().catch(() => null)) as { seatToken?: unknown } | null)?.seatToken;
+    if (typeof token !== 'string' || !/^[\w-]{22}$/.test(token)) return json({ error: 'missing seatToken' }, 400);
+    const room = env.ROOM.get(env.ROOM.idFromName(seated[1]!));
+    if (seated[2] === 'seat') return json({ role: await room.roleOf(token) });
+    return (await room.quit(token)) ? json({ ok: true }) : json({ error: 'You could not leave that room. Open it and leave from there.' }, 409);
+  }
+
   // GET /games (public) → {off, testing}: the games hidden in /admin; `testing` = those of them an admin can still host. Short cache: a switch shows within a minute.
   if (req.method === 'GET' && url.pathname === '/games') {
     const hidden = (await gameSettings(db())).filter((g) => g.stage !== 'live');

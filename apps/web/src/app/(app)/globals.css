@@ -924,6 +924,9 @@ body:has(.play), body:has(.home) { background: var(--felt); }
 .pref-row small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .device-note { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; margin: 0; }
 .device-note .icon { width: 18px; height: 18px; flex: none; }
+.sheet.one-room { display: grid; gap: 12px; padding-top: 18px; outline: none; }
+.one-room > * { margin: 0; }
+.one-room > .btn { justify-content: center; text-align: center; min-height: 48px; }
 .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .setup h1 { margin-top: 0; }
 .name-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }

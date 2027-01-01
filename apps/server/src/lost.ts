@@ -25,4 +25,4 @@ a:focus-visible { outline: 3px solid #2f7d5b; outline-offset: 3px; }
 
 /** For a person opening an address in a browser; the app's own calls keep their JSON answer (null). */
 export const lostPage = (req: Request) =>
-  ['GET', 'HEAD'].includes(req.method) && req.headers.get('Accept')?.includes('text/html') ? new Response(PAGE, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }) : null;
+  ['GET', 'HEAD'].includes(req.method) && req.headers.get('Accept')?.includes('text/html') ? new Response(PAGE, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } }) : null;

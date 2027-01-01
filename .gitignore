@@ -11,3 +11,5 @@ coverage/
 .claude/worktrees/
 .data/
 .neon
+# People's contact details; this repo is public.
+docs/GTM/outreach/

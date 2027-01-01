@@ -48,6 +48,19 @@ export async function nextGame(code: string, gmToken: string, next: { game?: str
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `server error ${res.status}`);
 }
 
+/** What this phone is in a room: `table` = at the cafe's table the room belongs to; null = not in it (any more). */
+export type RoomRole = 'host' | 'player' | 'table' | null;
+async function seatCall<T>(code: string, what: 'seat' | 'quit', seatToken: string): Promise<T> {
+  const res = await fetch(`${SERVER_URL}/rooms/${code}/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seatToken }) }).catch(() => null);
+  if (!res) throw new Error('Could not reach the server.');
+  const r = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(r.error ?? `server error ${res.status}`);
+  return r;
+}
+export const roomRole = async (code: string, seatToken: string) => (await seatCall<{ role: RoomRole }>(code, 'seat', seatToken)).role;
+/** The host closes the room for everyone; anyone else leaves it. */
+export const quitRoom = (code: string, seatToken: string) => seatCall<{ ok: true }>(code, 'quit', seatToken);
+
 /** Link a friend opens to join. Hash, not a path segment: the static export can't serve dynamic routes. */
 export const joinLink = (code: string, origin = location.origin) => `${origin}/join#${code}`;
 
