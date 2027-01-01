@@ -1,138 +1,118 @@
 import { createExecutionContext, env } from 'cloudflare:test';
 import postgres from 'postgres';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { OLD_LOGINS_END, purgeOldLogins } from '../src/login';
-import { BASE, accessToken } from './helpers';
+import { PER_DAY, cleanUpLogins } from '../src/login';
+import { ADMIN_ID, BASE } from './helpers';
 
 const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, onnotice: () => {} });
-const OLD_ID = '00000000-0000-4000-8000-00000000e001';
-const OLD = { email: 'old-owner@example.com', password: 'kept-from-before' };
+const NEW = '+919812345678';
+const ADMIN = '+919000000001'; // test/setup.ts
 const CODE = '123456';
-const passwords = new Map<string, string>(); // the stand-in's, by email
 
-/** Neon Auth as it answered on the dev branch (1 January 2027); its accounts are in neon_auth."user", like the real ones. */
-async function neon(url: string, init: RequestInit): Promise<Response> {
-  const path = url.slice(env.NEON_AUTH_URL!.length);
-  const b = JSON.parse(String(init.body ?? '{}')) as { email: string; password: string; otp: string };
-  const no = (status: number, code: string) => Response.json({ code, message: code }, { status });
-  const [user] = b.email ? await sql<{ id: string; emailVerified: boolean }[]>`SELECT * FROM neon_auth."user" WHERE email = ${b.email}` : [];
-  const session = (id: string) => Response.json({}, { headers: { 'Set-Cookie': `__Secure-neon-auth.session_token=${id}; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=None; Partitioned` } });
-  const verified = (email: string) => sql`UPDATE neon_auth."user" SET "emailVerified" = true WHERE email = ${email}`;
-  if (path === '/sign-up/email') {
-    if (!user) await sql`INSERT INTO neon_auth."user" (email) VALUES (${b.email})`, passwords.set(b.email, b.password);
-    return Response.json({ token: null });
-  }
-  if (path === '/sign-in/email') {
-    if (!user || passwords.get(b.email) !== b.password) return no(401, 'INVALID_EMAIL_OR_PASSWORD');
-    return user.emailVerified ? session(user.id) : no(403, 'EMAIL_NOT_VERIFIED');
-  }
-  if (path === '/email-otp/verify-email') return b.otp !== CODE || !user ? no(400, 'INVALID_OTP') : (await verified(b.email), session(user.id));
-  if (path === '/email-otp/reset-password') return b.otp !== CODE || !user ? no(400, 'INVALID_OTP') : (passwords.set(b.email, b.password), await verified(b.email), Response.json({ success: true }));
-  if (path === '/get-session') {
-    const id = /session_token=([^;]+)/.exec(new Headers(init.headers).get('Cookie') ?? '')?.[1];
-    const [who] = await sql`SELECT * FROM neon_auth."user" WHERE id = ${id!}::uuid`;
-    return Response.json({}, who ? { headers: { 'set-auth-jwt': await accessToken(id, { email: who.email, emailVerified: who.emailVerified }) } } : {});
-  }
-  return Response.json({ success: true });
-}
+/** Twilio Verify, as its documentation says it answers. */
+let waiting: Set<string>;
+const twilio = vi.fn(async (url: string, init: RequestInit) => {
+  expect(new Headers(init.headers).get('Authorization')).toBe(`Basic ${btoa('SKtest:secret')}`);
+  const form = init.body as URLSearchParams;
+  const to = form.get('To')!;
+  if (url === `${env.TWILIO_VERIFY_URL}/Verifications`) return expect(form.get('Channel')).toBe('sms'), waiting.add(to), Response.json({ status: 'pending' }, { status: 201 });
+  if (!waiting.has(to)) return Response.json({ code: 20404 }, { status: 404 });
+  return form.get('Code') === CODE ? (waiting.delete(to), Response.json({ status: 'approved' })) : Response.json({ status: 'pending' });
+});
 
-const visit = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${BASE}${path}`, init), env, createExecutionContext());
-const post = (action: string, body: object = {}, headers: Record<string, string> = {}) =>
-  visit(`/signin/api/${action}`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: new URL(BASE).origin, 'CF-Connecting-IP': crypto.randomUUID(), ...headers } });
-const me = async (res: Response) => (await visit('/me', { headers: { Authorization: `Bearer ${((await res.json()) as { token: string }).token}` } })).json();
-const oldLogins = async () => (await sql`SELECT email FROM old_logins`).map((r) => r.email);
+const visit = (path: string, init: RequestInit = {}, on: object = env) => worker.fetch(new Request(`${BASE}${path}`, init), on as typeof env, createExecutionContext());
+const post = (action: string, body: object = {}, headers: Record<string, string> = {}, on?: object) =>
+  visit(`/signin/api/${action}`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: new URL(BASE).origin, 'CF-Connecting-IP': crypto.randomUUID(), ...headers } }, on);
+type In = { token: string; expires: number; user: string; isNew?: boolean };
+const me = (token: string) => visit('/me', { headers: { Authorization: `Bearer ${token}` } });
+const signIn = async (phone: string) => {
+  expect((await post('code', { phone })).status).toBe(200);
+  const res = await post('check', { phone, code: CODE });
+  expect(res.status).toBe(200);
+  return { ...((await res.json()) as In), cookie: res.headers.get('Set-Cookie')! };
+};
 
 beforeEach(async () => {
-  vi.useRealTimers();
-  vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => neon(url, init)));
-  passwords.clear();
-  await sql`DELETE FROM neon_auth."user"`;
-  await sql`DELETE FROM old_logins`;
-  await sql`DELETE FROM profiles WHERE email LIKE ${'%old-owner@%'} OR email LIKE ${'new-%'}`;
-  await sql`INSERT INTO profiles (id, email, role) VALUES (${OLD_ID}::uuid, ${OLD.email}, 'admin')`;
-  await sql`INSERT INTO old_logins VALUES (${OLD.email}, crypt(${OLD.password}, gen_salt('bf', 4)))`;
+  waiting = new Set();
+  twilio.mockClear();
+  vi.stubGlobal('fetch', twilio);
+  await sql`TRUNCATE codes_sent, sessions`;
+  await sql`DELETE FROM profiles WHERE phone = ${NEW}`;
 });
-afterAll(async () => {
-  vi.unstubAllGlobals();
-  await sql`DELETE FROM profiles WHERE id = ${OLD_ID}::uuid`;
-  await sql.end();
-});
+afterAll(async () => (vi.unstubAllGlobals(), await sql`DELETE FROM profiles WHERE phone = ${NEW}`, await sql.end()));
 
-describe('accounts from before Neon', () => {
-  it('the old password signs in, keeps the account, and is then deleted', async () => {
-    expect((await post('in', { ...OLD, password: 'a wrong one' })).status).toBe(401);
-    expect(await oldLogins()).toEqual([OLD.email]);
-    const res = await post('in', { ...OLD, email: ' Old-Owner@Example.com ' });
-    expect(res.status).toBe(200);
-    expect(await me(res)).toMatchObject({ id: OLD_ID, email: OLD.email, role: 'admin' });
-    expect(await oldLogins()).toEqual([]);
-    expect(await me(await post('in', OLD))).toMatchObject({ id: OLD_ID });
-  });
-
-  it("someone else signing up with the address doesn't get the account, or stop its owner", async () => {
-    expect((await post('up', { email: OLD.email, password: 'the-strangers' })).status).toBe(403);
-    expect((await post('in', { email: OLD.email, password: 'the-strangers' })).status).toBe(403);
-    // Even the right code doesn't confirm a password its owner didn't choose.
-    expect((await post('confirm', { email: OLD.email, password: 'the-owners-own', code: CODE })).status).toBe(401);
-    expect(await me(await post('in', OLD))).toMatchObject({ id: OLD_ID });
-    expect((await post('in', { email: OLD.email, password: 'the-strangers' })).status).toBe(401);
-  });
-
-  it('an unconfirmed address opens no profile', async () => {
-    const res = await visit('/me', { headers: { Authorization: `Bearer ${await accessToken(crypto.randomUUID(), { email: OLD.email, emailVerified: false })}` } });
-    expect(res.status).toBe(401);
-  });
-
-  it('forgot password: the emailed code opens the same account; the old password stops working', async () => {
-    expect((await post('forgot', { email: OLD.email })).status).toBe(200);
-    expect((await post('reset', { email: OLD.email, code: '000000', password: 'brand-new-1' })).status).toBe(400);
-    expect(await me(await post('reset', { email: OLD.email, code: CODE, password: 'brand-new-1' }))).toMatchObject({ id: OLD_ID, role: 'admin' });
-    expect((await post('in', OLD)).status).toBe(401);
-  });
-
-  it('asking for a code and then remembering the old password still works', async () => {
-    await post('forgot', { email: OLD.email });
-    expect(await me(await post('in', OLD))).toMatchObject({ id: OLD_ID });
-  });
-
-  it('after 10 January 2027 in India old passwords are refused and deleted; "forgot" still opens the account', async () => {
-    expect(new Date(OLD_LOGINS_END).toISOString()).toBe('2027-01-10T18:30:00.000Z');
-    await purgeOldLogins(sql, OLD_LOGINS_END - 1);
-    expect(await oldLogins()).toEqual([OLD.email]);
-    vi.spyOn(Date, 'now').mockReturnValue(OLD_LOGINS_END);
-    expect((await post('in', OLD)).status).toBe(401);
-    vi.restoreAllMocks();
-    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => neon(url, init)));
-    await purgeOldLogins(sql, OLD_LOGINS_END);
-    expect(await oldLogins()).toEqual([]);
-    await post('forgot', { email: OLD.email });
-    expect(await me(await post('reset', { email: OLD.email, code: CODE, password: 'brand-new-1' }))).toMatchObject({ id: OLD_ID });
-  });
+it('a new number gets a player account; the same number, however it is typed, gets the same one', async () => {
+  const first = await signIn('098123 45678');
+  expect(first.isNew).toBe(true);
+  expect(await (await me(first.token)).json()).toMatchObject({ id: first.user, phone: NEW, role: 'player' });
+  await sql`TRUNCATE codes_sent`;
+  const again = await signIn('+91 98123-45678');
+  expect([again.user, again.isNew]).toEqual([first.user, undefined]);
+  expect(await (await me((await signIn(ADMIN)).token)).json()).toMatchObject({ id: ADMIN_ID, role: 'admin' });
 });
 
-describe('new accounts', () => {
-  const NEW = { email: 'new-player@example.com', password: 'long-enough' };
-  it('sign up, confirm with the code, and get a player profile; the cookie stays ours', async () => {
-    const up = await post('up', NEW);
-    expect([up.status, await up.json()]).toEqual([403, { error: 'Confirm your email address first.', code: 'confirm' }]);
-    const res = await post('confirm', { ...NEW, code: CODE });
-    const cookie = res.headers.get('Set-Cookie')!;
-    expect(cookie).toMatch(/HttpOnly; Secure; Path=\/signin\/api; SameSite=Lax$/);
-    expect(cookie).not.toMatch(/Partitioned|SameSite=None/);
-    expect(await me(res)).toMatchObject({ email: NEW.email, role: 'player' });
-    const kept = { Cookie: `other=1; ${cookie.split(';')[0]}` };
-    expect(await me(await post('refresh', {}, kept))).toMatchObject({ email: NEW.email });
-    expect((await post('refresh')).status).toBe(401);
-    expect((await post('out', {}, kept)).headers.get('Set-Cookie')).toContain('Max-Age=0');
-  });
+it('a wrong, used or missing code signs nobody in', async () => {
+  expect((await post('check', { phone: NEW, code: CODE })).status).toBe(400); // none was sent
+  await post('code', { phone: NEW });
+  expect((await post('check', { phone: NEW, code: '000000' })).status).toBe(400);
+  expect((await post('check', { phone: ADMIN, code: CODE })).status).toBe(400); // right code, another number
+  expect((await post('check', { phone: NEW, code: '12' })).status).toBe(400);
+  expect(await sql`SELECT 1 FROM sessions`).toHaveLength(0);
+  expect((await post('check', { phone: NEW, code: CODE })).status).toBe(200);
+  expect((await post('check', { phone: NEW, code: CODE })).status).toBe(400);
+});
 
-  it('only our own pages may ask, with sensible fields, and not too often', async () => {
-    expect((await post('in', NEW, { Origin: 'https://evil.test' })).status).toBe(403);
-    expect((await visit('/signin/api/in')).status).toBe(403);
-    for (const bad of [{}, { email: 'nope', password: 'x' }, { email: NEW.email, password: 5 }]) expect((await post('in', bad)).status).toBe(400);
-    expect((await post('confirm', { ...NEW, code: '12' })).status).toBe(400);
-    const tries = await Promise.all(Array.from({ length: 31 }, () => post('resend', { email: NEW.email }, { 'CF-Connecting-IP': '203.0.113.9' })));
-    expect(tries.filter((r) => r.status === 429)).toHaveLength(1);
-  });
+it('the cookie gives new tokens, is no token itself, and signing out ends them all', async () => {
+  const { token, cookie } = await signIn(NEW);
+  expect(cookie).toMatch(/; Path=\/signin\/api; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax$/);
+  const kept = { Cookie: `other=1; ${cookie.split(';')[0]}` };
+  expect((await me(cookie.split(/[=;]/)[1]!)).status).toBe(401);
+  expect((await post('refresh', {}, { Cookie: `__Secure-banter=${token}` })).status).toBe(401);
+  const next = (await (await post('refresh', {}, kept)).json()) as In;
+  expect([(await me(token)).status, (await me(next.token)).status]).toEqual([200, 200]); // another tab may still use the old one
+  expect((await post('out', {}, kept)).headers.get('Set-Cookie')).toContain('Max-Age=0');
+  expect([(await me(token)).status, (await me(next.token)).status, (await post('refresh', {}, kept)).status]).toEqual([401, 401, 401]);
+  expect(await sql`SELECT 1 FROM sessions`).toHaveLength(0);
+});
+
+it('texts only Indian mobile numbers, for our own pages, when it is set up', async () => {
+  for (const phone of ['+12025550123', '12345', '+911234567890', '', 5, undefined]) expect((await post('code', { phone })).status).toBe(400);
+  expect((await post('code', { phone: NEW }, { Origin: 'https://evil.test' })).status).toBe(403);
+  expect((await visit('/signin/api/code')).status).toBe(403);
+  expect((await post('code', { phone: NEW }, {}, { ...env, TWILIO_API_SECRET: undefined })).status).toBe(503);
+  expect(twilio).not.toHaveBeenCalled();
+});
+
+it('stops paying for codes: again too soon, too many for a number, a network or a day', async () => {
+  const older = (phone: string, n: number, network = 'n') => sql`INSERT INTO codes_sent (phone, network, sent_at) SELECT ${phone}, ${network}, now() - interval '5 minutes' FROM generate_series(1, ${n}::int)`;
+  expect((await post('code', { phone: NEW })).status).toBe(200);
+  expect((await post('code', { phone: NEW })).status).toBe(429);
+  await sql`TRUNCATE codes_sent`;
+  await older(NEW, 5);
+  expect((await post('code', { phone: NEW })).status).toBe(429);
+  expect((await post('code', { phone: ADMIN })).status).toBe(200);
+  await sql`TRUNCATE codes_sent`;
+  const at = { 'CF-Connecting-IP': '203.0.113.9' };
+  await post('code', { phone: NEW }, at);
+  await sql`INSERT INTO codes_sent (phone, network) SELECT 'x', network FROM codes_sent, generate_series(1, 19)`;
+  expect((await post('code', { phone: ADMIN }, at)).status).toBe(429);
+  expect((await post('code', { phone: ADMIN })).status).toBe(200);
+  await older('y', PER_DAY);
+  expect((await post('code', { phone: '+919812345679' })).status).toBe(429);
+  expect(twilio).toHaveBeenCalledTimes(4);
+});
+
+it('says why when Twilio refuses, and the daily clean-up forgets old numbers and sessions', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  for (const [status, code, ours] of [[400, 60205, 400], [429, 60203, 429], [401, 20003, 502]]) {
+    twilio.mockResolvedValueOnce(Response.json({ code }, { status }));
+    await sql`TRUNCATE codes_sent`;
+    expect((await post('code', { phone: NEW })).status).toBe(ours);
+  }
+  await signIn(ADMIN);
+  await sql`UPDATE codes_sent SET sent_at = now() - interval '2 days'`;
+  await sql`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE parent IS NOT NULL`;
+  await cleanUpLogins(sql);
+  expect([(await sql`SELECT 1 FROM codes_sent`).length, (await sql`SELECT 1 FROM sessions`).length]).toEqual([0, 1]);
 });

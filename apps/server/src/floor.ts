@@ -390,7 +390,7 @@ export class Floor extends DurableObject<Env> {
   // ---- Staff (tables.ts and offers.ts have checked that they work here)
 
   /** What a guest's code is for; with `use`, uses it. The database decides, so it works once and never past the offer's limit. */
-  async redeem(code: string, user: { id: string; email: string }, use: boolean): Promise<RedeemView | Refusal> {
+  async redeem(code: string, user: { id: string; phone: string }, use: boolean): Promise<RedeemView | Refusal> {
     const key = `redeem:${user.id}`;
     const now = Date.now();
     const tries = ((await this.ctx.storage.get<number[]>(key)) ?? []).filter((at) => now - at < CLAIM_TRIES.ms);
@@ -410,7 +410,7 @@ export class Floor extends DurableObject<Env> {
     if (!use) return view;
 
     const sql = this.openDb();
-    const count = await redeemClaim(sql, this.cafeId, await this.claimRow(s.id, o), user.email).finally(() => sql.end({ timeout: 0 }));
+    const count = await redeemClaim(sql, this.cafeId, await this.claimRow(s.id, o), user.phone).finally(() => sql.end({ timeout: 0 }));
     if (count !== 'used up')
       await this.at(tableId, async () => {
         const t = this.draft(tableId);

@@ -22,7 +22,7 @@ type Answer = (c: Call) => unknown;
 class Refused { constructor(public status: number, public error: string) {} }
 let calls: Call[] = [];
 /** A fake server: `on['PATCH /partner/api/…']` answers a call; anything else has a quiet default. */
-function server(on: Record<string, unknown | Answer> = {}, cafe = settings(), me: object = { id: 'u', email: 'owner@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }] }) {
+function server(on: Record<string, unknown | Answer> = {}, cafe = settings(), me: object = { id: 'u', phone: 'owner@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }] }) {
   calls = [];
   const base = `/partner/api/${A}`;
   const defaults: Record<string, unknown> = {
@@ -69,11 +69,11 @@ describe('who gets in', () => {
     expect(replace).toHaveBeenCalledWith(`/signin?next=${encodeURIComponent(`/partner#${A}`)}`);
   });
   it('a player on no team is told how to get in; staff are sent to the live tables', async () => {
-    server({}, settings(), { id: 'u', email: 'p@example.com', role: 'player' });
+    server({}, settings(), { id: 'u', phone: 'p@example.com', role: 'player' });
     render(<Partner />);
     expect(await screen.findByText(/isn’t on any cafe’s team/)).toBeTruthy();
     cleanup();
-    server({}, settings({ role: 'staff' }), { id: 'u', email: 's@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'staff' }] });
+    server({}, settings({ role: 'staff' }), { id: 'u', phone: 's@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'staff' }] });
     render(<Partner />);
     expect((await screen.findByRole('link', { name: 'Live tables' })).getAttribute('href')).toBe(`/staff?cafe=${A}`);
     expect(screen.queryByRole('tab')).toBeNull();
@@ -89,7 +89,7 @@ describe('who gets in', () => {
     expect(await screen.findByRole('heading', { name: 'Hop House' })).toBeTruthy();
   });
   it('someone in two cafes switches between them; a super admin opens any cafe by its id', async () => {
-    const two = { id: 'u', email: 'o@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }, { id: B, name: 'Blue Door', role: 'admin' }] };
+    const two = { id: 'u', phone: 'o@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }, { id: B, name: 'Blue Door', role: 'admin' }] };
     const b = `/partner/api/${B}`;
     const blue = { [`GET ${b}`]: settings({ id: B, name: 'Blue Door' }), [`GET ${b}/tables`]: { tables: [] }, [`GET ${b}/networks`]: { networks: [], here: false }, [`GET ${b}/people`]: { members: [], invites: [] } };
     server(blue, settings(), two);
@@ -104,7 +104,7 @@ describe('who gets in', () => {
     expect(await screen.findByRole('list', { name: 'Your cafes' })).toBeTruthy();
     cleanup();
     at(`#${B}`);
-    server(blue, settings(), { id: 'x', email: 'admin@example.com', role: 'admin', cafes: [] });
+    server(blue, settings(), { id: 'x', phone: 'admin@example.com', role: 'admin', cafes: [] });
     render(<Partner />);
     expect(await screen.findByRole('heading', { name: 'Blue Door' })).toBeTruthy();
   });
@@ -345,7 +345,7 @@ describe('Wi-Fi', () => {
 });
 
 it('people: an invite link to copy, removing someone, and the last admin refused in the server’s words', async () => {
-  const members = [{ userId: 'u', email: 'owner@example.com', role: 'admin', you: true }, { userId: 's', email: 'sam@example.com', role: 'staff', you: false }];
+  const members = [{ userId: 'u', account: 'owner@example.com', role: 'admin', you: true }, { userId: 's', account: 'sam@example.com', role: 'staff', you: false }];
   server({
     [`GET ${P}/people`]: { members, invites: [] },
     [`POST ${P}/invites`]: { token: 'abc123', expiresAt: '2027-01-06T10:00:00.000Z' },
@@ -371,7 +371,7 @@ describe('invite', () => {
     const tidy = vi.spyOn(history, 'replaceState');
     server(look('open'));
     render(<Invite />);
-    expect((await screen.findByRole('link', { name: 'Create an account' })).getAttribute('href')).toBe('/signin?new=1');
+    expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/signin');
     expect(screen.getByText(/invited as staff/)).toBeTruthy();
     expect(localStorage.getItem('cardtable.invite')).toBe('tok-1');
     expect(tidy).toHaveBeenCalledWith(null, '', '/partner');
@@ -394,7 +394,7 @@ describe('invite', () => {
     render(<Invite />);
     const agree = (await screen.findByRole('button', { name: 'I agree' })) as HTMLButtonElement;
     expect(agree.disabled).toBe(true);
-    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     const print = vi.fn();
     vi.stubGlobal('print', print);
     await click('Save as PDF');
@@ -403,7 +403,7 @@ describe('invite', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back' }));
     type(/^Your full name/, ' Asha Rao ');
     await click('I agree');
-    expect(screen.getByRole('link', { name: 'Create an account' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy();
     cleanup();
     signedIn();
     at('');
@@ -413,7 +413,7 @@ describe('invite', () => {
     expect(sent('POST', '/cafes/api/invites/accept')).toEqual([{ token: 'tok-1', agree: { version: AGREEMENT.version, name: 'Asha Rao' } }]);
     expect(localStorage.getItem('cardtable.agreed')).toBeNull();
   });
-  it('an email’s confirm link opens /signin with nothing else: the waiting invite still comes next, before any other page', async () => {
+  it('/signin opened with nothing else: the waiting invite still comes next, before any other page', async () => {
     localStorage.setItem('cardtable.invite', 'tok-1');
     server();
     render(<SignInPage />);

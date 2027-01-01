@@ -8,8 +8,6 @@ vi.mock('posthog-js', () => ({
     init: vi.fn(), set_config: vi.fn(), startSessionRecording: vi.fn(), stopSessionRecording: vi.fn(), register: vi.fn(), setPersonProperties: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), captureException: vi.fn(), get_distinct_id: vi.fn(() => 'anon-1'),
   },
 }));
-// A token whose payload is {"sub":"user-1"} (unsigned: the app only reads it).
-const token = `x.${btoa(JSON.stringify({ sub: 'user-1' })).replace(/=/g, '')}.y`;
 
 beforeEach(() => vi.stubEnv('NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN', 'phc_test'));
 afterEach(() => (vi.unstubAllEnvs(), vi.clearAllMocks(), localStorage.clear()));
@@ -74,10 +72,10 @@ describe('analytics', () => {
   });
 
   it('signed in: identified by the account id; sign-out starts a fresh anonymous id', () => {
-    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: token }));
+    localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 't', user: 'user-1' }));
     setConsent({ experience: true });
-    identifySession({ email: 'a@example.com', role: 'player' });
-    expect(posthog.identify).toHaveBeenCalledWith('user-1', { email: 'a@example.com', role: 'player' });
+    identifySession({ role: 'player' });
+    expect(posthog.identify).toHaveBeenCalledWith('user-1', { role: 'player' });
     resetAnalytics();
     expect(posthog.reset).toHaveBeenCalled();
   });

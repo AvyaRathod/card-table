@@ -26,7 +26,7 @@ export const cafesOf = (sql: Sql, userId: string) =>
  * A stranger gets 404, so a cafe's existence isn't given away. A paused cafe can be read by its members but not changed.
  */
 export async function memberOf(req: Request, env: Env, db: () => Sql, cafeId: string, need: CafeRole): Promise<{ user: User; role: CafeRole } | Fail> {
-  const user = await currentUser(req, env, db);
+  const user = await currentUser(req, db);
   if (!user) return fail(401, 'sign in');
   if (!UUID.test(cafeId)) return fail(404, 'no such cafe');
   const [row] = await db()<{ status: string; role: CafeRole | null }[]>`
@@ -108,7 +108,7 @@ export async function partnerApi(req: Request, env: Env, db: () => Sql, url: URL
   const me = await memberOf(req, env, db, cafeId, STAFF_MAY.includes(route) ? 'staff' : 'admin');
   if (isFail(me)) return reply(me);
   const sql = db();
-  const by = me.user.email;
+  const by = me.user.phone;
   /** `r`, or when it went well what `then` reads. */
   const after = async (r: object, then: () => Promise<object>) => reply(isFail(r) ? r : await then());
   const team = () => people(sql, cafeId, me.user.id);
@@ -215,13 +215,13 @@ export async function adminCafes(req: Request, env: Env, db: () => Sql, url: URL
   if (!id && req.method === 'POST') {
     const b = CafeCreate.safeParse(await bodyOf(req));
     if (!b.success) return reply(problem(b.error));
-    const made = await orClash(sql<{ id: string }[]>`INSERT INTO cafes ${sql({ ...b.data, updated_by: user.email })} RETURNING id`);
+    const made = await orClash(sql<{ id: string }[]>`INSERT INTO cafes ${sql({ ...b.data, updated_by: user.phone })} RETURNING id`);
     return reply(made ? (await cafeRows(sql, made[0]!.id))[0]! : fail(409, 'another cafe has this web address'));
   }
   if (id && req.method === 'PATCH') {
     const status = ((await bodyOf(req)) as { status?: unknown } | null)?.status;
     if (status !== 'active' && status !== 'paused') return reply(fail(400, 'status is active or paused'));
-    const r = UUID.test(id) ? await sql`UPDATE cafes SET status = ${status}, updated_at = now(), updated_by = ${user.email} WHERE id = ${id}::uuid` : { count: 0 };
+    const r = UUID.test(id) ? await sql`UPDATE cafes SET status = ${status}, updated_at = now(), updated_by = ${user.phone} WHERE id = ${id}::uuid` : { count: 0 };
     if (!r.count) return reply(fail(404, 'no such cafe'));
     await floorOf(env, id).tablesChanged();
     return reply((await cafeRows(sql, id))[0]!);

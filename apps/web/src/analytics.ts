@@ -94,21 +94,17 @@ export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
   return { ...e, properties: clean(e.properties) as Properties, ...(e.$set && { $set: clean(e.$set) as Properties }), ...(e.$set_once && { $set_once: clean(e.$set_once) as Properties }) };
 }
 
-/** The account id in the saved session's access token (read, not verified: only for linking analytics). */
+/** The account id in the saved session. */
 function sessionUserId(): string | null {
   try {
-    const s = JSON.parse(localStorage.getItem('cardtable.session') ?? 'null') as { access_token?: string } | null;
-    const part = s?.access_token?.split('.')[1];
-    if (!part) return null;
-    const sub = (JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown }).sub;
-    return typeof sub === 'string' ? sub : null;
+    return (JSON.parse(localStorage.getItem('cardtable.session') ?? 'null') as { user?: string } | null)?.user ?? null;
   } catch {
     return null;
   }
 }
 
 /** After a sign-in (or on load while signed in): this browser's history joins the account's person in PostHog. */
-export function identifySession(props?: { email?: string; role?: string }) {
+export function identifySession(props?: { role?: string }) {
   if (!analyticsOn() || !consented()) return;
   const id = sessionUserId();
   if (id && (posthog.get_distinct_id() !== id || props)) posthog.identify(id, props);
@@ -122,7 +118,7 @@ export function resetAnalytics() {
 }
 
 /**
- * Every product event and what it carries: the one list of what we measure. No names, emails, room codes or answers
+ * Every product event and what it carries: the one list of what we measure. No names, phone numbers, room codes or answers
  * (taps and recordings do carry the words on screen).
  * The path they follow: home → game_opened → room_created / game_night_started → invite_link_shared →
  * room_join_requested → room_joined → online_game_started → game_finished → next_game_picked → game_night_ended.
@@ -157,9 +153,8 @@ export type Events = {
   game_requested: Record<string, never>;
   // Account and app
   user_signed_in: Record<string, never>;
-  user_signed_up: { email_confirmation_required: boolean };
-  auth_failed: { mode: 'in' | 'up' | 'forgot' | 'confirm' | 'reset' };
-  password_reset_requested: Record<string, never>;
+  user_signed_up: Record<string, never>;
+  auth_failed: { step: 'number' | 'code' };
   install_prompt_responded: { response: 'dismissed' | 'show_steps' | 'accepted' | 'declined'; platform: 'ios' | 'chromium' };
   cookie_choice: { experience: boolean };
 };

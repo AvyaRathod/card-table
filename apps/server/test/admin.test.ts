@@ -8,27 +8,14 @@ const put = async (game: string, stage: unknown, headers?: Record<string, string
 const off = async () => ((await (await SELF.fetch(`${BASE}/games`)).json()) as { off: string[] }).off;
 const adminGet = (token: string) => SELF.fetch(`${BASE}/admin/api/games`, { headers: { Authorization: `Bearer ${token}` } });
 
-describe('admin sign-in (Neon Auth token)', () => {
-  it('lets in only a valid token for an allowed email', async () => {
+describe('admin sign-in', () => {
+  it('lets in only an admin with a token that still works', async () => {
     expect((await SELF.fetch(`${BASE}/admin/api/games`)).status).toBe(401);
     expect((await adminGet(await accessToken())).status).toBe(200);
     expect((await adminGet(await accessToken(PLAYER_ID))).status).toBe(403); // signed in, but a player
-    expect((await adminGet(await accessToken('00000000-0000-4000-8000-000000000000'))).status).toBe(401); // no such user
-    expect((await adminGet(await accessToken(undefined, { aud: 'another-app' }))).status).toBe(401);
-    expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.test' }))).status).toBe(401);
-    expect((await adminGet(await accessToken(undefined, { exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
+    expect((await adminGet(await accessToken(undefined, -1))).status).toBe(401);
     expect((await adminGet('not-a-token')).status).toBe(401);
-  });
-
-  it('a token signed with another key is refused', async () => {
-    const [head, body] = (await accessToken()).split('.');
-    const forged = `${head}.${body}.${btoa('nope').replace(/=/g, '')}`;
-    expect((await adminGet(forged)).status).toBe(401);
-  });
-
-  it('fails closed when sign-in is not configured', async () => {
-    const req = new Request(`${BASE}/admin/api/games`, { headers: await asAdmin() });
-    expect((await worker.fetch(req, { ...env, NEON_AUTH_URL: undefined }, createExecutionContext())).status).toBe(401);
+    expect((await adminGet('A'.repeat(22))).status).toBe(401);
   });
 });
 
@@ -36,8 +23,8 @@ describe('GET /me', () => {
   it('says who the token belongs to and their role; sign-ups are players', async () => {
     const me = (headers: Record<string, string>) => SELF.fetch(`${BASE}/me`, { headers });
     expect((await me({})).status).toBe(401);
-    expect(await (await me(await asAdmin())).json()).toMatchObject({ email: 'admin@example.com', role: 'admin' });
-    expect(await (await me(await asAdmin(PLAYER_ID))).json()).toMatchObject({ email: 'player@example.com', role: 'player' });
+    expect(await (await me(await asAdmin())).json()).toMatchObject({ phone: '+919000000001', role: 'admin' });
+    expect(await (await me(await asAdmin(PLAYER_ID))).json()).toMatchObject({ phone: '+919000000002', role: 'player' });
   });
 });
 
@@ -46,7 +33,7 @@ describe('game switches', () => {
     expect(await off()).not.toContain('rummy-13');
     const r = await put('rummy-13', 'off');
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ gameId: 'rummy-13', stage: 'off', updatedBy: 'admin@example.com' });
+    expect(await r.json()).toMatchObject({ gameId: 'rummy-13', stage: 'off', updatedBy: '+919000000001' });
     expect(await off()).toContain('rummy-13');
     const res = await SELF.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ game: 'rummy-13', name: 'Avya' }) });
     expect(res.status).toBe(403);
@@ -97,7 +84,7 @@ describe('go-live checklists', () => {
     await save('scat', { item: 'again', done: false });
     const [row, ...rest] = await get();
     expect(rest).toEqual([]);
-    expect(row).toMatchObject({ gameId: 'scat', note: 'Knock is unclear', updatedBy: 'admin@example.com' });
+    expect(row).toMatchObject({ gameId: 'scat', note: 'Knock is unclear', updatedBy: '+919000000001' });
     expect([...row!.done].sort()).toEqual(['join', 'rules']);
   });
 

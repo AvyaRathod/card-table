@@ -97,7 +97,7 @@ export async function offersApi(req: Request, env: Env, db: () => Sql, cafeId: s
   const me = await memberOf(req, env, db, cafeId, 'admin');
   if (isFail(me)) return reply(me);
   const sql = db();
-  const by = me.user.email;
+  const by = me.user.phone;
   /** The answer, once the cafe's tables know of the change. */
   const changed = async <T extends object>(r: T) => {
     if (!isFail(r)) await floorOf(env, cafeId).tablesChanged();
@@ -136,7 +136,7 @@ async function redeem(req: Request, env: Env, db: () => Sql, cafeId: string, use
     if (isFail(me)) return reply(me);
     const b = RedeemCode.safeParse(await bodyOf(req));
     if (!b.success) return reply(fail(400, 'A code has 6 letters and numbers. It never has the letters I or O, or the numbers 0 or 1.'));
-    return reply(await floorOf(env, cafeId).redeem(b.data.code, { id: me.user.id, email: me.user.email }, use));
+    return reply(await floorOf(env, cafeId).redeem(b.data.code, { id: me.user.id, phone: me.user.phone }, use));
   } catch (err) {
     // Said plainly: the person at the till has to know what to do now.
     await reportError(env, err, { where: 'offers.redeem' });

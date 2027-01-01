@@ -137,9 +137,9 @@ describe('admin', () => {
 
   it('refreshes an expiring session before calling the server', async () => {
     session('old', Math.floor(Date.now() / 1000) + 10);
-    const fresh = `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }))}.s`;
+    const fresh = 'fresh';
     const fetch = vi.fn((url: string) =>
-      url.endsWith('/signin/api/refresh') ? reply(200, { token: fresh }) : reply(200, url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [] }),
+      url.endsWith('/signin/api/refresh') ? reply(200, { token: fresh, expires: Math.floor(Date.now() / 1000) + 900, user: 'u' }) : reply(200, url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [] }),
     );
     vi.stubGlobal('fetch', fetch);
     render(<Admin />);

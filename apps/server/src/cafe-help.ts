@@ -24,6 +24,10 @@ export const problem = (e: { issues: { path: PropertyKey[]; message: string }[] 
 /** 128 random bits as 22 characters: a table's QR token, an invite. */
 export const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+/** SHA-256 hex: what the database keeps of a secret token. */
+export const hashOf = async (token: string) =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 /** Runs `work` in a transaction, one at a time for each cafe: for rules about all of a cafe's rows, like "at least one admin". */
 export const locked = <T>(sql: Sql, cafeId: string, work: (tx: TransactionSql) => Promise<T>): Promise<T> =>
   sql.begin(async (tx) => {

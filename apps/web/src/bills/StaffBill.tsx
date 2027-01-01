@@ -151,7 +151,7 @@ function Correct({ cafeId, bill: b, onBack, onDone }: { cafeId: string; bill: Re
       {error && <p role="alert">{error}</p>}
       {check && typeof amount === 'number' ? (
         <Check title={`${b.table} paid`} amount={money(amount, b.currency)} yes="Yes, correct it" off={busy} onBack={() => setCheck(false)} onYes={() => void call(async () => onDone(await cafeApi<RecentBill>(cafeId, 'PATCH', `/bills/${b.sessionId}`, { amount })))}>
-          {b.amount === null ? 'No amount was entered before.' : `Instead of ${money(b.amount, b.currency)}.`} Your email address is kept with the change.
+          {b.amount === null ? 'No amount was entered before.' : `Instead of ${money(b.amount, b.currency)}.`} Your mobile number is kept with the change.
         </Check>
       ) : (
         <>

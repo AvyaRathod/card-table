@@ -10,7 +10,7 @@ import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, e
 import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
 import { linkTarget } from './links';
-import { loginApi, purgeOldLogins } from './login';
+import { cleanUpLogins, loginApi } from './login';
 import { lostPage } from './lost';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
@@ -34,10 +34,10 @@ export interface Env {
   FLOOR: DurableObjectNamespace<Floor>;
   /** Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
   HYPERDRIVE: Hyperdrive;
-  /** Neon Auth's address for this database branch (login.ts); unset = nobody can sign in. */
-  NEON_AUTH_URL?: string;
-  /** Tests only: Neon Auth's signing keys as JSON, instead of fetching them. */
-  NEON_AUTH_JWKS?: string;
+  /** Texted sign-in codes (login.ts): our Twilio Verify service, and a key to it (`apps/server/set-twilio.sh`). Any unset = nobody can sign in. */
+  TWILIO_VERIFY_URL?: string;
+  TWILIO_API_KEY?: string;
+  TWILIO_API_SECRET?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
@@ -77,11 +77,11 @@ export default {
       if (pg) ctx.waitUntil(pg.end());
     }
   },
-  /** Once a day (wrangler.jsonc `triggers`): old details of table sessions are deleted. */
+  /** Once a day (wrangler.jsonc `triggers`): old details of table sessions, and sign-ins that ran out, are deleted. */
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1 });
     try {
-      await purgeOldLogins(sql);
+      await cleanUpLogins(sql);
       await cleanUp(sql);
     } catch (err) {
       await reportError(env, err, { where: 'worker.scheduled' });
@@ -158,7 +158,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (url.pathname.startsWith('/ct/') && env.POSTHOG_HOST) return posthogProxy(req, url, env.POSTHOG_HOST);
 
   /** Admins may host games in testing. */
-  const isAdmin = async () => (await currentUser(req, env, db))?.role === 'admin';
+  const isAdmin = async () => (await currentUser(req, db))?.role === 'admin';
 
   // POST /rooms {game, options?, name?, plays?, turnSeconds?, gmTimeoutSeconds?} → {code, gmToken}; the GM then connects with hello{seatToken: gmToken}.
   // {night: true} instead of a game: a game night. The host picks each game in the room (/rooms/CODE/next).
@@ -260,16 +260,16 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const cafe = /^\/(?:c\/)?([a-z0-9-]{3,40})\/?$/.exec(url.pathname.toLowerCase())?.[1];
   if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${cafeBase(cafe)}/c#${cafe}`, 302);
 
-  // GET /me → {id, email, role, cafes}: who the token belongs to, so the app knows where to send them.
+  // GET /me → {id, phone, role, cafes}: who the token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
-    const user = await currentUser(req, env, db);
+    const user = await currentUser(req, db);
     return user ? json({ ...user, cafes: await cafesOf(db(), user.id) }) : json({ error: 'sign in' }, 401);
   }
 
   // /me/*: the signed-in player's own progress and friends (see progress.ts). Every route here needs a sign-in.
   // Not /profile or /friends: the Worker serves the web app's pages at those paths, and a page wins over an API route.
   if (url.pathname.startsWith('/me/')) {
-    const user = await currentUser(req, env, db);
+    const user = await currentUser(req, db);
     if (!user) return json({ error: 'sign in' }, 401);
     const body = ['POST', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
     const out = (r: object) => (isFail(r) ? json({ error: r.error }, r.status) : json(r));
@@ -285,10 +285,10 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
 
   // /admin/api/*: only for a signed-in user whose role is admin (see admin.ts).
   if (url.pathname.startsWith('/admin/api/')) {
-    const user = await currentUser(req, env, db);
+    const user = await currentUser(req, db);
     if (!user) return json({ error: 'sign in as an admin' }, 401);
     if (user.role !== 'admin') return json({ error: 'this account is not an admin' }, 403);
-    const admin = user.email;
+    const admin = user.phone;
     if (/^\/admin\/api\/cafes(\/|$)/.test(url.pathname)) return withCors(await adminCafes(req, env, db, url, user), cors);
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
     if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));

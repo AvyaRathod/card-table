@@ -30,12 +30,12 @@ it('coordinates: as maps show them; anything unclear is refused', () => {
 });
 
 it('after sign-in: a next page it may open, else the account’s own', () => {
-  const user = (role: Me['role'], ...roles: ('admin' | 'staff')[]): Me => ({ id: 'u', email: 'a@b.c', role, cafes: roles.map((r, i) => ({ id: `${i}`, name: 'x', role: r })) });
+  const user = (role: Me['role'], ...roles: ('admin' | 'staff')[]): Me => ({ id: 'u', phone: 'a@b.c', role, cafes: roles.map((r, i) => ({ id: `${i}`, name: 'x', role: r })) });
   expect(homeOf(user('admin', 'staff'), null)).toBe('/admin');
   expect(homeOf(user('player', 'staff', 'admin'), null)).toBe('/partner');
   expect(homeOf(user('player', 'staff'), null)).toBe('/staff');
   expect(homeOf(user('player'), null)).toBe('/profile');
-  expect(homeOf({ id: 'u', email: '', role: 'player' }, null)).toBe('/profile'); // an older server sends no cafes
+  expect(homeOf({ id: 'u', phone: '', role: 'player' }, null)).toBe('/profile'); // an older server sends no cafes
   expect(homeOf(user('player', 'admin'), '/admin')).toBe('/partner');
   expect(homeOf(user('player', 'admin'), '/room#ABC')).toBe('/room#ABC');
 });

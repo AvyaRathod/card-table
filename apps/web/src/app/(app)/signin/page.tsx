@@ -16,7 +16,7 @@ const nextPath = () => {
 
 /**
  * `/signin[?next=…]`: one sign-in for everyone. XP earned on this device while signed out joins the account first.
- * Then on to a waiting invite, `next`, or the account's own page (auth/homeOf.ts). `?new=1` starts on "Create account".
+ * Then on to a waiting invite, `next`, or the account's own page (auth/homeOf.ts).
  */
 export default function SignInPage() {
   const [refused, setRefused] = useState<string>();
@@ -26,7 +26,7 @@ export default function SignInPage() {
     const user = await me();
     if (!user) return (setRefused(isSignedIn() ? 'Could not reach the server. Try again.' : undefined), setReady(true));
     await sync();
-    identifySession({ email: user.email, role: user.role });
+    identifySession({ role: user.role });
     location.replace(pendingInvite() ? '/invite' : homeOf(user, nextPath()));
   }, []);
 
@@ -40,8 +40,8 @@ export default function SignInPage() {
       <a href="/" className="back-link">
         ← All games
       </a>
-      {ready && pendingInvite() && <p className="lead">Sign in or create an account to join the cafe that invited you.</p>}
-      {ready && <SignIn create={new URLSearchParams(location.search).has('new')} onSignedIn={() => void route()} refused={refused} />}
+      {ready && pendingInvite() && <p className="lead">Sign in to join the cafe that invited you.</p>}
+      {ready && <SignIn onSignedIn={() => void route()} refused={refused} />}
     </main>
   );
 }

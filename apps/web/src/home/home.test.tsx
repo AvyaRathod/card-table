@@ -110,7 +110,7 @@ describe('home flow', () => {
     setPref('askedName', true);
     const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
       url.endsWith('/games') ? Response.json({ off: ['hearts', 'golf'], testing: ['golf'] })
-      : url.endsWith('/me') ? Response.json({ id: 'u', email: 'a@example.com', role })
+      : url.endsWith('/me') ? Response.json({ id: 'u', phone: 'a@example.com', role })
       : url.endsWith('/rooms') ? Response.json({ code: 'ABCDEF', gmToken: 't' })
       : Response.json({}),
     );

@@ -159,7 +159,7 @@ export async function floorApi(req: Request, env: Env, db: () => Sql, cafeId: st
   if (req.method === 'POST' && path === '/ticket') return reply({ ticket: await floor.ticket(me.user.id) });
   const [, tableId = '', what = ''] = /^\/tables\/([^/]+)\/([a-z-]+)$/.exec(path) ?? [];
   if (req.method !== 'POST' || !UUID.test(tableId)) return reply(fail(404, 'not found'));
-  const action = parseAction(what, await bodyOf(req), me.user.email);
+  const action = parseAction(what, await bodyOf(req), me.user.phone);
   return action ? answer(await floor.staff(tableId, action)) : reply(fail(400, 'not something staff can do here'));
 }
 

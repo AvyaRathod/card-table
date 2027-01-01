@@ -35,7 +35,7 @@ let answer: (url: string) => Promise<Response>;
 const fetch = vi.fn((url: string, _init?: RequestInit) => (url.endsWith('/me') ? reply(me) : url.endsWith('/ticket') ? reply({ ticket: 'tick' }) : answer(url)));
 beforeEach(() => {
   Socket.all = [];
-  me = { id: 'u', email: 'a@b.c', role: 'player', cafes: [{ id: 'c1', name: 'Hop House', role: 'staff' }] };
+  me = { id: 'u', phone: 'a@b.c', role: 'player', cafes: [{ id: 'c1', name: 'Hop House', role: 'staff' }] };
   answer = () => reply({});
   fetch.mockClear();
   localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 'tok', refresh_token: 'r', expires_at: Date.now() }));
@@ -128,13 +128,13 @@ describe('/staff', () => {
     await waitFor(() => expect(Socket.all.at(-1)!.url).toMatch(/cafe=c2$/));
     expect(location.search).toBe('?cafe=c2');
     cleanup();
-    me = { id: 'u', email: 'a@b.c', role: 'player', cafes: [] };
+    me = { id: 'u', phone: 'a@b.c', role: 'player', cafes: [] };
     render(<Staff />);
     expect(await screen.findByText(/Ask your manager for an invite link/)).toBeTruthy();
   });
 
   it('a super admin opens any cafe by its id', async () => {
-    me = { id: 'u', email: 'a@b.c', role: 'admin', cafes: [] };
+    me = { id: 'u', phone: 'a@b.c', role: 'admin', cafes: [] };
     history.replaceState(null, '', '/staff?cafe=c9');
     answer = () => reply({ id: 'c9', name: 'Far Cafe' });
     await live([free('1')]);

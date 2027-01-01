@@ -30,14 +30,14 @@ export function People({ cafe }: { cafe: CafeSettings }) {
     );
   return (
     <>
-      <p className="lead">Everyone here signs in with their own email. Never share one account.</p>
+      <p className="lead">Everyone here signs in with their own mobile number. Never share one account.</p>
       <NoteLine note={note} />
-      <ul className="admin-games" aria-label="People">
+      <ul className="admin-games ph-no-capture" aria-label="People">
         {people.members.map((m) => (
           <li key={m.userId}>
             <span className="admin-game">
               <strong className="pc-email">
-                {m.email}
+                {m.account}
                 {m.you && ' (you)'}
               </strong>
               <small>{m.role === 'admin' ? 'Cafe admin' : 'Staff'}</small>
@@ -45,15 +45,15 @@ export function People({ cafe }: { cafe: CafeSettings }) {
             <button
               type="button"
               className="btn small"
-              aria-label={m.you ? `Leave ${cafe.name}` : `Remove ${m.email}`}
+              aria-label={m.you ? `Leave ${cafe.name}` : `Remove ${m.account}`}
               disabled={busy}
               onClick={() =>
-                confirm(m.you ? `Leave ${cafe.name}? You’ll need a new invite to come back.` : `Remove ${m.email}? They can’t open ${cafe.name}’s pages any more.`) &&
+                confirm(m.you ? `Leave ${cafe.name}? You’ll need a new invite to come back.` : `Remove ${m.account}? They can’t open ${cafe.name}’s pages any more.`) &&
                 void run(async () => {
                   const left = await cafeApi<CafePeople>(cafe.id, 'DELETE', `/people/${m.userId}`);
                   if (m.you) return location.replace('/profile');
                   setPeople(left);
-                  return `${m.email} removed.`;
+                  return `${m.account} removed.`;
                 })
               }
             >

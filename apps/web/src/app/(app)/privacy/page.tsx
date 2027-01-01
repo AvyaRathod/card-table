@@ -56,13 +56,15 @@ export default function PrivacyPage() {
             If you join a cafe’s loyalty programme, we keep your mobile number, the name you give and the points of each visit, for that cafe only. That does link your visits there to you. You can leave
             the programme on your phone while you are at a table: your number, name and points are then deleted.
           </li>
-          <li>If you work for a partner cafe, its admins and we can see your email in its team list. If you sign our agreement for a cafe, we keep your name, your email and when you signed; the cafe’s admins can see them.</li>
+          <li>If you work for a partner cafe, its admins and we can see your mobile number in its team list. If you sign our agreement for a cafe, we keep your name, your mobile number and when you signed; the cafe’s admins can see them.</li>
         </ul>
 
         <h2>If you make an account</h2>
         <ul>
-          <li>We keep your email, your display name, the games you finished, your XP and your friends.</li>
-          <li>Friends see your name, your XP and how often you played and won. They never see your email.</li>
+          <li>We keep your mobile number, your display name, the games you finished, your XP and your friends.</li>
+          <li>Friends see your name, your XP and how often you played and won. They never see your number.</li>
+          <li>We use your number to text you sign-in codes, not for offers or ads. To stop misuse, we keep a note for a day of which numbers asked for a code.</li>
+          <li>You stay signed in on a phone for 6 months after your last visit, or until you sign out.</li>
         </ul>
 
         <h2>If you write to us</h2>
@@ -76,14 +78,15 @@ export default function PrivacyPage() {
           If you allow “Experience”, we use PostHog to see which games are played, where people get stuck, and to find crashes. It records the pages you open, what you do there (for example,
           that you started a game or tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back.
           It also records your screen while you use Banter: we can replay what was shown and what you tapped, including the names, cards and answers on the
-          screen. What you type in a box, such as your password, is hidden in the recording until the game shows it on screen. We never use your camera or microphone
-          for this. If you sign in, this is linked to your account and email. These reports are sent through our own address.
+          screen. What you type in a box, such as your number, is hidden in the recording until the game shows it on screen. We never use your camera or microphone
+          for this. If you sign in, this is linked to your account, but we don’t send PostHog your number. These reports are sent through our own address.
         </p>
 
         <h2>Who runs it for us</h2>
         <ul>
           <li>Cloudflare: the website and game rooms.</li>
           <li>Neon: accounts, results, friends, partner cafes’ records and what you send in our forms.</li>
+          <li>Twilio: texts you the sign-in code, so it gets your mobile number.</li>
           <li>PostHog: analytics, screen recordings and crash reports.</li>
           <li>Google Fonts: only for partner cafes that chose their own lettering. Google then sees your network address when it loads.</li>
         </ul>

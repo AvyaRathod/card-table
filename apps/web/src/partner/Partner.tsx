@@ -86,7 +86,7 @@ export function Partner() {
       </a>
       {me && (
         <>
-          <small>Signed in as {me.email}</small>
+          <small className="ph-no-capture">Signed in as {me.phone}</small>
           <button type="button" className="link" onClick={() => mayLeave() && void signOut().then(toSignIn)}>
             Sign out
           </button>
@@ -134,7 +134,7 @@ export function Partner() {
           Pick a cafe under Cafes in <a href="/admin">Admin</a>.
         </p>
       ) : (
-        <p>This account isn’t on any cafe’s team. If someone sent you an invite link, open it again, or sign in with the email you joined with.</p>
+        <p>This account isn’t on any cafe’s team. If someone sent you an invite link, open it again, or sign in with the mobile number you joined with.</p>
       )}
     </Shell>
   );

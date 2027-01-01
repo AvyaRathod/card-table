@@ -113,7 +113,7 @@ export type CafeTable = { id: string; label: string; seats: number | null; posit
 
 export type CafeNetwork = { id: string; label: string; addedAt: string };
 export type CafePeople = {
-  members: { userId: string; email: string; role: CafeRole; you: boolean }[];
+  members: { userId: string; /** Mobile number; an email address for someone from before those. */ account: string; role: CafeRole; you: boolean }[];
   invites: { id: string; role: CafeRole; expiresAt: string }[];
 };
 /** `state`: only `open` can be accepted. */

@@ -12,12 +12,12 @@ const GONE = { used: 'This invite has already been used.', expired: 'This invite
 
 /**
  * `/invite#TOKEN`: which cafe, which role, for a cafe's first admin the agreement, then join. The token leaves the address at once and waits on the phone, so
- * signing in or confirming an email address comes back here (app/signin).
+ * signing in comes back here (app/signin).
  */
 export function Invite() {
   const [view, setView] = useState<InviteView | null>(null);
   const [problem, setProblem] = useState<{ text: string; retry: boolean } | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const [signed, setSigned] = useState<AgreementSign | null>(null);
   const { busy, note, run } = useAction();
 
@@ -33,7 +33,7 @@ export function Invite() {
       return setProblem({ text: res.status === 404 ? 'This invite link doesn’t work. Check that you copied all of it.' : (r.error ?? `server error ${res.status}`), retry: res.status !== 404 });
     }
     if (r.state !== 'open') dropInvite();
-    else if (isSignedIn()) setEmail((await me())?.email ?? null);
+    else if (isSignedIn()) setPhone((await me())?.phone ?? null);
     setSigned(pendingSigned());
     setView(r);
   };
@@ -95,9 +95,9 @@ export function Invite() {
             )}
             You’re invited as {ROLE[view.role].name}. {view.role === 'admin' ? 'A cafe admin' : 'Staff'} {ROLE[view.role].can}.
           </p>
-          {email ? (
+          {phone ? (
             <>
-              <p className="muted">Signed in as {email}.</p>
+              <p className="muted ph-no-capture">Signed in as {phone}.</p>
               <NoteLine note={note} />
               <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>
                 {busy ? 'Joining…' : `Join ${view.cafe}`}
@@ -108,14 +108,10 @@ export function Invite() {
             </>
           ) : (
             <>
-              <p>First, an account. You come back here to join.</p>
-              <a className="primary" href="/signin?new=1">
-                Create an account
+              <p>First, sign in with your mobile number. You come back here to join.</p>
+              <a className="primary" href="/signin">
+                Sign in
               </a>
-              <a className="secondary" href="/signin">
-                I have an account
-              </a>
-              <p className="muted">If we email you a link, open it on this device. If you end up somewhere else, open your invite link again.</p>
             </>
           )}
           <button type="button" className="linkish" onClick={() => (dropInvite(), location.replace('/'))}>

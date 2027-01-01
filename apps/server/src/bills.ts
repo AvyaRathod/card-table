@@ -10,7 +10,7 @@ import { memberOf } from './partner';
 // once paid, only its amount can still be corrected here.
 // Never put an amount in a log or an error: only the cafe's own people see it, and the guests if the cafe wants that.
 
-/** Times in ms. `at` and `by`: the last change; `by` is an email address of the cafe's team, or 'guest'. */
+/** Times in ms. `at` and `by`: the last change; `by` is the account (a mobile number) of someone on the cafe's team, or 'guest'. */
 export type Bill = { status: BillStatus; amount: number | null; currency: string; requestedAt: number | null; readyAt: number | null; paidAt: number | null; at: number; by: string };
 /** A row for Postgres; null = the guests took their question back. */
 export type BillWrite = { row: 'bill'; sessionId: string; bill: Bill | null };
@@ -74,6 +74,6 @@ export async function billsApi(req: Request, env: Env, db: () => Sql, cafeId: st
   if (isFail(me)) return reply(me);
   const id = path.slice('/bills/'.length);
   if (req.method === 'GET' && id === 'recent') return reply({ bills: await recent(db(), cafeId) });
-  if (req.method === 'PATCH') return reply(await fix(db(), cafeId, id, await bodyOf(req), me.user.email));
+  if (req.method === 'PATCH') return reply(await fix(db(), cafeId, id, await bodyOf(req), me.user.phone));
   return reply(fail(404, 'not found'));
 }

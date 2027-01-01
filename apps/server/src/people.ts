@@ -2,16 +2,13 @@ import { AGREEMENT, AgreementSign, type CafeMembership, type CafePeople, CafeRol
 import type { Sql } from 'postgres';
 import type { User } from './admin';
 import type { Fail } from './content';
-import { UUID, fail, locked, newToken, problem } from './cafe-help';
+import { UUID, fail, hashOf, locked, newToken, problem } from './cafe-help';
 
 // Who works for a cafe, and the links that let them in.
 
 const DAY = 86_400_000;
 const INVITE_DAYS = 7;
 
-/** SHA-256 hex: what the database keeps of an invite's token. */
-const hashOf = async (token: string) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const tokenIn = (body: unknown) => {
   const token = (body as { token?: unknown } | null)?.token;
   return typeof token === 'string' && token.length <= 64 ? token : null;
@@ -20,8 +17,8 @@ const tokenIn = (body: unknown) => {
 export async function people(sql: Sql, cafeId: string, me: string): Promise<CafePeople> {
   const [members, invites] = await Promise.all([
     sql<CafePeople['members']>`
-      SELECT m.user_id AS "userId", COALESCE(p.email, '') AS email, m.role, m.user_id = ${me}::uuid AS you
-      FROM cafe_members m JOIN profiles p ON p.id = m.user_id WHERE m.cafe_id = ${cafeId}::uuid ORDER BY m.role, email, m.user_id`,
+      SELECT m.user_id AS "userId", COALESCE(p.phone, p.email, '') AS account, m.role, m.user_id = ${me}::uuid AS you
+      FROM cafe_members m JOIN profiles p ON p.id = m.user_id WHERE m.cafe_id = ${cafeId}::uuid ORDER BY m.role, account, m.user_id`,
     sql<{ id: string; role: CafeRole; expiresAt: Date }[]>`
       SELECT id, role, expires_at AS "expiresAt" FROM cafe_invites
       WHERE cafe_id = ${cafeId}::uuid AND used_at IS NULL AND expires_at > now() ORDER BY created_at, id`,
@@ -89,8 +86,8 @@ export async function acceptInvite(sql: Sql, body: unknown, user: User): Promise
       return unused.length ? fail(403, 'this cafe is paused; ask Banter') : fail(409, 'this invite has already been used; ask for a new link');
     }
     if (signed)
-      await tx`INSERT INTO cafe_agreements (cafe_id, cafe_name, agreement, name, user_id, email)
-        VALUES (${won.id}::uuid, ${won.name}, ${tx.json(AGREEMENT)}, ${signed.data.name}, ${user.id}::uuid, ${user.email})`;
+      await tx`INSERT INTO cafe_agreements (cafe_id, cafe_name, agreement, name, user_id, account)
+        VALUES (${won.id}::uuid, ${won.name}, ${tx.json(AGREEMENT)}, ${signed.data.name}, ${user.id}::uuid, ${user.phone})`;
     const [member] = await tx<{ role: CafeRole }[]>`
       INSERT INTO cafe_members AS m (cafe_id, user_id, role) VALUES (${won.id}::uuid, ${user.id}::uuid, ${won.role})
       ON CONFLICT (cafe_id, user_id) DO UPDATE SET role = CASE WHEN m.role = 'admin' THEN 'admin' ELSE excluded.role END RETURNING m.role`;
@@ -101,6 +98,6 @@ export async function acceptInvite(sql: Sql, body: unknown, user: User): Promise
 /** The first agreement signed for this cafe: the one that let its first admin in. */
 export async function signedAgreement(sql: Sql, cafeId: string): Promise<{ signed: SignedAgreement | null }> {
   const [row] = await sql<(Omit<SignedAgreement, 'signedAt'> & { signedAt: Date })[]>`
-    SELECT cafe_name AS cafe, agreement, name, email, signed_at AS "signedAt" FROM cafe_agreements WHERE cafe_id = ${cafeId}::uuid ORDER BY signed_at LIMIT 1`;
+    SELECT cafe_name AS cafe, agreement, name, account, signed_at AS "signedAt" FROM cafe_agreements WHERE cafe_id = ${cafeId}::uuid ORDER BY signed_at LIMIT 1`;
   return { signed: row ? { ...row, signedAt: row.signedAt.toISOString() } : null };
 }

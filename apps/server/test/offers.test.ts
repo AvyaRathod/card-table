@@ -150,7 +150,7 @@ describe('the cafe’s list', () => {
     expect(await partner('POST', `/offers/${a.id}/state`, { state: 'on' })).toMatchObject({ status: 400 }); // the box isn't ticked
     expect((await partner('POST', `/offers/${a.id}/state`, { state: 'paused' })).state).toBe('draft');
     expect((await partner('POST', `/offers/${a.id}/state`, { state: 'on', allowed: true })).state).toBe('on');
-    expect(await sql`SELECT confirmed_by, confirmed_at IS NOT NULL AS at FROM promotions WHERE id = ${a.id}::uuid`).toMatchObject([{ confirmed_by: 'owner-a@example.com', at: true }]);
+    expect(await sql`SELECT confirmed_by, confirmed_at IS NOT NULL AS at FROM promotions WHERE id = ${a.id}::uuid`).toMatchObject([{ confirmed_by: '+919000000004', at: true }]);
     expect((await partner('POST', `/offers/${a.id}/state`, { state: 'paused' })).state).toBe('paused');
     expect(await partner('DELETE', `/offers/${a.id}`)).toMatchObject({ status: 200, ok: true });
     expect(await list()).toEqual(['Two for one']);
@@ -328,7 +328,7 @@ describe('at the table', () => {
     expect(codes).toHaveLength(20);
     await sent();
     // Straight at the Floor: twenty different people, all at once.
-    const answers = await Promise.all(codes.map((c, i) => floor().redeem(c, { id: `u${i}`, email: `u${i}@example.com` }, true)));
+    const answers = await Promise.all(codes.map((c, i) => floor().redeem(c, { id: `u${i}`, phone: `u${i}` }, true)));
     expect(answers.filter((r) => 'redeemed' in r && r.redeemed)).toHaveLength(5);
     const [row] = await sql`SELECT redeemed, (SELECT COUNT(*)::int FROM promotion_claims WHERE redeemed_at IS NOT NULL) AS claims FROM promotions WHERE id = ${id}::uuid`;
     expect(row).toMatchObject({ redeemed: 5, claims: 5 });

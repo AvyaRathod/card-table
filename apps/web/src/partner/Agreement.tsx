@@ -37,8 +37,8 @@ function AgreementSheet({ cafe, agreement, signed, onClose }: { cafe: string; ag
           {signed ? (
             <>
               <p className="agreement-name">{signed.name}</p>
-              <p>
-                Signed electronically for {cafe} on {when(signed.signedAt)}, by the account {signed.email}.
+              <p className="ph-no-capture">
+                Signed electronically for {cafe} on {when(signed.signedAt)}, by the account {signed.account}.
               </p>
             </>
           ) : (

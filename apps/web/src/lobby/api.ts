@@ -102,7 +102,7 @@ export async function userApi<T>(method: Method, path: string, body?: unknown, s
   return r;
 }
 
-export type Me = { id: string; email: string; role: 'player' | 'admin'; /** Partner cafes this account works for (absent from an older server). */ cafes?: CafeMembership[] };
+export type Me = { id: string; /** Mobile number. */ phone: string; role: 'player' | 'admin'; /** Partner cafes this account works for (absent from an older server). */ cafes?: CafeMembership[] };
 /** Who is signed in, by the server's reading of the token and the database; null when signed out or expired. */
 export async function me(server = SERVER_URL): Promise<Me | null> {
   const token = await accessToken();

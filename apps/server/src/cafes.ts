@@ -96,7 +96,7 @@ export async function cafesApi(req: Request, env: Env, db: () => Sql, url: URL):
   }
   if (req.method === 'POST' && path === '/invites/look') return reply(await lookAtInvite(db(), await bodyOf(req)));
   if (req.method === 'POST' && path === '/invites/accept') {
-    const user = await currentUser(req, env, db);
+    const user = await currentUser(req, db);
     return reply(user ? await acceptInvite(db(), await bodyOf(req), user) : fail(401, 'sign in'));
   }
   return reply(fail(404, 'not found'));

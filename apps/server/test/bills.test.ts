@@ -84,7 +84,7 @@ describe('a bill', () => {
     for (const p of pages) expect(await p.until((m) => m.type === 'over')).toEqual({ type: 'over', why: 'paid' });
     const [row] = await kept((r) => r[0]?.status === 'paid');
     expect(row).toMatchObject({ session_id: t.session!.id, amount_minor: '124050', currency: 'INR' });
-    expect(row!.updated_by).toContain('@');
+    expect(row!.updated_by).toContain('+91');
     expect(await sql`SELECT end_reason, end_estimated FROM table_sessions WHERE id = ${t.session!.id}::uuid`).toMatchObject([{ end_reason: 'paid', end_estimated: false }]);
     expect((await staff({ status: 'paid' })).status).toBe(409); // tapped twice
     expect((await guest('bill', asha.phone)).status).toBe(404);
@@ -190,7 +190,7 @@ describe('correcting a paid bill', () => {
     expect(await correct(soon, 5550)).toMatchObject({ status: 200, sessionId: soon, amount: 5550 });
     expect((await correct(late, 1)).status).toBe(409);
     const rows = await sql`SELECT session_id, amount_minor, updated_by, updated_at > now() - interval '1 minute' AS now FROM bills WHERE cafe_id = ${CAFE_A}::uuid`;
-    expect(rows.find((r) => r.session_id === soon)).toMatchObject({ amount_minor: '5550', updated_by: expect.stringContaining('@'), now: true });
+    expect(rows.find((r) => r.session_id === soon)).toMatchObject({ amount_minor: '5550', updated_by: expect.stringContaining('+91'), now: true });
     expect(rows.find((r) => r.session_id === late)).toMatchObject({ amount_minor: '5000', updated_by: 'before' });
     // The Floor's own row sent once more (it does that after a crash) doesn't bring the old amount back.
     const at = Date.now() - 60_000;

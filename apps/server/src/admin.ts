@@ -1,47 +1,18 @@
-import { type JSONWebKeySet, type JWTPayload, type JWTVerifyGetKey, createLocalJWKSet, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Sql } from 'postgres';
-import type { Env } from './index';
-
-let remote: { url: string; keys: JWTVerifyGetKey } | null = null;
-const keysFor = (env: Env, url: string): JWTVerifyGetKey => {
-  if (env.NEON_AUTH_JWKS) return createLocalJWKSet(JSON.parse(env.NEON_AUTH_JWKS) as JSONWebKeySet);
-  if (remote?.url !== url) remote = { url, keys: createRemoteJWKSet(new URL(`${url}/.well-known/jwks.json`)) };
-  return remote.keys;
-};
+import { hashOf } from './cafe-help';
 
 export type Role = 'player' | 'admin';
-export type User = { id: string; email: string; role: Role };
+/** `phone`: '' for an account from before mobile numbers. */
+export type User = { id: string; phone: string; role: Role };
 
-/**
- * The signed-in user, or null. The web app signs in through login.ts and sends Neon Auth's token as `Authorization: Bearer`;
- * this checks the signature (the published keys), who it is from and for (our Neon branch) and expiry, then finds the
- * profile, which holds the role (every sign-up is a player; admins are promoted in SQL). Fails closed when any of it is missing.
- */
-export async function currentUser(req: Request, env: Env, db: () => Sql): Promise<User | null> {
-  const token = /^Bearer (.+)$/.exec(req.headers.get('Authorization') ?? '')?.[1];
-  const url = env.NEON_AUTH_URL?.replace(/\/+$/, '');
-  if (!token || !url) return null;
-  const from = new URL(url).origin;
-  let claims: JWTPayload;
-  try {
-    claims = (await jwtVerify(token, keysFor(env, url), { issuer: from, audience: from, algorithms: ['EdDSA'] })).payload;
-  } catch {
-    return null;
-  }
-  const { sub, email, emailVerified } = claims;
-  if (typeof sub !== 'string') return null;
-  const [row] = await db()<Row[]>`SELECT id, email, role FROM profiles WHERE auth_id = ${sub}::uuid`;
-  const found = row ?? (emailVerified === true && typeof email === 'string' ? await claimProfile(db(), sub, email) : null);
-  return found ? { id: found.id, email: found.email ?? '', role: found.role } : null;
-}
-
-type Row = { id: string; email: string | null; role: Role };
-/** First time here: the profile with this email address (from before Neon), or a new one. Only for a confirmed address: a profile may be an admin's or a cafe owner's. */
-async function claimProfile(sql: Sql, authId: string, email: string): Promise<Row | null> {
-  const [row] = await sql<Row[]>`
-    INSERT INTO profiles (id, auth_id, email) VALUES (${authId}::uuid, ${authId}::uuid, ${email})
-    ON CONFLICT (lower(email)) DO UPDATE SET auth_id = excluded.auth_id RETURNING id, email, role`;
-  return row ?? null;
+/** The signed-in user, or null: whose short token (login.ts) came as `Authorization: Bearer`. Every sign-up is a player; admins are promoted in SQL. */
+export async function currentUser(req: Request, db: () => Sql): Promise<User | null> {
+  const token = /^Bearer ([\w-]{22})$/.exec(req.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return null;
+  const [user] = await db()<User[]>`
+    SELECT p.id, COALESCE(p.phone, '') AS phone, p.role FROM sessions s JOIN profiles p ON p.id = s.user_id
+    WHERE s.hash = ${await hashOf(token)} AND s.parent IS NOT NULL AND s.expires_at > now()`;
+  return user ? { ...user } : null;
 }
 
 /** Where a game is in its life. `testing`: only admins can see and host it (others join by the room's link). `off`: nobody. */

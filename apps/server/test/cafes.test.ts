@@ -357,7 +357,7 @@ describe('people and invites', () => {
     expect(await look(token)).toMatchObject({ state: 'used' });
     const { members } = await json<CafePeople>(partner(OWNER_A, 'GET', '/people'));
     expect(members).toHaveLength(3);
-    expect(members[0]).toEqual({ userId: OWNER_A, email: 'owner-a@example.com', role: 'admin', you: true });
+    expect(members[0]).toEqual({ userId: OWNER_A, account: '+919000000004', role: 'admin', you: true });
   });
   it('a cafe’s first admin signs the agreement to get in; the words are kept as they were, and nobody after them is asked', async () => {
     const [first, second] = [await invite('admin'), await invite('admin')];
@@ -368,7 +368,7 @@ describe('people and invites', () => {
     expect(await json(partner(OWNER_A, 'GET', '/agreement'))).toEqual({ signed: null });
     expect((await accept(PLAYER_ID, first)).status).toBe(200);
     const { signed } = await json<{ signed: SignedAgreement }>(partner(PLAYER_ID, 'GET', '/agreement'));
-    expect(signed).toEqual({ cafe: 'Hop House', agreement: AGREEMENT, name: 'Asha Rao', email: expect.stringContaining('@'), signedAt: expect.stringMatching(/Z$/) });
+    expect(signed).toEqual({ cafe: 'Hop House', agreement: AGREEMENT, name: 'Asha Rao', account: expect.stringMatching(/^\+91\d{10}$/), signedAt: expect.stringMatching(/Z$/) });
     expect(await look(second)).toMatchObject({ agree: false });
     expect((await call(FRIEND_ID, 'POST', '/cafes/api/invites/accept', { token: second })).status).toBe(200);
     const { cafes } = await json<{ cafes: { id: string; agreedAt: string }[] }>(call(ADMIN_ID, 'GET', '/admin/api/cafes'));

@@ -67,4 +67,4 @@ export const AGREEMENT: Agreement = {
 export const AgreementSign = z.strictObject({ version: z.string().max(20), name: z.string().trim().min(2, 'type your full name').max(80) });
 export type AgreementSign = z.infer<typeof AgreementSign>;
 /** A signed one: `cafe` is the cafe's name that day. */
-export type SignedAgreement = { cafe: string; agreement: Agreement; name: string; email: string; signedAt: string };
+export type SignedAgreement = { cafe: string; agreement: Agreement; name: string; account: string; signedAt: string };

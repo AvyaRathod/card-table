@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignIn } from './SignIn';
 import { accessToken, isSignedIn, signOutLocal } from './auth';
 
-const jwt = (exp: number) => `h.${btoa(JSON.stringify({ sub: 'u1', exp }))}.s`;
 const later = Math.floor(Date.now() / 1000) + 900;
+const session = { token: 't1', expires: later, user: 'u1' };
 /** The server's sign-in routes: `answers` by action. */
 const server = (answers: Record<string, [number, unknown]>) => {
   const fetch = vi.fn((url: string, _init?: RequestInit) => {
@@ -15,79 +15,56 @@ const server = (answers: Record<string, [number, unknown]>) => {
   return fetch;
 };
 const sent = (fetch: ReturnType<typeof server>) => JSON.parse(String(fetch.mock.lastCall![1]!.body)) as unknown;
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const submit = (name: string) => act(async () => fireEvent.submit(screen.getByRole('form', { name })));
-const confirmFirst: [number, unknown] = [403, { error: 'Confirm your email address first.', code: 'confirm' }];
 
 afterEach(() => (cleanup(), vi.unstubAllGlobals(), localStorage.clear()));
 
 describe('sign-in', () => {
-  it('signs in with email and password; a wrong password says why', async () => {
-    server({ in: [401, { error: 'Wrong email or password.' }] });
+  it('texts a code to the number, and the code signs in; a wrong one says so', async () => {
+    const fetch = server({ code: [200, { ok: true }], check: [400, { error: 'That code is not right.' }] });
     const done = vi.fn();
     render(<SignIn onSignedIn={done} />);
-    type('Email', 'p@example.com');
-    type('Password', 'wrong');
+    type(/Mobile number/, '098123 45678');
     await submit('Sign in');
-    expect(screen.getByRole('alert').textContent).toBe('Wrong email or password.');
-    server({ in: [200, { token: jwt(later) }] });
-    await submit('Sign in');
-    expect(done).toHaveBeenCalledOnce();
-    expect(JSON.parse(localStorage.getItem('cardtable.session')!)).toEqual({ access_token: jwt(later), expires_at: later });
-  });
-
-  it('a new account types in the emailed code', async () => {
-    const fetch = server({ up: confirmFirst, confirm: [200, { token: jwt(later) }], resend: [200, { ok: true }] });
-    const done = vi.fn();
-    render(<SignIn create onSignedIn={done} />);
-    type('Email', 'p@example.com');
-    type('Password', 'longenough');
-    await submit('Create account');
-    expect(screen.getByRole('status').textContent).toContain('code to p@example.com');
-    expect(done).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send a new code' })));
-    expect(screen.getByRole('status').textContent).toContain('A new code is on its way');
+    expect(sent(fetch)).toEqual({ phone: '098123 45678' });
+    expect(screen.getByRole('status').textContent).toContain('code to +91 98123 45678');
     type('Code', '12 34 56');
-    await submit('Confirm your email');
-    expect(sent(fetch)).toEqual({ email: 'p@example.com', password: 'longenough', code: '123456' });
+    await submit('Type the code');
+    expect(sent(fetch)).toEqual({ phone: '098123 45678', code: '123456' });
+    expect(screen.getByRole('alert').textContent).toBe('That code is not right.');
+    expect(done).not.toHaveBeenCalled();
+    server({ check: [200, session] });
+    await submit('Type the code');
     expect(done).toHaveBeenCalledOnce();
+    expect(JSON.parse(localStorage.getItem('cardtable.session')!)).toEqual({ access_token: 't1', expires_at: later, user: 'u1' });
   });
 
-  it('signing in before confirming sends a fresh code', async () => {
-    const fetch = server({ in: confirmFirst, resend: [200, { ok: true }] });
+  it('a number that can’t be texted stays on the number; a new code or another number is one tap away', async () => {
+    server({ code: [400, { error: 'Check the number.' }] });
     render(<SignIn onSignedIn={() => {}} />);
-    type('Email', 'p@example.com');
-    type('Password', 'longenough');
+    type(/Mobile number/, '123');
     await submit('Sign in');
-    expect(fetch.mock.lastCall![0]).toMatch(/\/signin\/api\/resend$/);
-    expect(screen.getByRole('form', { name: 'Confirm your email' })).toBeTruthy();
-  });
-
-  it('forgot password: an emailed code and a new password sign in', async () => {
-    const fetch = server({ forgot: [200, { ok: true }], reset: [200, { token: jwt(later) }] });
-    const done = vi.fn();
-    render(<SignIn onSignedIn={done} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
-    expect(screen.queryByLabelText('Password')).toBeNull();
-    type('Email', 'p@example.com');
-    await submit('Reset password');
-    expect(screen.getByRole('status').textContent).toContain('If p@example.com has an account');
-    type('Code', '123456');
-    type('New password', 'brand-new-1');
-    await submit('Choose a new password');
-    expect(sent(fetch)).toEqual({ email: 'p@example.com', password: 'brand-new-1', code: '123456' });
-    expect(done).toHaveBeenCalledOnce();
+    expect(screen.getByRole('alert').textContent).toBe('Check the number.');
+    const fetch = server({ code: [200, { ok: true }] });
+    type(/Mobile number/, '9812345678');
+    await submit('Sign in');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send a new one' })));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('status').textContent).toContain('a new code to +91 9812345678');
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    expect(screen.getByLabelText<HTMLInputElement>(/Mobile number/).value).toBe('9812345678');
   });
 
   it('renews a token that is running out, once for everyone waiting; a busy server does not sign anyone out', async () => {
-    const old = { access_token: jwt(1), expires_at: 1 };
+    const old = { access_token: 't0', expires_at: 1, user: 'u1' };
     localStorage.setItem('cardtable.session', JSON.stringify(old));
     server({ refresh: [502, {}] });
     await accessToken();
     signOutLocal(); // what every caller does when the server refuses the old token
     expect(isSignedIn()).toBe(true);
-    const fetch = server({ refresh: [200, { token: jwt(later) }] });
-    expect(await Promise.all([accessToken(), accessToken()])).toEqual([jwt(later), jwt(later)]);
+    const fetch = server({ refresh: [200, session] });
+    expect(await Promise.all([accessToken(), accessToken()])).toEqual(['t1', 't1']);
     expect(fetch).toHaveBeenCalledOnce();
     localStorage.setItem('cardtable.session', JSON.stringify(old));
     server({ refresh: [401, {}] });

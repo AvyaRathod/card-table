@@ -1344,8 +1344,8 @@ button.hs-cell:not(:disabled) { cursor: pointer; }
 .signin h2, .signin p { margin: 0; }
 .signin label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .signin [role='alert'] { color: #ffb4b6; }
-.signin-password { display: flex; gap: 8px; }
-.signin-password input { flex: 1; }
+.signin-phone { display: flex; align-items: center; gap: 8px; }
+.signin-phone input { flex: 1; min-width: 0; }
 .signin-switch { text-align: center; font-size: 14px; }
 .admin-games { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
 .admin-games li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(var(--shade), 0.22); }
