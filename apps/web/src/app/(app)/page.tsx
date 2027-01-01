@@ -14,8 +14,8 @@ export default function Page() {
         data={{
           '@context': 'https://schema.org',
           '@graph': [
-            { '@type': 'WebSite', '@id': `${SERVER_URL}/#site`, name: 'Card Table', url: SERVER_URL, publisher: { '@id': `${SERVER_URL}/#org` } },
-            { '@type': 'Organization', '@id': `${SERVER_URL}/#org`, name: 'Card Table', url: SERVER_URL, logo: `${SERVER_URL}/icon-512.png` },
+            { '@type': 'WebSite', '@id': `${SERVER_URL}/#site`, name: 'Banter', url: SERVER_URL, publisher: { '@id': `${SERVER_URL}/#org` } },
+            { '@type': 'Organization', '@id': `${SERVER_URL}/#org`, name: 'Banter', url: SERVER_URL, logo: `${SERVER_URL}/icon-512.png`, email: 'avyarathod20@gmail.com', founder: ['Avya', 'Tanya', 'Utkarsh'].map((name) => ({ '@type': 'Person', name })) },
           ],
         }}
       />

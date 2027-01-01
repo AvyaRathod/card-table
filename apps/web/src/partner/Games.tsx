@@ -85,7 +85,7 @@ export function Games({ cafeId }: { cafeId: string }) {
           ))}
         </ol>
       ) : (
-        <p className="muted">None yet: games come in Card Table’s own order. Tap “Show first” on a game below.</p>
+        <p className="muted">None yet: games come in Banter’s own order. Tap “Show first” on a game below.</p>
       )}
       <h2>All games</h2>
       <label className="admin-field">

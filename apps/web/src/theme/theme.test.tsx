@@ -98,7 +98,7 @@ describe('setTheme', () => {
   });
 });
 
-it('the base address is Card Table’s: a cafe page seen before is forgotten, unless a link inside it led here', () => {
+it('the base address is Banter’s: a cafe page seen before is forgotten, unless a link inside it led here', () => {
   const O = 'https://x.test';
   const seen = () => (sessionStorage.setItem('cardtable.cafe', JSON.stringify({ cafe: { slug: 'hop-house' }, at: Date.now() })), sessionStorage.setItem(LOOK_KEY, '{}'));
   for (const from of ['', 'https://google.test/', `${O}/admin`, `${O}/about`]) {
@@ -110,6 +110,9 @@ it('the base address is Card Table’s: a cafe page seen before is forgotten, un
   expect(homeFor('/play', '', O)).toBeNull();
   expect(homeFor('/', `${O}/play?t=trivia`, O)).toBe('/c#hop-house');
   expect(homeFor('/', `${O}/games/goose`, O, '?t=goose')).toBe('/c?t=goose#hop-house');
+  // On a cafe's own address the home page is that cafe's, wherever the visit came from.
+  expect(homeFor('/', '', O, '?t=goose', 'mine')).toBe('/c?t=goose#mine');
+  expect(homeFor('/play', '', O, '', 'mine')).toBeNull();
   localStorage.setItem('cardtable.table', JSON.stringify({ at: Date.now() }));
   expect(homeFor('/', '', O)).toBeNull();
   expect(sessionStorage.getItem('cardtable.cafe')).not.toBeNull(); // at a table: the cafe stays

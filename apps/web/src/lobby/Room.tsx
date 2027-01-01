@@ -571,7 +571,7 @@ function Invite({ code, gm, open, remote }: { code: string; gm: boolean; open: b
       {gm && (
         <p className="lb-ticket-buttons">
           {canShare && (
-            <button type="button" className="btn lb-invite" onClick={() => void navigator.share({ title: cafe?.name ?? 'Card Table', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
+            <button type="button" className="btn lb-invite" onClick={() => void navigator.share({ title: cafe?.name ?? 'Banter', url: link }).then(() => track('invite_link_shared', { method: 'share' }), () => {})}>
               Invite friends
             </button>
           )}

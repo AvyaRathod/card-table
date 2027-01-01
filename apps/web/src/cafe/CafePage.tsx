@@ -2,7 +2,7 @@
 import { CafeSlug, LinkCode, type CafePublic } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
 import { Home } from '../home/Home';
-import { SERVER_URL } from '../net/ws';
+import { SERVER_URL, SITE_URL, cafeOfHost } from '../net/server';
 import { getCafe, rememberCafe } from './look';
 import { scanId } from './scan';
 
@@ -20,7 +20,7 @@ function countLink() {
   void fetch(`${SERVER_URL}/cafes/api/scans`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
 }
 
-/** `/SLUG`, which the server sends on to `/c#SLUG`: the home page with a cafe's look and games. It has no table: that takes the QR on one. */
+/** A cafe's own address, or `/SLUG` where there is none (net/server.ts); both are sent on to `/c#SLUG`: the home page with a cafe's look and games. It has no table: that takes the QR on one. */
 export function CafePage() {
   const [state, setState] = useState<'loading' | 'ready' | 'unknown' | 'offline'>('loading');
   const load = async () => {
@@ -32,7 +32,7 @@ export function CafePage() {
     if (cafe) rememberCafe(cafe);
     // Offline, a cafe opened here before still works.
     const ready = cafe || (res?.status !== 404 && getCafe()?.slug === slug.data);
-    if (ready) history.replaceState(null, '', `/${slug.data}${location.search}`); // the short address, to share or save
+    if (ready) history.replaceState(null, '', `/${cafeOfHost(location.host) === slug.data ? '' : slug.data}${location.search}`); // the short address, to share or save
     setState(ready ? 'ready' : res?.status === 404 ? 'unknown' : 'offline');
   };
   useEffect(() => {
@@ -54,7 +54,9 @@ export function CafePage() {
         </button>
       )}
       <p>
-        <a className="btn" href="/">Just play</a>
+        <a className="btn" href={cafeOfHost(location.host) ? SITE_URL : '/'}>
+          Just play
+        </a>
       </p>
     </main>
   );

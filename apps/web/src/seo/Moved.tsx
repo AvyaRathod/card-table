@@ -1,4 +1,7 @@
-/** First thing on every page: www shows the same pages, so it sends people on to the real address. */
+import { CAFE_DOMAIN, SITE_URL } from '../net/server';
+
+/** First thing on every page: the bare domain and www show the same pages, so they send people on to the app's address. */
 export function Moved() {
-  return <script dangerouslySetInnerHTML={{ __html: `if(location.hostname==='www.unseriousgames.app')location.replace('https://unseriousgames.app'+location.pathname+location.search+location.hash)` }} />;
+  if (!CAFE_DOMAIN) return null;
+  return <script dangerouslySetInnerHTML={{ __html: `if(${JSON.stringify([CAFE_DOMAIN, `www.${CAFE_DOMAIN}`])}.includes(location.host))location.replace(${JSON.stringify(SITE_URL)}+location.pathname+location.search+location.hash)` }} />;
 }

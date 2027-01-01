@@ -1,6 +1,7 @@
 'use client';
 import type { CafeSettings, CafeTable } from '@cardtable/schema';
 import { useEffect, useState } from 'react';
+import { cafeOrigin } from '../net/server';
 import { PrintSheet } from './PrintSheet';
 import { imageUrl, wifiQr } from './lib';
 import { NO_LOGO, logoData, qrSvg, svgUrl } from './qr';
@@ -19,7 +20,7 @@ export function QrSheet({ cafe, tables, onClose }: { cafe: CafeSettings; tables:
       const wanted = cafe.qrStyle?.logo ? cafe.logoId : null;
       const middle = await logoData(wanted);
       const code = async (text: string, inside: string | null) => svgUrl(await qrSvg(text, cafe.qrStyle, inside));
-      const of = Object.fromEntries(await Promise.all(tables.map(async (t) => [t.id, await code(`${location.origin}/t#${t.token}`, middle)])));
+      const of = Object.fromEntries(await Promise.all(tables.map(async (t) => [t.id, await code(`${cafeOrigin(cafe.slug)}/t#${t.token}`, middle)])));
       // Never the logo: a long password makes a dense code, and it prints smaller.
       const wifi = cafe.wifiOnCard && cafe.wifi ? await code(wifiQr(cafe.wifi), null) : null;
       if (live) setCodes({ of, wifi, noLogo: !!wanted && !middle });

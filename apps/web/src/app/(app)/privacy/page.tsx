@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Privacy | Card Table', description: 'What Card Table keeps about you, where it is stored and for how long, and how to say no to analytics and cookies.', alternates: { canonical: '/privacy' } };
+export const metadata: Metadata = { title: 'Privacy | Banter', description: 'What Banter keeps about you, where it is stored and for how long, and how to say no to analytics and cookies.', alternates: { canonical: '/privacy' } };
 
 /** `/privacy`: what the code really stores. Keep it in step with consent.ts, analytics.ts, progress.ts, room.ts and floor.ts. */
 export default function PrivacyPage() {
@@ -11,7 +11,7 @@ export default function PrivacyPage() {
           ← All games
         </a>
         <h1>Privacy</h1>
-        <p>You can play without an account. This page says what Card Table keeps, and where.</p>
+        <p>You can play without an account. This page says what Banter keeps, and where.</p>
 
         <h2>On your phone</h2>
         <ul>
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
         <p>
           If you allow “Experience”, we use PostHog to see which games are played, where people get stuck, and to find crashes. It records the pages you open, what you do there (for example,
           that you started a game or tapped a button), your browser and device type, your country, and the random device id, and recognises you when you come back.
-          It also records your screen while you use Card Table: we can replay what was shown and what you tapped, including the names, cards and answers on the
+          It also records your screen while you use Banter: we can replay what was shown and what you tapped, including the names, cards and answers on the
           screen. What you type in a box, such as your password, is hidden in the recording until the game shows it on screen. We never use your camera or microphone
           for this. If you sign in, this is linked to your account and email. These reports are sent through our own address.
         </p>
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
 
         <h2>Questions, or want something deleted?</h2>
         <p>
-          Write to us with the form on our <a href="/venues">Venues page</a>. Put “Privacy” as the venue.
+          Write to <a href="mailto:avyarathod20@gmail.com">avyarathod20@gmail.com</a>.
         </p>
       </main>
     </div>

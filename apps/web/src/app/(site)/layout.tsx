@@ -14,7 +14,7 @@ import '../../site/site.css';
 export const metadata: Metadata = {
   metadataBase: new URL(SERVER_URL),
   robots,
-  openGraph: { siteName: 'Card Table', type: 'website', images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] },
+  openGraph: { siteName: 'Banter', type: 'website', images: [{ url: '/og/banter.jpg', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
@@ -29,13 +29,13 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <body>
         <header className="top band">
           <a className="brand" href="/about">
-            Card Table
+            Banter
           </a>
           <Nav />
         </header>
         <main>{children}</main>
         <footer className="foot band">
-          <p className="brand">Card Table</p>
+          <p className="brand">Banter</p>
           <nav aria-label="More">
             <a href="/">Play</a>
             <a href="/all-games">Games</a>

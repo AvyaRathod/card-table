@@ -6,14 +6,14 @@ import { z } from 'zod';
 export type Agreement = { version: string; intro: string; parts: { title: string; text: string[] }[] };
 
 export const AGREEMENT: Agreement = {
-  version: '2026-12-30',
-  intro: 'This is an agreement between Card Table (“we”) and the cafe named above (“you”). By typing your name and tapping “I agree” you accept it for the cafe, and confirm that you are allowed to.',
+  version: '2027-01-01',
+  intro: 'This is an agreement between Banter (“we”) and the cafe named above (“you”). By typing your name and tapping “I agree” you accept it for the cafe, and confirm that you are allowed to.',
   parts: [
     {
       title: '1. What you get',
       text: [
-        'A Card Table page in your cafe’s name and colours, QR codes for your tables, the games, offers you write yourself, a view of your live tables, and numbers about how the tables are used.',
-        'Card Table is new and still changing. We work to keep it running, but we can’t promise that it always will be.',
+        'A Banter page in your cafe’s name and colours, QR codes for your tables, the games, offers you write yourself, a view of your live tables, and numbers about how the tables are used.',
+        'Banter is new and still changing. We work to keep it running, but we can’t promise that it always will be.',
       ],
     },
     {
@@ -26,13 +26,13 @@ export const AGREEMENT: Agreement = {
         'For each stay at a table: when it began and ended, how many phones joined and when, which games were played and for how long, offers shown and used, and the number of people and the bill amount if your staff enter them.',
         'These records have no guest names. Your staff can see the names guests typed while they are at the table.',
         'We delete the details (phones, games and offers) after 12 months. Each stay’s totals and bill stay.',
-        'Card Table never takes payments. The bill screen only helps your staff; your own till and receipts are what count.',
+        'Banter never takes payments. The bill screen only helps your staff; your own till and receipts are what count.',
       ],
     },
     {
       title: '4. Who may use the records',
       text: [
-        'You may see and download your cafe’s records. We may see them to run and improve Card Table.',
+        'You may see and download your cafe’s records. We may see them to run and improve Banter.',
         'We may share totals over many tables to show how game nights work. We won’t show your cafe’s own numbers to anyone else, or use your name or logo in our advertising, unless you say yes first.',
         'We never sell the records.',
       ],
@@ -41,9 +41,9 @@ export const AGREEMENT: Agreement = {
       title: '5. What you take care of',
       text: [
         'Tell guests who ask that the tables are recorded as described here. Our privacy page says the same.',
-        'Only use a logo, pictures and words that you have the right to use. They stay yours; you let us show them in Card Table.',
+        'Only use a logo, pictures and words that you have the right to use. They stay yours; you let us show them in Banter.',
         'The offers you make are yours to honour, and so are the laws that apply to them and to your cafe.',
-        'Put only your guest Wi-Fi in Card Table, never the network your till or office uses. Give staff links only to your own staff, and remove people who leave.',
+        'Put only your guest Wi-Fi in Banter, never the network your till or office uses. Give staff links only to your own staff, and remove people who leave.',
       ],
     },
     {

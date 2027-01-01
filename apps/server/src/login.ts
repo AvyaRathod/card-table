@@ -53,10 +53,12 @@ export async function loginApi(req: Request, env: Env, db: () => Sql, url: URL):
   const action = url.pathname.slice('/signin/api/'.length);
   const mine = (req.headers.get('Cookie') ?? '').split(/; */).filter((c) => c.startsWith(COOKIE)).join('; ');
 
+  // Neon knows the app's address, not every cafe's.
+  const site = env.ALLOWED_ORIGIN?.startsWith('http') ? env.ALLOWED_ORIGIN : url.origin;
   const neon = (path: string, body?: unknown, cookie = '') =>
     fetch(`${base}${path}`, {
       method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', Origin: url.origin, ...(cookie && { Cookie: cookie }) },
+      headers: { 'Content-Type': 'application/json', Origin: site, ...(cookie && { Cookie: cookie }) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   const refused = async (res: Response) => {

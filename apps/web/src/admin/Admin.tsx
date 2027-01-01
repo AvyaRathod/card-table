@@ -15,7 +15,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 
 type Tab = 'overview' | 'games' | 'golive' | 'content' | 'cafes' | 'inbox';
 const SECTIONS: Section<Tab>[] = [
-  { title: 'Card Table', items: [['overview', 'Overview'], ['cafes', 'Cafes'], ['inbox', 'Inbox']] },
+  { title: 'Banter', items: [['overview', 'Overview'], ['cafes', 'Cafes'], ['inbox', 'Inbox']] },
   { title: 'Games', items: [['games', 'Games'], ['golive', 'Go live'], ['content', 'Question packs']] },
 ];
 const STAGES: { stage: Stage; label: string; now: string }[] = [
@@ -73,7 +73,7 @@ export function Admin() {
     </>
   );
   return (
-    <Shell name="Card Table" label="Admin" sections={admin ? SECTIONS : []} at={tab} onPick={open} foot={foot}>
+    <Shell name="Banter" label="Admin" sections={admin ? SECTIONS : []} at={tab} onPick={open} foot={foot}>
       {!admin && note && (
         <p>
           <button type="button" className="btn" onClick={() => void signOut().then(toSignIn)}>

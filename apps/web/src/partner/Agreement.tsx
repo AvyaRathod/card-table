@@ -31,7 +31,7 @@ function AgreementSheet({ cafe, agreement, signed, onClose }: { cafe: string; ag
   return (
     <PrintSheet label="Agreement" print="Save as PDF" onClose={onClose} hint="Your print window opens. Pick “Save as PDF” there, or print it.">
       <article className="agreement-paper">
-        <h1>Card Table cafe agreement</h1>
+        <h1>Banter cafe agreement</h1>
         <Words cafe={cafe} agreement={agreement} />
         <footer>
           {signed ? (

@@ -38,7 +38,7 @@ describe('Add to home screen modal', () => {
     );
     const e = offer();
     act(() => void vi.advanceTimersByTime(5000));
-    expect(screen.queryByRole('dialog', { name: 'Add Card Table to your home screen' })).toBeNull(); // another sheet is open
+    expect(screen.queryByRole('dialog', { name: 'Add Banter to your home screen' })).toBeNull(); // another sheet is open
     cleanup();
     render(<InstallPrompt />);
     act(() => void vi.advanceTimersByTime(2000));

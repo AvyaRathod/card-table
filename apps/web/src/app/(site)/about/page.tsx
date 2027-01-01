@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import { GameForm } from '../../../site/GameForm';
 import { Games } from '../../../site/Games';
 
-const title = 'Card Table: party and card games on everyone’s own phone';
+const title = 'Banter: party and card games on everyone’s own phone';
 const description = 'Pick a game, share a code and play together, each on your own phone. Free, no ads, nothing to install.';
-export const metadata: Metadata = { title, description, alternates: { canonical: '/about' }, openGraph: { title, description, url: '/about', images: ['/og/card-table.jpg'] } };
+export const metadata: Metadata = { title, description, alternates: { canonical: '/about' }, openGraph: { title, description, url: '/about', images: ['/og/banter.jpg'] } };
 
 const FAN: GameId[] = ['charades', 'scat', 'mafia'];
 const GAMES: GameId[] = ['bluff', 'mafia', 'charades', 'judgement', 'draw-guess', 'most-likely-to', 'housie', 'who-is-it'];
@@ -54,6 +54,15 @@ export default function About() {
           <a href="/all-games">See every game</a>
         </p>
       </section>
+      <section className="band split" id="makers">
+        <h2>Who makes Banter</h2>
+        <div>
+          <p>Avya, Tanya and Utkarsh went on a trip to Goa with no games. So they put together a collection to entertain any group, anywhere, and keep the conversation flowing.</p>
+          <p>
+            Say hello: <a href="mailto:avyarathod20@gmail.com">avyarathod20@gmail.com</a>
+          </p>
+        </div>
+      </section>
       <section className="band split" id="ask">
         <div>
           <h2>Is your game missing?</h2>
@@ -65,7 +74,7 @@ export default function About() {
         <h2>Free for players, and it stays that way</h2>
         <div>
           <p>No ads, no coins, no betting. Playing with friends costs nothing.</p>
-          <p>Card Table is meant to be paid for by the places people play in. Run a cafe, a brewery or a bar?</p>
+          <p>Banter is meant to be paid for by the places people play in. Run a cafe, a brewery or a bar?</p>
           <a className="button" href="/venues">
             See what it does for venues
           </a>

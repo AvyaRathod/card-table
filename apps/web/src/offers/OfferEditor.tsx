@@ -14,7 +14,7 @@ const TRIGGERS: Record<OfferTrigger['on'], { label: string; start: OfferTrigger 
   minutes: { label: 'After some minutes of play', start: { on: 'minutes', minutes: 30 } },
   games: { label: 'After some finished games', start: { on: 'games', games: 2 } },
 };
-/** The cafe's colours for the preview alone: this page keeps Card Table's look. The same pairs as a page in theme.css. */
+/** The cafe's colours for the preview alone: this page keeps Banter's look. The same pairs as a page in theme.css. */
 const inColours = (theme: CafeSettings['theme']): CSSProperties => {
   if (!theme) return {};
   const t = deriveTheme(theme);

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const g = gameById((await params).id as GameId);
   const also = GAME_PAGES[g.id].also[0];
   const play = `Play ${g.name}${also ? ` (${also})` : ''} Online Free`;
-  const title = fitting(60, `${play}, with Rules | Card Table`, `${play} | Card Table`, play);
+  const title = fitting(60, `${play}, with Rules | Banter`, `${play} | Banter`, play);
   const description = describe(g);
   const image = { url: `/og/${g.id}.png`, width: 1200, height: 630, alt: g.name };
   return { title, description, alternates: { canonical: `/games/${g.id}` }, openGraph: { title: headline(g), description, url: `/games/${g.id}`, images: [image] }, twitter: { card: 'summary_large_image' } };
@@ -59,7 +59,7 @@ function structured(g: Game) {
         inLanguage: 'en',
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: 0, priceCurrency: 'INR' },
-        publisher: { '@type': 'Organization', name: 'Card Table', url: SERVER_URL },
+        publisher: { '@type': 'Organization', name: 'Banter', url: SERVER_URL },
       },
       {
         '@type': 'FAQPage',
@@ -69,7 +69,7 @@ function structured(g: Game) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Card Table', item: `${SERVER_URL}/about` },
+          { '@type': 'ListItem', position: 1, name: 'Banter', item: `${SERVER_URL}/about` },
           { '@type': 'ListItem', position: 2, name: 'Games', item: `${SERVER_URL}/all-games` },
           { '@type': 'ListItem', position: 3, name: g.name, item: url },
         ],
@@ -102,7 +102,7 @@ export default async function GamePage({ params }: Props) {
       <JsonLd data={structured(g)} />
       <header className="gp-hero lime band">
         <nav aria-label="Breadcrumb" className="gp-crumbs">
-          <a href="/about">Card Table</a>
+          <a href="/about">Banter</a>
           <a href="/all-games">Games</a>
           <span aria-current="page">{g.name}</span>
         </nav>
@@ -119,7 +119,7 @@ export default async function GamePage({ params }: Props) {
             </a>
           </p>
         </div>
-        <img className="gp-art" src={`/games/${g.id}.webp`} alt={`${g.name} on Card Table`} width={960} height={600} fetchPriority="high" />
+        <img className="gp-art" src={`/games/${g.id}.webp`} alt={`${g.name} on Banter`} width={960} height={600} fetchPriority="high" />
       </header>
       <div className="gp-cols band">
         <Contents parts={parts} />

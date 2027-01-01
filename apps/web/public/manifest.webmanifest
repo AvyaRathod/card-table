@@ -1,7 +1,7 @@
 {
-  "name": "Card Table",
-  "short_name": "Card Table",
-  "description": "A shared virtual card table for any game.",
+  "name": "Banter",
+  "short_name": "Banter",
+  "description": "Card, party and board games with friends, everyone on their own phone.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

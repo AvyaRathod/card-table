@@ -2,6 +2,7 @@
 import type { CafeRow } from '@cardtable/schema';
 import { type FormEvent, useEffect, useState } from 'react';
 import { adminApi } from '../lobby/api';
+import { cafeAddress } from '../net/server';
 import { AllNumbers } from '../numbers/AllNumbers';
 import { cafeApi } from '../partner/lib';
 import { CurrencySelect, InviteLink, NoteLine, TimezoneSelect, useAction } from '../partner/parts';
@@ -71,7 +72,7 @@ export function Cafes() {
                 {c.status === 'paused' && <span className="badge">Paused</span>}
               </strong>
               <small>
-                /{c.slug} · {count(c.tables, 'table')} · {c.admins ? count(c.admins, 'admin') : 'nobody runs it yet'} · {c.agreedAt ? 'agreement signed' : 'agreement not signed'}
+                {cafeAddress(c.slug)} · {count(c.tables, 'table')} · {c.admins ? count(c.admins, 'admin') : 'nobody runs it yet'} · {c.agreedAt ? 'agreement signed' : 'agreement not signed'}
               </small>
             </span>
             <span className="pc-buttons">
@@ -111,7 +112,7 @@ export function Cafes() {
           Its address
           <input required minLength={3} maxLength={40} pattern="[a-z0-9\-]+" title="Small letters, numbers and dashes" value={address} onChange={(e) => setSlug(e.target.value)} autoCapitalize="off" spellCheck={false} />
           <small className="muted">
-            {location.host}/{address || '…'} (3 to 40 small letters, numbers and dashes)
+            {cafeAddress(address || '…')} (3 to 40 small letters, numbers and dashes)
           </small>
         </label>
         <label>

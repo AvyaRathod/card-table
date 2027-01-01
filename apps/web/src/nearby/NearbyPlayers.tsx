@@ -8,7 +8,7 @@ import { useNearby } from './useNearby';
 const label = (s: InviteState, name: string) =>
   ({ invited: 'Invited…', joining: `${name} said yes · Joining`, declined: `${name} said no · Declined`, wait: 'Wait a few seconds' })[s];
 
-/** GM lobby: people using Card Table on the same network, each with an Invite button. They still have to accept. */
+/** GM lobby: people using Banter on the same network, each with an Invite button. They still have to accept. */
 export function NearbyPlayers({ code, gameName, from, client }: { code: string; gameName: string; from?: string; client?: NearbyClient }) {
   const { people, sent, visible, open, client: c } = useNearby(client);
   const prefs = usePrefs();
@@ -17,14 +17,14 @@ export function NearbyPlayers({ code, gameName, from, client }: { code: string; 
       <h2>Nearby (same network)</h2>
       {prefs && !prefs.nearbyNoted && visible && (
         <p className="nearby-note">
-          People using Card Table on the same network can see your name. Turn off in profile.{' '}
+          People using Banter on the same network can see your name. Turn off in profile.{' '}
           <button type="button" className="btn small" onClick={() => setPref('nearbyNoted', true)}>
             OK
           </button>
         </p>
       )}
       {people.length === 0 ? (
-        <p className="nearby-empty">{open ? 'Nobody else on this Wi-Fi has Card Table open right now.' : 'Looking for people on this network…'}</p>
+        <p className="nearby-empty">{open ? 'Nobody else on this Wi-Fi has Banter open right now.' : 'Looking for people on this network…'}</p>
       ) : (
         <ul className="nearby-list">
           {people.map((p) => {

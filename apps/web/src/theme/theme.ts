@@ -142,15 +142,17 @@ export function applyLook(root: HTMLElement, look: Look | null): void {
 }
 
 /**
- * The base address is always Card Table's own. Opened from outside (typed, bookmark, app icon), it forgets the cafe page seen
+ * The base address is always Banter's own. Opened from outside (typed, bookmark, app icon), it forgets the cafe page seen
  * before in this tab; reached by a link inside a cafe's pages ("All games"), it answers with the cafe's page to go to instead
  * (and keeps `search`, the game to open).
+ * `own`: the cafe whose own address this is; its page is the home page there.
  * A phone sitting at a cafe's table keeps the cafe. ThemeBoot runs its source text, so it uses nothing from outside itself.
  */
-export function homeFor(path: string, from: string, origin: string, search = ''): string | null {
+export function homeFor(path: string, from: string, origin: string, search = '', own: string | null = null): string | null {
   if (path !== '/') return null;
   const seat = JSON.parse(localStorage.getItem('cardtable.table') || 'null');
   if (seat && Date.now() - seat.at < 12 * 3600000) return null;
+  if (own) return '/c' + search + '#' + own;
   const page = JSON.parse(sessionStorage.getItem('cardtable.cafe') || 'null');
   const inside = from.startsWith(origin + '/') && !/^\/(admin|partner|staff|invite|about|venues)?(\/|$)/.test(from.slice(origin.length));
   if (page && inside) return '/c' + search + '#' + page.cafe.slug;
@@ -159,10 +161,10 @@ export function homeFor(path: string, from: string, origin: string, search = '')
   return null;
 }
 
-/** Pages people work on keep Card Table's own look, so every cafe's team sees the same screens. */
+/** Pages people work on keep Banter's own look, so every cafe's team sees the same screens. */
 export const WORK = /^\/(admin|partner|staff|invite)(\/|$)/;
 
-/** Put a cafe's look on the whole app, or (null) go back to Card Table's own. `logo`: image address, for card backs. Remembered in this tab. */
+/** Put a cafe's look on the whole app, or (null) go back to Banter's own. `logo`: image address, for card backs. Remembered in this tab. */
 export function setTheme(theme: Theme | null, logo?: string | null): void {
   const look = theme && lookOf(theme, logo);
   applyLook(document.documentElement, look);

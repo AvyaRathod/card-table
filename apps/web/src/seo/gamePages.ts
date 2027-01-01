@@ -293,7 +293,7 @@ export const GAME_PAGES: Record<GameId, GamePage> = {
       'Georg von Reisswitz presented his version in 1824, building on his father’s, and the king had sets sent to the army’s regiments. Ours is a short game in that spirit, with our own map: up to 12 turns, a secret mission for each side and dice for the fighting. It is not Kriegspiel, the chess variant with hidden pieces.',
     ],
     faq: [
-      ['How long does a game of Kriegsspiel take here?', 'Up to 12 turns, with up to three orders each turn. It is one of the longer and more demanding games on Card Table.'],
+      ['How long does a game of Kriegsspiel take here?', 'Up to 12 turns, with up to three orders each turn. It is one of the longer and more demanding games on Banter.'],
       ['Can both players win Kriegsspiel?', 'Yes. Each side has its own secret mission. You can both carry yours out, or neither of you.'],
       ['Can you play Kriegsspiel alone?', 'Yes, against the computer on Easy, Medium or Hard. Afterwards you can watch the whole battle again with both armies visible.'],
     ],

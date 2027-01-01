@@ -12,10 +12,10 @@ export function GET() {
     return `- [${g.name}](${SERVER_URL}/games/${g.id}): ${playersText(g.def)}. ${g.pitch}${also.length ? ` Also called ${also.join(', ')}.` : ''}`;
   };
   const text = [
-    '# Card Table',
+    '# Banter',
     `> ${ALL_GAMES.length} card games, party games and board games to play free in a web browser. Most are played by friends on their own phones with a shared room code. No app, no account and no betting.`,
     ...CATEGORIES.map((c) => [`## ${c}`, ...ALL_GAMES.filter((g) => CATALOG[g.id].cat === c).map(game)].join('\n')),
-    ['## More', `- [All games](${SERVER_URL}/all-games): all the rules pages in one list`, `- [About](${SERVER_URL}/about): what Card Table is`, `- [For cafes and bars](${SERVER_URL}/venues): game nights for venues`].join('\n'),
+    ['## More', `- [All games](${SERVER_URL}/all-games): all the rules pages in one list`, `- [About](${SERVER_URL}/about): what Banter is`, `- [For cafes and bars](${SERVER_URL}/venues): game nights for venues`].join('\n'),
   ];
   return new Response(`${text.join('\n\n')}\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }

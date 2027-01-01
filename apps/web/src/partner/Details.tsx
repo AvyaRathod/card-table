@@ -67,7 +67,7 @@ export function Details({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: Cafe
         <input type="url" maxLength={200} value={d.website} onChange={(e) => set({ website: e.target.value })} placeholder="https://" />
       </label>
       <label>
-        How Card Table can reach you (optional)
+        How Banter can reach you (optional)
         <input maxLength={120} value={d.contact} onChange={(e) => set({ contact: e.target.value })} placeholder="Phone or email" />
         <small className="muted">Guests never see this.</small>
       </label>

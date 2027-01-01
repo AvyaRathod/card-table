@@ -14,7 +14,7 @@ export async function setupSteps(cafe: CafeSettings): Promise<Step[]> {
   ]);
   return [
     { tab: 'details', title: 'Say where your cafe is', why: 'So only phones at your cafe can start a table. Add your logo while you’re there.', done: !!cafe.place },
-    { tab: 'look', title: 'Pick your look', why: 'Your colours and lettering, instead of Card Table’s.', done: !!cafe.theme, optional: true },
+    { tab: 'look', title: 'Pick your look', why: 'Your colours and lettering, instead of Banter’s.', done: !!cafe.theme, optional: true },
     { tab: 'wifi', title: 'Add your guest Wi-Fi', why: 'Guests on it start a table without any other check.', done: !!cafe.wifi && networks.length > 0, optional: true },
     { tab: 'people', title: 'Invite your staff', why: 'They see the live tables on their own phones.', done: people.members.some((m) => m.role === 'staff') || people.invites.some((i) => i.role === 'staff'), optional: true },
     { tab: 'tables', title: 'Add your tables and print their QR cards', why: 'One card on each table. This is how guests get in.', done: tables.length > 0 },

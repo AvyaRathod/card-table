@@ -1,6 +1,7 @@
 'use client';
 import { type CafeLink, type CafeSettings, LINKS_MAX } from '@cardtable/schema';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { cafeOrigin } from '../net/server';
 import { QrDownload } from './QrDownload';
 import { cafeApi } from './lib';
 import { NoteLine, useAction, useUnsaved } from './parts';
@@ -106,7 +107,7 @@ export function Links({ cafe, onNumbers }: { cafe: CafeSettings; onNumbers: () =
 }
 
 function LinkRow({ cafe, link, logo, onSaved, onRemoved }: { cafe: CafeSettings; link: CafeLink; logo: string | null | undefined; onSaved: (l: CafeLink) => void; onRemoved: () => void }) {
-  const url = `${location.origin}/q/${link.code}`;
+  const url = `${cafeOrigin(cafe.slug)}/q/${link.code}`;
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [editing, setEditing] = useState(false);

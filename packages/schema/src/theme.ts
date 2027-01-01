@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Lower case #rrggbb only: a cafe's colour is never anything a stylesheet could read as more than a colour. */
 export const Hex = z.string().regex(/^#[0-9a-f]{6}$/, 'a colour like #1a2b3c');
 
-/** A cafe's look. Everything else (hover, borders, muted text…) is worked out from it (apps/web/src/theme). No theme = Card Table's own look. */
+/** A cafe's look. Everything else (hover, borders, muted text…) is worked out from it (apps/web/src/theme). No theme = Banter's own look. */
 export const Theme = z.strictObject({
   v: z.literal(1),
   /** Home, lobby and sheets: the page, the panels on it, and their text. */

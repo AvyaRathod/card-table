@@ -154,5 +154,5 @@ export function WifiBox({ wifi, children }: { wifi: Wifi; children?: ReactNode }
 
 /** At the foot of a cafe's home and lobby. */
 export function PoweredBy() {
-  return useCafe() && <p className="powered-by">Powered by Card Table</p>;
+  return useCafe() && <p className="powered-by">Powered by Banter</p>;
 }

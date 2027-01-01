@@ -48,9 +48,9 @@ export async function removeLink(sql: Sql, cafeId: string, id: string): Promise<
 }
 
 /** GET /q/:code: where a tagged link leads, also a removed one. The page then counts it, so a link previewer that only follows it doesn't. */
-export async function linkTarget(db: () => Sql, code: string): Promise<string> {
+export async function linkTarget(db: () => Sql, code: string, base: (slug: string) => string): Promise<string> {
   const [cafe] = LinkCode.safeParse(code).success ? await db()<{ slug: string }[]>`SELECT c.slug FROM cafe_links l JOIN cafes c ON c.id = l.cafe_id WHERE l.code = ${code}` : [];
-  return cafe ? `/c?via=${code}#${cafe.slug}` : '/';
+  return cafe ? `${base(cafe.slug)}/c?via=${code}#${cafe.slug}` : '/';
 }
 
 /** Crawlers and link previewers. Not "Instagram" or "FBAN": those are people in the app's own browser. Cubot is a make of phone; only WhatsApp's previewer starts with its name. */

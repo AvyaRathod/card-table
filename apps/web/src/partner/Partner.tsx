@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 're
 import { ContentAdmin } from '../admin/ContentAdmin';
 import { isSignedIn, signOut } from '../auth/auth';
 import { type Me, me as whoAmI } from '../lobby/api';
+import { cafeAddress } from '../net/server';
 import { Numbers } from '../numbers/Numbers';
 import { Offers } from '../offers/Offers';
 import { type Section, Shell } from '../work/Shell';
@@ -216,7 +217,7 @@ function Cafe({ id, mayLeave, onLink, pick, foot }: { id: string; mayLeave: () =
   );
   const about = (
     <>
-      <a href={`/${cafe.slug}`} target="_blank" rel="noreferrer">
+      <a href={`//${cafeAddress(cafe.slug)}`} target="_blank" rel="noreferrer">
         Your cafe’s page ↗
       </a>
       <SignedLink cafeId={id} />
@@ -226,7 +227,7 @@ function Cafe({ id, mayLeave, onLink, pick, foot }: { id: string; mayLeave: () =
   const sections = setup ? SECTIONS : SECTIONS.map((s) => ({ ...s, items: s.items.filter(([t]) => t !== 'setup') }));
   return (
     <Shell name={cafe.name} label="Cafe settings" sections={sections} at={tab} onPick={open} top={top} foot={about}>
-      {cafe.status === 'paused' && <p className="pc-warn">This cafe is paused: its QR codes don’t work and nothing here can be changed. Ask Card Table to turn it back on.</p>}
+      {cafe.status === 'paused' && <p className="pc-warn">This cafe is paused: its QR codes don’t work and nothing here can be changed. Ask Banter to turn it back on.</p>}
       {tab === 'setup' && (steps ? <Setup steps={steps} onTab={open} onHide={() => (localStorage.setItem(hiddenKey(id), '1'), setSetup(false), setTab('look'))} /> : <p className="muted">Loading…</p>)}
       {tab === 'look' && <Look cafe={cafe} onCafe={setCafe} />}
       {tab === 'games' && <Games cafeId={id} />}

@@ -23,7 +23,7 @@ export type Prefs = {
   local?: { game: string; players: number; names: string[]; options?: SavedOptions; /** before the registry */ opts?: unknown };
   /** Last create-room options, per game id. */
   create?: Record<string, { options?: SavedOptions; /** before the registry */ opts?: unknown; timer: string; plays: boolean }>;
-  /** Show me to other Card Table users on the same network. Default on. */
+  /** Show me to other Banter users on the same network. Default on. */
   nearbyVisible?: boolean;
   /** Host: seat people who ask to join without asking. Default on. */
   autoAccept?: boolean;

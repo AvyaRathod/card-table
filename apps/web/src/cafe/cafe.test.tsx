@@ -336,7 +336,7 @@ describe('the live link of a table', () => {
     expect(calls.map((c) => new URL(c.url).pathname + new URL(c.url).search).sort()).toEqual(['/content', '/games']);
     expect(Socket.all).toEqual([]);
     expect(setTheme).toHaveBeenCalledWith(null, null);
-    expect(screen.getByText('Card Table')).toBeTruthy();
+    expect(screen.getByText('Banter')).toBeTruthy();
     expect(screen.queryByText(/Powered by/)).toBeNull();
   });
 
@@ -464,7 +464,7 @@ describe('whose look and games', () => {
     const names = [...document.querySelectorAll('.bt-grid .bt-tile strong')].map((x) => x.textContent);
     expect(names.slice(0, 2)).toEqual(['Team Trivia', 'Bluff']);
     expect(screen.getByText('Good to see you')).toBeTruthy();
-    expect(screen.getByText('Powered by Card Table')).toBeTruthy();
+    expect(screen.getByText('Powered by Banter')).toBeTruthy();
     for (let r = 0; r < 1; r += 0.02) expect(randomGame(4, [], undefined, () => r)?.game).not.toBe('hearts');
     fireEvent.click(document.querySelector('.bt-grid .bt-tile')!);
     expect(within(screen.getByRole('dialog')).getByText('Picked by Hop House')).toBeTruthy();
@@ -576,14 +576,14 @@ describe('the room of a table', () => {
     writeSeat(seat());
     await enter(true);
     expect(screen.getByRole('region', { name: 'Table code' }).textContent).toContain('4821');
-    expect(screen.getByText('Powered by Card Table')).toBeTruthy();
+    expect(screen.getByText('Powered by Banter')).toBeTruthy();
     expect(asked()).toBe(0);
   });
 
   it('a friend who came by the room link gets the look, but no table', async () => {
     answers['/of-room/XYZ234'] = { cafe };
     await enter(true);
-    await screen.findByText('Powered by Card Table');
+    await screen.findByText('Powered by Banter');
     expect(getCafe()?.id).toBe('c1');
     expect(screen.queryByText(/4821/)).toBeNull();
     history.replaceState(null, '', '/');

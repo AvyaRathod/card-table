@@ -34,7 +34,7 @@ export async function memberOf(req: Request, env: Env, db: () => Sql, cafeId: st
   const role = user.role === 'admin' ? 'admin' : row?.role;
   if (!row || !role) return fail(404, 'no such cafe');
   if (need === 'admin' && role !== 'admin') return fail(403, 'only the cafe’s admin can do this');
-  if (row.status === 'paused' && user.role !== 'admin' && req.method !== 'GET') return fail(403, 'this cafe is paused; ask Card Table');
+  if (row.status === 'paused' && user.role !== 'admin' && req.method !== 'GET') return fail(403, 'this cafe is paused; ask Banter');
   return { user, role };
 }
 
@@ -55,7 +55,7 @@ async function editCafe(env: Env, sql: Sql, cafeId: string, body: unknown, by: s
   const b = CafeEdit.safeParse(body);
   if (!b.success) return problem(b.error);
   const { theme, logoId, showBillAmount, loyaltyOn, loyaltySpend, place, radiusM, wifi, wifiOnCard, qrStyle, ...same } = b.data;
-  if (loyaltyOn && !canSendCodes(env)) return fail(409, 'The loyalty programme can’t be switched on yet: there is no text message service to send guests their codes. Ask Card Table.');
+  if (loyaltyOn && !canSendCodes(env)) return fail(409, 'The loyalty programme can’t be switched on yet: there is no text message service to send guests their codes. Ask Banter.');
   const hard = theme && themeProblems(theme);
   if (hard?.length) return fail(400, hard.map((p) => p.text).join(' '));
   if (logoId && !(await sql`SELECT 1 FROM cafe_images WHERE id = ${logoId}::uuid AND cafe_id = ${cafeId}::uuid AND kind = 'logo'`).length) return fail(400, 'upload the logo first');

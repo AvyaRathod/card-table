@@ -80,7 +80,7 @@ const GAMES = [
   ['mafia', 'Mafia', '5–20 players'],
 ] as const;
 
-/** A look on phone-sized home, lobby and card table, without changing anything outside them. `null`: Card Table's own look. */
+/** A look on phone-sized home, lobby and card table, without changing anything outside them. `null`: Banter's own look. */
 export function ThemePreview({ theme, logo, name }: { theme: Theme | null; logo?: string | null; name: string }) {
   const phone = { theme, logo };
   return (

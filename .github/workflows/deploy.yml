@@ -1,4 +1,4 @@
-# A push to main goes to the live site (https://unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
+# A push to main goes to the live site (https://banter.unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
 # typecheck, test against a local Supabase database, apply the migrations to that site's Neon branch, then deploy the Worker (web + server) to Cloudflare.
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and NEON_API_KEY (this Neon
 # project only). Repository variables: NEON_PROJECT_ID, HYPERDRIVE_LIVE and HYPERDRIVE_TEST. supabase/link-neon.sh sets the Neon ones.

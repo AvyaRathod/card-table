@@ -1,6 +1,6 @@
 # A cafe's look
 
-`setTheme(theme | null, logoUrl)` puts a cafe's look on the whole app and remembers it on the phone; `null` goes back to Card Table's own and forgets it. `ThemeBoot` puts the remembered one on before the first paint. `ThemePreview` shows a look in its own small phones and touches nothing around it.
+`setTheme(theme | null, logoUrl)` puts a cafe's look on the whole app and remembers it on the phone; `null` goes back to Banter's own and forgets it. `ThemeBoot` puts the remembered one on before the first paint. `ThemePreview` shows a look in its own small phones and touches nothing around it.
 
 With no cafe there is no `data-cafe` on `<html>`, no `--t-*` variable, and today's stylesheets apply untouched, light and dark.
 

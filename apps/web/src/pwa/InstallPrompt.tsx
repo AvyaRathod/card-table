@@ -31,7 +31,7 @@ const Steps = () => (
       Scroll down and tap <b>Add to Home Screen</b>.
     </li>
     <li>
-      Tap <b>Add</b>. Then open Card Table from its icon.
+      Tap <b>Add</b>. Then open Banter from its icon.
     </li>
   </ol>
 );
@@ -124,7 +124,7 @@ export function InstallPrompt() {
     <div className="overlay install" role="dialog" aria-modal="true" aria-labelledby="install-title">
       <div className="overlay-box install-box">
         <img src="/icon-192.png" alt="" width={64} height={64} className="install-icon" />
-        <h2 id="install-title">Add Card Table to your home screen</h2>
+        <h2 id="install-title">Add Banter to your home screen</h2>
         {!steps ? (
           <>
             <p>It opens full screen like an app, and games on one phone (Solitaire and pass-and-play) work without internet.</p>

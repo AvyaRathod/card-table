@@ -13,7 +13,7 @@ const COLOURS: { title: string; fields: [ThemeColour, string][] }[] = [
 type Choices = 'cardBackPattern' | 'font' | 'corners' | 'gameColours';
 const CHOICES: { [K in Choices]: { label: string; options: [Theme[K], string][] } } = {
   cardBackPattern: { label: 'Card back pattern', options: [['lattice', 'Criss-cross'], ['plain', 'Plain'], ['logo', 'Your logo']] },
-  font: { label: 'Lettering', options: [['bricolage', 'Bricolage (Card Table’s own)'], ['inter', 'Inter (clean)'], ['poppins', 'Poppins (round)'], ['playfair', 'Playfair (classic)'], ['space-grotesk', 'Space Grotesk (modern)']] },
+  font: { label: 'Lettering', options: [['bricolage', 'Bricolage (Banter’s own)'], ['inter', 'Inter (clean)'], ['poppins', 'Poppins (round)'], ['playfair', 'Playfair (classic)'], ['space-grotesk', 'Space Grotesk (modern)']] },
   corners: { label: 'Corners', options: [['sharp', 'Sharp'], ['soft', 'Soft'], ['round', 'Round']] },
   gameColours: { label: 'Party and quiz games', options: [['own', 'Keep each game’s own colours'], ['cafe', 'Use your colours']] },
 };
@@ -104,9 +104,9 @@ export function Look({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: CafeSet
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => confirm('Go back to Card Table’s own look? Your colours are lost, and guests see the change straight away.') && void publish(null, 'Back to Card Table’s look.')}
+              onClick={() => confirm('Go back to Banter’s own look? Your colours are lost, and guests see the change straight away.') && void publish(null, 'Back to Banter’s look.')}
             >
-              Back to Card Table’s look
+              Back to Banter’s look
             </button>
           )}
         </div>

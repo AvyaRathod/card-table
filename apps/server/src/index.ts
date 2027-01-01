@@ -42,6 +42,8 @@ export interface Env {
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
   ALLOWED_ORIGIN?: string;
+  /** Every partner cafe has the address SLUG.CAFE_DOMAIN; unset = cafes are at /SLUG. */
+  CAFE_DOMAIN?: string;
   /** PostHog error tracking (errors.ts); unset = off. */
   POSTHOG_PROJECT_TOKEN?: string;
   POSTHOG_HOST?: string;
@@ -53,6 +55,12 @@ export interface Env {
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = (length = 6) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => ALPHABET[b & 31]).join('');
 
+
+/** Only our own pages may open sockets; browsers always send Origin on an upgrade. A cafe's address is ours too: pages there call the address they are on. */
+export function ourOrigin(req: Request, env: Env): boolean {
+  const from = req.headers.get('Origin');
+  return !env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === '*' || from === env.ALLOWED_ORIGIN || from === new URL(req.url).origin;
+}
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -240,15 +248,17 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (url.pathname.startsWith('/cafes/api/')) return withCors(await cafesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/tables/api/')) return withCors(await tablesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/partner/api/')) return withCors(await partnerApi(req, env, db, url), cors);
+  /** What a cafe's page address starts with. */
+  const cafeBase = (slug: string) => (env.CAFE_DOMAIN ? `${url.protocol}//${slug}.${env.CAFE_DOMAIN}` : url.origin);
   // GET /q/CODE: a cafe's tagged link (links.ts). Never kept by the browser, as what it leads to can change.
   const link = /^\/q\/([^/]*)\/?$/.exec(url.pathname.toLowerCase())?.[1];
-  if (req.method === 'GET' && link !== undefined) return new Response(null, { status: 302, headers: { Location: url.origin + (await linkTarget(db, link)), 'Cache-Control': 'no-store' } });
+  if (req.method === 'GET' && link !== undefined) return new Response(null, { status: 302, headers: { Location: new URL(await linkTarget(db, link, cafeBase), url).href, 'Cache-Control': 'no-store' } });
 
-  // /<slug>, the address a cafe gives out (/c/<slug> is the older form). The page reads the cafe from the hash, as a static
+  // /<slug>, a cafe's address where it has none of its own (/c/<slug> is the older form). The page reads the cafe from the hash, as a static
   // export has no dynamic routes, and puts the short address back. Only real cafes: any other unknown address stays a 404.
   // Our own pages never get here (they win over the Worker), and RESERVED_SLUGS keeps cafes off them.
   const cafe = /^\/(?:c\/)?([a-z0-9-]{3,40})\/?$/.exec(url.pathname.toLowerCase())?.[1];
-  if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${url.origin}/c#${cafe}`, 302);
+  if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${cafeBase(cafe)}/c#${cafe}`, 302);
 
   // GET /me → {id, email, role, cafes}: who the token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
@@ -327,8 +337,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
   if (req.method === 'GET' && url.pathname === '/nearby/ws') {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
-    const allowed = env.ALLOWED_ORIGIN ?? '*';
-    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
+    if (!ourOrigin(req, env)) return json({ error: 'origin not allowed' }, 403);
     const hash = await networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
     return env.NEARBY.get(env.NEARBY.idFromName(hash)).fetch(new Request(req.url, { headers: { Upgrade: 'websocket' } }));
   }
@@ -336,9 +345,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const ws = /^\/rooms\/([A-HJ-NP-Z2-9]{6})\/ws$/.exec(url.pathname);
   if (req.method === 'GET' && ws) {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
-    // Only the web app may open sockets; browsers always send Origin on an upgrade.
-    const allowed = env.ALLOWED_ORIGIN ?? '*';
-    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
+    if (!ourOrigin(req, env)) return json({ error: 'origin not allowed' }, 403);
     return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
   }
   return lostPage(req) ?? json({ error: 'not found' }, 404);

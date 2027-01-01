@@ -37,13 +37,13 @@ const description = 'Card games and party games with friends, everyone on their 
 export const metadata: Metadata = {
   metadataBase: new URL(SERVER_URL), // the Worker serves the site and the API from one address
   robots,
-  title: 'Card Table: play card and party games online with friends',
+  title: 'Banter: play card and party games online with friends',
   description,
-  openGraph: { siteName: 'Card Table', type: 'website', title: 'Card Table', description, images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] },
+  openGraph: { siteName: 'Banter', type: 'website', title: 'Banter', description, images: [{ url: '/og/banter.jpg', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'Card Table', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Banter', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

@@ -1,4 +1,4 @@
-// Share-preview images (1200x630): public/og/<game>.png for each game, from its art. Every other page uses og/card-table.jpg, a 3D render that this script does not make.
+// Share-preview images (1200x630): public/og/<game>.png for each game, from its art. Every other page uses og/banter.jpg, a 3D render that this script does not make.
 // Run after adding or changing art: `pnpm og`. The PNGs are committed.
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ for (const id of ids)
   await page([
     { input: await sharp(await art(id, 1200)).resize(1200, 520).blur(40).toBuffer(), left: 0, top: 0 },
     { input: await art(id, 832), left: 184, top: 0 },
-    { input: text('<rect y="520" width="1200" height="110" fill="#d5f25b"/><text x="600" y="590" text-anchor="middle" font-size="44" font-weight="700" fill="#17302b">Play free with friends on Card Table</text>'), left: 0, top: 0 },
+    { input: text('<rect y="520" width="1200" height="110" fill="#d5f25b"/><text x="600" y="590" text-anchor="middle" font-size="44" font-weight="700" fill="#17302b">Play free with friends on Banter</text>'), left: 0, top: 0 },
   ], id);
 
 console.log(`${ids.length} images in public/og`);

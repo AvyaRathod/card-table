@@ -134,7 +134,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
           <div className="pref-row">
             <span>
               <strong>Cookies</strong>
-              <small>Choose what Card Table keeps on this phone.</small>
+              <small>Choose what Banter keeps on this phone.</small>
             </span>
             <button type="button" className="btn small" onClick={() => (reopenConsent(), onClose())}>
               Change
@@ -146,7 +146,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             <input type="checkbox" checked={prefs?.nearbyVisible === true} onChange={(e) => setPref('nearbyVisible', e.target.checked)} />
             <span>
               <strong>Show me to people on this network</strong>
-              <small>People using Card Table on the same network can see your name.</small>
+              <small>People using Banter on the same network can see your name.</small>
             </span>
           </label>
         )}
@@ -565,7 +565,7 @@ export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g
                 <rect x="9" y="4" width="11" height="15" rx="2" transform="rotate(10 15 12)" />
               </svg>
               )}
-              {cafe ? <span className="cafe-name">{cafe.name}</span> : 'Card Table'}
+              {cafe ? <span className="cafe-name">{cafe.name}</span> : 'Banter'}
             </span>
             <button type="button" className="bt-chip bt-profile" onClick={() => (isSignedIn() ? router.push('/profile') : setEditing(true))} aria-label="Your profile">
               <Avatar name={profile?.name ?? ''} small />

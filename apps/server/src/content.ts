@@ -18,7 +18,7 @@ import type { Sql } from 'postgres';
 
 type PackRow = { id: string; gameId: string; name: string; about: string; builtin: boolean; enabled: boolean; position: number; updatedAt: Date; updatedBy: string };
 type ItemRow = { id: number; packId: string; kind: ItemKind; text: string; enabled: boolean; position: number; updatedAt: Date; updatedBy: string };
-/** `answers`: how many of the switched-on ones are answers. `own` false: Card Table's, in a cafe's list; there `enabled` says whether this cafe's guests get it. */
+/** `answers`: how many of the switched-on ones are answers. `own` false: Banter's, in a cafe's list; there `enabled` says whether this cafe's guests get it. */
 export type AdminPack = PackRow & { items: number; on: number; answers: number; own: boolean };
 export type AdminItem = ItemRow;
 export type Fail = { ok: false; status: number; error: string };

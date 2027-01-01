@@ -34,8 +34,8 @@ export type CafeMembership = { id: string; name: string; role: CafeRole };
 export const CafeSlug = z.string().regex(/^[a-z0-9-]{3,40}$/, 'use 3-40 small letters, numbers and dashes');
 /** Our own addresses (pages, API routes, and names a later subdomain needs): a cafe at one of them would never open. */
 export const RESERVED_SLUGS = [
-  'about', 'admin', 'all-games', 'api', 'app', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'fixtures', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
-  'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'venue-enquiries', 'venues', 'versus', 'www',
+  'about', 'admin', 'all-games', 'api', 'app', 'banter', 'cafes', 'cards', 'cardtable', 'challenges', 'content', 'create', 'dev', 'fixtures', 'game-requests', 'games', 'help', 'invite', 'join', 'mail', 'nearby', 'night',
+  'partner', 'play', 'privacy', 'profile', 'room', 'rooms', 'signin', 'staff', 'static', 'status', 'support', 'tables', 'test', 'venue-enquiries', 'venues', 'versus', 'www',
 ];
 const Uuid = z.uuid();
 const text = (max: number) => z.string().trim().max(max);
@@ -62,7 +62,7 @@ export type CafePublic = { id: string; slug: string; name: string; /** Image id.
 
 export const CafeCreate = z.strictObject({
   name: Name,
-  slug: CafeSlug.regex(/^[^-].*[^-]$/, 'start and end with a letter or number').refine((s) => !RESERVED_SLUGS.includes(s), 'Card Table uses this address itself; pick another'),
+  slug: CafeSlug.regex(/^[^-].*[^-]$/, 'start and end with a letter or number').refine((s) => !RESERVED_SLUGS.includes(s), 'Banter uses this address itself; pick another'),
   timezone: Timezone,
   currency: Currency,
 });
@@ -72,7 +72,7 @@ export type CafeRow = { id: string; slug: string; name: string; status: CafeStat
 
 /** Length in UTF-8. */
 const bytes = (s: string) => encodeURIComponent(s).replace(/%../g, 'x').length;
-/** What a cafe admin may change; only the fields sent are changed. `theme` null = Card Table's look. Slug and status are the super admin's. */
+/** What a cafe admin may change; only the fields sent are changed. `theme` null = Banter's look. Slug and status are the super admin's. */
 export const CafeEdit = z
   .strictObject({
     name: Name,

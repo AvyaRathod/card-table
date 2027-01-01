@@ -1,6 +1,7 @@
 import { AGREEMENT, type CafePeople, type CafePublic, type CafeSettings, type CafeTable, type SignedAgreement, type Theme } from '@cardtable/schema';
-import { SELF, env, runInDurableObject } from 'cloudflare:test';
+import { SELF, createExecutionContext, env, runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import worker from '../src/index';
 import { Floor } from '../src/floor';
 import type { Room } from '../src/room';
 import { ADMIN_ID, BASE, CAFE_A, CAFE_B, FRIEND_ID, OWNER_A, OWNER_B, PLAYER_ID, STAFF_A, TABLES, asAdmin, createRoom, testDb, twoCafes } from './helpers';
@@ -171,6 +172,13 @@ describe('what anyone may know', () => {
     for (const path of ['/hop-house', '/Hop-House/', '/c/hop-house']) expect(await to(path)).toEqual([302, `${BASE}/c#hop-house`]);
     for (const path of ['/no-such-cafe', '/rooms', '/wp-admin', '/hop-house/x']) expect((await to(path))[0]).toBe(404);
   });
+  it('with cafe addresses on, /<slug> opens SLUG.domain, and a cafe’s own pages may open sockets', async () => {
+    const live = { ...env, ALLOWED_ORIGIN: 'https://banter.games.test', CAFE_DOMAIN: 'games.test' };
+    const get = (url: string, headers: HeadersInit = {}) => worker.fetch(new Request(url, { headers, redirect: 'manual' }), live, createExecutionContext());
+    expect((await get('https://banter.games.test/hop-house')).headers.get('Location')).toBe('https://hop-house.games.test/c#hop-house');
+    const socket = async (from: string) => (await get(`https://hop-house.games.test/tables/api/ws?cafe=nope`, { Upgrade: 'websocket', Origin: from })).status;
+    expect([await socket('https://hop-house.games.test'), await socket('https://evil.test')]).toEqual([404, 403]);
+  });
   it('a cafe’s look by slug or id, and nothing else; gone while paused', async () => {
     await partner(OWNER_A, 'PUT', '/games', { hidden: ['golf'], featured: ['trivia', 'scat'] });
     const look = { id: CAFE_A, slug: 'hop-house', name: 'Hop House', logo: null, theme: null, welcome: '', games: { hidden: ['golf'], featured: ['trivia', 'scat'] } } satisfies CafePublic;
@@ -227,7 +235,7 @@ describe('packs', () => {
     expect(await ids(call(ADMIN_ID, 'GET', '/admin/api/packs'))).not.toContain('house-a');
     expect(await ids(partner(OWNER_A, 'GET', '/packs'))).toEqual(expect.arrayContaining(['house-a', 'tod-couples', 'imposter-mixed']));
     expect(await ids(partner(OWNER_B, 'GET', '/packs', undefined, CAFE_B))).not.toContain('house-a');
-    // Card Table's own answer cards, and packs Card Table switched off, aren't a cafe's to show.
+    // Banter's own answer cards, and packs Banter switched off, aren't a cafe's to show.
     await call(ADMIN_ID, 'PATCH', '/admin/api/packs/nhie-spicy', { enabled: false });
     const a = await ids(partner(OWNER_A, 'GET', '/packs'));
     expect(a).not.toContain('fill-blank-shared');

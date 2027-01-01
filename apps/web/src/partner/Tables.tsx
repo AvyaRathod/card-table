@@ -1,6 +1,7 @@
 'use client';
 import type { CafeSettings, CafeTable } from '@cardtable/schema';
 import { type FormEvent, useEffect, useState } from 'react';
+import { cafeOrigin } from '../net/server';
 import { QrDesign } from './QrDesign';
 import { QrDownload } from './QrDownload';
 import { QrSheet } from './QrSheet';
@@ -12,7 +13,7 @@ const MOST_AT_ONCE = 60;
 export const nextNumber = (tables: { label: string }[]) => Math.max(0, ...tables.map((t) => Number(/^Table (\d+)$/i.exec(t.label)?.[1] ?? 0))) + 1;
 
 /** What a table's card holds. */
-const tableUrl = (token: string) => `${location.origin}/t#${token}`;
+const tableUrl = (cafe: CafeSettings, token: string) => `${cafeOrigin(cafe.slug)}/t#${token}`;
 
 export function Tables({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: CafeSettings) => void }) {
   const [tables, setTables] = useState<CafeTable[] | null>(null);
@@ -53,7 +54,7 @@ export function Tables({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: CafeS
     <div className="setup offer-setup">
       <p className="lead">Each table gets its own QR card. Guests scan the one on their table to play there.</p>
       {/* Without a table yet, a made-up code of the same length. */}
-      <QrDesign cafe={cafe} onCafe={onCafe} text={tableUrl(tables.find((t) => t.token)?.token ?? 'Your-first-table-here1')} />
+      <QrDesign cafe={cafe} onCafe={onCafe} text={tableUrl(cafe, tables.find((t) => t.token)?.token ?? 'Your-first-table-here1')} />
       {tables.length > 0 && (
         <ul className="admin-games" aria-label="Your tables">
           {tables.map((t) =>
@@ -138,7 +139,7 @@ function EditTable({ cafe, table, onSaved, onDeleted, onClose, onPrint }: { cafe
           Seats (optional)
           <input type="number" inputMode="numeric" min={1} max={40} value={seats} onChange={(e) => setSeats(e.target.value)} />
         </label>
-        {table.token && <QrDownload cafe={cafe} text={tableUrl(table.token)} name={table.label} />}
+        {table.token && <QrDownload cafe={cafe} text={tableUrl(cafe, table.token)} name={table.label} />}
         <NoteLine note={note} />
         <span className="sheet-buttons">
           <button type="button" className="btn" onClick={onClose}>

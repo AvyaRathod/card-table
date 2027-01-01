@@ -144,7 +144,7 @@ describe('look', () => {
     expect(theme).toMatchObject({ page: LOOKS.find((l) => l.name === 'Daylight')!.theme.page, poweredBy: true });
     expect(theme.text).not.toBe('#fafafa');
     expect(screen.getByRole('status').textContent).toMatch(/^Published/);
-    await click('Back to Card Table’s look');
+    await click('Back to Banter’s look');
     expect(sent('PATCH', P)[1]).toEqual({ theme: null });
   });
   it('takes a typed colour code; asks before leaving unsaved changes', async () => {

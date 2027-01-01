@@ -1,4 +1,4 @@
-// Colours that are written straight into a stylesheet or a screen on purpose: Card Table's own look (the first values of the variables and the
+// Colours that are written straight into a stylesheet or a screen on purpose: Banter's own look (the first values of the variables and the
 // game skins), card faces, boards, role and answer colours, dimming, and words on something that is always dark. Checked by colours.test.ts.
 // file | selector | its colours, or: file | drawing
 app/(app)/admin/layout.tsx | drawing

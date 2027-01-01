@@ -4,7 +4,7 @@ import { type FormEvent, createContext, useContext, useEffect, useState } from '
 import { refreshOffGames, userApi } from '../lobby/api';
 import { usePrefs } from '../profile';
 
-/** `own` false: one of Card Table's, in a cafe's list; `enabled` then says whether that cafe's guests get it. `answers`: how many of the ones that are on are answers. */
+/** `own` false: one of Banter's, in a cafe's list; `enabled` then says whether that cafe's guests get it. `answers`: how many of the ones that are on are answers. */
 export type AdminPack = { id: string; gameId: string; name: string; about: string; builtin: boolean; own: boolean; enabled: boolean; items: number; on: number; answers: number; updatedAt: string; updatedBy: string };
 export type AdminItem = { id: number; packId: string; kind: ItemKind; text: string; enabled: boolean };
 type Note = { ok: boolean; text: string } | null;
@@ -34,7 +34,7 @@ const plays = (p: AdminPack) => p.enabled && p.id !== SHARED_PACK && !lacking(p)
 
 /**
  * The question-and-answer games' text: pick a game, then a pack; switch packs and items on and off, edit, add and
- * delete them. A cafe (`api`) also sees Card Table's packs, to look inside, copy, and show or hide. Every change saves straight away; games started afterwards use it (phones pick it up within a minute).
+ * delete them. A cafe (`api`) also sees Banter's packs, to look inside, copy, and show or hide. Every change saves straight away; games started afterwards use it (phones pick it up within a minute).
  */
 export function ContentAdmin({ api: base }: { api?: string }) {
   return base ? (
@@ -293,8 +293,8 @@ function PackList({
       )}
       {theirs.length > 0 && (
         <>
-          <h4>Card Table’s packs</h4>
-          <ul className="admin-games" aria-label="Card Table’s packs">
+          <h4>Banter’s packs</h4>
+          <ul className="admin-games" aria-label="Banter’s packs">
             {theirs.map(row)}
           </ul>
         </>
@@ -303,7 +303,7 @@ function PackList({
   );
 }
 
-/** One of Card Table's packs, to read. */
+/** One of Banter's packs, to read. */
 function PackInside({ pack, onBack }: { pack: AdminPack; onBack: () => void }) {
   const api = useApi();
   const game = pack.gameId as ContentGame;
@@ -321,7 +321,7 @@ function PackInside({ pack, onBack }: { pack: AdminPack; onBack: () => void }) {
         ← {gameById(game).name} packs
       </button>
       <h3>{pack.name}</h3>
-      <p className="muted">Card Table’s own pack. To change it, go back and make a copy.</p>
+      <p className="muted">Banter’s own pack. To change it, go back and make a copy.</p>
       {error ? (
         <p role="alert">{error}</p>
       ) : !items ? (

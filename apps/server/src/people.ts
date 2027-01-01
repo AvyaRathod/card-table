@@ -86,7 +86,7 @@ export async function acceptInvite(sql: Sql, body: unknown, user: User): Promise
       RETURNING c.id, c.name, i.role`;
     if (!won) {
       const unused = await tx`SELECT 1 FROM cafe_invites WHERE token_hash = ${hash} AND used_at IS NULL`;
-      return unused.length ? fail(403, 'this cafe is paused; ask Card Table') : fail(409, 'this invite has already been used; ask for a new link');
+      return unused.length ? fail(403, 'this cafe is paused; ask Banter') : fail(409, 'this invite has already been used; ask for a new link');
     }
     if (signed)
       await tx`INSERT INTO cafe_agreements (cafe_id, cafe_name, agreement, name, user_id, email)
