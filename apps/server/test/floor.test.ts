@@ -1,4 +1,4 @@
-import type { GuestClientMsg, GuestMsg, StaffMsg, StaffTable, TableLook, TableSeat } from '@cardtable/schema';
+import type { GuestClientMsg, GuestMsg, StaffMsg, StaffTable, TableLook, TableSeat as AnySeat } from '@cardtable/schema';
 import { SELF, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import postgres, { type Sql } from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,8 @@ import { networkHash } from '../src/nearby';
 import { cleanUp, metres } from '../src/tables';
 import { ADMIN_ID, BASE, CAFE_A, CAFE_B, OWNER_A, OWNER_B, PLAYER_ID, STAFF_A, TABLES, act, asAdmin, connect, lobbyWhere, testDb, twoCafes } from './helpers';
 
+/** With a room, as all but a latecomer get. */
+type TableSeat = AnySeat & { room: NonNullable<AnySeat['room']> };
 const { A1, A2, B1 } = TABLES;
 const CAFE_IP = '203.0.113.7';
 const AWAY_IP = '198.51.100.9';
@@ -73,8 +75,8 @@ async function inRoom(seat: TableSeat['room']) {
   return c;
 }
 /** The host picks a game and starts it. */
-async function play(host: Awaited<ReturnType<typeof inRoom>>, seat: TableSeat['room'], game = 'most-likely-to') {
-  const res = await SELF.fetch(`${BASE}/rooms/${seat.code}/next`, { method: 'POST', body: JSON.stringify({ gmToken: seat.seatToken, game }) });
+async function play(host: Awaited<ReturnType<typeof inRoom>>, seat: TableSeat['room'], game = 'most-likely-to', options?: object) {
+  const res = await SELF.fetch(`${BASE}/rooms/${seat.code}/next`, { method: 'POST', body: JSON.stringify({ gmToken: seat.seatToken, game, options }) });
   expect(await res.json()).toEqual({ ok: true });
   host.send(act(`start${Math.random()}`, { type: 'start' }));
   await host.until('started');
@@ -385,22 +387,156 @@ describe('phones', () => {
     expect(tableIn(await page.until((m) => tableIn(m).session?.phones.length === 2)).session!.phones.map((p) => p.connected)).toEqual([true, false]);
   });
 
-  it('joining during a game: the phone has a seat for the next one and hears nothing of this one', async () => {
+  it('nobody gets into a room during its game: a latecomer sits at the table without one, a friend by the link waits', async () => {
     const asha = await open();
     const more = [await join(asha.code, 'Ben'), await join(asha.code, 'Chitra')];
     const host = await inRoom(asha.room);
     await inRoom(more[0]!.room);
+    host.send(act('auto', { type: 'setAutoJoin', on: true }));
     await play(host, asha.room);
     const dev = await join(asha.code, 'Dev');
-    const c = await inRoom(dev.room);
-    expect((await c.next('lobby')).playing).toBe(true);
+    expect([dev.status, dev.room]).toEqual([200, null]);
+    const again = (to?: string) => guest('/room', { cafeId: CAFE_A, phone: dev.phone, ...(to && { to }) });
+    expect((await again()).room).toBeNull();
+    expect((await again(asha.room.code)).status).toBe(409);
+    const friend = await connect(asha.room.code);
+    friend.send({ type: 'hello', roomCode: asha.room.code, name: 'Friend', lastSeq: 0 });
     host.send(act('pause', { type: 'pause' }));
+    await host.until('phase');
+    expect((await again(asha.room.code)).status).toBe(409); // paused is still on
+    expect(friend.all).toEqual([]);
     host.send(act('stop', { type: 'end' }));
     await host.until('ended');
-    expect(c.all.filter((m) => m.type === 'event')).toEqual([]);
-    const res = await SELF.fetch(`${BASE}/rooms/${asha.room.code}/next`, { method: 'POST', body: JSON.stringify({ gmToken: asha.room.seatToken }) });
-    expect(res.status).toBe(200);
-    expect((await lobbyWhere(c, (m) => !m.playing)).seats.map((s) => s.name)).toEqual(['Asha', 'Ben', 'Chitra', 'Dev']);
+    await friend.next('welcome');
+    expect((await again(asha.room.code)).room).toMatchObject({ code: asha.room.code, host: false });
+  });
+});
+
+describe('several rooms at one table', () => {
+  const to = (phone: string, room?: string) => guest<{ room: TableSeat['room'] }>('/room', { cafeId: CAFE_A, phone, ...(room && { to: room }) });
+  type TableMsg = Extract<GuestMsg, { type: 'table' }>;
+  const table = async (page: { until: (ok: (m: GuestMsg) => boolean) => Promise<GuestMsg> }, ok: (m: TableMsg) => boolean) => (await page.until((m) => m.type === 'table' && ok(m))) as TableMsg;
+  const stop = async (host: Awaited<ReturnType<typeof inRoom>>) => {
+    host.send(act(`stop${Math.random()}`, { type: 'end' }));
+    await host.until('ended');
+  };
+
+  it('five split into three and two, both play at once, and it all counts for the one table', async () => {
+    const asha = await open();
+    const [ben, chitra, dev, eve] = [await join(asha.code, 'Ben'), await join(asha.code, 'Chitra'), await join(asha.code, 'Dev'), await join(asha.code, 'Eve')];
+    const page = await phoneSocket(asha.phone);
+    const two = (await to(dev!.phone, 'new')).room;
+    expect(two).toMatchObject({ host: true });
+    expect(two.code).not.toBe(asha.room.code);
+    const eveRoom = (await to(eve!.phone, two.code)).room;
+    expect(eveRoom).toMatchObject({ code: two.code, host: false });
+    expect((await to(eve!.phone)).room).toEqual(eveRoom); // "our game" is now that one
+    const host = await inRoom(asha.room);
+    const other = await inRoom(two);
+    await inRoom(ben!.room);
+    await inRoom(chitra!.room);
+    const guestThere = await inRoom(eveRoom);
+    await play(host, asha.room);
+    await play(other, two, 'four-in-a-row', { wins: 1 });
+    const now = await table(page, (m) => m.rooms.length === 2 && m.rooms.every((r) => r.game));
+    expect(now.rooms).toMatchObject([{ host: 'Asha', people: ['Asha', 'Ben', 'Chitra'] }, { code: two.code, host: 'Dev', people: ['Dev', 'Eve'] }]);
+    expect([now.roomCode, now.phones]).toEqual([asha.room.code, 5]);
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(asha.room.code)), (x) => void (x.play!.startedAt -= 5 * 60_000)); // long enough not to be a false start
+    await stop(host);
+    // Each fills a column of their own; whoever's turn it isn't is refused.
+    for (let i = 0; i < 5; i++)
+      for (const [c, col] of [[other, 0], [guestThere, 1]] as const) {
+        c.send(act(`d${i}${col}`, { type: 'drop', col }));
+        await c.answer(`d${i}${col}`);
+      }
+    const done = await table(page, (m) => m.night.games.length === 2);
+    expect(done.night.scores.map((x) => x.name).sort()).toEqual(['Asha', 'Ben', 'Chitra', 'Dev', 'Eve']);
+    expect(done.night.scores.find((x) => x.seat === done.me)!.name).toBe('Asha');
+    expect(done.night.scores[0]).toMatchObject({ name: expect.stringMatching(/Dev|Eve/), wins: 1, played: 1 });
+    expect(done.night.scores.filter((x) => x.wins)).toHaveLength(1);
+
+    // Together again: the second room is gone once its last phone has left it.
+    for (const p of [dev!, eve!]) expect((await to(p.phone, asha.room.code)).room).toMatchObject({ code: asha.room.code, host: false });
+    expect((await table(page, (m) => m.rooms.length === 1)).rooms[0]!.people).toHaveLength(5);
+    expect((await to(ben!.phone, two.code)).status).toBe(409);
+    await staff('clear');
+    expect(await page.until((m) => m.type === 'over')).toMatchObject({ why: 'cleared', night: { ended: true, games: [{}, {}] } });
+    const [row] = await rows((r) => !!r[0]?.ended_at);
+    expect(row).toMatchObject({ phones: 5, peak_group: 5 });
+    await vi.waitFor(async () => expect(await sql`SELECT game_id, cardinality(at_table) AS here, finished FROM session_games WHERE session_id = ${row!.id}::uuid ORDER BY started_at`).toMatchObject([{ here: 3, finished: true }, { here: 2, finished: true }]), 5000);
+  });
+
+  it('in a game nobody can go to another room; they leave the game first, and it goes on, also without its host', async () => {
+    const asha = await open();
+    const others = [await join(asha.code, 'Ben'), await join(asha.code, 'Chitra'), await join(asha.code, 'Dev'), await join(asha.code, 'Eve')];
+    const two = (await to(others[3]!.phone, 'new')).room;
+    const host = await inRoom(asha.room);
+    const ben = await inRoom(others[0]!.room);
+    const page = await phoneSocket(asha.phone);
+    await play(host, asha.room);
+    for (const where of ['new', two.code]) expect((await to(asha.phone, where)).status).toBe(409);
+    expect((await to(asha.phone)).room).toEqual(asha.room); // still its seat
+    expect((await to(asha.phone, 'none')).room).toBeNull();
+    expect(await host.closed).toBe(4000);
+    const lobby = await lobbyWhere(ben, (m) => m.seats.length === 3);
+    expect([lobby.seats.find((s) => s.role === 'gm')!.name, lobby.playing]).toEqual(['Ben', true]);
+    await table(page, (m) => m.roomCode === null);
+    expect((await to(asha.phone, asha.room.code)).status).toBe(409);
+    expect((await to(asha.phone, two.code)).room).toMatchObject({ code: two.code });
+  });
+
+  it('removed from a running game by the host: free to go to another room', async () => {
+    const asha = await open();
+    const more = [await join(asha.code, 'Ben'), await join(asha.code, 'Chitra'), await join(asha.code, 'Dev')];
+    const host = await inRoom(asha.room);
+    const page = await phoneSocket(more[0]!.phone);
+    await play(host, asha.room);
+    host.send(act('rm', { type: 'remove', seat: 's2' }));
+    await table(page, (m) => m.roomCode === null);
+    expect((await to(more[0]!.phone, 'new')).room).toMatchObject({ host: true });
+  });
+
+  it('going to another room after a game leaves the others their results', async () => {
+    const asha = await open();
+    const more = [await join(asha.code, 'Ben'), await join(asha.code, 'Chitra')];
+    const [host, chitra] = [await inRoom(asha.room), await inRoom(more[1]!.room)];
+    await play(host, asha.room);
+    await stop(host);
+    await chitra.until('ended');
+    chitra.all.length = 0;
+    expect((await to(more[0]!.phone, 'new')).room).toMatchObject({ host: true });
+    expect((await lobbyWhere(chitra, (m) => m.seats.length === 2)).over).toBe(true);
+    expect(chitra.all.some((m) => m.type === 'reset')).toBe(false);
+  });
+
+  it('someone the host took out may play elsewhere at the table, but not come back that way', async () => {
+    const asha = await open();
+    const ben = await join(asha.code);
+    const [host, two] = [await inRoom(asha.room), await inRoom(ben.room)];
+    host.send(act('rm', { type: 'remove', seat: 's2' }));
+    await two.closed;
+    expect((await to(ben.phone, 'new')).room).toMatchObject({ host: true });
+    expect((await to(ben.phone, asha.room.code)).status).toBe(410);
+  });
+
+  it('a room of another table can’t be joined', async () => {
+    const asha = await open();
+    const far = await open(A2.token, 'Far');
+    expect((await to(asha.phone, far.room.code)).status).toBe(409);
+  });
+
+  it('a stay begun before tables had several rooms goes on', async () => {
+    const asha = await open();
+    await runInDurableObject(floor(), async (_f, s) => {
+      const t = (await s.storage.get<{ session: Record<string, unknown> & { phones: { room?: string }[] } }>(`t:${A1.id}`))!;
+      delete t.session.rooms;
+      delete t.session.night;
+      for (const p of t.session.phones) delete p.room;
+      await s.storage.put(`t:${A1.id}`, t);
+    });
+    await evictDurableObject(floor());
+    expect((await join(asha.code)).room.code).toBe(asha.room.code);
+    expect((await to(asha.phone)).room).toEqual(asha.room);
   });
 });
 

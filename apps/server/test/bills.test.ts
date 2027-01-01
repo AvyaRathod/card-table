@@ -104,8 +104,8 @@ describe('a bill', () => {
   it('after paid the guests keep their room', async () => {
     const asha = await open();
     await staff({ status: 'paid', amount: 5000 });
-    const c = await connect(asha.room.code);
-    c.send({ type: 'hello', roomCode: asha.room.code, seatToken: asha.room.seatToken, lastSeq: 0 });
+    const c = await connect(asha.room!.code);
+    c.send({ type: 'hello', roomCode: asha.room!.code, seatToken: asha.room!.seatToken, lastSeq: 0 });
     expect(await c.next('welcome')).toBeTruthy();
     expect((await open()).status).toBe(200); // and the table is free for the next group
   });

@@ -1,5 +1,5 @@
 'use client';
-import type { CafePublic, GuestClientMsg, GuestMsg, LoyaltyGain, TableLook, TableSeat } from '@cardtable/schema';
+import type { CafePublic, GuestClientMsg, GuestMsg, LoyaltyGain, Night, TableLook, TableSeat } from '@cardtable/schema';
 import { useSyncExternalStore } from 'react';
 import { saveSeat } from '../lobby/db';
 import { SERVER_URL, WsTransport } from '../net/ws';
@@ -11,16 +11,17 @@ import { getProfile } from '../profile';
 //     seat    where this phone sits (kept on the phone, 12 hours at most); null = not at a table
 //     table   the newest GuestMsg 'table' (code, phones, Wi-Fi, bill, offers…); null until the first one after a page load
 //     online  the link is up; it comes back by itself after sleep or a change of network
+//     going   on the way to another room of the table: this one's goodbye is no news
 //     over    the table has just ended for this phone, and why; CafeShell shows it, closeOver() puts it away
 //   sendTable(msg)          over the socket (dropped while offline; `solo` is sent again after every reconnect)
 //   tableCall(path, body)   POST /tables/api/<path> as this phone, for things that must be checked or answered
 //
 // Every user of the hook on a page shares one socket. A phone without a seat opens none and asks for nothing.
 
-export type Seat = { cafeId: string; tableId: string; label: string; phone: string; code: string; room: string; host: boolean; cafe: CafePublic; at: number };
+export type Seat = { cafeId: string; tableId: string; label: string; phone: string; code: string; /** null = in none of the table's rooms. */ room: string | null; host: boolean; cafe: CafePublic; at: number };
 type TableMsg = Extract<GuestMsg, { type: 'table' }>;
-type Over = { why: Extract<GuestMsg, { type: 'over' }>['why']; label: string; cafe: string; loyalty?: LoyaltyGain };
-type State = { seat: Seat | null; table: TableMsg | null; online: boolean; over: Over | null };
+type Over = { why: Extract<GuestMsg, { type: 'over' }>['why']; label: string; cafe: string; loyalty?: LoyaltyGain; night?: Night };
+type State = { seat: Seat | null; table: TableMsg | null; online: boolean; over: Over | null; going: boolean };
 
 /** A cafe's look and a table seat last this long at most. */
 export const VISIT_MS = 12 * 3_600_000;
@@ -28,7 +29,7 @@ const KEY = 'cardtable.table';
 /** The cafe page or table QR last opened in this tab (look.ts). */
 export const PAGE = 'cardtable.cafe';
 const EVENT = 'cardtable:cafe';
-const EMPTY: State = { seat: null, table: null, online: false, over: null };
+const EMPTY: State = { seat: null, table: null, online: false, over: null, going: false };
 
 /** `status` 0 = the server could not be reached. */
 export class TableError extends Error {
@@ -43,7 +44,7 @@ export class TableError extends Error {
 /** The phone is at the table, but the host took it out of the room. */
 export const isOut = (e: unknown) => e instanceof TableError && e.status === 410;
 /** What to tell a guest when something failed for no reason of theirs. */
-export const troubleText = (e: unknown) => (isOut(e) ? 'The host took you out of the game. To sit down again, scan the QR on your table and ask your friends for the table code.' : e instanceof TableError && e.status === 0 ? 'Could not reach the server. Check your internet and try again.' : 'That didn’t work. Try again, or ask a member of staff.');
+export const troubleText = (e: unknown) => (isOut(e) ? 'The host took you out of the game. To sit down again, scan the QR on your table and ask your friends for the table code.' : e instanceof TableError && e.status === 409 ? e.message : e instanceof TableError && e.status === 0 ? 'Could not reach the server. Check your internet and try again.' : 'That didn’t work. Try again, or ask a member of staff.');
 
 async function post<T>(path: string, body: object): Promise<T> {
   const res = await fetch(`${SERVER_URL}/tables/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
@@ -114,19 +115,27 @@ export function writeSeat(seat: Seat | null) {
 
 /** Sit down: remember the table, and the room seat that came with it, then go to the room. */
 export async function sit(t: TableSeat, cafe: CafePublic) {
-  await saveSeat({ code: t.room.code, name: getProfile().name, token: t.room.seatToken });
-  writeSeat({ cafeId: t.cafeId, tableId: t.tableId, label: t.label, phone: t.phone, code: t.code, room: t.room.code, host: t.room.host, cafe, at: Date.now() });
-  nav.go(`/room#${t.room.code}`, true);
+  if (t.room) await saveSeat({ code: t.room.code, name: getProfile().name, token: t.room.seatToken });
+  writeSeat({ cafeId: t.cafeId, tableId: t.tableId, label: t.label, phone: t.phone, code: t.code, room: t.room?.code ?? null, host: !!t.room?.host, cafe, at: Date.now() });
+  nav.go(t.room ? `/room#${t.room.code}` : '/', true); // home lists the rooms
 }
 
-/** To the group's room, with a new seat in it: the room this phone knew may be over, or another one by now. */
-export async function goToRoom(replace = false) {
-  const { room } = await tableCall<Pick<TableSeat, 'room'>>('room');
-  await saveSeat({ code: room.code, name: getProfile().name, token: room.seatToken });
-  const seat = tableSeat();
-  if (seat) writeSeat({ ...seat, room: room.code, host: room.host });
-  nav.go(`/room#${room.code}`, replace);
+/** To this phone's room, with a new seat in it: the room it knew may be over, or another one by now. `to`: another room of the table, a 'new' one, or 'none': out of the room and its game. */
+export async function goToRoom(replace = false, to?: string) {
+  set({ going: true });
+  try {
+    const { room } = await tableCall<Pick<TableSeat, 'room'>>('room', to ? { to } : {});
+    if (room) await saveSeat({ code: room.code, name: getProfile().name, token: room.seatToken });
+    const seat = tableSeat();
+    if (seat) writeSeat({ ...seat, room: room?.code ?? null, host: !!room?.host });
+    nav.go(room ? `/room#${room.code}` : '/', replace); // home lists the rooms
+  } catch (e) {
+    set({ going: false });
+    throw e;
+  }
 }
+/** The next room is on screen. */
+export const arrived = () => set({ going: false });
 
 export async function leaveTable() {
   await tableCall('leave').catch((e: TableError) => {
@@ -181,7 +190,7 @@ function connect() {
       attempt = 0;
       set({ table: m, online: true });
     } else if (m.type === 'over') {
-      const over = { why: m.why, label: state.table?.label ?? seat.label, cafe: seat.cafe.name, loyalty: m.loyalty };
+      const over = { why: m.why, label: state.table?.label ?? seat.label, cafe: seat.cafe.name, loyalty: m.loyalty, night: m.night };
       writeSeat(null);
       if (m.why !== 'left') set({ over });
     }

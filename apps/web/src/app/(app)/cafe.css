@@ -34,3 +34,13 @@
 .table-invite { margin: 14px 0; }
 .table-invite summary { min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .landing-head + .table-bar, .lobby header + .table-bar { margin-top: 10px; }
+.table-rooms { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, currentColor 10%, transparent); }
+.table-rooms h2 { margin: 0; font-size: 17px; }
+.table-rooms ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.table-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.table-rooms li span { min-width: 0; overflow-wrap: anywhere; }
+.table-rooms li small { display: block; }
+.table-rooms em { flex: none; font-style: normal; font-weight: 600; font-size: 14px; }
+.table-rooms .btn { flex: none; min-height: 44px; }
+.table-night summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.table-night ol { max-height: 30vh; margin: 0 0 10px; overflow-y: auto; }

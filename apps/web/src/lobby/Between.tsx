@@ -2,6 +2,8 @@
 import type { useRoom } from '../table/useRoom';
 import { Avatar } from '../avatar/Avatar';
 import { PoweredBy, TableBar } from '../cafe/TableBar';
+import { TableRooms } from '../cafe/TableRooms';
+import type { Board } from './Night';
 import { HostAway } from '../table/LiveTable';
 import { useState } from 'react';
 
@@ -9,7 +11,7 @@ import { useState } from 'react';
  * The lobby between games: nobody leaves the room. Who is here, what was played, three small numbers, and the host's
  * buttons for what comes next. Once the host has picked, the room moves every phone on to that game's own lobby.
  */
-export function Between({ room, ready = false, game, winners = [], now, onResults, onPick, again, random, endNight, leave, atTable }: { room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; /** Open the leaderboard of the game that just ended. */ onResults?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** For everyone but the host. */ leave?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
+export function Between({ room, ready = false, game, winners = [], now, onResults, onPick, again, random, endNight, leave, atTable, board }: { /** The cafe table's own game night, over all its rooms. */ board: Board | null; room: ReturnType<typeof useRoom>; /** They asked to play again. */ ready?: boolean; /** The game that just ended, for someone who was in it. */ game?: string; winners?: readonly string[]; /** The game the others are playing: this phone came in during it. */ now?: string; /** Open the leaderboard of the game that just ended. */ onResults?: () => void; onPick: () => void; again: () => Promise<void>; random: () => Promise<void>; endNight?: () => void; /** For everyone but the host. */ leave?: () => void; /** This is a cafe table's room. */ atTable: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = (move: () => Promise<void>) => () => {
@@ -20,7 +22,8 @@ export function Between({ room, ready = false, game, winners = [], now, onResult
   const gm = room.role === 'gm';
   const seats = room.lobby?.seats ?? room.snapshot?.seats.map((s) => ({ ...s, connected: true })) ?? [];
   const host = seats.find((s) => s.role === 'gm');
-  const night = room.lobby?.night;
+  const night = board?.night ?? room.lobby?.night;
+  const me = board ? board.me : room.seat;
   const winsOf = (seat: string) => night?.scores.find((s) => s.seat === seat)?.wins ?? 0;
   // Someone who won and has left since still shows by name in the list of games.
   const nameOf = (seat: string) => seats.find((s) => s.id === seat)?.name ?? night?.scores.find((s) => s.seat === seat)?.name ?? 'Someone';
@@ -70,14 +73,15 @@ export function Between({ room, ready = false, game, winners = [], now, onResult
           </div>
           <div>
             <dt>Your wins</dt>
-            <dd>{winsOf(room.seat ?? '')}</dd>
+            <dd>{winsOf(me ?? '')}</dd>
           </div>
           <div>
             <dt>{lead.length > 1 ? 'Tied for the lead' : 'In the lead'}</dt>
-            <dd>{lead.length > 1 ? lead.length : lead[0] ? (lead[0].seat === room.seat ? 'You' : lead[0].name) : '–'}</dd>
+            <dd>{lead.length > 1 ? lead.length : lead[0] ? (lead[0].seat === me ? 'You' : lead[0].name) : '–'}</dd>
           </div>
         </dl>
       )}
+      {atTable && <TableRooms inRoom />}
       {games.length > 0 && (
         <section className="bw-games" aria-label="Played so far">
           <h2>Played so far</h2>

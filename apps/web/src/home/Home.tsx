@@ -3,6 +3,7 @@ import { useDismiss } from '../dismiss';
 import { imageUrl, offGames, useCafe } from '../cafe/look';
 import { goToRoom, nav, useTable } from '../cafe/seat';
 import { PoweredBy, TableBar, useAsk } from '../cafe/TableBar';
+import { TableRooms } from '../cafe/TableRooms';
 import { ALL_GAMES, type Game, type GameId, findGame, resolveGame, rulesFor } from '@cardtable/templates';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -186,7 +187,7 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
   const cafe = useCafe();
   // At a cafe's table, everyone plays in the table's room: its host picks there.
   const { seat, table } = useTable();
-  const tableRoom = !room && seat ? (table?.roomCode ?? seat.room) : null;
+  const tableRoom = !room && seat ? (table ? table.roomCode : seat.room) : null;
   const { busy, error, ask } = useAsk();
   return (
     <Sheet label={game.name} onClose={onClose} className="game-sheet" skin={skinOf(game.id)}>
@@ -229,10 +230,10 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
             <span>Same deal, each on your own phone, whenever you like.</span>
           </a>
         )}
-        {multi && game.online && tableRoom && !seat?.host && (
+        {multi && game.online && !room && seat && !(tableRoom && seat.host) && (
           <button type="button" className="choice primary-choice" disabled={busy} onClick={ask(goToRoom)}>
             <strong>Play at your table</strong>
-            <span>Everyone at {seat!.label} on their own phone. The host picks the game there.</span>
+            <span>Everyone at {seat.label} on their own phone. The host picks the game there.</span>
           </button>
         )}
         {error && <p role="alert">{error}</p>}
@@ -242,7 +243,7 @@ export function GameSheet({ game, room, onClose }: { game: Game<GameId>; room?: 
             <span>Everyone at {seat.label} on their own phone.</span>
           </a>
         )}
-        {multi && game.online && !tableRoom && (
+        {multi && game.online && !tableRoom && (room || !seat) && (
           <a href={`${setupLink('/create', game, options)}${room ? `&room=${room}` : ''}`} className="choice primary-choice" onClick={pick}>
             <strong>{room ? 'Play this next' : 'Play online with friends'}</strong>
             <span>{room ? `Everyone in room ${room} stays. No new code needed.` : 'Everyone on their own phone. Invite with a link, QR or code.'}</span>
@@ -587,6 +588,15 @@ export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g
               Back to the room
             </a>
           </section>
+        ) : seat ? (
+          <TableRooms />
+        ) : cafe ? (
+          <section className="bt-ticket" aria-label="Play at your table">
+            <p>At {cafe.name}? Scan the QR on your table to play together.</p>
+            <button type="button" className="bt-scanbtn" onClick={() => setSheet('scan')}>
+              Scan your table’s QR
+            </button>
+          </section>
         ) : (
         <section className="bt-ticket" aria-label="Join a game">
           <p>Already have a code? Enter it to join.</p>
@@ -596,7 +606,7 @@ export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g
           </button>
         </section>
         )}
-        {lastRoom && lastRoom !== seat?.room && (
+        {lastRoom && !seat && (
           <a className="bt-back-room" href={`/room#${lastRoom}`}>
             <span>
               You were in room <strong>{lastRoom}</strong>
@@ -604,7 +614,7 @@ export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g
             <span className="bt-go">Go back ›</span>
           </a>
         )}
-        {!room && !pick && !seat && (
+        {!room && !pick && !seat && !cafe && (
           <a className="bt-night" href="/night">
             <span>
               <strong>Game night</strong>

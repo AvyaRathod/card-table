@@ -219,16 +219,16 @@ describe('at the table', () => {
     const id = await on({ trigger: { on: 'games', games: 1 } });
     const seat = await open();
     const a = await phone(seat);
-    const host = await connect(seat.room.code);
-    host.send({ type: 'hello', roomCode: seat.room.code, seatToken: seat.room.seatToken, lastSeq: 0 });
+    const host = await connect(seat.room!.code);
+    host.send({ type: 'hello', roomCode: seat.room!.code, seatToken: seat.room!.seatToken, lastSeq: 0 });
     await host.next('welcome');
     for (let i = 0; i < 2; i++) {
       const ben = await join(seat.code);
-      const c = await connect(ben.room.code);
-      c.send({ type: 'hello', roomCode: ben.room.code, seatToken: ben.room.seatToken, lastSeq: 0 });
+      const c = await connect(ben.room!.code);
+      c.send({ type: 'hello', roomCode: ben.room!.code, seatToken: ben.room!.seatToken, lastSeq: 0 });
       await c.next('welcome');
     }
-    await call('POST', `/rooms/${seat.room.code}/next`, { gmToken: seat.room.seatToken, game: 'most-likely-to' });
+    await call('POST', `/rooms/${seat.room!.code}/next`, { gmToken: seat.room!.seatToken, game: 'most-likely-to' });
     host.send(act('go', { type: 'start' }));
     await host.until('started');
     await a.offers((o) => o.length === 0);

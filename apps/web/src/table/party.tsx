@@ -196,10 +196,13 @@ export const Recap = ({ label, children }: { label: string; children: ReactNode 
 /** In a game night, for everyone but the host: gives up the seat, after a check. */
 export const LeaveNight = createContext<(() => void) | undefined>(undefined);
 
+/** In a game night, the host too: out of the game and its room, which stays shut until the game ends. */
+export const LeaveGame = createContext<(() => void) | undefined>(undefined);
+
 /** Back to the home page from a game, after a "Leave the game?" check. */
 export function LeaveButton() {
   const [ask, setAsk] = useState(false);
-  const leaveNight = useContext(LeaveNight);
+  const leaveGame = useContext(LeaveGame);
   return (
     <>
       <button type="button" className="btn icon-btn leave-btn" aria-label="Leave game" title="Leave game" onClick={() => setAsk(true)}>
@@ -211,22 +214,21 @@ export function LeaveButton() {
         <div className="overlay leave-overlay" {...backdrop(() => setAsk(false))}>
           <div className="overlay-box leave-box" role="dialog" aria-modal="true" aria-label="Leave the game?">
             <h2>Leave the game?</h2>
-            <p>You go back to all games. Others keep playing, and you can rejoin with the room code.</p>
+            <p>{leaveGame ? 'The others play on without you, and you can’t come back until this game ends.' : 'You go back to all games. Others keep playing, and you can rejoin with the room code.'}</p>
             <div className="over-buttons">
               <button type="button" className="btn" onClick={() => setAsk(false)}>
                 Stay
               </button>
-              <a className="btn primary-btn" href="/">
-                Leave
-              </a>
-            </div>
-            {leaveNight && (
-              <div className="over-more">
-                <button type="button" className="btn" onClick={leaveNight}>
-                  Leave the whole game night
+              {leaveGame ? (
+                <button type="button" className="btn primary-btn" onClick={leaveGame}>
+                  Leave
                 </button>
-              </div>
-            )}
+              ) : (
+                <a className="btn primary-btn" href="/">
+                  Leave
+                </a>
+              )}
+            </div>
           </div>
         </div>
       )}

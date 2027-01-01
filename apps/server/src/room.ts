@@ -66,11 +66,26 @@ export type TableRef = { cafeId: string; tableId: string; sessionId: string };
 /** What the cafe's Floor hears about its table's room, whole every time; `at` tells which of two is newer. Phones are the Floor's own ids. */
 export type RoomReport = {
   at: number;
+  code: string;
+  /** The host's name. */
+  host: string;
   /** Phones of the table connected to the room. */
   phones: string[];
+  /** Phones the host took out. */
+  out: string[];
   /** Other people connected and seated: friends who came by the room's link. */
   remote: number;
-  game: { id: string; gameId: string; players: number; atTable: string[]; startedAt: number; state: 'playing' | 'paused' | 'ended' } | null;
+  game: {
+    id: string;
+    gameId: string;
+    name: string;
+    players: number;
+    atTable: string[];
+    startedAt: number;
+    state: 'playing' | 'paused' | 'ended';
+    /** Once it has ended. `id` = the phone, or for a friend elsewhere their seat in this room. */
+    result?: Played[];
+  } | null;
 };
 /** Past this many seats the host is asked again, whatever `autoJoin` says: no game seats more. */
 const AUTO_SEATS = 40;
@@ -78,7 +93,7 @@ const nameKey = (name: string) => name.trim().toLowerCase();
 /** The host removed or refused `name`: they are not seated again without the host's say. */
 const barName = (m: Meta, name: string): Meta => ({ ...m, barred: [...new Set([...(m.barred ?? []), nameKey(name)])].slice(-50) });
 /** A game night so far: finished games, and every name that played (someone removed later keeps their wins). `startedAt` = the current game's start. */
-type NightLog = { games: { name: string; winners: SeatId[]; players: SeatId[] }[]; names: Record<SeatId, string>; startedAt?: number; ended?: true };
+export type NightLog = { games: { name: string; winners: SeatId[]; players: SeatId[] }[]; names: Record<SeatId, string>; startedAt?: number; ended?: true };
 /** A game that ends sooner than this without a winner was a false start (wrong game picked): it isn't counted. */
 const FALSE_START_MS = 2 * 60_000;
 /** Per-socket identity, survives hibernation. `seat` once seated, `joinId`+`name` while waiting in the lobby, `ok` = let in, seated when the game ends. */
@@ -105,19 +120,25 @@ const roundsOf = (rs: RulesState | null) => Math.max(1, rs?.guess?.turn ?? rs?.d
 /** The night with the game that just ended in `s` added to it. */
 function logGame(night: NightLog, s: GameState): NightLog {
   const { startedAt = 0, ...rest } = night;
-  const players = s.seats.filter((x) => x.plays);
+  return addGame(rest, { name: s.def.name, startedAt, players: playedIn(s) });
+}
+export type Played = { id: string; name: string; won: boolean };
+function playedIn(s: GameState): Played[] {
   // Bluff lists everyone who got out, in order; only the first one won.
   const named = playsToLast(s.def) ? (s.rules?.winners ?? []).slice(0, 1) : (s.rules?.winners ?? []);
-  const winners = named.filter((w) => players.some((p) => p.id === w));
+  return s.seats.filter((x) => x.plays).map((x) => ({ id: x.id, name: x.name, won: named.includes(x.id) }));
+}
+export function addGame(rest: NightLog, { name, startedAt, players }: { name: string; startedAt: number; players: Played[] }): NightLog {
+  const winners = players.filter((p) => p.won).map((p) => p.id);
   if (!winners.length && Date.now() - startedAt < FALSE_START_MS) return rest;
   return {
     ...rest,
-    games: [...night.games, { name: s.def.name, winners, players: players.map((p) => p.id) }],
-    names: { ...night.names, ...Object.fromEntries(players.map((p) => [p.id, p.name])) },
+    games: [...rest.games, { name, winners, players: players.map((p) => p.id) }],
+    names: { ...rest.names, ...Object.fromEntries(players.map((p) => [p.id, p.name])) },
   };
 }
 /** What phones are told: each player's wins, most first. */
-const nightView = (n: NightLog): Night => ({
+export const nightView = (n: NightLog): Night => ({
   games: n.games.map(({ name, winners }) => ({ name, winners })),
   scores: Object.entries(n.names)
     .map(([seat, name]) => ({ seat, name, wins: n.games.filter((g) => g.winners.includes(seat)).length, played: n.games.filter((g) => g.players.includes(seat)).length }))
@@ -234,12 +255,13 @@ export class Room extends DurableObject<Env> {
 
   /**
    * A seat for a phone that is at the table, whatever `autoJoin` says; its own seat again if it has one. `gone` = this room is
-   * over or no longer the table's; `removed` = the host took this phone out.
+   * over or no longer the table's; `removed` = the host took this phone out; `playing` = a game is on, so nobody new comes in.
    */
-  async seatFromTable(sessionId: string, phone: string, name: string): Promise<{ token: string; host: boolean } | 'gone' | 'removed'> {
+  async seatFromTable(sessionId: string, phone: string, name: string): Promise<{ token: string; host: boolean } | 'gone' | 'removed' | 'playing'> {
     if (!this.atTable(sessionId) || this.meta!.closed) return 'gone';
     const had = this.phoneSeat(phone);
     if (had) return this.seats().some((s) => s.id === had) ? { token: this.meta!.phones![had]!.token, host: had === this.gm() } : 'removed';
+    if (this.running()) return 'playing';
     const puts: Record<string, unknown> = {};
     const { seat, token } = this.addSeat(name, true, puts);
     puts.meta = this.meta = { ...this.meta!, phones: { ...this.meta!.phones, [seat.id]: { phone, token } } };
@@ -248,18 +270,30 @@ export class Room extends DurableObject<Env> {
     return { token, host: false };
   }
 
-  /** Staff took this phone away: its seat and token go. A host's place goes to someone else; `empty` = there was nobody, so the room is gone. */
-  async kickPhone(sessionId: string, phone: string): Promise<'ok' | 'empty'> {
+  /** Is this phone playing in a game that is still on? */
+  inGame(sessionId: string, phone: string): boolean {
     const seat = this.atTable(sessionId) ? this.phoneSeat(phone) : undefined;
-    if (!seat) return 'ok';
+    return !!seat && this.running() && this.state!.seats.some((s) => s.id === seat);
+  }
+
+  /**
+   * Staff took this phone away, or (`moved`) it left the room but not the table: its seat and token go. A host's place
+   * goes to someone else; with nobody left the room is gone.
+   */
+  async kickPhone(sessionId: string, phone: string, moved = false): Promise<void> {
+    const seat = this.atTable(sessionId) ? this.phoneSeat(phone) : undefined;
+    if (!seat) return;
+    // The host had taken it out: that stays known, or going to another room and back would undo it.
+    if (moved && !this.seats().some((s) => s.id === seat)) return;
     await this.ctx.storage.delete(`tok:${this.meta!.phones![seat]!.token}`);
-    await this.forgetPhone(sessionId, phone, true);
+    await this.forgetPhone(sessionId, phone, moved ? undefined : true);
+    if (this.seats().some((s) => s.id === seat)) await this.giveUp(seat, moved); // else the host had removed it already
+  }
+
+  /** `seat` goes, in a game too. A host's place goes to someone else; with nobody left the room is gone. `itself`: nobody took it out. */
+  private async giveUp(seat: SeatId, itself: boolean) {
     const others = this.seats().filter((s) => s.id !== seat);
-    if (others.length === this.seats().length) return 'ok'; // the host had removed it already
-    if (!others.length) {
-      await this.closeForTable(sessionId);
-      return 'empty';
-    }
+    if (!others.length) return this.close();
     const playing = (id: SeatId) => !this.running() || this.state!.seats.some((s) => s.id === id);
     if (seat === this.gm()) {
       const on = this.connected();
@@ -271,24 +305,28 @@ export class Room extends DurableObject<Env> {
         this.closeSeat(seat);
         await this.toLobby({ seats: others.map((s, i) => (i ? s : { ...s, role: 'gm' as const })), successor: null });
         await this.clearAway(others[0]!.id);
-        return 'ok';
+        return;
       }
     }
     if (this.running() && playing(seat)) {
       const res = engine.apply(this.state!, null, { type: 'remove', seat }, cryptoRng);
-      if (!res.ok) throw new Error(`could not remove a phone: ${res.reason}`);
-      await this.commit(res.events, null, {});
-      return 'ok';
+      if (!res.ok) throw new Error(`could not remove a seat: ${res.reason}`);
+      await this.commit(res.events, null, {}, undefined, undefined, itself);
+      return;
     }
     this.closeSeat(seat);
     const without = (list?: Seat[]) => list?.filter((s) => s.id !== seat);
-    if (this.state && !this.running()) await this.toLobby({ seats: without(this.seats())! }); // a finished game takes no more events
+    if (itself && this.state && !this.running()) {
+      // The others may still be looking at the results.
+      this.meta = { ...this.meta!, late: without(this.meta!.late), gone: [...(this.meta!.gone ?? []), seat], successor: this.meta!.successor === seat ? null : this.meta!.successor };
+      await this.ctx.storage.put('meta', this.meta);
+      this.lobby();
+    } else if (this.state && !this.running()) await this.toLobby({ seats: without(this.seats())! }); // a finished game takes no more events
     else {
       this.meta = { ...this.meta!, seats: without(this.meta!.seats)!, late: without(this.meta!.late), successor: this.meta!.successor === seat ? null : this.meta!.successor };
       await this.ctx.storage.put('meta', this.meta);
       this.lobby();
     }
-    return 'ok';
   }
 
   /** The phone is no longer at the table, but keeps its seat in the room. `asks`: see Meta. */
@@ -360,11 +398,19 @@ export class Room extends DurableObject<Env> {
     const phones = this.meta!.phones ?? {};
     const on = [...this.connected(except)].filter((id): id is SeatId => !!id);
     const { play, state } = this;
+    const idOf = (seat: SeatId) => phones[seat]?.phone || `${this.meta!.code}:${seat}`;
     return {
       at: Date.now(),
+      code: this.meta!.code,
+      host: this.seats().find((s) => s.role === 'gm')?.name ?? '',
       phones: on.flatMap((id) => phones[id]?.phone || []),
+      out: Object.entries(phones).flatMap(([id, p]) => (p.phone && !this.seats().some((s) => s.id === id) ? [p.phone] : [])),
       remote: on.filter((id) => !phones[id]).length,
-      game: play && state ? { id: play.id, gameId: play.gameId, players: play.players, atTable: state.seats.flatMap((s) => (s.plays && phones[s.id]?.phone) || []), startedAt: play.startedAt, state: state.phase } : null,
+      game: play && state ? {
+        id: play.id, gameId: play.gameId, name: state.def.name, players: play.players, startedAt: play.startedAt, state: state.phase,
+        atTable: state.seats.flatMap((s) => (s.plays && phones[s.id]?.phone) || []),
+        ...(state.phase === 'ended' && { result: playedIn(state).map((p) => ({ ...p, id: idOf(p.id) })) }),
+      } : null,
     };
   }
 
@@ -665,9 +711,9 @@ export class Room extends DurableObject<Env> {
     after.push(() => send(ws, { type: 'welcome', seat: joined.id, role: 'player', seatToken: token, snapshot: null, ...this.gameNo() }));
   }
 
-  /** Seat everyone waiting who needs no answer from the host; during a game too (`late`): they play from the next one. */
+  /** Seat everyone waiting who needs no answer from the host. Nobody comes in during a game: they wait until it ends. */
   seatWaiting(puts: Record<string, unknown>, after: (() => void)[]) {
-    if (this.meta!.night?.ended) return;
+    if (this.meta!.night?.ended || this.running()) return;
     for (const { ws, att } of this.sockets()) if (att.joinId && this.welcomeIn(att)) this.seatJoiner(ws, att, true, puts, after);
   }
 
@@ -724,7 +770,7 @@ export class Room extends DurableObject<Env> {
     const msg: ServerMsg = {
       type: 'lobby',
       seats: this.seats().map((s) => ({ ...s, connected: on.has(s.id) })),
-      pending: socks.flatMap(({ att }) => (att.joinId && !this.welcomeIn(att) ? [{ joinId: att.joinId, name: att.name! }] : [])),
+      pending: socks.flatMap(({ att }) => (att.joinId && !this.running() && !this.welcomeIn(att) ? [{ joinId: att.joinId, name: att.name! }] : [])),
       successor: this.meta!.successor ?? null,
       votes: Object.values(this.votes).reduce<Record<string, number>>((n, c) => ((n[c] = (n[c] ?? 0) + 1), n), {}),
       ...(this.meta!.def && { game: { id: this.meta!.def.id, name: this.meta!.def.name } }),
@@ -740,6 +786,8 @@ export class Room extends DurableObject<Env> {
     const done = (await this.ctx.storage.get<ReqResult[]>(reqKey)) ?? [];
     const prev = done.find((r) => r.reqId === reqId);
     if (prev) return this.reply(seat, reqId, prev);
+    // A game goes on without its host; between games they end the night or hand over.
+    if (intent.type === 'leave' && this.meta!.night && this.running() && seat === this.gm()) return this.giveUp(seat, true);
 
     const puts: Record<string, unknown> = {};
     const after: (() => void)[] = [];
@@ -792,7 +840,7 @@ export class Room extends DurableObject<Env> {
    * actor, capped by maxRuleIntents), followed by ruleFlag notes and a `rules` event when the public view changed;
    * all of it commits atomically with the RulesState and reaches the sender under the same reqId.
    */
-  async commit(bodies: EventBody[], actor: SeatId | null, puts: Record<string, unknown>, req?: { seat: SeatId; reqId: string; done: ReqResult[] }, step?: Step) {
+  async commit(bodies: EventBody[], actor: SeatId | null, puts: Record<string, unknown>, req?: { seat: SeatId; reqId: string; done: ReqResult[] }, step?: Step, leaving = false) {
     let s = this.state;
     let rs = this.rs;
     const committed: [Event, GameState][] = [];
@@ -807,7 +855,7 @@ export class Room extends DurableObject<Env> {
       if (e.kind === 'ended' && !this.meta!.night) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), closed: true };
       if ((e.kind === 'gmChanged' || e.kind === 'seatRemoved') && e.seat === this.meta!.successor) puts.meta = { ...((puts.meta as Meta) ?? this.meta!), successor: null };
       // Someone who left by themselves may come back without the host's yes.
-      if (e.kind === 'seatRemoved' && e.seat !== req?.seat) puts.meta = barName((puts.meta as Meta) ?? this.meta!, committed.at(-1)![1].seats.find((x) => x.id === e.seat)?.name ?? '');
+      if (e.kind === 'seatRemoved' && !leaving && e.seat !== req?.seat) puts.meta = barName((puts.meta as Meta) ?? this.meta!, committed.at(-1)![1].seats.find((x) => x.id === e.seat)?.name ?? '');
       if (rs && e.kind !== 'ruleFlag' && e.kind !== 'rules') take(afterEvent(s.def, s, rs, e), e.seq);
     };
     const note = (messages: string[], target?: number) => push({ kind: 'ruleFlag', verdict: 'note', ruleIds: [], messages, ...(target ? { target } : {}) }, null);
@@ -874,7 +922,7 @@ export class Room extends DurableObject<Env> {
     // A removed seat hears its seatRemoved first, then loses its sockets (its token no longer matches a seat).
     for (const [e] of committed) if (e.kind === 'seatRemoved') for (const { ws, att } of this.sockets()) if (att.seat === e.seat) this.fail(ws, 'denied', 'removed by the GM');
     const seated = over && (await this.admit());
-    if (kinds.has('seatRemoved') || kinds.has('gmChanged') || seated || (over && this.meta!.night)) this.lobby();
+    if (kinds.has('seatRemoved') || kinds.has('gmChanged') || seated || over) this.lobby(); // over: also whoever waited at the door
     else if (kinds.has('phase')) this.tellFloor();
   }
 
@@ -1024,7 +1072,7 @@ export class Room extends DurableObject<Env> {
       this.fail(pending.ws, 'denied');
       return { ok: true, events: [] };
     }
-    // During a game they get their seat beside it (`late`), so they are in the room at once and play from the next one.
+    if (this.running()) return { ok: false, reason: 'wait until the game has ended' };
     this.seatJoiner(pending.ws, pending.att, intent.plays ?? true, puts, after);
     return { ok: true, events: [] };
   }
