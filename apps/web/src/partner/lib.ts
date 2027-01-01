@@ -13,7 +13,7 @@ export const imageUrl = (id: string | null) => (id ? `${SERVER_URL}/cafes/api/im
 export const SIGNED_OUT = 'You have been signed out, so nothing was saved.';
 export const errorText = (e: unknown) => (!isSignedIn() ? SIGNED_OUT : e instanceof Error ? e.message : String(e));
 
-/** An invite waits on the phone while its reader signs in: the link that confirms an email address comes back to /signin with nothing else. */
+/** An invite waits on the phone while its reader signs in: /signin sends them on to it. */
 const INVITE = 'cardtable.invite';
 export const pendingInvite = () => localStorage.getItem(INVITE);
 export const keepInvite = (token: string) => localStorage.setItem(INVITE, token);

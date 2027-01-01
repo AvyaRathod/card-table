@@ -8,14 +8,14 @@ const put = async (game: string, stage: unknown, headers?: Record<string, string
 const off = async () => ((await (await SELF.fetch(`${BASE}/games`)).json()) as { off: string[] }).off;
 const adminGet = (token: string) => SELF.fetch(`${BASE}/admin/api/games`, { headers: { Authorization: `Bearer ${token}` } });
 
-describe('admin sign-in (Supabase token)', () => {
+describe('admin sign-in (Neon Auth token)', () => {
   it('lets in only a valid token for an allowed email', async () => {
     expect((await SELF.fetch(`${BASE}/admin/api/games`)).status).toBe(401);
     expect((await adminGet(await accessToken())).status).toBe(200);
     expect((await adminGet(await accessToken(PLAYER_ID))).status).toBe(403); // signed in, but a player
     expect((await adminGet(await accessToken('00000000-0000-4000-8000-000000000000'))).status).toBe(401); // no such user
     expect((await adminGet(await accessToken(undefined, { aud: 'another-app' }))).status).toBe(401);
-    expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.supabase.co/auth/v1' }))).status).toBe(401);
+    expect((await adminGet(await accessToken(undefined, { iss: 'https://evil.test' }))).status).toBe(401);
     expect((await adminGet(await accessToken(undefined, { exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
     expect((await adminGet('not-a-token')).status).toBe(401);
   });
@@ -26,9 +26,9 @@ describe('admin sign-in (Supabase token)', () => {
     expect((await adminGet(forged)).status).toBe(401);
   });
 
-  it('fails closed when Supabase is not configured', async () => {
+  it('fails closed when sign-in is not configured', async () => {
     const req = new Request(`${BASE}/admin/api/games`, { headers: await asAdmin() });
-    expect((await worker.fetch(req, { ...env, SUPABASE_URL: undefined }, createExecutionContext())).status).toBe(401);
+    expect((await worker.fetch(req, { ...env, NEON_AUTH_URL: undefined }, createExecutionContext())).status).toBe(401);
   });
 });
 

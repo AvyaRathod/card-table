@@ -1,7 +1,7 @@
 # A push to main goes to the live site (https://unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
-# typecheck, test against a local Supabase database, apply the Supabase migrations (main only), then deploy the Worker (web + server) to Cloudflare.
-# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and SUPABASE_DB_URL (the session
-# pooler connection string, postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres).
+# typecheck, test against a local Supabase database, apply the migrations to that site's Neon branch, then deploy the Worker (web + server) to Cloudflare.
+# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and NEON_API_KEY (this Neon
+# project only). Repository variables: NEON_PROJECT_ID, HYPERDRIVE_LIVE and HYPERDRIVE_TEST. supabase/link-neon.sh sets the Neon ones.
 name: Deploy
 
 on:
@@ -38,17 +38,23 @@ jobs:
       - name: Test
         run: for d in packages/* apps/web apps/server e2e; do (cd "$d" && pnpm exec vitest run --passWithNoTests) || exit 1; done
 
-      # The test site still shares the live database, so only main may change it.
-      - name: Apply Supabase migrations
-        if: github.ref_name == 'main'
-        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+      # main changes the Neon branch `production`, dev the branch `dev`; no other git branch gets here (see `on` and `if` above).
+      - name: Apply database migrations
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
+        run: |
+          DATABASE_URL=$(npx -y neon@9.26.0 connection-string "$NEON_BRANCH" --project-id "$NEON_PROJECT_ID" | sed -E 's/channel_binding=[^&]*&?//; s/[?&]$//') # the Supabase tool doesn't know that option
+          echo "::add-mask::$DATABASE_URL"
+          psql "$DATABASE_URL" -Atc 'select max(version) from supabase_migrations.schema_migrations' || { echo "::error::Neon branch $NEON_BRANCH is empty: run supabase/copy-to-neon.sh first"; exit 1; }
+          supabase db push --remote="$DATABASE_URL" --include-all --yes
 
       - name: Build and deploy
         working-directory: apps/server
         run: pnpm run cf:deploy ${{ github.ref_name == 'main' && 'live' || 'test' }}
         env:
+          HYPERDRIVE_ID: ${{ github.ref_name == 'main' && vars.HYPERDRIVE_LIVE || vars.HYPERDRIVE_TEST }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # PostHog (analytics + error tracking); the web build reads them. Unset = analytics off.

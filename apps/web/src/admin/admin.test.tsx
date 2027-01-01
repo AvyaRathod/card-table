@@ -8,13 +8,11 @@ const row = (gameId: string, stage: string) => ({ gameId, stage, updatedAt: '202
 const reply = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 const session = (access_token: string, expires_at = Math.floor(Date.now() / 1000) + 3600) =>
-  localStorage.setItem('cardtable.session', JSON.stringify({ access_token, refresh_token: 'refresh', expires_at }));
+  localStorage.setItem('cardtable.session', JSON.stringify({ access_token, expires_at }));
 // jsdom can't navigate: record where the page sends us instead.
 const replace = vi.fn();
 beforeEach(() => {
   session('tok');
-  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
-  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
   vi.stubGlobal('location', { ...window.location, replace });
 });
 afterEach(() => (cleanup(), vi.unstubAllGlobals(), vi.unstubAllEnvs(), localStorage.clear(), replace.mockReset()));
@@ -139,12 +137,13 @@ describe('admin', () => {
 
   it('refreshes an expiring session before calling the server', async () => {
     session('old', Math.floor(Date.now() / 1000) + 10);
+    const fresh = `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }))}.s`;
     const fetch = vi.fn((url: string) =>
-      url.includes('grant_type=refresh_token') ? reply(200, { access_token: 'fresh', refresh_token: 'r2', expires_in: 3600 }) : reply(200, url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [] }),
+      url.endsWith('/signin/api/refresh') ? reply(200, { token: fresh }) : reply(200, url.endsWith('/stats') ? STATS : { admin: 'admin@example.com', games: [] }),
     );
     vi.stubGlobal('fetch', fetch);
     render(<Admin />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fresh' }) })));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/admin\/api\/games$/), expect.objectContaining({ headers: expect.objectContaining({ Authorization: `Bearer ${fresh}` }) })));
   });
 });
 
