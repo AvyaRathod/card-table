@@ -29,13 +29,13 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <body>
         <header className="top band">
           <a className="brand" href="/about">
-            Banter
+            Unserious Games
           </a>
           <Nav />
         </header>
         <main>{children}</main>
         <footer className="foot band">
-          <p className="brand">Banter</p>
+          <p className="brand">Unserious Games</p>
           <nav aria-label="More">
             <a href="/?play">Play</a>
             <a href="/all-games">Games</a>
