@@ -9,6 +9,7 @@ import type { Challenge } from './challenge';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
+import { loginApi, purgeOldLogins } from './login';
 import { lostPage } from './lost';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
@@ -30,12 +31,12 @@ export interface Env {
   CHALLENGE: DurableObjectNamespace<Challenge>;
   /** One per partner cafe: its tables, live. */
   FLOOR: DurableObjectNamespace<Floor>;
-  /** Supabase Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
+  /** Postgres through Hyperdrive: game switches, content, profiles (supabase/migrations). */
   HYPERDRIVE: Hyperdrive;
-  /** The Supabase project that signs admins in (https://<ref>.supabase.co); unset = admin refused. */
-  SUPABASE_URL?: string;
-  /** Tests only: the Supabase signing keys as JSON, instead of fetching them from the project. */
-  SUPABASE_JWKS?: string;
+  /** Neon Auth's address for this database branch (login.ts); unset = nobody can sign in. */
+  NEON_AUTH_URL?: string;
+  /** Tests only: Neon Auth's signing keys as JSON, instead of fetching them. */
+  NEON_AUTH_JWKS?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
   /** Web app origin allowed by CORS; "*" in dev. */
@@ -71,6 +72,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1 });
     try {
+      await purgeOldLogins(sql);
       await cleanUp(sql);
     } catch (err) {
       await reportError(env, err, { where: 'worker.scheduled' });
@@ -231,6 +233,8 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     return r.ok ? json(r, 201) : json({ error: r.error }, r.status);
   }
 
+  if (url.pathname.startsWith('/signin/api/')) return loginApi(req, env, db, url);
+
   // Partner cafes. /cafes/api: public; /tables/api: a table's QR and the phones at it; /partner/api: a cafe's admins and staff.
   if (url.pathname.startsWith('/cafes/api/')) return withCors(await cafesApi(req, env, db, url), cors);
   if (url.pathname.startsWith('/tables/api/')) return withCors(await tablesApi(req, env, db, url), cors);
@@ -241,13 +245,13 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const cafe = /^\/(?:c\/)?([a-z0-9-]{3,40})\/?$/.exec(url.pathname.toLowerCase())?.[1];
   if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${url.origin}/c#${cafe}`, 302);
 
-  // GET /me → {id, email, role, cafes}: who the Supabase token belongs to, so the app knows where to send them.
+  // GET /me → {id, email, role, cafes}: who the token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
     const user = await currentUser(req, env, db);
     return user ? json({ ...user, cafes: await cafesOf(db(), user.id) }) : json({ error: 'sign in' }, 401);
   }
 
-  // /me/*: the signed-in player's own progress and friends (see progress.ts). Every route here needs a Supabase sign-in.
+  // /me/*: the signed-in player's own progress and friends (see progress.ts). Every route here needs a sign-in.
   // Not /profile or /friends: the Worker serves the web app's pages at those paths, and a page wins over an API route.
   if (url.pathname.startsWith('/me/')) {
     const user = await currentUser(req, env, db);

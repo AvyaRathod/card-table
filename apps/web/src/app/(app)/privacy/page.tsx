@@ -79,7 +79,7 @@ export default function PrivacyPage() {
         <h2>Who runs it for us</h2>
         <ul>
           <li>Cloudflare: the website and game rooms.</li>
-          <li>Supabase: accounts, results, friends, partner cafes’ records and what you send in our forms.</li>
+          <li>Neon: accounts, results, friends, partner cafes’ records and what you send in our forms.</li>
           <li>PostHog: analytics, screen recordings and crash reports.</li>
           <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
         </ul>

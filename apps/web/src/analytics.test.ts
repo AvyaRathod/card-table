@@ -73,7 +73,7 @@ describe('analytics', () => {
     expect(labelTap(null)).toBeNull();
   });
 
-  it('signed in: identified by the Supabase user id; sign-out starts a fresh anonymous id', () => {
+  it('signed in: identified by the account id; sign-out starts a fresh anonymous id', () => {
     localStorage.setItem('cardtable.session', JSON.stringify({ access_token: token }));
     setConsent({ experience: true });
     identifySession({ email: 'a@example.com', role: 'player' });

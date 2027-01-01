@@ -14,7 +14,7 @@ import {
 
 import type { Sql } from 'postgres';
 
-// The question-and-answer games' text in Supabase Postgres (supabase/migrations): reads for games, writes for /admin.
+// The question-and-answer games' text in Postgres (supabase/migrations): reads for games, writes for /admin.
 
 type PackRow = { id: string; gameId: string; name: string; about: string; builtin: boolean; enabled: boolean; position: number; updatedAt: Date; updatedBy: string };
 type ItemRow = { id: number; packId: string; kind: ItemKind; text: string; enabled: boolean; position: number; updatedAt: Date; updatedBy: string };

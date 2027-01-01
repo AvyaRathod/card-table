@@ -3,7 +3,7 @@
   "name": "cardtable-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  // postgres.js (Supabase) needs Node built-ins.
+  // postgres.js needs Node built-ins.
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [
     { "name": "ROOM", "class_name": "Room" },
@@ -21,9 +21,9 @@
   ],
   // Daily: old details of table sessions are deleted (src/index.ts scheduled).
   "triggers": { "crons": ["17 3 * * *"] },
-  // Supabase Postgres (session pooler, caching off). Local dev and tests use `supabase start` on this machine.
+  // Neon Postgres, caching off; deploy.sh puts in the id. Tests use a local database (`supabase db start`).
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "f36d92a3ebaf45c98fc089320616a331", "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:54322/postgres" }
+    { "binding": "HYPERDRIVE", "id": "HYPERDRIVE_ID", "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:54322/postgres" }
   ],
-  "vars": { "ALLOWED_ORIGIN": "*", "SUPABASE_URL": "https://fodrvlvxdaoddqhwwexb.supabase.co" }
+  "vars": { "ALLOWED_ORIGIN": "*" }
 }

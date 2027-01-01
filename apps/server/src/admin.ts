@@ -1,11 +1,11 @@
-import { type JSONWebKeySet, type JWTVerifyGetKey, createLocalJWKSet, createRemoteJWKSet, jwtVerify } from 'jose';
+import { type JSONWebKeySet, type JWTPayload, type JWTVerifyGetKey, createLocalJWKSet, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Sql } from 'postgres';
 import type { Env } from './index';
 
 let remote: { url: string; keys: JWTVerifyGetKey } | null = null;
 const keysFor = (env: Env, url: string): JWTVerifyGetKey => {
-  if (env.SUPABASE_JWKS) return createLocalJWKSet(JSON.parse(env.SUPABASE_JWKS) as JSONWebKeySet);
-  if (remote?.url !== url) remote = { url, keys: createRemoteJWKSet(new URL(`${url}/auth/v1/.well-known/jwks.json`)) };
+  if (env.NEON_AUTH_JWKS) return createLocalJWKSet(JSON.parse(env.NEON_AUTH_JWKS) as JSONWebKeySet);
+  if (remote?.url !== url) remote = { url, keys: createRemoteJWKSet(new URL(`${url}/.well-known/jwks.json`)) };
   return remote.keys;
 };
 
@@ -13,25 +13,35 @@ export type Role = 'player' | 'admin';
 export type User = { id: string; email: string; role: Role };
 
 /**
- * The signed-in user, or null. The web app signs in with Supabase Auth and sends its access token as
- * `Authorization: Bearer`; this checks the signature (the project's published keys), the issuer (our project), the
- * audience and expiry, then reads the user's role from public.profiles (every sign-up is a player; admins are promoted
- * in SQL). Fails closed when any of it is missing.
+ * The signed-in user, or null. The web app signs in through login.ts and sends Neon Auth's token as `Authorization: Bearer`;
+ * this checks the signature (the published keys), who it is from and for (our Neon branch) and expiry, then finds the
+ * profile, which holds the role (every sign-up is a player; admins are promoted in SQL). Fails closed when any of it is missing.
  */
 export async function currentUser(req: Request, env: Env, db: () => Sql): Promise<User | null> {
   const token = /^Bearer (.+)$/.exec(req.headers.get('Authorization') ?? '')?.[1];
-  const url = env.SUPABASE_URL?.replace(/\/+$/, '');
+  const url = env.NEON_AUTH_URL?.replace(/\/+$/, '');
   if (!token || !url) return null;
-  let sub: string;
+  const from = new URL(url).origin;
+  let claims: JWTPayload;
   try {
-    const { payload } = await jwtVerify(token, keysFor(env, url), { issuer: `${url}/auth/v1`, audience: 'authenticated', algorithms: ['ES256', 'RS256'] });
-    if (typeof payload.sub !== 'string') return null;
-    sub = payload.sub;
+    claims = (await jwtVerify(token, keysFor(env, url), { issuer: from, audience: from, algorithms: ['EdDSA'] })).payload;
   } catch {
     return null;
   }
-  const [row] = await db()<{ email: string | null; role: Role }[]>`SELECT email, role FROM profiles WHERE id = ${sub}::uuid`;
-  return row ? { id: sub, email: row.email ?? '', role: row.role } : null;
+  const { sub, email, emailVerified } = claims;
+  if (typeof sub !== 'string') return null;
+  const [row] = await db()<Row[]>`SELECT id, email, role FROM profiles WHERE auth_id = ${sub}::uuid`;
+  const found = row ?? (emailVerified === true && typeof email === 'string' ? await claimProfile(db(), sub, email) : null);
+  return found ? { id: found.id, email: found.email ?? '', role: found.role } : null;
+}
+
+type Row = { id: string; email: string | null; role: Role };
+/** First time here: the profile with this email address (from before Neon), or a new one. Only for a confirmed address: a profile may be an admin's or a cafe owner's. */
+async function claimProfile(sql: Sql, authId: string, email: string): Promise<Row | null> {
+  const [row] = await sql<Row[]>`
+    INSERT INTO profiles (id, auth_id, email) VALUES (${authId}::uuid, ${authId}::uuid, ${email})
+    ON CONFLICT (lower(email)) DO UPDATE SET auth_id = excluded.auth_id RETURNING id, email, role`;
+  return row ?? null;
 }
 
 /** Where a game is in its life. `testing`: only admins can see and host it (others join by the room's link). `off`: nobody. */

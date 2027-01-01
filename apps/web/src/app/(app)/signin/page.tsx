@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { NewPassword, SignIn } from '../../../auth/SignIn';
-import { isSignedIn, linkError, takeSessionFromUrl } from '../../../auth/auth';
+import { SignIn } from '../../../auth/SignIn';
+import { isSignedIn } from '../../../auth/auth';
 import { identifySession } from '../../../analytics';
 import { me } from '../../../lobby/api';
 import { pendingInvite } from '../../../partner/lib';
@@ -21,7 +21,6 @@ const nextPath = () => {
 export default function SignInPage() {
   const [refused, setRefused] = useState<string>();
   const [ready, setReady] = useState(false);
-  const [resetting, setResetting] = useState(false);
 
   const route = useCallback(async () => {
     const user = await me();
@@ -32,10 +31,7 @@ export default function SignInPage() {
   }, []);
 
   useEffect(() => {
-    const problem = linkError();
-    if (problem) setRefused(`${problem}. Ask for a new link.`);
-    if (takeSessionFromUrl() === 'recovery') setResetting(true);
-    else if (isSignedIn()) void route();
+    if (isSignedIn()) void route();
     else setReady(true);
   }, [route]);
 
@@ -44,7 +40,6 @@ export default function SignInPage() {
       <a href="/" className="back-link">
         ← All games
       </a>
-      {resetting && <NewPassword onDone={() => void route()} />}
       {ready && pendingInvite() && <p className="lead">Sign in or create an account to join the cafe that invited you.</p>}
       {ready && <SignIn create={new URLSearchParams(location.search).has('new')} onSignedIn={() => void route()} refused={refused} />}
     </main>

@@ -94,7 +94,7 @@ export function hideRoomCodes(e: CaptureResult | null): CaptureResult | null {
   return { ...e, properties: clean(e.properties) as Properties, ...(e.$set && { $set: clean(e.$set) as Properties }), ...(e.$set_once && { $set_once: clean(e.$set_once) as Properties }) };
 }
 
-/** The Supabase user id in the saved session's access token (read, not verified: only for linking analytics). */
+/** The account id in the saved session's access token (read, not verified: only for linking analytics). */
 function sessionUserId(): string | null {
   try {
     const s = JSON.parse(localStorage.getItem('cardtable.session') ?? 'null') as { access_token?: string } | null;
@@ -158,7 +158,7 @@ export type Events = {
   // Account and app
   user_signed_in: Record<string, never>;
   user_signed_up: { email_confirmation_required: boolean };
-  auth_failed: { mode: 'in' | 'up' | 'forgot' };
+  auth_failed: { mode: 'in' | 'up' | 'forgot' | 'confirm' | 'reset' };
   password_reset_requested: Record<string, never>;
   install_prompt_responded: { response: 'dismissed' | 'show_steps' | 'accepted' | 'declined'; platform: 'ios' | 'chromium' };
   cookie_choice: { experience: boolean };
