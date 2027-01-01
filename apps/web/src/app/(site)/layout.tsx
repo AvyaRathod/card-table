@@ -4,6 +4,7 @@ import { SERVER_URL } from '../../net/server';
 import { robots } from '../../seo/live';
 import { Moved } from '../../seo/Moved';
 import { Nav } from '../../site/Nav';
+import '../../fonts/bricolage.css';
 import '../../site/site.css';
 
 /**
@@ -24,8 +25,6 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <Moved />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" />
       </head>
       <body>
         <header className="top band">

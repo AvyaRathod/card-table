@@ -85,7 +85,7 @@ export default function PrivacyPage() {
           <li>Cloudflare: the website and game rooms.</li>
           <li>Supabase: accounts, results, friends, partner cafes’ records and what you send in our forms.</li>
           <li>PostHog: analytics, screen recordings and crash reports.</li>
-          <li>Google Fonts: one font, so Google sees your network address when it loads.</li>
+          <li>Google Fonts: only for partner cafes that chose their own lettering. Google then sees your network address when it loads.</li>
         </ul>
         <p>We don’t show ads.</p>
 

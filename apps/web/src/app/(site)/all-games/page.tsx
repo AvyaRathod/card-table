@@ -18,6 +18,9 @@ const list = {
   itemListElement: ALL_GAMES.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.name, url: `${SERVER_URL}/games/${g.id}` })),
 };
 
+/** The cover at the top of the page: the main picture, so it must not wait. */
+const firstShown = ALL_GAMES.find((g) => CATALOG[g.id].cat === CATEGORIES[0]);
+
 /** `/all-games`, not `/games`: that address is the app's own data. */
 export default function AllGamesPage() {
   return (
@@ -28,7 +31,7 @@ export default function AllGamesPage() {
         <p className="lead">Pick one to see how it’s played. Every game is free and runs in your browser.</p>
       </section>
       <section className="band">
-        <AllGames categories={CATEGORIES} games={ALL_GAMES.map((g) => ({ id: g.id, category: CATALOG[g.id].cat, names: [g.name, ...GAME_PAGES[g.id].also], cover: <GameCover id={g.id} full /> }))} />
+        <AllGames categories={CATEGORIES} games={ALL_GAMES.map((g) => ({ id: g.id, category: CATALOG[g.id].cat, names: [g.name, ...GAME_PAGES[g.id].also], cover: <GameCover id={g.id} full first={g === firstShown} /> }))} />
       </section>
     </>
   );

@@ -51,7 +51,8 @@ describe('the games’ public pages', () => {
       for (const [q] of GAME_PAGES[g.id].faq) expect(screen.getByRole('heading', { name: q })).toBeTruthy();
       const data = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!)['@graph'];
       expect(data[0]).toMatchObject({ name: g.name, numberOfPlayers: { minValue: g.def.players.min, maxValue: g.def.players.max }, isAccessibleForFree: true });
-      expect(data[1].itemListElement.map((x: { name: string }) => x.name)).toEqual(['Card Table', 'Games', g.name]);
+      expect(data[1].mainEntity.map((x: { name: string; acceptedAnswer: { text: string } }) => [x.name, x.acceptedAnswer.text])).toEqual(GAME_PAGES[g.id].faq);
+      expect(data[2].itemListElement.map((x: { name: string }) => x.name)).toEqual(['Card Table', 'Games', g.name]);
       // One way in: the app, with this game's sheet open. And every entry in the contents leads somewhere.
       expect([...container.querySelectorAll('a')].filter((a) => /play/i.test(a.textContent!) && !/^(#|\/games)/.test(a.getAttribute('href')!)).map((a) => a.getAttribute('href'))).toEqual([`/?t=${g.id}`]);
       const jumps = [...container.querySelectorAll('.gp-toc a')].map((a) => a.getAttribute('href')!);

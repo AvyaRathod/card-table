@@ -62,6 +62,11 @@ function structured(g: Game) {
         publisher: { '@type': 'Organization', name: 'Card Table', url: SERVER_URL },
       },
       {
+        '@type': 'FAQPage',
+        '@id': `${url}#questions`,
+        mainEntity: GAME_PAGES[g.id].faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
+      },
+      {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Card Table', item: `${SERVER_URL}/about` },
