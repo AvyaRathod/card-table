@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SERVER_URL } from '../../net/ws';
+import { robots } from '../../seo/live';
 import { Moved } from '../../seo/Moved';
 import { Nav } from '../../site/Nav';
 import '../../site/site.css';
@@ -11,6 +12,7 @@ import '../../site/site.css';
  */
 export const metadata: Metadata = {
   metadataBase: new URL(SERVER_URL),
+  robots,
   openGraph: { siteName: 'Card Table', type: 'website', images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },

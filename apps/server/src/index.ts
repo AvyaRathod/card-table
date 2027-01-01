@@ -6,7 +6,6 @@ import { STAGES, type Stage, currentUser, editChecks, gameChecks, gameSettings, 
 import type { Cards } from './cards';
 import { cafeHides, cafesApi } from './cafes';
 import type { Challenge } from './challenge';
-import { originAllowed } from './origin';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
@@ -38,7 +37,7 @@ export interface Env {
   SUPABASE_JWKS?: string;
   /** Secret salt for network hashes (`wrangler secret put NEARBY_SALT`); a fixed dev salt when unset. */
   NEARBY_SALT?: string;
-  /** The web app's addresses, separated by commas: the site's own first, then older ones still in use; "*" in dev. */
+  /** Web app origin allowed by CORS; "*" in dev. */
   ALLOWED_ORIGIN?: string;
   /** PostHog error tracking (errors.ts); unset = off. */
   POSTHOG_PROJECT_TOKEN?: string;
@@ -135,8 +134,7 @@ const withCors = (res: Response, cors: Record<string, string>) => {
 
 async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> {
   const cors = {
-    'Access-Control-Allow-Origin': (originAllowed(req, env) && req.headers.get('Origin')) || (env.ALLOWED_ORIGIN ?? '*').split(',')[0]!,
-    Vary: 'Origin',
+    'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     // X-POSTHOG-*: the web app's PostHog tags its API calls, so server errors land on the same visitor (errors.ts).
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-POSTHOG-DISTINCT-ID, X-POSTHOG-SESSION-ID',
@@ -319,7 +317,8 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   // GET /nearby/ws: presence + invites among clients on the same network (see nearby.ts).
   if (req.method === 'GET' && url.pathname === '/nearby/ws') {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
-    if (!originAllowed(req, env)) return json({ error: 'origin not allowed' }, 403);
+    const allowed = env.ALLOWED_ORIGIN ?? '*';
+    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
     const hash = await networkHash(req.headers.get('CF-Connecting-IP'), env.NEARBY_SALT ?? 'cardtable-dev-salt');
     return env.NEARBY.get(env.NEARBY.idFromName(hash)).fetch(new Request(req.url, { headers: { Upgrade: 'websocket' } }));
   }
@@ -328,7 +327,8 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   if (req.method === 'GET' && ws) {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426);
     // Only the web app may open sockets; browsers always send Origin on an upgrade.
-    if (!originAllowed(req, env)) return json({ error: 'origin not allowed' }, 403);
+    const allowed = env.ALLOWED_ORIGIN ?? '*';
+    if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
     return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
   }
   return json({ error: 'not found' }, 404);
