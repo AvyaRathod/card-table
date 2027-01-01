@@ -53,7 +53,7 @@ export default function PrivacyPage() {
           <li>The cafe and we can see these records. We may use totals over many tables, never one table’s, to show other cafes how game nights work.</li>
           <li>After 12 months we delete the details (phones, games and offers). Each stay’s totals and bill stay.</li>
           <li>
-            If you join a cafe’s loyalty programme, we keep your mobile number, the name you give and the points of each visit, for that cafe only. That does link your visits there to you. You can leave
+            If you join a cafe’s loyalty programme, we keep the mobile number you sign in with, the name you give and the points of each visit, for that cafe only. That does link your visits there to you. You can leave
             the programme on your phone while you are at a table: your number, name and points are then deleted.
           </li>
           <li>If you work for a partner cafe, its admins and we can see your mobile number in its team list. If you sign our agreement for a cafe, we keep your name, your mobile number and when you signed; the cafe’s admins can see them.</li>

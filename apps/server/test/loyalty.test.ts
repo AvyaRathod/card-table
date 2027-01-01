@@ -4,12 +4,12 @@ import type { Sql } from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Floor } from '../src/floor';
 import { phoneNumber } from '../src/loyalty';
-import { BASE, CAFE_A, OWNER_A, STAFF_A, TABLES, asAdmin, testDb, twoCafes } from './helpers';
+import { BASE, CAFE_A, OWNER_A, STAFF_A, TABLES, accessToken, asAdmin, testDb, twoCafes, ADMIN_ID } from './helpers';
 
 const { A1 } = TABLES;
 let sql: Sql;
 beforeAll(async () => void (sql = await testDb()));
-afterAll(() => sql.end());
+afterAll(async () => (await sql`DELETE FROM profiles WHERE phone IN (${ASHA}, ${BEN})`, await sql`DELETE FROM features`, await sql.end()));
 const floor = () => env.FLOOR.get(env.FLOOR.idFromName(CAFE_A));
 beforeEach(async () => {
   await runInDurableObject(floor(), async (f) => void (await Promise.all((await f.openTables()).map((id) => f.staff(id, { do: 'clear' })))));
@@ -17,6 +17,7 @@ beforeEach(async () => {
   await runInDurableObject(floor(), (_f, s) => s.storage.deleteAll());
   await evictDurableObject(floor(), { webSockets: 'close' });
   await twoCafes();
+  await sql`INSERT INTO features (id, enabled, updated_by) VALUES ('loyalty', true, 't') ON CONFLICT (id) DO UPDATE SET enabled = true`;
   await sql`UPDATE cafes SET loyalty_on = true WHERE id = ${CAFE_A}::uuid`; // 10 rupees a point
   await runInDurableObject(floor(), (f: Floor) => f.tablesChanged());
 });
@@ -42,15 +43,15 @@ async function socket<M extends { type: string }>(path: string, hello: object) {
 }
 const phoneSocket = (phone: string) => socket<GuestMsg>('/ws', { type: 'hello', phone });
 
-const ask = (phone: string, number: string) => guest<{ testCode?: string; waitSeconds?: number }>('loyalty/code', phone, { number });
-/** Joins, or signs in, with the code the phone was shown. */
-async function member(phone: string, number: string, name?: string) {
-  const { testCode: code } = await ask(phone, number);
-  expect(code).toMatch(/^\d{6}$/);
-  return guest<{ ok?: true; needName?: true }>('loyalty/verify', phone, { code, ...(name && { name }) });
-}
-/** Let another code be sent right away. */
-const forgetSends = () => runInDurableObject(floor(), async (_f, s) => void (await s.storage.delete([...(await s.storage.list({ prefix: 'sms:' })).keys()])));
+/** Joins, or is known again, as the account with this number. */
+const member = async (phone: string, number: string, name?: string, token?: string) => {
+  const res = await SELF.fetch(`${BASE}/tables/api/loyalty/join`, { method: 'POST', body: JSON.stringify({ cafeId: CAFE_A, phone, ...(name && { name }) }), headers: { Authorization: `Bearer ${token ?? (await signedIn(number))}` } });
+  return { status: res.status, ...((await res.json()) as { ok?: true; needName?: true; error?: string }) };
+};
+const signedIn = async (number: string) => {
+  const [p] = await sql<{ id: string }[]>`INSERT INTO profiles (phone) VALUES (${number}) ON CONFLICT (phone) DO UPDATE SET phone = excluded.phone RETURNING id`;
+  return accessToken(p!.id);
+};
 const viewOf = (m: GuestMsg) => (m.type === 'table' ? m.loyalty : null);
 const ledger = (total: number) =>
   vi.waitFor(async () => {
@@ -58,8 +59,8 @@ const ledger = (total: number) =>
     expect(rows.reduce((n, r) => n + r.points, 0)).toBe(total);
     return rows.map((r) => [r.name, r.points]);
   }, 5000);
-const ASHA = '98765 43210';
-const BEN = '+91 91234-56789';
+const ASHA = '+919876543210';
+const BEN = '+919123456789';
 
 describe('phone numbers', () => {
   it('are read the way people type them', () => {
@@ -72,46 +73,49 @@ describe('phone numbers', () => {
 });
 
 describe('joining', () => {
-  it('takes a code; coming back takes only the number', async () => {
+  it('takes the Banter sign-in and a name; coming back takes neither', async () => {
     const asha = await open();
     const page = await phoneSocket(asha.phone);
     expect(viewOf(await page.until((m) => m.type === 'table'))).toEqual({ me: null, members: 0, share: 'split', spend: 1000, currency: 'INR' });
-    const { testCode } = await ask(asha.phone, ASHA);
-    // Not a member yet: only said once the code was right, and the same code still counts.
-    expect(await guest('loyalty/verify', asha.phone, { code: testCode })).toEqual({ status: 200, needName: true });
-    expect(await guest('loyalty/verify', asha.phone, { code: testCode, name: 'Asha R' })).toEqual({ status: 200, ok: true });
+    expect(await member(asha.phone, ASHA)).toEqual({ status: 200, needName: true });
+    expect(await member(asha.phone, ASHA, 'Asha R')).toEqual({ status: 200, ok: true });
     expect(viewOf(await page.until((m) => !!viewOf(m)?.me))).toMatchObject({ me: { name: 'Asha R', points: 0 }, members: 1 });
-    expect((await guest('loyalty/verify', asha.phone, { code: testCode })).status).toBe(410); // works once
 
     await staff({ status: 'paid', amount: 124050 });
     expect(await page.until((m) => m.type === 'over')).toEqual({ type: 'over', why: 'paid', loyalty: { mine: 124, drawn: null } });
     await ledger(124);
-    await forgetSends();
     const again = await open();
     expect(await member(again.phone, ASHA)).toEqual({ status: 200, ok: true });
     const back = await phoneSocket(again.phone);
     expect(viewOf(await back.until((m) => m.type === 'table'))!.me).toEqual({ name: 'Asha R', points: 124 });
   });
 
-  it('five wrong codes end the code, and codes can’t be asked for without end', async () => {
+  it('is only for signed-in phones at a table of a cafe that has it on', async () => {
+    expect((await member('x'.repeat(22), ASHA)).status).toBe(404);
     const { phone } = await open();
-    const { testCode } = await ask(phone, ASHA);
-    const wrong = testCode === '000000' ? '111111' : '000000';
-    for (let i = 0; i < 5; i++) expect((await guest('loyalty/verify', phone, { code: wrong, name: 'Eve' })).status).toBe(403);
-    expect((await guest('loyalty/verify', phone, { code: testCode, name: 'Eve' })).status).toBe(410);
-    expect(await ask(phone, ASHA)).toMatchObject({ status: 429, waitSeconds: 30 });
-    expect((await ask(phone, BEN)).status).toBe(429); // nor to somebody else
-    expect((await ask(phone, 'nonsense')).status).toBe(400);
-    expect((await sql`SELECT 1 FROM loyalty_members WHERE cafe_id = ${CAFE_A}::uuid`).length).toBe(0);
-  });
-
-  it('is only for phones at a table of a cafe that has it on', async () => {
-    expect((await ask('x'.repeat(22), ASHA)).status).toBe(404);
-    const { phone } = await open();
+    expect((await member(phone, ASHA, 'Eve', 'x'.repeat(22))).status).toBe(401);
     const edit = (body: object) => post(`/partner/api/${CAFE_A}`, body, OWNER_A, 'PATCH');
     expect(await edit({ loyaltyOn: false, loyaltySpend: 5000 })).toMatchObject({ loyaltyOn: false, loyaltySpend: 5000 });
-    expect((await ask(phone, ASHA)).status).toBe(409);
+    expect((await member(phone, ASHA)).status).toBe(409);
     expect((await edit({ loyaltySpend: 0 })).status).toBe(400);
+  });
+
+  it('is off everywhere until an admin switches it on; what a cafe had set waits', async () => {
+    const all = (on?: unknown, who = ADMIN_ID) => post<{ on?: boolean }>('/admin/api/loyalty', { on }, who, on === undefined ? 'GET' : 'PUT');
+    expect((await all(true, OWNER_A)).status).toBe(403);
+    expect((await all('yes')).status).toBe(400);
+    expect(await all(false)).toEqual({ status: 200, on: false });
+    await runInDurableObject(floor(), (f: Floor) => f.tablesChanged());
+    const { phone } = await open();
+    expect(viewOf(await (await phoneSocket(phone)).until((m) => m.type === 'table'))).toBeNull();
+    expect((await member(phone, ASHA, 'Asha')).status).toBe(409);
+    const cafe = (body?: object) => post(`/partner/api/${CAFE_A}`, body, OWNER_A, body ? 'PATCH' : 'GET');
+    expect(await cafe()).toMatchObject({ loyaltyOn: true, loyaltyOpen: false });
+    expect((await cafe({ loyaltyOn: true })).status).toBe(409);
+    await sql`DELETE FROM features`;
+    expect(await all()).toEqual({ status: 200, on: false });
+    expect(await all(true)).toEqual({ status: 200, on: true });
+    expect(await cafe()).toMatchObject({ loyaltyOn: true, loyaltyOpen: true });
   });
 
   it('can be left: the number, the name and the points go', async () => {
@@ -165,7 +169,6 @@ describe('the points of a bill', () => {
     const other = await join(asha.code);
     await member(asha.phone, ASHA, 'Asha');
     expect((await guest('loyalty/share', other.phone, { how: 'random' })).status).toBe(403);
-    await forgetSends();
     await member(other.phone, ASHA);
     await staff({ status: 'paid', amount: 30000 });
     expect(await ledger(30)).toEqual([['Asha', 30]]);

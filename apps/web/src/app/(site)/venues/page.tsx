@@ -26,7 +26,7 @@ export default async function Venues() {
             <span>Free for your guests, always.</span>
           </p>
         </div>
-        <a className="tent" href="/" aria-label="Try it: open the games">
+        <a className="tent" href="/?play" aria-label="Try it: open the games">
           <span className="tent-card">
             <strong>Bored? Play something.</strong>
             <span className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
@@ -56,7 +56,7 @@ export default async function Venues() {
         <h2>Games that suit a full table</h2>
         <Games ids={GAMES} />
         <p>
-          <a href="/">See every game</a>
+          <a href="/all-games">See every game</a>
         </p>
       </section>
       <section className="band lime split">

@@ -1,5 +1,6 @@
-import { BillEdit, type CafePublic, LoyaltyCode, LoyaltyShareBy, LoyaltyVerify, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
+import { BillEdit, type CafePublic, LoyaltyJoin, LoyaltyShareBy, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
 import type { Sql } from 'postgres';
+import { currentUser } from './admin';
 import { UUID, bodyOf, fail, reply } from './cafe-help';
 import { cafePublic } from './cafes';
 import { isFail } from './content';
@@ -126,13 +127,11 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
     return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone));
   }
 
-  if (path === '/loyalty/code') {
-    const ask = LoyaltyCode.safeParse(body);
-    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyCode(ask.data.phone, ask.data.number)) : bad();
-  }
-  if (path === '/loyalty/verify') {
-    const ask = LoyaltyVerify.safeParse(body);
-    return ask.success ? answer(await floorOf(env, ask.data.cafeId).loyaltyVerify(ask.data.phone, ask.data.code, ask.data.name)) : bad();
+  if (path === '/loyalty/join') {
+    const ask = LoyaltyJoin.safeParse(body);
+    if (!ask.success) return bad();
+    const user = await currentUser(req, db);
+    return user?.phone ? answer(await floorOf(env, ask.data.cafeId).loyaltyJoin(ask.data.phone, user.phone, ask.data.name)) : answer(fail(401, 'Sign in first.'));
   }
   if (path === '/loyalty/share') {
     const ask = LoyaltyShareBy.safeParse(body);

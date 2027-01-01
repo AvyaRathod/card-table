@@ -8,7 +8,7 @@ import { addImage, cafeGames } from './cafes';
 import { type Fail, addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, showPack } from './content';
 import type { Env } from './index';
 import { addLink, editLink, links, removeLink } from './links';
-import { canSendCodes } from './loyalty';
+import { isLoyaltyOpen, loyaltyOpen } from './loyalty';
 import { allNumbers, numbersApi } from './numbers';
 import { cancelInvite, invite, people, removeMember, signedAgreement } from './people';
 import { offersApi } from './offers';
@@ -42,7 +42,7 @@ async function settings(sql: Sql, cafeId: string, role: CafeRole): Promise<CafeS
   type Row = Omit<CafeSettings, 'role' | 'place' | 'wifi'> & { lat: number | null; lng: number | null; wifiName: string | null; wifiPassword: string };
   const [row] = await sql<Row[]>`
     SELECT id, slug, status, name, timezone, currency, welcome, website, contact, theme, logo_id AS "logoId", show_bill_amount AS "showBillAmount",
-      loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS "loyaltySpend",
+      loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS "loyaltySpend", ${loyaltyOpen(sql)} AS "loyaltyOpen",
       radius_m AS "radiusM", wifi_on_card AS "wifiOnCard", qr_style AS "qrStyle", lat, lng, wifi_name AS "wifiName", wifi_password AS "wifiPassword"
     FROM cafes WHERE id = ${cafeId}::uuid`;
   const { lat, lng, wifiName, wifiPassword, ...rest } = row!;
@@ -55,7 +55,7 @@ async function editCafe(env: Env, sql: Sql, cafeId: string, body: unknown, by: s
   const b = CafeEdit.safeParse(body);
   if (!b.success) return problem(b.error);
   const { theme, logoId, showBillAmount, loyaltyOn, loyaltySpend, place, radiusM, wifi, wifiOnCard, qrStyle, ...same } = b.data;
-  if (loyaltyOn && !canSendCodes(env)) return fail(409, 'The loyalty programme can’t be switched on yet: there is no text message service to send guests their codes. Ask Banter.');
+  if (loyaltyOn && !(await isLoyaltyOpen(sql))) return fail(409, 'Loyalty programmes are switched off for now. Ask Banter.');
   const hard = theme && themeProblems(theme);
   if (hard?.length) return fail(400, hard.map((p) => p.text).join(' '));
   if (logoId && !(await sql`SELECT 1 FROM cafe_images WHERE id = ${logoId}::uuid AND cafe_id = ${cafeId}::uuid AND kind = 'logo'`).length) return fail(400, 'upload the logo first');

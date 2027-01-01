@@ -11,7 +11,7 @@ export function Nav() {
       <a {...to('/venues')} className="cafes">
         For cafes<span>&nbsp;and bars</span>
       </a>
-      <a className="button small" href="/">
+      <a className="button small" href="/?play">
         Play
       </a>
     </nav>

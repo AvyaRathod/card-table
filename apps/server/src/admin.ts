@@ -3,14 +3,14 @@ import { hashOf } from './cafe-help';
 
 export type Role = 'player' | 'admin';
 /** `phone`: '' for an account from before mobile numbers. */
-export type User = { id: string; phone: string; role: Role };
+export type User = { id: string; phone: string; /** What friends see; null = not given yet. */ name: string | null; role: Role };
 
 /** The signed-in user, or null: whose short token (login.ts) came as `Authorization: Bearer`. Every sign-up is a player; admins are promoted in SQL. */
 export async function currentUser(req: Request, db: () => Sql): Promise<User | null> {
   const token = /^Bearer ([\w-]{22})$/.exec(req.headers.get('Authorization') ?? '')?.[1];
   if (!token) return null;
   const [user] = await db()<User[]>`
-    SELECT p.id, COALESCE(p.phone, '') AS phone, p.role FROM sessions s JOIN profiles p ON p.id = s.user_id
+    SELECT p.id, COALESCE(p.phone, '') AS phone, p.display_name AS name, p.role FROM sessions s JOIN profiles p ON p.id = s.user_id
     WHERE s.hash = ${await hashOf(token)} AND s.parent IS NOT NULL AND s.expires_at > now()`;
   return user ? { ...user } : null;
 }

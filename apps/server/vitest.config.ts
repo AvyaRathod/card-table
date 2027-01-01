@@ -8,7 +8,6 @@ export default defineConfig(async () => ({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         bindings: {
-          LOYALTY_TEST_CODES: '1',
           TWILIO_VERIFY_URL: 'https://verify.test/v2/Services/VA1',
           TWILIO_API_KEY: 'SKtest',
           TWILIO_API_SECRET: 'secret',

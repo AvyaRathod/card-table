@@ -26,8 +26,3 @@ Known gaps, most important first. Move an item out when it ships.
 ## Rooms
 
 - [ ] **`POST /rooms` has no rate limit.** A script could create rooms without end (each lives 30 days).
-
-## Accounts
-
-- [ ] **Cloudflare Access app on `/admin`** still exists in the Cloudflare dashboard; delete it (Supabase handles admin
-      sign-in now).

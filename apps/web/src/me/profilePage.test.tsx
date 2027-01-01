@@ -56,7 +56,13 @@ describe('profile page', () => {
     const board = screen.getByRole('table', { name: 'Hearts' });
     expect(within(board).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['1Ben22', '2Asha (you)13']);
     expect(screen.queryByRole('table', { name: 'Truth or Dare' })).toBeNull();
+    expect(screen.queryByText('7D7D6CE2F9')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Friends, 1 waiting for your answer' }));
     expect(screen.getByText('7D7D6CE2F9')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('dialog', { name: 'Your profile' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it('has the light and dark switch on the page itself', async () => {
@@ -75,7 +81,8 @@ describe('profile page', () => {
     );
     vi.stubGlobal('fetch', fetch);
     render(<ProfilePage />);
-    fireEvent.change(await screen.findByLabelText('Add a friend by their code'), { target: { value: ' ab12cd34ef ' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^Friends/ }));
+    fireEvent.change(screen.getByLabelText('Add a friend by their code'), { target: { value: ' ab12cd34ef ' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add' })));
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/me\/friends$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'ab12cd34ef' }) }));
     expect(screen.getByRole('status').textContent).toContain('Request sent');

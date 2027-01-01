@@ -1,7 +1,7 @@
 import type { CafeMembership } from '@cardtable/schema';
 import { accessToken, isSignedIn, signOutLocal } from '../auth/auth';
 import { SERVER_URL } from '../net/ws';
-import { setPref } from '../profile';
+import { getProfile, setName, setPref } from '../profile';
 
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
@@ -88,7 +88,7 @@ type Method = 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
 /** /admin/api: the signed-in calls below, for admins (the server checks the role). */
 export const adminApi = <T>(method: Method, path: string, body?: unknown, server = SERVER_URL) => userApi<T>(method, `/admin/api${path}`, body, server);
 
-/** A call as the signed-in user: sends the Supabase access token from the sign-in (auth/auth.ts); the server verifies it. */
+/** A call as the signed-in user: sends the token from the sign-in (auth/auth.ts); the server verifies it. */
 export async function userApi<T>(method: Method, path: string, body?: unknown, server = SERVER_URL): Promise<T> {
   let res: Response;
   try {
@@ -102,7 +102,7 @@ export async function userApi<T>(method: Method, path: string, body?: unknown, s
   return r;
 }
 
-export type Me = { id: string; /** Mobile number. */ phone: string; role: 'player' | 'admin'; /** Partner cafes this account works for (absent from an older server). */ cafes?: CafeMembership[] };
+export type Me = { id: string; /** Mobile number. */ phone: string; /** Null = not given yet (absent from an older server). */ name?: string | null; role: 'player' | 'admin'; /** Partner cafes this account works for (absent from an older server). */ cafes?: CafeMembership[] };
 /** Who is signed in, by the server's reading of the token and the database; null when signed out or expired. */
 export async function me(server = SERVER_URL): Promise<Me | null> {
   const token = await accessToken();
@@ -110,4 +110,10 @@ export async function me(server = SERVER_URL): Promise<Me | null> {
   const res = await fetch(`${server}/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
   if (res?.status === 401) signOutLocal();
   return res?.ok ? ((await res.json()) as Me) : null;
+}
+/** Each cafe's address has its own storage: there, a signed-in player's name comes from the account instead of being asked again. */
+export async function nameFromAccount(): Promise<void> {
+  if (!isSignedIn() || getProfile().name) return;
+  const name = (await me())?.name;
+  if (name && !getProfile().name) setName(name);
 }

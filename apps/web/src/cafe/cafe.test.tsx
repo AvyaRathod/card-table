@@ -633,38 +633,40 @@ describe('the loyalty programme', () => {
     socket().say(live({ since: '2026-12-30T10:00:00.000Z', loyalty: loyalty(l) }));
   };
 
-  it('asks once a stay: number and name, then the code', async () => {
-    answers = { '/loyalty/code': {}, '/loyalty/verify': { ok: true } };
+  const signedIn = () => localStorage.setItem('cardtable.session', JSON.stringify({ access_token: 't', expires_at: Date.now() / 1000 + 3600, user: 'u1' }));
+
+  it('signed out: asks once a stay to sign in, then a newcomer for a name', async () => {
+    const session = { token: 't', expires: Date.now() / 1000 + 3600, user: 'u1' };
+    answers = { '/signin/api/code': { ok: true }, '/signin/api/check': session, '/loyalty/join': (b: Record<string, unknown>) => (b.name ? { ok: true } : { needName: true }) };
     at();
-    type('Mobile number', '98765 43210');
+    type(/Mobile number/, '98765 43210');
+    tap('Text me a code');
+    await screen.findByLabelText('Code');
+    type('Code', '123456');
+    tap('Sign in');
+    await screen.findByLabelText('Your name');
     type('Your name', 'Asha');
-    tap('Send me a code');
-    type(await screen.findByLabelText('Code').then(() => 'Code'), '12 34 56');
-    tap('Confirm');
+    tap('Join');
     await screen.findByText(/This visit’s points/);
-    expect(bodies('/loyalty/code')).toMatchObject([{ number: '98765 43210', phone: PHONE }]);
-    expect(bodies('/loyalty/verify')).toMatchObject([{ code: '123456', name: 'Asha' }]);
+    expect(bodies('/loyalty/join')).toMatchObject([{ phone: PHONE }, { name: 'Asha' }]);
     tap('OK');
     expect(screen.queryByRole('dialog')).toBeNull();
     socket().say(live({ since: '2026-12-30T10:00:00.000Z', loyalty: loyalty() }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('signs in by number alone, and asks a newcomer for a name', async () => {
-    answers = { '/loyalty/code': {}, '/loyalty/verify': (b: Record<string, unknown>) => (b.name ? { ok: true } : { needName: true }) };
+  it('a signed-in member is recognised without a question; a signed-in newcomer only joins', async () => {
+    signedIn();
+    answers = { '/loyalty/join': { ok: true } };
     at();
-    tap(/Already a member/);
-    expect(screen.queryByLabelText('Your name')).toBeNull();
-    type('Mobile number', '9876543210');
-    tap('Send me a code');
-    await screen.findByLabelText('Code');
-    type('Code', '123456');
-    tap('Confirm');
+    await vi.waitFor(() => expect(localStorage.getItem('cardtable.loyaltyAsked')).toBeTruthy());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    localStorage.removeItem('cardtable.loyaltyAsked');
+    answers = { '/loyalty/join': { needName: true } };
+    at();
     await screen.findByLabelText('Your name');
-    type('Your name', 'Ben');
-    tap('Join');
-    await screen.findByText(/This visit’s points/);
-    expect(bodies('/loyalty/verify').map((b) => b.name)).toEqual([undefined, 'Ben']);
+    expect(screen.queryByLabelText(/Mobile number/)).toBeNull();
   });
 
   it('two members choose who gets the points; a lone one isn’t asked', () => {

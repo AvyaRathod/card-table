@@ -224,7 +224,7 @@ function Cafe({ id, mayLeave, onLink, pick, foot }: { id: string; mayLeave: () =
       {foot}
     </>
   );
-  const sections = setup ? SECTIONS : SECTIONS.map((s) => ({ ...s, items: s.items.filter(([t]) => t !== 'setup') }));
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter(([t]) => (t !== 'setup' || setup) && (t !== 'loyalty' || cafe.loyaltyOpen)) }));
   return (
     <Shell name={cafe.name} label="Cafe settings" sections={sections} at={tab} onPick={open} top={top} foot={about}>
       {cafe.status === 'paused' && <p className="pc-warn">This cafe is paused: its QR codes don’t work and nothing here can be changed. Ask Banter to turn it back on.</p>}

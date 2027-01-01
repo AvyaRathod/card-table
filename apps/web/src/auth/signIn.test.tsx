@@ -71,4 +71,15 @@ describe('sign-in', () => {
     expect(await accessToken()).toBeNull();
     expect(isSignedIn()).toBe(false);
   });
+
+  it('signed in at another of our addresses: gets a token here without a code, until signed out there', async () => {
+    vi.spyOn(document, 'cookie', 'get').mockReturnValue('a=1; banter-in=1');
+    const fetch = server({ refresh: [200, session] });
+    expect(isSignedIn()).toBe(true);
+    expect(await accessToken()).toBe('t1');
+    expect(String(fetch.mock.lastCall![0])).toMatch(/\/signin\/api\/refresh$/);
+    vi.restoreAllMocks();
+    localStorage.clear();
+    expect(isSignedIn()).toBe(false);
+  });
 });

@@ -65,7 +65,7 @@ it('a wrong, used or missing code signs nobody in', async () => {
 
 it('the cookie gives new tokens, is no token itself, and signing out ends them all', async () => {
   const { token, cookie } = await signIn(NEW);
-  expect(cookie).toMatch(/; Path=\/signin\/api; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax$/);
+  expect(cookie).toMatch(/; Path=\/signin\/api; HttpOnly; Max-Age=15552000; Secure; SameSite=Lax$/);
   const kept = { Cookie: `other=1; ${cookie.split(';')[0]}` };
   expect((await me(cookie.split(/[=;]/)[1]!)).status).toBe(401);
   expect((await post('refresh', {}, { Cookie: `__Secure-banter=${token}` })).status).toBe(401);
@@ -73,6 +73,19 @@ it('the cookie gives new tokens, is no token itself, and signing out ends them a
   expect([(await me(token)).status, (await me(next.token)).status]).toEqual([200, 200]); // another tab may still use the old one
   expect((await post('out', {}, kept)).headers.get('Set-Cookie')).toContain('Max-Age=0');
   expect([(await me(token)).status, (await me(next.token)).status, (await post('refresh', {}, kept)).status]).toEqual([401, 401, 401]);
+  expect(await sql`SELECT 1 FROM sessions`).toHaveLength(0);
+});
+
+it('with addresses for cafes, one sign-in is for all of them, and signing out ends it on all', async () => {
+  const cafes = { ...env, CAFE_DOMAIN: 'games.test' };
+  await post('code', { phone: NEW });
+  const set = (await post('check', { phone: NEW, code: CODE }, {}, cafes)).headers.getSetCookie();
+  expect(set).toHaveLength(3);
+  expect(set[0]).toMatch(/^__Secure-banter=; Path=\/signin\/api; HttpOnly; Max-Age=0/);
+  expect(set[1]).toMatch(/^__Secure-banter=[\w-]{22}; Domain=games\.test; Path=\/signin\/api; HttpOnly; Max-Age=15552000; Secure/);
+  expect(set[2]).toBe('banter-in=1; Domain=games.test; Path=/; Max-Age=15552000; Secure; SameSite=Lax');
+  const out = (await post('out', {}, { Cookie: set[1]!.split(';')[0]! }, cafes)).headers.getSetCookie();
+  expect(out.map((c) => [c.split(';')[0], c.includes('Max-Age=0')])).toEqual([['__Secure-banter=', true], ['__Secure-banter=', true], ['banter-in=', true]]);
   expect(await sql`SELECT 1 FROM sessions`).toHaveLength(0);
 });
 

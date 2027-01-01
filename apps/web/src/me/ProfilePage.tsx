@@ -4,9 +4,11 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { Avatar } from '../avatar/Avatar';
 import { ProfileSheet, ThemeRow } from '../home/Home';
+import { useDismiss } from '../dismiss';
 import { type Me, me, userApi } from '../lobby/api';
 import { clearAccountXp, setAccountXp, sync, useXp } from '../progress';
 import { useProfile } from '../profile';
+import { backdrop } from '../table/backdrop';
 import { XpBar } from '../xp/XpBar';
 import { trophies } from '../xp/trophies';
 
@@ -28,13 +30,13 @@ const gameName = (id: string) => nameOfGame(id) ?? id;
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const toSignIn = () => window.location.replace('/signin?next=/profile');
 
-/** `/profile`: the signed-in player's level, trophies, games, friends' leaderboards and friends. */
+/** `/profile`: the signed-in player's level, trophies, games and friends' leaderboards; friends and settings open from the top. */
 export function ProfilePage() {
   const device = useProfile();
   const xp = useXp();
   const [p, setP] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [settings, setSettings] = useState(false);
+  const [sheet, setSheet] = useState<'friends' | 'settings' | null>(null);
   /** Partner cafes this account works for: the way to their pages. */
   const [cafes, setCafes] = useState<NonNullable<Me['cafes']>>([]);
   useEffect(() => void me().then((u) => setCafes(u?.cafes ?? [])), []);
@@ -88,8 +90,16 @@ export function ProfilePage() {
           <h1>{name || p.name || 'Player'}</h1>
           <p className="muted">Level {levelOf(xp ?? p.xp).level}</p>
         </div>
-        <button type="button" className="btn small" onClick={() => setSettings(true)}>
-          Settings
+        <button type="button" className="btn icon-btn" onClick={() => setSheet('friends')} aria-label={p.incoming.length ? `Friends, ${p.incoming.length} waiting for your answer` : 'Friends'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+            <path d="M1.5 11h6M4.5 8v6M19 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM9 20c0-3.6 2.7-5.5 6.5-5.5S22 16.4 22 20" />
+          </svg>
+          {p.incoming.length > 0 && <span className="friend-count">{p.incoming.length}</span>}
+        </button>
+        <button type="button" className="btn icon-btn" onClick={() => setSheet('settings')} aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+            <path strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10.3 2.5h3.4l.6 2.7 1.9 1.1 2.6-.8 1.7 2.9-2 1.9v3.4l2 1.9-1.7 2.9-2.6-.8-1.9 1.1-.6 2.7h-3.4l-.6-2.7-1.9-1.1-2.6.8-1.7-2.9 2-1.9v-3.4l-2-1.9 1.7-2.9 2.6.8 1.9-1.1Z" />
+          </svg>
         </button>
       </header>
 
@@ -175,21 +185,20 @@ export function ProfilePage() {
       {competitive.length > 0 && (
         <section aria-labelledby="boards-title" className="profile-card">
           <h2 id="boards-title">Leaderboards</h2>
-          <p className="muted small-print">You and your friends, by wins.{p.friends.length ? '' : ' Add friends below to see them here.'}</p>
+          <p className="muted small-print">You and your friends, by wins.{p.friends.length ? '' : ' Add friends to see them here.'}</p>
           {competitive.map((g) => (
             <Leaderboard key={g.gameId} gameId={g.gameId} rows={p.leaderboards[g.gameId] ?? []} me={p.id} />
           ))}
         </section>
       )}
 
-      <Friends p={p} reload={load} />
-
       <p className="profile-foot">
         <button type="button" className="btn" onClick={out}>
           Sign out
         </button>
       </p>
-      {settings && <ProfileSheet onClose={() => setSettings(false)} />}
+      {sheet === 'friends' && <Friends p={p} reload={load} onClose={() => setSheet(null)} />}
+      {sheet === 'settings' && <ProfileSheet onClose={() => setSheet(null)} />}
     </main>
   );
 }
@@ -221,7 +230,8 @@ function Leaderboard({ gameId, rows, me }: { gameId: string; rows: ProfileData['
 }
 
 /** Your code to share, add a friend by theirs, answer requests, and the friends you have. */
-function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> }) {
+function Friends({ p, reload, onClose }: { p: ProfileData; reload: () => Promise<void>; onClose: () => void }) {
+  useDismiss(onClose);
   const [code, setCode] = useState('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -248,82 +258,89 @@ function Friends({ p, reload }: { p: ProfileData; reload: () => Promise<void> })
   };
   const copy = () => void navigator.clipboard?.writeText(p.friendCode).then(() => setNote({ ok: true, text: 'Code copied.' }), () => {});
   return (
-    <section aria-labelledby="friends-title" className="profile-card">
-      <h2 id="friends-title">Friends</h2>
-      <div className="friend-code">
-        <span>
-          Your friend code <strong className="code">{p.friendCode}</strong>
-        </span>
-        <button type="button" className="btn small" onClick={copy}>
-          Copy
-        </button>
-      </div>
-      <form className="friend-add" onSubmit={add}>
-        <label className="grow">
-          Add a friend by their code
-          <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={10} autoCapitalize="characters" autoComplete="off" placeholder="e.g. 7D7D6CE2F9" required />
-        </label>
-        <button type="submit" className="btn primary-btn" disabled={busy}>
-          Add
-        </button>
-      </form>
-      {note && (
-        <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
-          {note.text}
-        </p>
-      )}
-      {p.incoming.length > 0 && (
-        <>
-          <h3>Requests</h3>
+    <div className="sheet-backdrop" {...backdrop(onClose)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="friends-title" className="sheet friends-sheet">
+        <header className="sheet-head">
+          <h2 id="friends-title">Friends</h2>
+          <button type="button" className="btn small" onClick={onClose}>
+            Close
+          </button>
+        </header>
+        <div className="friend-code">
+          <span>
+            Your friend code <strong className="code">{p.friendCode}</strong>
+          </span>
+          <button type="button" className="btn small" onClick={copy}>
+            Copy
+          </button>
+        </div>
+        <form className="friend-add" onSubmit={add}>
+          <label className="grow">
+            Add a friend by their code
+            <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={10} autoCapitalize="characters" autoComplete="off" placeholder="e.g. 7D7D6CE2F9" required />
+          </label>
+          <button type="submit" className="btn primary-btn" disabled={busy}>
+            Add
+          </button>
+        </form>
+        {note && (
+          <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'muted' : undefined}>
+            {note.text}
+          </p>
+        )}
+        {p.incoming.length > 0 && (
+          <>
+            <h3>Requests</h3>
+            <ul className="people">
+              {p.incoming.map((f) => (
+                <li key={f.id}>
+                  <Avatar name={f.name} small />
+                  <span className="grow">{f.name}</span>
+                  <button type="button" className="btn small primary-btn" disabled={busy} onClick={() => void act(() => userApi('POST', `/me/friends/${f.id}/accept`), `${f.name} is now your friend.`)}>
+                    Accept
+                  </button>
+                  <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request declined.')}>
+                    Decline
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {p.friends.length ? (
           <ul className="people">
-            {p.incoming.map((f) => (
+            {p.friends.map((f) => (
               <li key={f.id}>
                 <Avatar name={f.name} small />
-                <span className="grow">{f.name}</span>
-                <button type="button" className="btn small primary-btn" disabled={busy} onClick={() => void act(() => userApi('POST', `/me/friends/${f.id}/accept`), `${f.name} is now your friend.`)}>
-                  Accept
-                </button>
-                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request declined.')}>
-                  Decline
+                <span className="grow">
+                  {f.name} <small className="muted">Level {levelOf(f.xp).level}</small>
+                </span>
+                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), `${f.name} removed.`)}>
+                  Remove
                 </button>
               </li>
             ))}
           </ul>
-        </>
-      )}
-      {p.friends.length ? (
-        <ul className="people">
-          {p.friends.map((f) => (
-            <li key={f.id}>
-              <Avatar name={f.name} small />
-              <span className="grow">
-                {f.name} <small className="muted">Level {levelOf(f.xp).level}</small>
-              </span>
-              <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), `${f.name} removed.`)}>
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">No friends yet. Share your code, or add theirs.</p>
-      )}
-      {p.outgoing.length > 0 && (
-        <>
-          <h3>Waiting for them</h3>
-          <ul className="people">
-            {p.outgoing.map((f) => (
-              <li key={f.id}>
-                <Avatar name={f.name} small />
-                <span className="grow">{f.name}</span>
-                <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request cancelled.')}>
-                  Cancel
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
+        ) : (
+          <p className="muted">No friends yet. Share your code, or add theirs.</p>
+        )}
+        {p.outgoing.length > 0 && (
+          <>
+            <h3>Waiting for them</h3>
+            <ul className="people">
+              {p.outgoing.map((f) => (
+                <li key={f.id}>
+                  <Avatar name={f.name} small />
+                  <span className="grow">{f.name}</span>
+                  <button type="button" className="btn small" disabled={busy} onClick={() => void act(() => userApi('DELETE', `/me/friends/${f.id}`), 'Request cancelled.')}>
+                    Cancel
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

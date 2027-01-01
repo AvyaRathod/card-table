@@ -1,7 +1,7 @@
 # A push to main goes to the live site (https://banter.unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
 # typecheck, test against a local Supabase database, apply the migrations to that site's Neon branch, then deploy the Worker (web + server) to Cloudflare.
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and NEON_API_KEY (this Neon
-# project only). Repository variables: NEON_PROJECT_ID, HYPERDRIVE_LIVE and HYPERDRIVE_TEST. supabase/link-neon.sh sets the Neon ones.
+# project only). Repository variables: NEON_PROJECT_ID, HYPERDRIVE_LIVE and HYPERDRIVE_TEST.
 name: Deploy
 
 on:
@@ -47,7 +47,7 @@ jobs:
         run: |
           DATABASE_URL=$(npx -y neon@9.26.0 connection-string "$NEON_BRANCH" --project-id "$NEON_PROJECT_ID" | sed -E 's/channel_binding=[^&]*&?//; s/[?&]$//') # the Supabase tool doesn't know that option
           echo "::add-mask::$DATABASE_URL"
-          psql "$DATABASE_URL" -Atc 'select max(version) from supabase_migrations.schema_migrations' || { echo "::error::Neon branch $NEON_BRANCH is empty: run supabase/copy-to-neon.sh first"; exit 1; }
+          psql "$DATABASE_URL" -Atc 'select max(version) from supabase_migrations.schema_migrations' || { echo "::error::Neon branch $NEON_BRANCH has no tables"; exit 1; }
           supabase db push --remote="$DATABASE_URL" --include-all --yes
 
       - name: Build and deploy

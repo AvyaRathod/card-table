@@ -2,7 +2,7 @@ import { ALL_GAMES, type GameId, gameById, rulesFor } from '@cardtable/templates
 import type { Metadata } from 'next';
 import { BOT_GAMES } from '../../../../bots/games';
 import { CATALOG, playersText } from '../../../../home/catalog';
-import { SERVER_URL } from '../../../../net/server';
+import { MARKETING_URL } from '../../../../net/server';
 import { Contents, type Part } from '../../../../seo/Contents';
 import { GameCards } from '../../../../seo/GameCards';
 import { GAME_PAGES } from '../../../../seo/gamePages';
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** What a search engine should know about the game: only things the page itself says. */
 function structured(g: Game) {
-  const url = `${SERVER_URL}/games/${g.id}`;
+  const url = `${MARKETING_URL}/games/${g.id}`;
   const { min, max } = g.def.players;
   return {
     '@context': 'https://schema.org',
@@ -49,7 +49,7 @@ function structured(g: Game) {
         ...(GAME_PAGES[g.id].also.length > 0 && { alternateName: GAME_PAGES[g.id].also }),
         url,
         description: rulesFor(g.def)!.summary,
-        image: `${SERVER_URL}/og/${g.id}.png`,
+        image: `${MARKETING_URL}/og/${g.id}.png`,
         genre: CATALOG[g.id].cat,
         applicationCategory: 'GameApplication',
         operatingSystem: 'Any',
@@ -59,7 +59,7 @@ function structured(g: Game) {
         inLanguage: 'en',
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: 0, priceCurrency: 'INR' },
-        publisher: { '@type': 'Organization', name: 'Banter', url: SERVER_URL },
+        publisher: { '@type': 'Organization', name: 'Banter', url: MARKETING_URL },
       },
       {
         '@type': 'FAQPage',
@@ -69,8 +69,8 @@ function structured(g: Game) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Banter', item: `${SERVER_URL}/about` },
-          { '@type': 'ListItem', position: 2, name: 'Games', item: `${SERVER_URL}/all-games` },
+          { '@type': 'ListItem', position: 1, name: 'Banter', item: `${MARKETING_URL}/about` },
+          { '@type': 'ListItem', position: 2, name: 'Games', item: `${MARKETING_URL}/all-games` },
           { '@type': 'ListItem', position: 3, name: g.name, item: url },
         ],
       },

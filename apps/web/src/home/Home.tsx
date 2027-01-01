@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeCode } from '../lobby/api';
 import { Join } from '../lobby/Join';
-import { refreshOffGames } from '../lobby/api';
+import { nameFromAccount, refreshOffGames } from '../lobby/api';
 import { getContent, refreshContent } from '../lobby/content';
 import { useSeatHeld } from '../lobby/useSeatHeld';
 import { type Events, track } from '../analytics';
@@ -93,6 +93,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
   // Once loaded: later storage events must not overwrite what is being typed.
   useEffect(() => setDraft(getProfile().name), [profile?.id]);
   useEffect(() => input.current?.focus(), []);
+  const signedIn = isSignedIn();
   const close = () => {
     setPref('askedName', true);
     onClose();
@@ -116,7 +117,7 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             <input ref={input} maxLength={40} value={name} onChange={(e) => setDraft(e.target.value)} autoComplete="nickname" placeholder="e.g. Asha" />
           </label>
         </div>
-        {!first && <GuestXp />}
+        {!first && !signedIn && <GuestXp />}
         {!first && <ThemeRow />}
         {!first && <InstallRow />}
         {!first && prefs?.upright && (
@@ -150,13 +151,15 @@ export function ProfileSheet({ first = false, onClose }: { first?: boolean; onCl
             </span>
           </label>
         )}
-        <p className="device-note">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
-            <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <circle cx="12" cy="18" r="1.2" fill="currentColor" />
-          </svg>
-          Saved on this device only. No account needed.
-        </p>
+        {!signedIn && (
+          <p className="device-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+              <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+              <circle cx="12" cy="18" r="1.2" fill="currentColor" />
+            </svg>
+            Saved on this device only. No account needed.
+          </p>
+        )}
         <div className="sheet-buttons">
           <button type="button" className="secondary" onClick={close}>
             {first ? 'Skip for now' : 'Cancel'}
@@ -512,8 +515,9 @@ export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g
     read();
     return onConsent(read);
   }, []);
+  useEffect(() => void nameFromAccount(), []);
   // Asked once on a first visit; skipping counts as answered.
-  const askName = !pick && !cookiesOpen && !!profile && !!prefs && !profile.name && !prefs.askedName && !game;
+  const askName = !pick && !cookiesOpen && !!profile && !!prefs && !profile.name && !prefs.askedName && !game && !isSignedIn(); // signing in asks for it
   // Old Last Card ids (one card each before the variation picker) count as the Last Card card.
   const last = prefs?.lastGame && findGame(prefs.lastGame)?.game.id;
   const open = (from: Events['game_opened']['from']) => (g: Game<GameId>) => {

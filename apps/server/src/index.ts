@@ -11,6 +11,7 @@ import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
 import { linkTarget } from './links';
 import { cleanUpLogins, loginApi } from './login';
+import { isLoyaltyOpen, setLoyaltyOpen } from './loyalty';
 import { lostPage } from './lost';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
@@ -47,8 +48,6 @@ export interface Env {
   /** PostHog error tracking (errors.ts); unset = off. */
   POSTHOG_PROJECT_TOKEN?: string;
   POSTHOG_HOST?: string;
-  /** '1' = loyalty codes are shown on screen instead of sent (loyalty.ts). Never on the live site: anyone could claim any number. */
-  LOYALTY_TEST_CODES?: string;
 }
 
 /** 32 symbols, no 0/O/1/I; 32 divides 256 so `byte & 31` is unbiased. */
@@ -260,7 +259,7 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
   const cafe = /^\/(?:c\/)?([a-z0-9-]{3,40})\/?$/.exec(url.pathname.toLowerCase())?.[1];
   if (req.method === 'GET' && cafe && !RESERVED_SLUGS.includes(cafe) && (await db()`SELECT 1 FROM cafes WHERE slug = ${cafe}`).length) return Response.redirect(`${cafeBase(cafe)}/c#${cafe}`, 302);
 
-  // GET /me → {id, phone, role, cafes}: who the token belongs to, so the app knows where to send them.
+  // GET /me → {id, phone, name, role, cafes}: who the token belongs to, so the app knows where to send them.
   if (req.method === 'GET' && url.pathname === '/me') {
     const user = await currentUser(req, db);
     return user ? json({ ...user, cafes: await cafesOf(db(), user.id) }) : json({ error: 'sign in' }, 401);
@@ -292,6 +291,15 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (/^\/admin\/api\/cafes(\/|$)/.test(url.pathname)) return withCors(await adminCafes(req, env, db, url, user), cors);
     if (req.method === 'GET' && url.pathname === '/admin/api/games') return json({ admin, games: await gameSettings(db()) });
     if (req.method === 'GET' && url.pathname === '/admin/api/stats') return json(await stats(db()));
+    // The switch for every cafe's loyalty programme: {on}.
+    if (url.pathname === '/admin/api/loyalty') {
+      if (req.method === 'PUT') {
+        const on = ((await req.json().catch(() => null)) as { on?: unknown } | null)?.on;
+        if (typeof on !== 'boolean') return json({ error: 'send {on: true|false}' }, 400);
+        await setLoyaltyOpen(db(), on, admin);
+      }
+      return json({ on: await isLoyaltyOpen(db()) });
+    }
     if (req.method === 'GET' && url.pathname === '/admin/api/inbox') return json(await inbox(db()));
     const game = /^\/admin\/api\/games\/([\w-]{1,64})$/.exec(url.pathname);
     if (req.method === 'PUT' && game) {

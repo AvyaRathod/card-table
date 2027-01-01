@@ -27,7 +27,7 @@ export function Loyalty({ cafe, onCafe }: { cafe: CafeSettings; onCafe: (c: Cafe
   };
   return (
     <form className="setup form" onSubmit={submit}>
-      <p className="lead">Guests join with their mobile number at the table. They get points when your staff mark the bill as paid, so an amount has to be entered.</p>
+      <p className="lead">Guests join at the table, with the mobile number they sign in to Banter with. They get points when your staff mark the bill as paid, so an amount has to be entered.</p>
       <label className="option">
         <input type="checkbox" checked={on} onChange={(e) => (setOn(e.target.checked), setNote(null))} />
         <span>

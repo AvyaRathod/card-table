@@ -1,7 +1,7 @@
 import { ALL_GAMES } from '@cardtable/templates';
 import type { Metadata } from 'next';
 import { CATALOG, CATEGORIES } from '../../../home/catalog';
-import { SERVER_URL } from '../../../net/server';
+import { MARKETING_URL } from '../../../net/server';
 import { GAME_PAGES } from '../../../seo/gamePages';
 import { JsonLd } from '../../../seo/JsonLd';
 import { AllGames } from '../../../site/AllGames';
@@ -15,7 +15,7 @@ const list = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
   name: 'Games on Banter',
-  itemListElement: ALL_GAMES.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.name, url: `${SERVER_URL}/games/${g.id}` })),
+  itemListElement: ALL_GAMES.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.name, url: `${MARKETING_URL}/games/${g.id}` })),
 };
 
 /** The cover at the top of the page: the main picture, so it must not wait. */

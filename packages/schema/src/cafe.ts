@@ -102,7 +102,7 @@ export const CafeEdit = z
   .partial();
 export type CafeEdit = z.infer<typeof CafeEdit>;
 /** For staff, `contact`, `place` and `wifi` are null/''. */
-export type CafeSettings = Required<CafeEdit> & { id: string; slug: string; status: CafeStatus; role: CafeRole };
+export type CafeSettings = Required<CafeEdit> & { id: string; slug: string; status: CafeStatus; role: CafeRole; /** Loyalty programmes are switched on in /admin. */ loyaltyOpen: boolean };
 
 export const TableLabel = z.string().trim().min(1).max(20);
 export const CafeTablesAdd = z.strictObject({ labels: z.array(TableLabel).min(1).max(60) });

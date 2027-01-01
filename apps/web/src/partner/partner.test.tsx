@@ -13,7 +13,7 @@ import { LOOKS } from './looks';
 const A = '00000000-0000-4000-8000-0000000ca00a';
 const B = '00000000-0000-4000-8000-0000000ca00b';
 const settings = (more: Partial<CafeSettings> = {}): CafeSettings => ({
-  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, loyaltyOn: false, loyaltySpend: 1000, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, qrStyle: null, ...more,
+  id: A, slug: 'hop-house', status: 'active', role: 'admin', name: 'Hop House', timezone: 'Asia/Kolkata', currency: 'INR', welcome: '', website: '', contact: '', theme: null, logoId: null, loyaltyOn: false, loyaltySpend: 1000, loyaltyOpen: false, showBillAmount: true, place: null, radiusM: 150, wifi: null, wifiOnCard: false, qrStyle: null, ...more,
 });
 const table = (n: number) => ({ id: `t${n}`, label: `Table ${n}`, seats: null, position: n, token: `token-${n}` });
 
@@ -22,7 +22,7 @@ type Answer = (c: Call) => unknown;
 class Refused { constructor(public status: number, public error: string) {} }
 let calls: Call[] = [];
 /** A fake server: `on['PATCH /partner/api/…']` answers a call; anything else has a quiet default. */
-function server(on: Record<string, unknown | Answer> = {}, cafe = settings(), me: object = { id: 'u', phone: 'owner@example.com', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }] }) {
+function server(on: Record<string, unknown | Answer> = {}, cafe = settings(), me: object = { id: 'u', phone: 'owner@example.com', name: 'Olive', role: 'player', cafes: [{ id: A, name: 'Hop House', role: 'admin' }] }) {
   calls = [];
   const base = `/partner/api/${A}`;
   const defaults: Record<string, unknown> = {
@@ -441,17 +441,34 @@ describe('invite', () => {
   });
 });
 
+it('a cafe has a Loyalty page only while loyalty is switched on for everyone', async () => {
+  for (const loyaltyOpen of [false, true]) {
+    server({}, settings({ loyaltyOpen }));
+    render(<Partner />);
+    await screen.findByRole('tab', { name: 'Offers' });
+    expect(!!screen.queryByRole('tab', { name: 'Loyalty' })).toBe(loyaltyOpen);
+    cleanup();
+  }
+});
+
 it('super admin’s cafes: add one with an address made from its name, invite its owner, pause it', async () => {
   expect([slugOf('Café Ünïque & Co'), slugOf('Joe’s  Bar!'), slugOf('-- ')]).toEqual(['cafeuniqueco', 'joesbar', '']);
   const row = { id: A, slug: 'joesbar', name: 'Joe’s Bar', status: 'active', tables: 0, admins: 0, createdAt: '' };
   server({
     'GET /admin/api/cafes': { cafes: [] },
+    'GET /admin/api/loyalty': { on: false },
+    'PUT /admin/api/loyalty': (c: Call) => c.body,
     'POST /admin/api/cafes': (c: Call) => (c.body.slug === 'joesbar' ? new Refused(409, 'that address is taken') : { ...row, slug: c.body.slug }),
     [`POST ${P}/invites`]: { token: 'abc123', expiresAt: '2027-01-06T10:00:00.000Z' },
     [`PATCH /admin/api/cafes/${A}`]: (c: Call) => ({ ...row, status: c.body.status }),
   });
   render(<Cafes />);
   await screen.findByText(/No cafes yet/);
+  const loyalty = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Loyalty programme/ });
+  await waitFor(() => expect([loyalty.checked, loyalty.disabled]).toEqual([false, false]));
+  fireEvent.click(loyalty);
+  await waitFor(() => expect(loyalty.checked).toBe(true));
+  expect(sent('PUT', '/admin/api/loyalty')).toEqual([{ on: true }]);
   type('Name', 'Joe’s Bar');
   fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Berlin' } });
   fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'EUR' } });

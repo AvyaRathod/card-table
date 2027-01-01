@@ -6,6 +6,7 @@ import { networkHash, networkKey } from './nearby';
 
 // Sign-in with a mobile number and a texted code. Twilio Verify makes, sends and checks the code; who is signed in is in
 // our own `sessions`: a cookie the page can't read, and a short token made from it that the page sends along. All POST:
+// Where cafes have addresses of their own (SLUG.CAFE_DOMAIN), the cookie is for all of them: signed in once is signed in everywhere.
 //   /signin/api/code {phone} · check {phone, code} · refresh · out
 // Signed in = {token, expires, user, isNew?}; anything else = {error}. Never put a number or a code in a log or an error.
 
@@ -31,16 +32,27 @@ function limited(ip: string | null): boolean {
   return n > CHECKS_PER_MINUTE;
 }
 
-const cookie = (value: string, seconds: number) => `${COOKIE}=${value}; Path=/signin/api; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Lax`;
+/** `seconds` 0 = signed out. With more than one address, also a cookie that pages can read and says only "signed in": theirs to ask for a token (auth/auth.ts). */
+function cookies(env: Env, value: string, seconds: number): Headers {
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  const add = (name: string, v: string, max: number, rest: string) => headers.append('Set-Cookie', `${name}=${v}; ${rest}; Max-Age=${max}; Secure; SameSite=Lax`);
+  if (!env.CAFE_DOMAIN) add(COOKIE, value, seconds, 'Path=/signin/api; HttpOnly');
+  else {
+    add(COOKIE, '', 0, 'Path=/signin/api; HttpOnly'); // the one for a single address, from before 2 January 2027; can go after July 2027
+    add(COOKIE, value, seconds, `Domain=${env.CAFE_DOMAIN}; Path=/signin/api; HttpOnly`);
+    add('banter-in', seconds ? '1' : '', seconds, `Domain=${env.CAFE_DOMAIN}; Path=/`);
+  }
+  return headers;
+}
 
 /** A short token for a signed-in cookie, and the cookie again with its time started over. */
-async function signedIn(sql: Sql, session: string, hash: string, userId: string, isNew = false): Promise<Response> {
+async function signedIn(env: Env, sql: Sql, session: string, hash: string, userId: string, isNew = false): Promise<Response> {
   const token = newToken();
   const expires = Date.now() + TOKEN_MS;
   await sql`INSERT INTO sessions (hash, user_id, parent, expires_at) VALUES (${await hashOf(token)}, ${userId}::uuid, ${hash}, ${new Date(expires)})`;
   return Response.json(
     { token, expires: Math.floor(expires / 1000), user: userId, ...(isNew && { isNew }) },
-    { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': cookie(session, SESSION_MS / 1000) } },
+    { headers: cookies(env, session, SESSION_MS / 1000) },
   );
 }
 
@@ -73,11 +85,11 @@ export async function loginApi(req: Request, env: Env, db: () => Sql, url: URL):
     const [row] = hash
       ? await db()<{ user_id: string }[]>`UPDATE sessions SET expires_at = ${new Date(Date.now() + SESSION_MS)} WHERE hash = ${hash} AND parent IS NULL AND expires_at > now() RETURNING user_id`
       : [];
-    return row ? signedIn(db(), mine!, hash!, row.user_id) : reply(fail(401, 'Sign in again.'));
+    return row ? signedIn(env, db(), mine!, hash!, row.user_id) : reply(fail(401, 'Sign in again.'));
   }
   if (action === 'out') {
     if (mine) await db()`DELETE FROM sessions WHERE hash = ${await hashOf(mine)}`;
-    return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie('', 0) } });
+    return Response.json({ ok: true }, { headers: cookies(env, '', 0) });
   }
   if (action !== 'code' && action !== 'check') return reply(fail(404, 'not found'));
 
@@ -121,7 +133,7 @@ export async function loginApi(req: Request, env: Env, db: () => Sql, url: URL):
   const session = newToken();
   const hash = await hashOf(session);
   await sql`INSERT INTO sessions (hash, user_id, expires_at) VALUES (${hash}, ${user!.id}::uuid, ${new Date(Date.now() + SESSION_MS)})`;
-  return signedIn(sql, session, hash, user!.id, !!made);
+  return signedIn(env, sql, session, hash, user!.id, !!made);
 }
 
 /** Daily: sessions that have run out, and the numbers codes went to. */

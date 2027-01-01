@@ -7,7 +7,7 @@ import { newToken } from './cafe-help';
 import { type Fail, isFail } from './content';
 import { reportError } from './errors';
 import { type Env, newCode } from './index';
-import { CODE_LIMITS, CODE_MS, CODE_TRIES, type Member, type Otp, type PointsWrite, award, canSendCodes, forget, membersOf, phoneNumber, sendCode, signIn, writePoints } from './loyalty';
+import { type Member, type PointsWrite, award, forget, loyaltyOpen, membersOf, signIn, writePoints } from './loyalty';
 import { liveOffers } from './offers';
 import type { RoomReport } from './room';
 import { CLAIM_MS, type LiveOffer, type OfferWrite, type TableOffer, dueOffer, give, liveClaim, nextOffer, offerViews, redeemClaim, redeemView, usedUp, writeOffer } from './table-offers';
@@ -136,8 +136,7 @@ const waitFor = (tries: number[] | undefined, limit: { max: number; ms: number }
  * One per partner cafe, named by its id: the only writer of who is at which table.
  *
  * Storage: `t:<tableId>` Table · `config` Config · `q:<n>` a Write still to be sent, in order · `ticket:<hash>` a staff
- * socket's way in · `gone:<hash>` why a phone's table ended · `redeem:<user>` times of wrong offer codes
- * · `otp:<phone id>` a loyalty code on its way · `sms:<phone id or hash of a number>` times codes were sent.
+ * socket's way in · `gone:<hash>` why a phone's table ended · `redeem:<user>` times of wrong offer codes.
  *
  * Everything that changes a table goes through `at(tableId, …)`, one thing at a time: a Durable Object can otherwise start
  * the next request at every await on a room or the database, and two phones could both open a free table. Inside, take a
@@ -308,37 +307,14 @@ export class Floor extends DurableObject<Env> {
 
   // Loyalty: what each step does is in packages/schema/src/loyalty.ts
 
-  async loyaltyCode(token: string, typed: string): Promise<{ testCode?: string } | Refusal> {
-    return this.withPhone(token, async (_tableId, _t, _s, phone) => {
-      if (!this.config.loyalty) return noLoyalty();
-      const number = phoneNumber(typed, this.config.currency);
-      if (!number) return refuse(400, this.config.currency === 'INR' ? 'That doesn’t look like a mobile number. Type its 10 digits.' : 'That doesn’t look like a phone number. Start with + and the country code.');
-      const now = Date.now();
-      const keys = [`sms:${phone.id}`, `sms:${await hash(number)}`];
-      const sent = await Promise.all(keys.map(async (k) => (await this.ctx.storage.get<number[]>(k)) ?? []));
-      const wait = Math.max(...sent.flatMap((at) => CODE_LIMITS.map((limit) => waitFor(at, limit))));
-      if (wait > 0) return refuse(429, wait > MIN ? 'Too many codes were sent. Try again in an hour.' : 'A code was sent just now. Wait a moment before you ask for another.', { waitSeconds: Math.ceil(wait / 1000) });
-      const otp: Otp = { number, code: digits(6), until: now + CODE_MS, wrong: 0 };
-      await this.ctx.storage.put({ [`otp:${phone.id}`]: otp, ...Object.fromEntries(keys.map((k, i) => [k, [...sent[i]!, now].slice(-5)])) });
-      return sendCode(this.env, number, otp.code);
-    });
-  }
-
-  async loyaltyVerify(token: string, code: string, name?: string): Promise<{ ok: true } | { needName: true } | Refusal> {
+  /** `number`: the one this guest is signed in to Banter with. */
+  async loyaltyJoin(token: string, number: string, name?: string): Promise<{ ok: true } | { needName: true } | Refusal> {
     return this.withPhone(token, async (tableId, t, _s, phone) => {
       if (!this.config.loyalty) return noLoyalty();
-      const key = `otp:${phone.id}`;
-      const otp = await this.ctx.storage.get<Otp>(key);
-      if (!otp || otp.until < Date.now() || otp.wrong >= CODE_TRIES) return refuse(410, 'That code has run out. Ask for a new one.');
-      if (code !== otp.code) {
-        await this.ctx.storage.put(key, { ...otp, wrong: otp.wrong + 1 });
-        return refuse(403, 'That code isn’t right. Check the message and try again.');
-      }
-      const member = await this.inDb((sql) => signIn(sql, this.cafeId, otp.number, name));
+      const member = await this.inDb((sql) => signIn(sql, this.cafeId, number, name));
       if (!member) return { needName: true };
       phone.member = member;
       await this.save(tableId, t);
-      await this.ctx.storage.delete(key);
       return { ok: true };
     });
   }
@@ -898,11 +874,11 @@ export class Floor extends DurableObject<Env> {
     const sql = this.openDb();
     try {
       const [cafe] = await sql<{ status: string; wifi: string | null; password: string; currency: string; showBill: boolean; timezone: string; loyaltyOn: boolean; spend: number }[]>`
-        SELECT status, timezone, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill", loyalty_on AS "loyaltyOn", loyalty_spend_minor::float8 AS spend FROM cafes WHERE id = ${this.cafeId}::uuid`;
+        SELECT status, timezone, wifi_name AS wifi, wifi_password AS password, currency, show_bill_amount AS "showBill", loyalty_on AND ${loyaltyOpen(sql)} AS "loyaltyOn", loyalty_spend_minor::float8 AS spend FROM cafes WHERE id = ${this.cafeId}::uuid`;
       if (!cafe && !this.tables.size) return; // nobody's cafe: keep nothing
       const rows = await sql<Config['tables']>`SELECT id, label, seats FROM cafe_tables WHERE cafe_id = ${this.cafeId}::uuid AND archived_at IS NULL ORDER BY position, created_at, label`;
       const active = cafe?.status === 'active';
-      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, timezone: cafe?.timezone ?? 'UTC', loyalty: active && cafe.loyaltyOn && canSendCodes(this.env) ? { spend: cafe.spend } : null, offers: await liveOffers(sql, this.cafeId), tables: rows.map((r) => ({ ...r })) };
+      this.config = { active, wifi: active && cafe.wifi ? { name: cafe.wifi, password: cafe.password } : null, currency: cafe?.currency ?? '', showBill: cafe?.showBill ?? false, timezone: cafe?.timezone ?? 'UTC', loyalty: active && cafe.loyaltyOn ? { spend: cafe.spend } : null, offers: await liveOffers(sql, this.cafeId), tables: rows.map((r) => ({ ...r })) };
       await this.ctx.storage.put('config', this.config);
       this.ctx.waitUntil(this.endArchived());
     } catch (err) {
@@ -971,8 +947,6 @@ export class Floor extends DurableObject<Env> {
   private async forgetGone(now: number) {
     const old = [...(await this.ctx.storage.list<Gone>({ prefix: 'gone:' }))].filter(([, g]) => now - g.at > GONE_MS).map(([key]) => key);
     old.push(...[...(await this.ctx.storage.list<number[]>({ prefix: 'redeem:' }))].filter(([, tries]) => now - tries.at(-1)! > CLAIM_TRIES.ms).map(([key]) => key));
-    old.push(...[...(await this.ctx.storage.list<Otp>({ prefix: 'otp:' }))].filter(([, o]) => o.until < now).map(([key]) => key));
-    old.push(...[...(await this.ctx.storage.list<number[]>({ prefix: 'sms:' }))].filter(([, at]) => now - at.at(-1)! > CODE_LIMITS[1]!.ms).map(([key]) => key));
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128)); // 128 keys a call at most
   }
 

@@ -1,29 +1,18 @@
 import { type LoyaltyGain, type LoyaltyShare, sharePoints } from '@cardtable/schema';
 import type { Sql, TransactionSql } from 'postgres';
-import type { Env } from './index';
 
 // A cafe's loyalty programme. Who is signed in at which table lives in the Floor; members and their points in the database.
-// Never put a phone number or a code in a log or an error.
+// Never put a phone number in a log or an error.
 
-export const CODE_MS = 10 * 60_000;
-/** Codes sent: not again right away, and only so many to one phone at a table or to one number. */
-export const CODE_LIMITS = [{ max: 1, ms: 30_000 }, { max: 5, ms: 60 * 60_000 }];
-export const CODE_TRIES = 5;
-/** A code on its way to a phone at a table, by storage key `otp:<phone id>`. */
-export type Otp = { number: string; code: string; until: number; wrong: number };
 /** Signed in on a phone; `points` from before this stay. */
 export type Member = { id: string; name: string; points: number };
 export type PointsWrite = { row: 'points'; sessionId: string; members: string[]; spend: number };
 
-/** Only in test mode so far: there is no text message service yet, and showing codes on screen would let anyone claim any number. */
-export const canSendCodes = (env: Env) => env.LOYALTY_TEST_CODES === '1';
-/**
- * The one place a text message service goes. In test mode nothing is sent and the code is shown on the phone that asked.
- * shortcut: limits are per phone and per number only; cap a cafe's messages per day before a paid service is connected.
- */
-export async function sendCode(env: Env, _number: string, code: string): Promise<{ testCode?: string }> {
-  if (!canSendCodes(env)) throw new Error('no text message service');
-  return { testCode: code };
+/** SQL: the programme is switched on for Banter as a whole (/admin). */
+export const loyaltyOpen = (sql: Sql) => sql`EXISTS (SELECT 1 FROM features WHERE id = 'loyalty' AND enabled)`;
+export const isLoyaltyOpen = async (sql: Sql) => (await sql<{ on: boolean }[]>`SELECT ${loyaltyOpen(sql)} AS "on"`)[0]!.on;
+export async function setLoyaltyOpen(sql: Sql, on: boolean, by: string) {
+  await sql`INSERT INTO features (id, enabled, updated_by) VALUES ('loyalty', ${on}, ${by}) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, updated_at = now(), updated_by = excluded.updated_by`;
 }
 
 /** What was typed, as +<country><number>; null = not a phone number. Without a country code it is read as Indian where people pay in rupees. */

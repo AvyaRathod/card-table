@@ -2,6 +2,7 @@
 import type { Proof, TableLook } from '@cardtable/schema';
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NO_STORAGE, getSeat } from '../lobby/db';
+import { nameFromAccount } from '../lobby/api';
 import { getProfile, newId, setName as saveName } from '../profile';
 import { rememberCafe } from './look';
 import { scanId } from './scan';
@@ -176,6 +177,7 @@ function Elsewhere({ look, onLeft }: { look: TableLook; onLeft: () => Promise<un
 /** The way in: a free table is opened (on the cafe's Wi-Fi, by location, or with staff's code), one in use is joined with its code. */
 function Door({ look, reload }: { look: TableLook; reload: (quiet?: boolean) => Promise<TableLook | null> }) {
   const [name, setName] = useState(() => getProfile().name);
+  useEffect(() => void nameFromAccount().then(() => setName((typed) => typed || getProfile().name)), []);
   const [code, setCode] = useState('');
   const [staffCode, setStaffCode] = useState(false);
   const [busy, setBusy] = useState<'in' | 'wifi' | null>(null);

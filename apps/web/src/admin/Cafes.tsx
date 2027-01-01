@@ -5,6 +5,7 @@ import { adminApi } from '../lobby/api';
 import { cafeAddress } from '../net/server';
 import { AllNumbers } from '../numbers/AllNumbers';
 import { cafeApi } from '../partner/lib';
+import { LoyaltySwitch } from './LoyaltySwitch';
 import { CurrencySelect, InviteLink, NoteLine, TimezoneSelect, useAction } from '../partner/parts';
 
 /** "Café Ünïque & Co" → "cafeuniqueco": short to say, and good as a subdomain later. */
@@ -62,6 +63,7 @@ export function Cafes() {
   return (
     <>
       <p className="lead">{cafes.length ? 'Each cafe sets up its own look, games and tables.' : 'No cafes yet. Add the first one here, then send its owner an invite link.'}</p>
+      <LoyaltySwitch />
       <NoteLine note={note} />
       <ul className="admin-games" aria-label="Cafes">
         {cafes.map((c) => (
