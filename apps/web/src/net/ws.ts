@@ -1,8 +1,9 @@
 import { type ClientMsg, ServerMsg, type Transport, type TransportStatus } from '@cardtable/schema';
+import { SERVER_URL } from './server';
 
 const FATAL = new Set(['room-not-found', 'room-closed', 'bad-token', 'denied', 'rate-limited']);
 
-export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:8787';
+export { SERVER_URL };
 
 export interface WsOptions {
   code: string;

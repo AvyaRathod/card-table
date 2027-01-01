@@ -1,7 +1,7 @@
 import type { GameId } from '@cardtable/templates';
 import type { Metadata } from 'next';
 import QRCode from 'qrcode';
-import { SERVER_URL } from '../../../net/ws';
+import { SERVER_URL } from '../../../net/server';
 import { Games } from '../../../site/Games';
 import { VenueForm } from '../../../site/VenueForm';
 

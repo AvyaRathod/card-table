@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { InviteToast } from '../../nearby/InviteToast';
 import { CookieBanner } from '../../consent/CookieBanner';
 import { XpAward } from '../../xp/XpAward';
-import { SERVER_URL } from '../../net/ws';
+import { SERVER_URL } from '../../net/server';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
 import './refresh.css';
@@ -28,12 +28,14 @@ import './work.css';
 import './buttons.css';
 import { CafeShell } from '../../cafe/CafeShell';
 import { ThemeMode } from '../../theme/ThemeMode';
+import { robots } from '../../seo/live';
 import { Moved } from '../../seo/Moved';
 import { ThemeBoot } from '../../theme/ThemeBoot';
 
 const description = 'Card games and party games with friends, everyone on their own phone. Free, no app to install, no account needed.';
 export const metadata: Metadata = {
   metadataBase: new URL(SERVER_URL), // the Worker serves the site and the API from one address
+  robots,
   title: 'Card Table: play card and party games online with friends',
   description,
   openGraph: { siteName: 'Card Table', type: 'website', title: 'Card Table', description, images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] },

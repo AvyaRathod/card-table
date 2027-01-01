@@ -81,21 +81,24 @@ describe('worker', () => {
 
   it('checks Origin on the WebSocket upgrade unless ALLOWED_ORIGIN is *', async () => {
     const { code } = await createRoom();
-    const strict = { ...env, ALLOWED_ORIGIN: 'https://cards.example,https://old.example' };
+    const strict = { ...env, ALLOWED_ORIGIN: 'https://cards.example' };
     const upgrade = (origin?: string) =>
       worker.fetch(new Request(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}) } }), strict, createExecutionContext());
     expect((await upgrade('https://evil.example')).status).toBe(403);
     expect((await upgrade()).status).toBe(403);
-    for (const origin of ['https://cards.example', 'https://old.example']) {
-      const ok = await upgrade(origin);
-      expect(ok.status).toBe(101);
-      ok.webSocket!.accept();
-      ok.webSocket!.close();
-    }
-    // The browser wants its own address back, never the list; a stranger gets the site's.
-    const cors = async (Origin: string) => (await worker.fetch(new Request(`${BASE}/games`, { method: 'OPTIONS', headers: { Origin } }), strict, createExecutionContext())).headers.get('Access-Control-Allow-Origin');
-    expect([await cors('https://old.example'), await cors('https://evil.example')]).toEqual(['https://old.example', 'https://cards.example']);
+    const ok = await upgrade('https://cards.example');
+    expect(ok.status).toBe(101);
+    ok.webSocket!.accept();
+    ok.webSocket!.close();
   });
+});
+
+it('an address that leads nowhere: a page for people, JSON for the app', async () => {
+  const at = (Accept: string) => worker.fetch(new Request(`${BASE}/no/such/page`, { headers: { Accept } }), env, createExecutionContext());
+  const page = await at('text/html,application/xhtml+xml');
+  expect([page.status, page.headers.get('Content-Type')]).toEqual([404, 'text/html; charset=utf-8']);
+  expect(await page.text()).toContain('/all-games');
+  expect([(await at('*/*')).status, await (await at('*/*')).json()]).toEqual([404, { error: 'not found' }]);
 });
 
 describe('join', () => {

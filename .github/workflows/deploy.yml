@@ -1,21 +1,22 @@
-# Every push to dev (the branch that is live for now): typecheck, test against a local Supabase database, apply the Supabase migrations, then deploy
-# the Worker (web + server) to Cloudflare.
+# A push to main goes to the live site (https://unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
+# typecheck, test against a local Supabase database, apply the Supabase migrations (main only), then deploy the Worker (web + server) to Cloudflare.
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and SUPABASE_DB_URL (the session
 # pooler connection string, postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres).
 name: Deploy
 
 on:
   push:
-    branches: [dev]
+    branches: [main, dev]
   workflow_dispatch:
 
-# One deploy at a time; a newer push waits rather than racing the one in flight.
+# One deploy at a time per site; a newer push waits rather than racing the one in flight.
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -37,14 +38,16 @@ jobs:
       - name: Test
         run: for d in packages/* apps/web apps/server e2e; do (cd "$d" && pnpm exec vitest run --passWithNoTests) || exit 1; done
 
+      # The test site still shares the live database, so only main may change it.
       - name: Apply Supabase migrations
+        if: github.ref_name == 'main'
         run: supabase db push --remote="$SUPABASE_DB_URL" --yes
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
       - name: Build and deploy
         working-directory: apps/server
-        run: pnpm run cf:deploy
+        run: pnpm run cf:deploy ${{ github.ref_name == 'main' && 'live' || 'test' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -27,9 +27,9 @@ import { Avatar } from '../avatar/Avatar';
 import { RulesSheet } from '../table/Rules';
 import { CATALOG, CATEGORIES, type Category, type Length, POPULAR, type Vibe, gameOfTheWeek, playersText, skinOf } from './catalog';
 
-/** A game's illustration (public/games/<id>.webp), on its home card and in its sheet. */
-export function GameArt({ id }: { id: GameId }) {
-  return <img className="game-art game-img" src={`/games/${id}.webp`} alt="" loading="lazy" width={320} height={200} />;
+/** A game's illustration (public/games/<id>.webp), on its home card and in its sheet. `first`: the page's main picture, fetched at once. */
+export function GameArt({ id, first = false }: { id: GameId; first?: boolean }) {
+  return <img className="game-art game-img" src={`/games/${id}.webp`} alt="" loading={first ? undefined : 'lazy'} fetchPriority={first ? 'high' : undefined} width={320} height={200} />;
 }
 
 /** Bottom sheet: closes on Escape or a tap on the backdrop. */
@@ -484,7 +484,7 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
 const LAST_ROOM_MS = 6 * 3_600_000;
 
 /** Landing page: name and join ticket, search, group size, Pick for us, categories, Popular, then every game. */
-export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<GameId>) => void } } = {}) {
+export function Home({ pick, builtWeek }: { pick?: { playing: number; onGame: (g: Game<GameId>) => void }; builtWeek?: GameId | null } = {}) {
   const router = useRouter();
   const profile = useProfile();
   const prefs = usePrefs();
@@ -547,8 +547,9 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
   );
   const subs = cat === 'All' ? [] : ['All', ...new Set(ALL_GAMES.filter((g) => CATALOG[g.id].cat === cat).map((g) => CATALOG[g.id].sub))];
   const popular = cat === 'All' && sub === 'All' && !q ? (featured.length ? featured : POPULAR).map((id) => shown.find((g) => g.id === id)).filter((g) => !!g) : [];
-  // Once prefs are read (in the browser): the page is built once, the week moves on.
-  const week = prefs && cat === 'All' && !q ? shown.find((g) => g.id === gameOfTheWeek(off)) : undefined;
+  // The page is built once and the week moves on: the build's game shows at once, the browser's own answer after prefs are read.
+  const weekId = prefs ? gameOfTheWeek(off) : builtWeek;
+  const week = cat === 'All' && !q ? shown.find((g) => g.id === weekId) : undefined;
 
   return (
     <div className="bt">
@@ -572,6 +573,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             </button>
           </header>
         )}
+        {!pick && !room && !cafe && <h1 className="bt-hello">Play card, party and board games with friends, each on your own phone</h1>}
         {!pick && !room && <TableBar back />}
         {!pick && cafe?.welcome && <p className="cafe-welcome">{cafe.welcome}</p>}
         {pick ? null : room ? (
@@ -648,7 +650,7 @@ export function Home({ pick }: { pick?: { playing: number; onGame: (g: Game<Game
             {week && (
               <button type="button" className="bt-week" onClick={() => open('week')(week)} aria-label={`Game of the week: ${week.name}`}>
                 <span className={`bt-art k${tileHue(week.id)}`}>
-                  <GameArt id={week.id} />
+                  <GameArt id={week.id} first />
                 </span>
                 <span className="bt-meta">
                   <em>Game of the week</em>

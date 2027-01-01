@@ -2,7 +2,7 @@ import { ALL_GAMES, type GameId, gameById, rulesFor } from '@cardtable/templates
 import type { Metadata } from 'next';
 import { BOT_GAMES } from '../../../../bots/games';
 import { CATALOG, playersText } from '../../../../home/catalog';
-import { SERVER_URL } from '../../../../net/ws';
+import { SERVER_URL } from '../../../../net/server';
 import { Contents, type Part } from '../../../../seo/Contents';
 import { GameCards } from '../../../../seo/GameCards';
 import { GAME_PAGES } from '../../../../seo/gamePages';
@@ -18,12 +18,18 @@ export const dynamicParams = false;
 
 const solo = (g: Game) => g.def.players.max === 1;
 const headline = (g: Game) => (g.online ? `Play ${g.name} online with friends` : `Play ${g.name} free`);
-const describe = (g: Game) => `${g.pitch} Play ${g.name} free online, ${playersText(g.def)}. No app, no account. Rules, tips and answers.`;
+/** The first that fits what a search result shows, else the last, shortest one. */
+const fitting = (max: number, ...texts: string[]) => texts.find((t) => t.length <= max) ?? texts.at(-1)!;
+const describe = (g: Game) => {
+  const start = `${g.pitch} Play ${g.name} free online, ${playersText(g.def)}.`;
+  return fitting(160, `${start} No app, no account. Rules, tips and answers.`, `${start} No app, no account.`, start);
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const g = gameById((await params).id as GameId);
   const also = GAME_PAGES[g.id].also[0];
-  const title = `Play ${g.name}${also ? ` (${also})` : ''} Online Free, with Rules | Card Table`;
+  const play = `Play ${g.name}${also ? ` (${also})` : ''} Online Free`;
+  const title = fitting(60, `${play}, with Rules | Card Table`, `${play} | Card Table`, play);
   const description = describe(g);
   const image = { url: `/og/${g.id}.png`, width: 1200, height: 630, alt: g.name };
   return { title, description, alternates: { canonical: `/games/${g.id}` }, openGraph: { title: headline(g), description, url: `/games/${g.id}`, images: [image] }, twitter: { card: 'summary_large_image' } };

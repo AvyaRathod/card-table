@@ -1,7 +1,7 @@
 'use client';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { type Events, track } from '../analytics';
-import { SERVER_URL } from '../net/ws';
+import { SERVER_URL } from '../net/server';
 
 /** A form on the marketing site: sends its fields to the Worker (apps/server/src/forms.ts); they land in /admin, under Inbox. */
 export function SiteForm({ path, event, done, note, children }: { path: string; event: keyof Pick<Events, 'venue_enquiry_sent' | 'game_requested'>; done: ReactNode; note: string; children: ReactNode }) {
