@@ -93,6 +93,14 @@ describe('worker', () => {
   });
 });
 
+it('an address that leads nowhere: a page for people, JSON for the app', async () => {
+  const at = (Accept: string) => worker.fetch(new Request(`${BASE}/no/such/page`, { headers: { Accept } }), env, createExecutionContext());
+  const page = await at('text/html,application/xhtml+xml');
+  expect([page.status, page.headers.get('Content-Type')]).toEqual([404, 'text/html; charset=utf-8']);
+  expect(await page.text()).toContain('/all-games');
+  expect([(await at('*/*')).status, await (await at('*/*')).json()]).toEqual([404, { error: 'not found' }]);
+});
+
 describe('join', () => {
   it('GM token seats the GM; GM approves a joiner who gets a seat token', async () => {
     const { gmWelcome, pWelcome, gm } = await lobby();

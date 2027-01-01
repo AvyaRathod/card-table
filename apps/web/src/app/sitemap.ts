@@ -1,6 +1,6 @@
 import { ALL_GAMES } from '@cardtable/templates';
 import type { MetadataRoute } from 'next';
-import { SERVER_URL } from '../net/ws';
+import { SERVER_URL } from '../net/server';
 import { UPDATED } from '../seo/gamePages';
 
 export const dynamic = 'force-static';

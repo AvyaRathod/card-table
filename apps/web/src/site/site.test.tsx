@@ -19,7 +19,7 @@ const isSite = (f: string) => f.startsWith('site/') || f.startsWith('app/(site)/
 describe('the marketing site and the app stay apart', () => {
   it('the site uses its own files, the public words about games (seo/*) and a few small shared ones, no game screens or styles', () => {
     const used = new Set([...files('site'), ...files('app/(site)')].flatMap(imports).filter((f) => !isSite(f) && !f.startsWith('seo/')));
-    expect([...used].sort()).toEqual(['analytics', 'bots/games', 'home/catalog', 'net/ws', 'table/RulesBody']);
+    expect([...used].sort()).toEqual(['analytics', 'bots/games', 'home/catalog', 'net/server', 'table/RulesBody']);
   });
 
   it('nothing in the app uses the site', () => {

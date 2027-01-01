@@ -37,8 +37,8 @@ describe('the games’ public pages', () => {
       const title = String(m.title);
       expect(titles.has(title), title).toBe(false);
       titles.add(title);
-      expect(title.replace(' | Card Table', '').length, title).toBeLessThanOrEqual(66);
-      expect(m.description!.length, m.description!).toBeLessThanOrEqual(175);
+      expect(title.length, title).toBeLessThanOrEqual(60);
+      expect(m.description!.length, m.description!).toBeLessThanOrEqual(160);
       expect(existsSync(resolve(import.meta.dirname, `../../public/og/${g.id}.png`)), g.id).toBe(true);
     }
   });

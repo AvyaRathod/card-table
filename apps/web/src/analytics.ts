@@ -1,6 +1,6 @@
 import posthog, { type CaptureResult, type Properties } from 'posthog-js';
 import { experienceAllowed, onConsent } from './consent/consent';
-import { SERVER_URL } from './net/ws';
+import { SERVER_URL } from './net/server';
 import { getProfile } from './profile';
 
 /**

@@ -9,6 +9,7 @@ import type { Challenge } from './challenge';
 import { addItems, adminItems, adminPacks, createPack, deleteItem, deletePack, editItem, editPack, isFail, loadContent } from './content';
 import type { Floor } from './floor';
 import { addEnquiry, addGameRequest, inbox } from './forms';
+import { lostPage } from './lost';
 import { type Nearby, networkHash } from './nearby';
 import { adminCafes, cafesOf, partnerApi } from './partner';
 import { acceptFriend, addFriend, addResults, profile, removeFriend, setName } from './progress';
@@ -331,5 +332,5 @@ async function handle(req: Request, env: Env, db: () => Sql): Promise<Response> 
     if (allowed !== '*' && req.headers.get('Origin') !== allowed) return json({ error: 'origin not allowed' }, 403);
     return env.ROOM.get(env.ROOM.idFromName(ws[1]!)).fetch(req);
   }
-  return json({ error: 'not found' }, 404);
+  return lostPage(req) ?? json({ error: 'not found' }, 404);
 }

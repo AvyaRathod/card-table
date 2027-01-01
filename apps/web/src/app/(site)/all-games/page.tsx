@@ -1,13 +1,13 @@
 import { ALL_GAMES } from '@cardtable/templates';
 import type { Metadata } from 'next';
 import { CATALOG, CATEGORIES } from '../../../home/catalog';
-import { SERVER_URL } from '../../../net/ws';
+import { SERVER_URL } from '../../../net/server';
 import { GAME_PAGES } from '../../../seo/gamePages';
 import { JsonLd } from '../../../seo/JsonLd';
 import { AllGames } from '../../../site/AllGames';
 import { GameCover } from '../../../site/Games';
 
-const title = 'All games: rules for card, party and board games | Card Table';
+const title = 'All games: card, party and board game rules | Card Table';
 const description = `Clear rules for ${ALL_GAMES.length} card games, party games and board games, with the number of players for each. Play any of them free in your browser.`;
 export const metadata: Metadata = { title, description, alternates: { canonical: '/all-games' }, openGraph: { title, description, url: '/all-games', images: [{ url: '/og/card-table.jpg', width: 1200, height: 630 }] } };
 

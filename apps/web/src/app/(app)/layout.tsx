@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { InviteToast } from '../../nearby/InviteToast';
 import { CookieBanner } from '../../consent/CookieBanner';
 import { XpAward } from '../../xp/XpAward';
-import { SERVER_URL } from '../../net/ws';
+import { SERVER_URL } from '../../net/server';
 import { RegisterSW } from './RegisterSW';
 import './globals.css';
 import './refresh.css';

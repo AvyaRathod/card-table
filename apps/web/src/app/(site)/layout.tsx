@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { SERVER_URL } from '../../net/ws';
+import { SERVER_URL } from '../../net/server';
 import { robots } from '../../seo/live';
 import { Moved } from '../../seo/Moved';
 import { Nav } from '../../site/Nav';

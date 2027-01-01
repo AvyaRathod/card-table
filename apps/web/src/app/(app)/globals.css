@@ -1430,6 +1430,7 @@ body:has(.bt > main[data-skin]) { background: var(--felt); }
 .bt .landing { max-width: 560px; }
 .bt-home .brand { white-space: nowrap; font-family: var(--b-font); font-weight: 700; letter-spacing: -0.02em; font-size: 21px; }
 .bt-home .landing-head { gap: 8px; margin-bottom: 16px; }
+.bt-hello { margin: 0 0 14px; font: 700 20px/1.25 var(--b-font); letter-spacing: -0.01em; text-wrap: balance; }
 .bt-mu { color: var(--b-mu); font-size: 14px; margin: 14px 0 8px; }
 .bt-center { text-align: center; }
 .bt-chip, .bt-pri, .bt-sec, .bt-link, .bt-scanbtn, .bt-step button {

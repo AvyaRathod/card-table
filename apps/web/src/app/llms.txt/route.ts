@@ -1,6 +1,6 @@
 import { ALL_GAMES } from '@cardtable/templates';
 import { CATALOG, CATEGORIES, playersText } from '../../home/catalog';
-import { SERVER_URL } from '../../net/ws';
+import { SERVER_URL } from '../../net/server';
 import { GAME_PAGES } from '../../seo/gamePages';
 
 export const dynamic = 'force-static';
