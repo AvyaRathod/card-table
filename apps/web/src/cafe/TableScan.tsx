@@ -1,6 +1,6 @@
 'use client';
 import type { Proof, TableLook } from '@cardtable/schema';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NO_STORAGE, getSeat } from '../lobby/db';
 import { getProfile, newId, setName as saveName } from '../profile';
 import { rememberCafe } from './look';
@@ -190,7 +190,8 @@ function Door({ look, reload }: { look: TableLook; reload: (quiet?: boolean) => 
   const how = joining ? 'join' : locked || staffCode || (!look.onWifi && !look.canLocate) ? 'code' : look.onWifi ? 'wifi' : 'location';
   const digits = how === 'join' ? 4 : how === 'code' ? 6 : 0;
 
-  useEffect(() => setCode(''), [digits]);
+  // Before the box is on screen: a later clear could wipe a digit just typed.
+  useLayoutEffect(() => setCode(''), [digits]);
 
   const enter = async () => {
     const who = name.trim();

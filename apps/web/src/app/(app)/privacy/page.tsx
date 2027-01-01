@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Privacy | Card Table', description: 'What Card Table keeps, where, and for how long.' };
+export const metadata: Metadata = { title: 'Privacy | Card Table', description: 'What Card Table keeps, where, and for how long.', alternates: { canonical: '/privacy' } };
 
 /** `/privacy`: what the code really stores. Keep it in step with consent.ts, analytics.ts, progress.ts, room.ts and floor.ts. */
 export default function PrivacyPage() {
