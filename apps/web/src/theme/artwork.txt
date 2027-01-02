@@ -110,10 +110,6 @@ app/(app)/globals.css | .k5 | #1f5c9e
 app/(app)/globals.css | .k6 | #17616b
 app/(app)/globals.css | .knight | #120e1c
 app/(app)/globals.css | .land | #fffdf6 #17302b
-app/(app)/globals.css | .lc-small | #333
-app/(app)/globals.css | .lc-text | #1c1c1c
-app/(app)/globals.css | .lc-worth | #1c1c1c
-app/(app)/globals.css | .lg-no | #fff
 app/(app)/globals.css | .mafia-role.shown.doctor | #0f4a2e #5ee39a #fff
 app/(app)/globals.css | .mafia-role.shown.mafia | #5a0f1a #ff5a6e #fff
 app/(app)/globals.css | .mafia-role.shown.police | #0f2a5a #6ea8ff #fff
@@ -308,6 +304,44 @@ app/(app)/latrunculi.css | .lt-man.captive > span::after | #221f1c #d9d3c2
 app/(app)/latrunculi.css | .lt-man.red.captive > span::after | #982a2a #f0c9c2
 app/(app)/globals.css | body:has(main[data-skin='kriegsspiel']), .sheet[data-skin='kriegsspiel'], .room-picker-full[data-skin='kriegsspiel'] | #ece7da #fdfaf1 #ded7c5 #1d2430 #565d68 rgba(29,36,48,0.16) rgba(29,36,48,0.07) #1d4384 #ffffff #17703a #b3262b #cdd8ea
 app/(app)/globals.css | :where(html[data-mode='dark']) body:has(main[data-skin='kriegsspiel']), :where(html[data-mode='dark']) .sheet[data-skin='kriegsspiel'], :where(html[data-mode='dark']) .room-picker-full[data-skin='kriegsspiel'] | #141a24 #1e2633 #283242 #edeae0 #aab0ba rgba(237,234,224,0.16) rgba(237,234,224,0.06) rgba(237,234,224,0.1) #9dbcf0 #7ee0a1 #ff8a8a #263a5c
+app/(app)/land-cards.css | .mdc | #fff #9aa3b2 #1b1b2b
+app/(app)/land-cards.css | .mdc .mc-badge | #fff #2b2b5a
+app/(app)/land-cards.css | .mdc .mc-badge.mc-red | #d33
+app/(app)/land-cards.css | .mdc .mc-fan i | #222 #fff
+app/(app)/land-cards.css | .mdc.mc-prop | #fff
+app/(app)/land-cards.css | .mdc.mc-prop .mc-inner | #2b2b5a
+app/(app)/land-cards.css | .mdc .mc-banner | #0004
+app/(app)/land-cards.css | .mdc .mc-hd | #35477a
+app/(app)/land-cards.css | .mdc .mc-hd b | #1b1b2b
+app/(app)/land-cards.css | .mdc .mc-row .mc-lead | #556
+app/(app)/land-cards.css | .mdc.mc-wild | #fff
+app/(app)/land-cards.css | .mdc.mc-wild .mc-cell .mc-lead | #556
+app/(app)/land-cards.css | .mdc.mc-multi | #fff
+app/(app)/land-cards.css | .mdc.mc-multi .mc-rainbow | #111
+app/(app)/land-cards.css | .mdc.mc-multi .mc-ttl | #111 #fff
+app/(app)/land-cards.css | .mdc.mc-multi .mc-star | #1b1b2b
+app/(app)/land-cards.css | .mdc.mc-multi .mc-inner | #2b2b5a
+app/(app)/land-cards.css | .mdc.mc-act,.mdc.mc-money | #fff
+app/(app)/land-cards.css | .mdc .mc-frame | #222
+app/(app)/land-cards.css | .mdc .mc-frame::before | #2a2a2a
+app/(app)/land-cards.css | .mdc .mc-frame::after | #222
+app/(app)/land-cards.css | .mdc .mc-circle | #f4f6fc #d6dcee #111
+app/(app)/land-cards.css | .mdc .mc-circle.mc-split::after,.mdc .mc-circle.mc-all::after | #f4f6fc #d6dcee
+app/(app)/land-cards.css | .mdc .mc-circle.mc-all | #111 #cde #8b4a2b #aee1f7 #d6338f #f5921e #e8202a #f6e817 #22a85a #1e6fc0
+app/(app)/land-cards.css | .mdc.mc-act .mc-desc | #222
+app/(app)/land-cards.css | .mdc.mc-money .mc-circle | #ffffff30 #111
+app/(app)/land-cards.css | .mdc.mc-wild .mc-inner | #2b2b5a
+app/(app)/land-cards.css | .mdc.mc-multi .mc-star | #d9a400
+app/(app)/land-cards.css | .mdc.mc-back | #b22b2b #7a1818 #5a1010
+app/(app)/land-cards.css | .mdc.mc-back > div | rgba(255,220,180,0.3) rgba(0,0,0,0.1) rgba(255,255,255,0.07) #f8e8c4
+app/(app)/land.css | body:has(.table.land), .table.land, .sheet.land | #1c4634 #14382a #1a4232 #0e2a1f #120c0a #f5ead0 #cbc3a8 rgba(245,234,208,0.18) rgba(0,0,0,0.25) rgba(245,234,208,0.1) #f0c14a #2a1810 #1c1614 #b3261e
+app/(app)/land.css | body:has(.table.land) | #1c4634 #0e2a1f
+app/(app)/land.css | .land .badge | #fff
+app/(app)/land.css | .mine-mat:not(.big) | rgba(184,142,72,0.22) rgba(120,86,38,0.32) rgba(70,46,18,0.4)
+app/(app)/land.css | .sheet.land | #1c1614 #100a08
+app/(app)/land.css | .lg-bottom | #1c1614 #100a08
+app/(app)/land.css | .land .btn.primary-btn | #ffd766 #d9a02a
+app/(app)/land.css | .land .btn.lg-no | #fff
 app/(app)/krieg.css | .kg-side | #fff
 app/(app)/krieg.css | .kg-side.blue | #1d4384
 app/(app)/krieg.css | .kg-side.red | #b3262b

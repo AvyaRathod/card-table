@@ -1,4 +1,5 @@
 import type { CardId, RulesView, SeatId } from '@cardtable/schema';
+import { LAND_ASPECT } from './LandCard';
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 type Land = NonNullable<RulesView['land']>;
@@ -41,7 +42,7 @@ export function movesSince(was: Before, g: Land, hand: readonly CardId[], me: Se
 }
 
 /** Cards fly from where they were to where they are: played, paid, stolen, drawn. Nothing moves for people who asked for less motion. */
-export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefined, hand: readonly CardId[], me: SeatId) {
+export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefined, hand: readonly CardId[], me: SeatId, /** The card you just let go of, and where (on the screen). */ dropped?: RefObject<{ card: CardId; x: number; y: number; w: number } | null>) {
   const last = useRef<{ me: SeatId; turn: SeatId | null; look: Before; spots: Map<CardId, Spot> } | null>(null);
   const keys = useRef(0);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -59,16 +60,25 @@ export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefi
       const r = e?.getBoundingClientRect();
       return r?.width ? { x: r.left - o.left, y: r.top - o.top, w: r.width } : null;
     };
-    const spots = new Map([...el.querySelectorAll<HTMLElement>('[data-card]')].flatMap((e) => (spot(e) ? [[e.dataset.card!, spot(e)!] as const] : [])));
+    const seatOf = (s: SeatId) => el.querySelector(`[data-seat="${CSS.escape(s)}"]`);
+    const spots = new Map(
+      [...el.querySelectorAll<HTMLElement>('[data-card]')].flatMap((e) => {
+        // A table that is not the one on show: its cards come from and go to that player's name.
+        const page = e.closest<HTMLElement>('[inert]')?.dataset.page;
+        const at = page ? nameSpot(spot(seatOf(page))) : spot(e);
+        return at ? [[e.dataset.card!, at] as const] : [];
+      }),
+    );
     const was = last.current;
     last.current = { me, turn: g.turn, look: lookAt(g, hand), spots };
     // The first look, or another player's view (test mode passes the phone): nothing moved.
     if (!was || was.me !== me || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const { moves, say: news } = movesSince(was.look, g, hand, me);
-    const [stock, discard] = [...el.querySelectorAll('.lg-pile svg, .lg-pile .lg-slot')].map(spot);
+    const [stock, discard] = [...el.querySelectorAll('.lg-pile .land-card, .lg-pile .lg-slot')].map(spot);
     const seatSpot = (s: SeatId): Spot | null => {
-      const at = spot(s === me ? el.querySelector('.lg-bottom') : el.querySelector(`[data-seat="${CSS.escape(s)}"] .lg-line`));
-      return at && { x: at.x + (s === me ? at.w / 2 - 40 : 0), y: at.y + (s === me ? 40 : 0), w: s === me ? 80 : 26 };
+      if (s !== me) return nameSpot(spot(seatOf(s)));
+      const at = spot(el.querySelector('.lg-bottom'));
+      return at && { x: at.x + at.w / 2 - 40, y: at.y + 40, w: 80 };
     };
     const shown = moves.filter((m) => m.show);
     // What was played stops first; what it takes follows.
@@ -77,13 +87,15 @@ export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefi
     // When your turn starts the page scrolls to your own table (LandGrab): aim for where it will be.
     const top = g.turn === me && was.turn !== me ? Math.min(o.top, innerHeight - o.height) : o.top;
     const clear = (spot(el.querySelector('.lg-bottom'))?.y ?? innerHeight * 0.6 - o.top) + o.top;
-    const big = Math.max(48, Math.min(112, (clear - 72) / 1.4));
+    const big = Math.max(48, Math.min(112, (clear - 72) / LAND_ASPECT));
     const w = takes.length > 3 ? Math.min(76, big) : big;
     const gap = Math.min(w + 8, (o.width - w) / Math.max(1, takes.length - 1));
-    const y = Math.max(8, (clear - big * 1.4 - 56) / 2) - top;
+    const y = Math.max(8, (clear - big * LAND_ASPECT - 56) / 2) - top;
     let small = 0;
+    const d = dropped?.current;
+    if (dropped) dropped.current = null;
     const next = moves.flatMap((m): Flight[] => {
-      const from = m.from === 'stock' ? stock : 'card' in m.from ? was.spots.get(m.from.card) : seatSpot(m.from.seat);
+      const from = d && d.card === m.id && m.from !== 'stock' && 'seat' in m.from ? { x: d.x - d.w / 2 - o.left, y: d.y - (d.w * LAND_ASPECT) / 2 - o.top, w: d.w } : m.from === 'stock' ? stock : 'card' in m.from ? was.spots.get(m.from.card) : seatSpot(m.from.seat);
       const to = m.to === 'discard' ? discard : m.to === 'place' ? spots.get(m.id!) : seatSpot(m.to.seat);
       if (!from || !to) return [];
       const i = takes.indexOf(m);
@@ -91,17 +103,20 @@ export function useFlights(root: RefObject<HTMLElement | null>, g: Land | undefi
       const delay = i >= 0 ? i * 90 + (shown.length > takes.length ? 1100 : 0) : m.show ? 0 : small++ * 80;
       const f = { key: ++keys.current, id: m.id, from, mid, to, delay };
       // The card is in the air: its place stays empty until it lands.
-      const place = m.to === 'discard' ? el.querySelectorAll('.lg-pile svg')[1] : m.to === 'place' ? el.querySelector(`[data-card="${CSS.escape(m.id!)}"]`) : null;
+      const place = m.to === 'discard' ? el.querySelectorAll('.lg-pile')[1]?.querySelector('.land-card') : m.to === 'place' ? el.querySelector(`[data-card="${CSS.escape(m.id!)}"]`) : null;
       place?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + flightMs(f) });
       return [f];
     });
     if (!next.length) return;
     setFlights((f) => [...f, ...next]);
     const lead = next.findLast((f) => f.mid);
-    if (news && lead) setSay({ news, key: lead.key, at: { x: 0, y: y + lead.mid!.w * 1.4 + 10, w: o.width } });
+    if (news && lead) setSay({ news, key: lead.key, at: { x: 0, y: y + lead.mid!.w * LAND_ASPECT + 10, w: o.width } });
   }, [root, g, hand, me]);
 
   return { flights, say, land };
 }
+
+/** A card's size and place on a player's name. */
+const nameSpot = (s: Spot | null): Spot | null => s && { x: s.x + 6, y: s.y, w: 26 };
 
 export const flightMs = (f: Pick<Flight, 'mid'>) => (f.mid ? 1900 : 480);
