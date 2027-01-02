@@ -782,23 +782,36 @@ describe('board games', () => {
     ui('s1');
     const hand = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')];
     expect(hand).toHaveLength(7);
-    const bankable = hand.find((b) => !/street|Counts as|worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('svg')!.getAttribute('aria-label')!))!;
+    const bankable = hand.find((b) => !/street|Counts as|worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('.land-card')!.getAttribute('aria-label')!))!;
     fireEvent.click(bankable);
     press(/^Bank it/);
     expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(1);
     expect(screen.getByText('Tap a card, 2 plays left')).toBeTruthy();
     const mat = (who: string) => screen.getByLabelText(`${who}’s table`);
     const [banked] = ui('s2').rules!.land!.tables.s1!.bank;
-    expect(mat('Ravi').querySelector('.lg-bank svg')!.getAttribute('aria-label')).toContain(landFace(banked!).name); // open to everyone
+    expect(mat('Ravi').querySelector('.lg-bank .land-card')!.getAttribute('aria-label')).toContain(landFace(banked!).name); // open to everyone
     ui('s1');
-    const street = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')].find((b) => /worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('svg')!.getAttribute('aria-label')!));
+    const street = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')].find((b) => /worth \d\. (Old|Harbour|Garden|Market|Theatre|Sunside|Parkside|Skyline|Tram|City)/.test(b.querySelector('.land-card')!.getAttribute('aria-label')!));
     if (street) {
-      const face = street.querySelector('svg')!.getAttribute('aria-label')!;
+      const face = street.querySelector('.land-card')!.getAttribute('aria-label')!;
       fireEvent.click(street);
       press('Put it down');
       ui('s2');
-      expect(mat('Ravi').querySelector('.lg-set svg')!.getAttribute('aria-label')).toBe(face);
+      expect(mat('Ravi').querySelector('.lg-set .land-card')!.getAttribute('aria-label')).toBe(face);
       ui('s1');
+    }
+    const had = ui('s1').rules!.land!.tables.s1!.bank.length;
+    // Dragged: let go over the bank, the card is banked; the click after it is not a tap.
+    const money = [...screen.getByRole('list', { name: 'Your hand' }).querySelectorAll('button')].find((b) => ['money', 'action', 'rent'].includes(landFace(b.closest('li')!.dataset.card!).kind));
+    if (money) {
+      const bank = screen.getByLabelText('Your table').querySelector('.lg-bank')!;
+      document.elementFromPoint = () => bank;
+      fireEvent.pointerDown(money, { button: 0, isPrimary: true, pointerId: 1, pointerType: 'touch', clientX: 10, clientY: 300 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 100 });
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 100 });
+      fireEvent.click(money, { detail: 1 });
+      expect(ui('s1').rules!.land!.tables.s1!.bank).toHaveLength(had + 1);
+      delete (document as Partial<Document>).elementFromPoint;
     }
     press(/^End turn/);
     expect(ui('s1').rules!.land!.turn).toBe('s2');

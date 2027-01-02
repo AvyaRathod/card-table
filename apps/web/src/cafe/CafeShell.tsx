@@ -37,6 +37,18 @@ export function CafeShell({ children }: { children: ReactNode }) {
           <p>
             <strong>{text.title}</strong> {over.label}, {over.cafe}. {text.text} {over.loyalty && gainText(over.loyalty)}
           </p>
+          {over.night && (
+            <details className="table-night">
+              <summary>Your table’s leaderboard</summary>
+              <ol>
+                {over.night.scores.map((s) => (
+                  <li key={s.seat}>
+                    {s.name}: {s.wins} {s.wins === 1 ? 'win' : 'wins'}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           <div className="invite-buttons">
             <button type="button" className="primary" onClick={closeOver}>
               OK

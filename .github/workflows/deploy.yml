@@ -1,5 +1,6 @@
 # A push to main goes to the live site (https://banter.unseriousgames.app), a push to dev to the test site (https://cardtable.playcardtable.workers.dev):
-# typecheck, test against a local Supabase database, apply the migrations to that site's Neon branch, then deploy the Worker (web + server) to Cloudflare.
+# typecheck and test against a local Supabase database, then apply the migrations to that site's Neon branch, and deploy the Worker (web + server) to Cloudflare.
+# A pull request only runs the tests: no secrets used, nothing deployed.
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, POSTHOG_API_KEY and NEON_API_KEY (this Neon
 # project only). Repository variables: NEON_PROJECT_ID, HYPERDRIVE_LIVE and HYPERDRIVE_TEST.
 name: Deploy
@@ -7,16 +8,19 @@ name: Deploy
 on:
   push:
     branches: [main, dev]
+  pull_request:
   workflow_dispatch:
 
-# One deploy at a time per site; a newer push waits rather than racing the one in flight.
+permissions:
+  contents: read
+
+# One deploy at a time per site; a newer push waits rather than racing the one in flight. On a pull request a newer push replaces the run.
 concurrency:
   group: deploy-${{ github.ref_name }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy:
-    if: github.ref_name == 'main' || github.ref_name == 'dev'
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -37,6 +41,23 @@ jobs:
       # Per folder: each has its own test config.
       - name: Test
         run: for d in packages/* apps/web apps/server e2e; do (cd "$d" && pnpm exec vitest run --passWithNoTests) || exit 1; done
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'dev')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - run: pnpm install --frozen-lockfile
 
       # main changes the Neon branch `production`, dev the branch `dev`; no other git branch gets here (see `on` and `if` above).
       - name: Apply database migrations

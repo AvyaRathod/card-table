@@ -47,7 +47,7 @@ export function TableBar({ back = false, offers = true, className = '' }: { back
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog">
           <strong>{table?.label ?? seat.label}</strong> · code <b>{table?.code ?? seat.code}</b>
         </button>
-        {back && (
+        {back && (table ? table.roomCode : seat.room) && (
           <button type="button" className="table-bar-go" disabled={busy} onClick={ask(goToRoom)}>
             {busy ? 'One moment…' : 'Go to our game ›'}
           </button>

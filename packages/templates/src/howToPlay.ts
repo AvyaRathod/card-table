@@ -553,13 +553,14 @@ const landGrab: HowToPlay = {
   summary: 'Collect streets, charge rent, and take what you need from the others. Three full sets win. 2 to 5 players.',
   goal: 'Have three full sets of streets, each a different colour, on your turn.',
   onScreen: [
-    'At the top is everyone else’s table: their money pile on the left, their streets beside it. Tap a table to see its cards bigger.',
+    'At the top are the other players. The dots are their full sets. Under them is one player’s table: money on the left, streets beside it.',
+    'Tap a name or swipe to see another player’s table. Tap a table to see its cards bigger.',
     'In the middle are the draw pile and the last card played. Below is your own table, then your hand. Only you see your hand.',
     'The number in a card’s top corner is what it is worth when you pay.',
   ],
   onYourTurn: [
-    'You draw 2 cards (5 if your hand is empty). Then play up to 3. Tap a card to see what you can do with it.',
-    'Streets go in front of you. Wild streets count as one of their colours, and you can move them on your turn for free.',
+    'You draw 2 cards (5 if your hand is empty). Then play up to 3. Tap a card to see what you can do with it, or drag it to your bank or your streets.',
+    'Streets go in front of you. Wild streets count as one of their colours, and on your turn you can move them for free: drag one to another set, or tap it.',
     'Money and action cards can go in your bank. An action card in the bank is only money from then on.',
     'Or play an action card for what it says: charge rent, take a street, and so on.',
     'Tap End turn when you are done. You can keep 7 cards; discard the rest.',

@@ -1,5 +1,6 @@
 'use client';
 import { nameOfGame, levelOf } from '@cardtable/templates';
+import QRCode from 'qrcode';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { isSignedIn, signOut } from '../auth/auth';
 import { Avatar } from '../avatar/Avatar';
@@ -229,12 +230,32 @@ function Leaderboard({ gameId, rows, me }: { gameId: string; rows: ProfileData['
   );
 }
 
-/** Your code to share, add a friend by theirs, answer requests, and the friends you have. */
+/** Your QR to scan, your code to share, add a friend by theirs, answer requests, and the friends you have. */
 function Friends({ p, reload, onClose }: { p: ProfileData; reload: () => Promise<void>; onClose: () => void }) {
   useDismiss(onClose);
   const [code, setCode] = useState('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState<{ link: string; svg: string } | null>(null);
+  const count = p.friends.length;
+  // Asked again every few seconds while it is on show: that keeps the QR working, and shows a friend who just scanned it.
+  useEffect(() => {
+    let gone = false;
+    const ask = async () => {
+      if (document.hidden) return;
+      const r = await userApi<{ token: string; friends: number }>('POST', '/me/friends/qr').catch(() => null);
+      if (!r || gone) return;
+      const link = `${window.location.origin}/friend#${r.token}`;
+      const svg = await QRCode.toString(link, { type: 'svg', margin: 1 });
+      if (gone) return;
+      setQr((q) => (q?.link === link ? q : { link, svg }));
+      if (r.friends > count) setNote({ ok: true, text: 'You have a new friend.' });
+      if (r.friends !== count) void reload();
+    };
+    void ask();
+    const timer = setInterval(() => void ask(), 4000);
+    return () => ((gone = true), clearInterval(timer));
+  }, [count, reload]);
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
     setNote(null);
@@ -266,6 +287,12 @@ function Friends({ p, reload, onClose }: { p: ProfileData; reload: () => Promise
             Close
           </button>
         </header>
+        {qr && (
+          <div className="friend-qr">
+            <img className="qr" alt="Your friend QR code" src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`} />
+            <p>Your friend points their phone’s camera here, and you’re friends.</p>
+          </div>
+        )}
         <div className="friend-code">
           <span>
             Your friend code <strong className="code">{p.friendCode}</strong>
@@ -322,7 +349,7 @@ function Friends({ p, reload, onClose }: { p: ProfileData; reload: () => Promise
             ))}
           </ul>
         ) : (
-          <p className="muted">No friends yet. Share your code, or add theirs.</p>
+          <p className="muted">No friends yet. Let someone scan your QR, or share your code.</p>
         )}
         {p.outgoing.length > 0 && (
           <>

@@ -1,4 +1,4 @@
-import { BillEdit, type CafePublic, LoyaltyJoin, LoyaltyShareBy, PhoneAuth, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
+import { BillEdit, type CafePublic, LoyaltyJoin, LoyaltyShareBy, PhoneAuth, RoomAsk, StaffParty, StaffRemove, TableJoin, type TableLook, TableLookAt, TableOpen, type Wifi } from '@cardtable/schema';
 import type { Sql } from 'postgres';
 import { currentUser } from './admin';
 import { UUID, bodyOf, fail, reply } from './cafe-help';
@@ -117,14 +117,14 @@ export async function tablesApi(req: Request, env: Env, db: () => Sql, url: URL)
   }
 
   if (path === '/leave' || path === '/room' || path === '/bill' || path === '/bill/cancel') {
-    const ask = PhoneAuth.safeParse(body);
+    const ask = (path === '/room' ? RoomAsk : PhoneAuth).safeParse(body);
     if (!ask.success) return bad();
     // The database being away must not cut off a group that is already sitting there.
     const active = await db()`SELECT 1 FROM cafes WHERE id = ${ask.data.cafeId}::uuid AND status = 'active'`.then((r) => r.length > 0, () => true);
     if (!active) return notActive();
     const floor = floorOf(env, ask.data.cafeId);
     if (path.startsWith('/bill')) return answer(await floor.bill(ask.data.phone, path === '/bill'));
-    return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone));
+    return answer(path === '/leave' ? await floor.leave(ask.data.phone) : await floor.seatAgain(ask.data.phone, (ask.data as RoomAsk).to));
   }
 
   if (path === '/loyalty/join') {

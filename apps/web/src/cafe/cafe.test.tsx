@@ -30,7 +30,7 @@ const wifi = { name: 'HopHouse-Guest', password: 'letmein99' };
 const looks = (l: Partial<TableLook> = {}): TableLook => ({ cafe, table: { id: 't7', label: 'Table 7' }, state: 'free', wifi: null, onWifi: false, canLocate: true, ...l });
 const seated: TableSeat = { cafeId: 'c1', tableId: 't7', label: 'Table 7', phone: PHONE, code: '4821', room: { code: 'XYZ234', seatToken: 'seat-tok', host: true } };
 const seat = (s: Partial<Seat> = {}): Seat => ({ cafeId: 'c1', tableId: 't7', label: 'Table 7', phone: PHONE, code: '4821', room: 'XYZ234', host: false, cafe, at: Date.now(), ...s });
-const live = (m: Partial<Extract<GuestMsg, { type: 'table' }>> = {}): GuestMsg => ({ type: 'table', label: 'Table 7', since: new Date(Date.now() - 65 * 60_000).toISOString(), code: '9034', phones: 3, roomCode: 'XYZ234', wifi, bill: null, offers: [], loyalty: null, ...m });
+const live = (m: Partial<Extract<GuestMsg, { type: 'table' }>> = {}): GuestMsg => ({ type: 'table', label: 'Table 7', since: new Date(Date.now() - 65 * 60_000).toISOString(), code: '9034', phones: 3, roomCode: 'XYZ234', rooms: [{ code: 'XYZ234', host: 'Asha', people: ['Asha'], game: null }], night: { games: [], scores: [], ended: false }, me: 'p1', wifi, bill: null, offers: [], loyalty: null, ...m });
 
 type Answer = unknown | ((body: Record<string, unknown>) => unknown);
 /** The server's answers by the end of the path; a Response is sent as it is, 'offline' fails. Anything else is a 404. */
@@ -532,6 +532,74 @@ describe('whose look and games', () => {
   });
 });
 
+describe('the rooms at a table', () => {
+  const one = { code: 'XYZ234', host: 'Asha', people: ['Asha', 'Ben', 'Chitra'], game: null };
+  const two = { code: 'TWQ234', host: 'Dev', people: ['Dev', 'Eve'], game: 'Bluff' };
+  const home = (rooms: (typeof one | typeof two)[], roomCode = 'XYZ234') => {
+    writeSeat(seat());
+    render(<Home />);
+    socket().open();
+    socket().say(live({ rooms, roomCode }));
+  };
+  const noJoin = () => {
+    expect(screen.queryByText(/Already have a code/)).toBeNull();
+    expect(screen.queryByText('Game night')).toBeNull();
+  };
+
+  it('one room: home says which, without a code box or a game night button', () => {
+    setPref('lastRoom', { code: 'OLDRMS', at: Date.now() });
+    home([one]);
+    noJoin();
+    expect(screen.getByText('You’re in Asha’s room')).toBeTruthy();
+    expect(screen.queryByText(/You were in room/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+  });
+
+  it('two rooms: both are listed, and the other can be joined', async () => {
+    answers['/tables/api/room'] = { room: { code: 'TWQ234', seatToken: 'tok2', host: false } };
+    home([one, { ...two, game: null }]);
+    expect(screen.getByRole('region', { name: 'Rooms at your table' }).textContent).toContain('Dev, Eve · in the lobby');
+    tap('Join Dev’s room');
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/room#TWQ234', false));
+    expect(bodies('/tables/api/room')).toEqual([{ cafeId: 'c1', phone: PHONE, to: 'TWQ234' }]);
+    expect(tableSeat()?.room).toBe('TWQ234');
+  });
+
+  it('a room with a game on can’t be joined', () => {
+    home([one, two]);
+    expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+    expect(screen.getByText('Game on')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start another room' })).toBeTruthy();
+  });
+
+  it('in a game: no other room until they leave it', async () => {
+    vi.stubGlobal('confirm', () => true);
+    answers['/tables/api/room'] = { room: null };
+    home([one, two], 'TWQ234');
+    expect(screen.queryByRole('button', { name: /^Join|Start another room/ })).toBeNull();
+    tap('Leave game');
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/', false));
+    expect(bodies('/tables/api/room')).toMatchObject([{ to: 'none' }]);
+    expect(tableSeat()?.room).toBeNull();
+  });
+
+  it('a visitor of the cafe who isn’t at a table is told to scan it', () => {
+    rememberCafe(cafe);
+    render(<Home />);
+    noJoin();
+    expect(screen.getByRole('button', { name: 'Scan your table’s QR' })).toBeTruthy();
+  });
+
+  it('once the stay is over, its leaderboard', () => {
+    writeSeat(seat());
+    render(<CafeShell>page</CafeShell>);
+    socket().open();
+    socket().say(live());
+    socket().say({ type: 'over', why: 'paid', night: { games: [{ name: 'Bluff', winners: ['p1'] }], scores: [{ seat: 'p1', name: 'Asha', wins: 1, played: 1 }], ended: true } });
+    expect(screen.getByText('Asha: 1 win')).toBeTruthy();
+  });
+});
+
 describe('the number of a scan', () => {
   it('is the same for an hour, one for each code, and old ones go', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 });
@@ -578,6 +646,18 @@ describe('the room of a table', () => {
     expect(screen.getByRole('region', { name: 'Table code' }).textContent).toContain('4821');
     expect(screen.getByText('Powered by Banter')).toBeTruthy();
     expect(asked()).toBe(0);
+  });
+
+  it('the host can start another room but not end the night, and wins are the whole table’s', async () => {
+    writeSeat(seat());
+    render(<CafeShell>page</CafeShell>);
+    await enter(true);
+    const table = Socket.all.find((x) => x.url.includes('/tables/'))!; // people nearby has one too
+    table.open();
+    table.say(live({ rooms: [{ code: 'XYZ234', host: 'Asha', people: ['Asha', 'Ben'], game: null }], night: { games: [{ name: 'Bluff', winners: ['p2'] }], scores: [{ seat: 'p2', name: 'Dev', wins: 1, played: 1 }, { seat: 'p1', name: 'Asha', wins: 0, played: 1 }], ended: false } }));
+    expect(screen.queryByRole('button', { name: 'End game night' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start another room' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Tonight so far' }).textContent).toMatch(/Dev.*1 win.*Asha \(you\)/);
   });
 
   it('a friend who came by the room link gets the look, but no table', async () => {

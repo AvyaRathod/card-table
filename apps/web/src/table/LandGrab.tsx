@@ -3,13 +3,17 @@ import { useDismiss } from '../dismiss';
 import { type CardId, LAND_COLOURS, type LandAsk, type LandColour, type LandSet, type RulesView, type SeatId, isAnyWild, landFace } from '@cardtable/schema';
 import { LAND_HAND, LAND_PLAYS, LAND_SETS, landPayment, landRent, landValue } from '@cardtable/rules';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Avatar } from '../avatar/Avatar';
 import type { ResultProps, ScreenProps } from '../games/registry';
 import { backdrop } from './backdrop';
 import { LAND_INK, LandBack, LandCard } from './LandCard';
+import { type Grip, LandHand, useCardDrag } from './LandHand';
 import { type Draft, type LandIntent, type Option, bankTotal, cardLabel, cardName, nextStep } from './landPlays';
+import { cue, whatYouHear } from './landSound';
 import { seatName } from './model';
 import { PartyTop, Standings, StatusLine } from './party';
 import { TurnClock } from './Rounds';
+import { saveSound, soundOn, unlockAudio } from './sound';
 import { type Flight, type Spot, flightMs, useFlights } from './useFlights';
 
 type Land = NonNullable<RulesView['land']>;
@@ -18,57 +22,64 @@ type Send = (i: Omit<LandIntent, 'type'>) => void;
 
 const fullColours = (t: Table) => new Set(t.sets.filter((s) => s.full).map((s) => s.colour)).size;
 const paint = (s: Pick<LandSet, 'colour'>) => ({ background: LAND_INK[s.colour][0], color: LAND_INK[s.colour][1] });
+const owedBy = (g: Land, s: SeatId) => g.owes.filter((o) => o.from === s).length;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** Holds a No Way! they may use now (Cut Throat: on your own turn it costs a play). */
 const canBlock = (g: Land, me: SeatId, hand: readonly CardId[]) => hand.some((c) => c.startsWith('Lno#')) && !(g.edition === 'cutthroat' && g.turn === me && !g.plays);
 
+/** Your own wilds while they can move: drag one to another set, or tap it. */
+type WildMoves = { grip: Grip; tap: (c: CardId) => void; held: readonly (CardId | null)[] };
+
 /** Cards on top of each other, each one's top strip showing; the last lies in front. `big` = the popup's copy: cards fly to and from the table's own. */
-const Stack = ({ cards, as, big }: { cards: readonly CardId[]; as?: LandColour; big?: boolean }) => (
+const Stack = ({ cards, as, big, wild }: { cards: readonly CardId[]; as?: LandColour; big?: boolean; wild?: WildMoves | undefined }) => (
   <ul className="lg-stack" style={{ '--n': cards.length } as CSSProperties}>
     {cards.map((c) => (
-      <li key={c} {...(big ? {} : { 'data-card': c })}>
+      <li
+        key={c}
+        {...(big ? {} : { 'data-card': c })}
+        {...(wild && landFace(c).kind === 'wild' ? { className: `lg-wild${wild.held.includes(c) ? ' held' : ''}`, ...wild.grip(c, true), onClick: (e) => (e.stopPropagation(), wild.tap(c)) } : {})}
+      >
         <LandCard id={c} {...(as ? { as } : {})} />
       </li>
     ))}
   </ul>
 );
 
-/** One set on the table: its streets stacked (buildings and wilds behind, so the rents show), how full it is and the rent it earns. */
-function SetStack({ s, big }: { s: LandSet; big?: boolean }) {
+/** One set on the table: its streets stacked, buildings in front, how full it is and the rent it earns. */
+function SetStack({ s, big, drop, wild }: { s: LandSet; big?: boolean; wild?: WildMoves | undefined; /** A dragged card can be let go here. */ drop?: boolean }) {
   const { set, rents } = LAND_COLOURS[s.colour];
-  const wild = (c: CardId) => Number(landFace(c).kind === 'wild');
+  const isWild = (c: CardId) => Number(landFace(c).kind === 'wild');
   return (
-    <li className={`lg-set${s.full ? ' full' : ''}`}>
-      <Stack cards={[...s.builds, ...[...s.cards].sort((a, b) => wild(b) - wild(a))]} as={s.colour} {...(big ? { big } : {})} />
-      <p className="lg-count">
-        <span className="lg-name">{set} </span>
-        <b>{s.full ? '★ Full' : `${s.cards.length}/${rents.length}`}</b>
-        <span className="lg-rent"> Rent {landRent([s], s.colour)}</span>
+    <li className={`lg-set${s.full ? ' full' : ''}`} data-drop={drop ? s.colour : undefined}>
+      <p className="lg-count" style={s.full ? paint(s) : undefined}>
+        {!s.full && <i style={paint(s)} />}
+        {s.cards.length}/{rents.length}
+        {s.full && ' ✓ Full'}
+      </p>
+      <Stack cards={[...[...s.cards].sort((a, b) => isWild(b) - isWild(a)), ...s.builds]} as={s.colour} wild={wild} {...(big ? { big } : {})} />
+      <p className="lg-rent">
+        {big && `${set}: `}Rent {landRent([s], s.colour)}
       </p>
     </li>
   );
 }
 
-/** What lies in front of a player, open to everyone: the money pile on the left, their streets beside it. A tap shows the cards big. */
-function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: string; mine?: boolean; big?: boolean; onOpen?: () => void }) {
+/** What lies in front of a player, open to everyone: the bank on the left, their streets beside it. A tap shows the cards big. */
+function Mat({ g, s, name, mine, big, wild, onOpen }: { wild?: WildMoves | undefined; g: Land; s: SeatId; name: string; mine?: boolean; big?: boolean; onOpen?: () => void }) {
   const t = g.tables[s]!;
-  const owed = g.owes.filter((o) => o.from === s).length;
-  const Tag = mine || big ? 'section' : 'li';
-  const bare = !t.bank.length && !t.sets.length;
+  const drop = !!mine && !big;
   const line = (
     <>
       <strong>{name}</strong>
-      {mine && !big && g.turn === s && <span>Your turn</span>}
-      {!mine && <span>{plural(t.hand, 'card')}</span>}
       <span>
         {fullColours(t)}/{LAND_SETS} sets
       </span>
-      {owed > 0 && <span className="badge">{plural(owed, 'IOU')}</span>}
-      {bare && !big && !mine && <span className="lg-none">Nothing down yet</span>}
+      {!mine && <span>{plural(t.hand, 'card')} in hand</span>}
+      {mine && !big && owedBy(g, s) > 0 && <span className="badge">{plural(owedBy(g, s), 'IOU')}</span>}
     </>
   );
   return (
-    <Tag className={`lg-mat${mine ? ' mine-mat' : ''}${g.turn === s && !big ? ' turn' : ''}${big ? ' big' : ''}`} aria-label={mine ? 'Your table' : `${name}’s table`} {...(big ? {} : { 'data-seat': s, onClick: onOpen })}>
+    <section className={`lg-mat${mine ? ' mine-mat' : ''}${big ? ' big' : ''}`} aria-label={mine ? 'Your table' : `${name}’s table`} data-drop={drop ? 'streets' : undefined} onClick={onOpen}>
       {/* The tap is the whole mat's; the button is its keyboard and screen-reader way in. */}
       {big ? (
         <p className="lg-line">{line}</p>
@@ -77,27 +88,84 @@ function Mat({ g, s, name, mine, big, onOpen }: { g: Land; s: SeatId; name: stri
           {line}
         </button>
       )}
-      {/* Nothing in front of them: one slim line, so the others get the room. */}
-      {(!bare || mine || big) && (
-        <div className="lg-front">
-          <div className="lg-bank">
-            {t.bank.length ? <Stack cards={[...t.bank].sort((a, b) => landValue(a) - landValue(b))} {...(big ? { big } : {})} /> : <span className="lg-slot" aria-hidden="true" />}
-            <p className="lg-count">
-              Bank <b>{bankTotal(t.bank)}</b>
-            </p>
-          </div>
-          {t.sets.length ? (
-            <ul className="lg-sets">
-              {t.sets.map((x) => (
-                <SetStack key={x.cards[0]} s={x} {...(big ? { big } : {})} />
-              ))}
-            </ul>
-          ) : (
-            <p className="lg-empty">{mine ? 'Put streets down to start your sets' : 'No streets yet'}</p>
-          )}
+      <div className="lg-front">
+        <div className="lg-bank" data-drop={drop ? 'bank' : undefined}>
+          <p className="lg-count">Bank {bankTotal(t.bank)}</p>
+          {t.bank.length ? <Stack cards={[...t.bank].sort((a, b) => landValue(b) - landValue(a))} {...(big ? { big } : {})} /> : <span className="lg-slot">empty</span>}
         </div>
-      )}
-    </Tag>
+        {t.sets.length ? (
+          <ul className="lg-sets">
+            {t.sets.map((x) => (
+              <SetStack key={x.cards[0]} s={x} drop={drop} wild={wild} {...(big ? { big } : {})} />
+            ))}
+          </ul>
+        ) : (
+          <p className="lg-empty">{mine ? 'Put streets down to start your sets' : 'No streets yet'}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The other players: a row of names with what matters about each, and one table at a time. Tap a name, or swipe. Follows whoever's turn it is. */
+function Rivals({ g, seats, name, onOpen }: { g: Land; seats: readonly SeatId[]; name: (s: SeatId) => string; onOpen: (s: SeatId) => void }) {
+  const turn = g.turn && seats.includes(g.turn) ? g.turn : null;
+  const [shown, setShown] = useState(turn ?? seats[0]!);
+  const pages = useRef<HTMLDivElement>(null);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const show = useCallback(
+    (s: SeatId) => {
+      setShown(s);
+      const el = pages.current;
+      el?.scrollTo?.({ left: seats.indexOf(s) * el.clientWidth, behavior: 'smooth' });
+    },
+    [seats.join()], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => void (turn && show(turn)), [turn, show]);
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const swiped = () => {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const el = pages.current;
+      const at = el && seats[Math.round(el.scrollLeft / (el.clientWidth || 1))];
+      if (at) setShown(at);
+    }, 90);
+  };
+  return (
+    <div className="lg-rivals">
+      <ul className="lg-rail" aria-label="Other players">
+        {seats.map((s) => {
+          const t = g.tables[s]!;
+          const full = fullColours(t);
+          return (
+            <li key={s}>
+              <button type="button" className={`lg-seat${g.turn === s ? ' turn' : ''}`} data-seat={s} aria-pressed={shown === s} onClick={() => show(s)}>
+                <Avatar name={name(s)} seat={s} small />
+                <span>
+                  <strong>{name(s)}</strong>
+                  <small>
+                    <span className="lg-pips" role="img" aria-label={`${full} of ${LAND_SETS} full sets`}>
+                      {Array.from({ length: LAND_SETS }, (_, i) => (
+                        <i key={i} className={i < full ? 'on' : ''} />
+                      ))}
+                    </span>
+                    <span>Bank {bankTotal(t.bank)}</span>
+                    {owedBy(g, s) > 0 && <span className="badge">{plural(owedBy(g, s), 'IOU')}</span>}
+                  </small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="lg-pages" ref={pages} onScroll={swiped} data-drop="play">
+        {seats.map((s) => (
+          <div key={s} className="lg-page" data-page={s} inert={shown !== s}>
+            <Mat g={g} s={s} name={name(s)} onOpen={() => onOpen(s)} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -169,8 +237,8 @@ function Choices({ ask, options, onPick, onBack, backLabel = 'Back' }: { ask: st
 }
 
 /** One card chosen from the hand (or handed over for an IOU): bank it or play it, one choice at a time. */
-function PlayCard({ g, me, hand, card, name, send, onClose }: { g: Land; me: SeatId; hand: readonly CardId[]; card: CardId; name: (s: SeatId) => string; send: Send; onClose?: () => void }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+function PlayCard({ g, me, hand, card, name, send, onClose, start }: { g: Land; me: SeatId; hand: readonly CardId[]; card: CardId; name: (s: SeatId) => string; send: Send; onClose?: () => void; /** Already played by dropping it on the table: ask the first question. */ start?: Draft | null }) {
+  const [draft, setDraft] = useState<Draft | null>(start ?? null);
   const f = landFace(card);
   const step = nextStep(g, me, hand, card, draft ?? {}, name);
   const play = (d: Draft) => send({ act: 'play', card, ...d });
@@ -181,8 +249,14 @@ function PlayCard({ g, me, hand, card, name, send, onClose }: { g: Land; me: Sea
   const why = 'why' in step ? step.why : null;
   return (
     <Panel label={f.name}>
-      <p className="lg-ask">{f.name}</p>
-      <p className="lg-text">{why ?? f.text}</p>
+      <div className="lg-chosen">
+        <LandCard id={card} plain />
+        <div>
+          <p className="lg-ask">{f.name}</p>
+          <p className="lg-text">{f.text}</p>
+          {why && <p className="lg-why">{why}</p>}
+        </div>
+      </div>
       <div className="lg-act">
         {f.kind !== 'money' && !why && (
           <button type="button" className="btn primary-btn" onClick={() => choose({})}>
@@ -354,9 +428,9 @@ function newsText(n: Land['news'][number], name: (s: SeatId) => string, me: Seat
 const wildsOf = (t: Table) => t.sets.flatMap((s) => s.cards.filter((c) => landFace(c).kind === 'wild').map((c) => ({ c, colour: s.colour })));
 
 /** Move one of your wild streets to another colour: free, on your own turn. */
-function Wilds({ t, send, onClose }: { t: Table; send: Send; onClose: () => void }) {
+function Wilds({ t, send, first, onClose }: { t: Table; send: Send; /** The one that was tapped. */ first: CardId | null; onClose: () => void }) {
   const wilds = wildsOf(t);
-  const [card, setCard] = useState<CardId | null>(wilds.length === 1 ? wilds[0]!.c : null);
+  const [card, setCard] = useState<CardId | null>(first ?? (wilds.length === 1 ? wilds[0]!.c : null));
   const now = wilds.find((w) => w.c === card);
   const f = now && landFace(now.c);
   if (now && f?.kind === 'wild')
@@ -378,22 +452,82 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   const [open, setOpen] = useState<SeatId | null>(null);
   const [sel, setSel] = useState<CardId | null>(null);
   const [out, setOut] = useState<CardId[]>([]);
-  const [moving, setMoving] = useState(false);
+  /** Moving a wild: this one, or `true` = ask which. */
+  const [moving, setMoving] = useState<CardId | boolean>(false);
+  const [shake, setShake] = useState<CardId | null>(null);
+  const [sound, setSound] = useState(true);
+  const [start, setStart] = useState<Draft | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const g = snap.rules?.land;
   const table = useRef<HTMLDivElement>(null);
   const hand = snap.rules?.hands?.[viewer] ?? NONE;
-  const { flights, say, land } = useFlights(table, g, hand, viewer);
+  const send: Send = (i) => {
+    setSel(null);
+    setStart(null);
+    setOut([]);
+    setMoving(false);
+    const made = { bank: 'card', move: 'card', pay: 'pay', no: 'no' } as const;
+    if (i.act === 'play') cue(['street', 'wild'].includes(landFace(i.card!).kind) ? 'card' : 'action');
+    else if (i.act in made) cue(made[i.act as keyof typeof made]);
+    sendRules?.({ type: 'land', ...i });
+  };
+  const refuse = (card: CardId) => {
+    cue('error');
+    setShake(card);
+    setTimeout(() => setShake(null), 300);
+    return false;
+  };
+  const drag = useCardDrag((card, on) => {
+    const f = landFace(card);
+    const own = g?.tables[viewer]?.sets.find((x) => x.cards.includes(card));
+    if (!g || g.turn !== viewer || g.asks.length) return false;
+    // A wild that already lies on your table: to the set it was let go on, or, with two colours, to the other one.
+    if (own && f.kind === 'wild') {
+      const others = f.colours.filter((c) => c !== own.colour);
+      const to = others.find((c) => c === on) ?? (on === 'streets' && others.length === 1 ? others[0] : undefined);
+      if (to) return send({ act: 'move', card, colour: to }), true;
+      if (on === 'streets') return setSel(null), setMoving(card), false;
+      return on === own.colour ? false : refuse(card);
+    }
+    if (g.step !== 'play' || !g.plays) return false;
+    const street = f.kind === 'street' || f.kind === 'wild';
+    if (street ? on === 'bank' || on === 'play' : f.kind === 'money' && on === 'play') return refuse(card);
+    if (on === 'bank' || f.kind === 'money') return send({ act: 'bank', card }), true;
+    const draft: Draft = f.kind === 'wild' && f.colours.some((c) => c === on) ? { colour: on as LandColour } : {};
+    const step = nextStep(g, viewer, hand, card, draft, String);
+    if ('ready' in step) return send({ act: 'play', card, ...draft }), true;
+    setMoving(false);
+    setSel(card);
+    setStart('options' in step ? draft : null);
+    return 'why' in step ? refuse(card) : false;
+  });
+  const { flights, say, land } = useFlights(table, g, hand, viewer, drag.dropped);
+  useEffect(() => {
+    setSound(soundOn());
+    addEventListener('pointerdown', unlockAudio);
+    return () => removeEventListener('pointerdown', unlockAudio);
+  }, []);
+  // What just happened to you, by ear. Nothing on arrival, nor when the phone changes hands.
+  const heard = useRef<{ viewer: SeatId; g: Land } | null>(null);
+  useEffect(() => {
+    const was = heard.current?.viewer === viewer ? heard.current.g : null;
+    heard.current = g ? { viewer, g } : null;
+    if (!g || !was) return;
+    const now = whatYouHear(was, g, viewer, !!snap.rules?.winners.includes(viewer));
+    if (now) cue(now);
+  }, [g, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The last five seconds of a turn.
+  useEffect(() => {
+    if (turnAt === null || snap.phase !== 'playing') return;
+    const ticks = [5, 4, 3, 2, 1].map((s) => turnAt - s * 1000 - Date.now()).filter((ms) => ms > 0).map((ms) => setTimeout(() => cue('tick'), ms));
+    return () => ticks.forEach(clearTimeout);
+  }, [turnAt, snap.phase]);
+  const asked = !!open || !!sel || !!moving;
+  useEffect(() => void (asked && cue('open')), [asked]);
   const yours = g?.turn === viewer;
   // With a few players the page is taller than a phone: your own table comes into view when your turn starts.
   useEffect(() => void (yours && table.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })), [yours]);
   if (!g) return null;
-  const send: Send = (i) => {
-    setSel(null);
-    setOut([]);
-    setMoving(false);
-    sendRules?.({ type: 'land', ...i });
-  };
   const name = (s: SeatId) => seatName(snap, viewer, s);
   const live = snap.phase === 'playing';
   const mine = g.tables[viewer];
@@ -423,22 +557,34 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
   const tap = (c: CardId) => {
     if (discarding) return setOut(out.includes(c) ? out.filter((x) => x !== c) : [...out, c].slice(-extra));
     setMoving(false);
+    setStart(null);
     setSel(sel === c ? null : c);
   };
   const canTap = settling || discarding || (playing && g.plays > 0);
 
   return (
-    <div className="table fb land" ref={table}>
-      <PartyTop def={snap.def} hostMenu={hostMenu}>
+    <div
+      className="table fb land"
+      ref={table}
+      onClickCapture={(e) => {
+        const b = (e.target as Element).closest('button:not(:disabled)');
+        if (b) cue(b.classList.contains('primary-btn') ? 'primary' : 'tap');
+      }}
+    >
+      <PartyTop
+        def={snap.def}
+        hostMenu={hostMenu}
+        extra={
+          <button type="button" className="btn icon-btn" aria-pressed={sound} aria-label="Sound" title={sound ? 'Sound on' : 'Sound off'} onClick={() => (saveSound(!sound), setSound(!sound))}>
+            {sound ? '🔊' : '🔇'}
+          </button>
+        }
+      >
         <p className="gf-key">First to {LAND_SETS} full sets wins</p>
       </PartyTop>
       {live && turnAt !== null && <TurnClock key={turnAt} deadline={turnAt} />}
-      <ul className="lg-rivals" aria-label="Other players">
-        {g.order.filter((s) => s !== viewer).map((s) => (
-          <Mat key={s} g={g} s={s} name={name(s)} onOpen={() => setOpen(s)} />
-        ))}
-      </ul>
-      <div className="lg-centre">
+      <Rivals g={g} seats={g.order.filter((s) => s !== viewer)} name={name} onOpen={setOpen} />
+      <div className="lg-centre" data-drop="play">
         <figure className="lg-pile">
           {g.stock ? <LandBack /> : <span className="lg-slot" />}
           <figcaption>Draw {g.stock}</figcaption>
@@ -453,7 +599,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
           ))}
         </ul>
       </div>
-      {mine && <Mat g={g} s={viewer} name="Your table" mine onOpen={() => setOpen(viewer)} />}
+      {mine && <Mat g={g} s={viewer} name="Your sets and bank" mine wild={(playing || settling) && !g.asks.length ? { grip: drag.grip, tap: (c) => (setSel(null), setMoving(c)), held: [drag.held] } : undefined} onOpen={() => setOpen(viewer)} />}
       <div className="lg-bottom">
         {mine && (chosen || moving || asks.length > 0 || gift) && (
           <p className="lg-mine">
@@ -461,7 +607,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
           </p>
         )}
         {!chosen && !moving && !asks.length && (
-          <div className="lg-status">
+          <div className={`lg-status${myTurn ? ' yours' : ''}`}>
             <StatusLine>{status}</StatusLine>
             {playing && (
               <button type="button" className={`btn${g.plays ? '' : ' primary-btn'}`} onClick={() => send({ act: 'end' })}>
@@ -482,7 +628,7 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
         )}
         {asks[0] && <Answer key={`${asks[0].card}:${asks[0].seat}:${asks[0].blocked}`} g={g} a={asks[0]} me={viewer} hand={hand} name={name} send={send} />}
         {gift && <PlayCard key={gift.card} g={g} me={viewer} hand={hand} card={gift.card} name={name} send={send} />}
-        {playing && chosen && g.plays > 0 && <PlayCard key={chosen} g={g} me={viewer} hand={hand} card={chosen} name={name} send={send} onClose={() => setSel(null)} />}
+        {playing && chosen && g.plays > 0 && <PlayCard key={`${chosen}${start ? '+' : ''}`} g={g} me={viewer} hand={hand} card={chosen} name={name} send={send} start={start} onClose={() => setSel(null)} />}
         {settling && chosen && (
           <Panel label="Settle an IOU">
             <div className="lg-act">
@@ -492,20 +638,16 @@ export function LandGrab({ snap, viewer, sendRules, hostMenu, turnAt = null }: S
             </div>
           </Panel>
         )}
-        {(playing || settling) && !chosen && moving && mine && <Wilds t={mine} send={send} onClose={() => setMoving(false)} />}
+        {(playing || settling) && !chosen && moving && mine && <Wilds key={String(moving)} t={mine} send={send} first={moving === true ? null : moving} onClose={() => setMoving(false)} />}
         {mine && (
-          <ul className="lg-hand" aria-label="Your hand" style={{ '--n': hand.length } as CSSProperties}>
-            {hand.map((c) => (
-              <li key={c} data-card={c}>
-                <button type="button" className={`lg-card${chosen === c || out.includes(c) ? ' picked' : ''}`} disabled={!canTap} aria-pressed={chosen === c || out.includes(c)} onClick={() => tap(c)}>
-                  <LandCard id={c} />
-                </button>
-              </li>
-            ))}
-            {!hand.length && <li className="lg-empty">Your hand is empty. You draw 5 at your next turn.</li>}
-          </ul>
+          <LandHand cards={hand} picked={chosen ? [chosen] : out} canTap={canTap} canDrag={playing && g.plays > 0} hidden={[drag.held, drag.gone]} shake={shake} grip={drag.grip} onTap={tap} />
         )}
       </div>
+      {drag.held && (
+        <div ref={drag.ghost} className="lg-ghost" aria-hidden="true">
+          <LandCard id={drag.held} plain />
+        </div>
+      )}
       <div className="lg-air" aria-hidden="true">
         {flights.map((f) => (
           <Fly key={f.key} f={f} onLand={land} />

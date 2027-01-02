@@ -99,3 +99,20 @@ export function missileSound(result: 'miss' | 'hit' | 'sunk', flight: number) {
   osc.start(at);
   osc.stop(at + secs);
 }
+
+/** One plain note that fades away, sliding to `to` if given. Starts `after` seconds from now. */
+export function note(freq: number, { to = freq, decay, volume, wave = 'sine', after = 0 }: { to?: number; decay: number; volume: number; wave?: OscillatorType; after?: number }) {
+  if (!ctx || ctx.state !== 'running') return;
+  const at = ctx.currentTime + after;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(freq, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + decay);
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(volume, at + 0.004); // no click at the start
+  gain.gain.setTargetAtTime(0.0001, at + 0.004, decay / 3);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(at);
+  osc.stop(at + decay * 2);
+}

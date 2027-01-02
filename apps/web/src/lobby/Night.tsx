@@ -6,10 +6,14 @@ import { getProfile, setName as saveName } from '../profile';
 import { Confetti } from '../table/Confetti';
 import { Podium, barsOf } from '../table/Result';
 import { Avatar } from '../avatar/Avatar';
+import { useCafe } from '../cafe/look';
 import { createNight } from './api';
 import { saveSeat } from './db';
 import { AutoAccept } from './JoinRequests';
 import { type MyRoom, OneRoom, myRooms } from './OneRoom';
+
+/** Whose wins to show: a cafe table's over all its rooms, with this phone's place in it. */
+export type Board = { night: Night; me: string };
 
 const wins = (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`;
 
@@ -146,6 +150,7 @@ export function nightMoments(night: Night): { icon: string; text: string }[] {
 
 /** The host ended the night: who won it, on every phone. */
 export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
+  const cafe = useCafe(); // there the table is the game night
   const top = night.scores[0]?.wins ?? 0;
   const champs = top ? night.scores.filter((s) => s.wins === top) : [];
   const title = champs.length === 1 ? `${champs[0]!.name} wins the night` : champs.length ? `${champs.map((c) => c.name).join(' and ')} share the night` : 'That’s the night';
@@ -198,9 +203,11 @@ export function NightOver({ night, me }: { night: Night; me: SeatId | null }) {
             {copied ? 'Copied ✓' : 'Share results'}
           </button>
         )}
-        <a className={`btn${night.games.length ? '' : ' primary-btn'}`} href="/night">
-          Start another game night
-        </a>
+        {!cafe && (
+          <a className={`btn${night.games.length ? '' : ' primary-btn'}`} href="/night">
+            Start another game night
+          </a>
+        )}
         <a className="btn" href="/">
           Back to home
         </a>

@@ -52,6 +52,7 @@ export default function SignInPage() {
         ← All games
       </a>
       {ready && !nameless && pendingInvite() && <p className="lead">Sign in to join the cafe that invited you.</p>}
+      {ready && !nameless && !pendingInvite() && nextPath()?.startsWith('/friend#') && <p className="lead">Sign in to add your friend.</p>}
       {nameless ? <AskName onDone={(name) => named(nameless, name)} /> : ready && <SignIn onSignedIn={() => void route()} refused={refused} />}
     </main>
   );

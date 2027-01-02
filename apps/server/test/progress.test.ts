@@ -1,7 +1,11 @@
 import { XP, xpFor } from '@cardtable/templates';
-import { SELF } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { SELF, env } from 'cloudflare:test';
+import postgres from 'postgres';
+import { afterAll, describe, expect, it } from 'vitest';
 import { BASE, FRIEND_ID, PLAYER_ID, asAdmin } from './helpers';
+
+const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, onnotice: () => {} });
+afterAll(() => sql.end());
 
 type Profile = {
   name: string;
@@ -100,6 +104,33 @@ describe('progress', () => {
     expect((await call(PLAYER_ID, 'DELETE', `/me/friends/${FRIEND_ID}`)).status).toBe(200);
     expect((await profileOf(FRIEND_ID)).friends).toEqual([]);
     expect((await call(PLAYER_ID, 'DELETE', `/me/friends/${FRIEND_ID}`)).status).toBe(404);
+  });
+
+  it('a friend QR makes them friends at once, both ways; not your own, not a wrong one, not an old one', async () => {
+    const qr = async (who: string) => (await (await call(who, 'POST', '/me/friends/qr')).json()) as { token: string; friends: number };
+    const scan = (who: string, token: unknown) => call(who, 'POST', '/me/friends/scan', { token });
+    const { token, friends } = await qr(PLAYER_ID);
+    expect([token.length, friends]).toEqual([22, 0]);
+    expect((await qr(PLAYER_ID)).token).toBe(token); // the same while it is on show
+    expect((await SELF.fetch(`${BASE}/me/friends/scan`, { method: 'POST', body: JSON.stringify({ token }) })).status).toBe(401);
+    expect((await scan(PLAYER_ID, token)).status).toBe(400);
+    for (const bad of ['x'.repeat(22), null, (await profileOf(PLAYER_ID)).friendCode]) expect((await scan(FRIEND_ID, bad)).status).toBe(404);
+
+    await call(FRIEND_ID, 'POST', '/me/friends', { code: (await profileOf(PLAYER_ID)).friendCode }); // a request still waiting is settled too
+    for (let i = 0; i < 2; i++) expect(await (await scan(FRIEND_ID, token)).json()).toEqual({ ok: true, name: 'Asha' });
+    expect((await profileOf(PLAYER_ID)).friends.map((f) => f.id)).toEqual([FRIEND_ID]);
+    const theirs = await profileOf(FRIEND_ID);
+    expect([theirs.friends.map((f) => f.id), theirs.outgoing]).toEqual([[PLAYER_ID], []]);
+    expect((await qr(PLAYER_ID)).friends).toBe(1);
+
+    await call(PLAYER_ID, 'DELETE', `/me/friends/${FRIEND_ID}`);
+    await sql`UPDATE profiles SET friend_qr_until = now() - interval '1 second' WHERE id = ${PLAYER_ID}::uuid`;
+    expect((await scan(FRIEND_ID, token)).status).toBe(404);
+    const fresh = (await qr(PLAYER_ID)).token;
+    expect(fresh).not.toBe(token);
+    expect((await scan(FRIEND_ID, fresh)).status).toBe(200); // with no request before it
+    expect((await profileOf(FRIEND_ID)).friends.map((f) => f.id)).toEqual([PLAYER_ID]);
+    await call(PLAYER_ID, 'DELETE', `/me/friends/${FRIEND_ID}`);
   });
 
   it('asking someone who already asked you makes you friends at once', async () => {

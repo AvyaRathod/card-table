@@ -17,6 +17,8 @@ import './reversi.css';
 import './mansion.css';
 import './latrunculi.css';
 import './krieg.css';
+import './land-cards.css';
+import './land.css';
 import './night.css';
 import './result.css';
 import './cafe.css';

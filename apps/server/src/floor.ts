@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type BillEdit, type EndReason, GuestClientMsg, type GuestMsg, type LoyaltyGain, type LoyaltyShare, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
+import { type BillEdit, type EndReason, GuestClientMsg, type GuestMsg, type LoyaltyGain, type LoyaltyShare, type Night, type OpenedBy, type RedeemView, StaffHello, type StaffMsg, type StaffTable, type TableLook, type TableSeat, type Wifi } from '@cardtable/schema';
 import { findGame } from '@cardtable/templates';
 import postgres, { type Sql } from 'postgres';
 import { type Bill, type BillWrite, askedBill, billView, staffBill, writeBill } from './bills';
@@ -9,7 +9,7 @@ import { reportError } from './errors';
 import { type Env, newCode } from './index';
 import { type Member, type PointsWrite, award, forget, loyaltyOpen, membersOf, signIn, writePoints } from './loyalty';
 import { liveOffers } from './offers';
-import type { RoomReport } from './room';
+import { type NightLog, type RoomReport, addGame, nightView } from './room';
 import { CLAIM_MS, type LiveOffer, type OfferWrite, type TableOffer, dueOffer, give, liveClaim, nextOffer, offerViews, redeemClaim, redeemView, usedUp, writeOffer } from './table-offers';
 
 const MIN = 60_000;
@@ -34,15 +34,22 @@ const FRESH_MS = MIN;
 const GONE_MS = 24 * 60 * MIN;
 
 /** A phone at a table. `id` is new for every session; `hash` is of the token the phone keeps. */
-type Phone = { id: string; hash: string; name: string; joinedAt: number; /** Signed in to the cafe's loyalty programme. */ member?: Member };
+type Phone = { id: string; hash: string; name: string; joinedAt: number; /** Code of the room it is in. */ room?: string; /** Signed in to the cafe's loyalty programme. */ member?: Member };
 /** A row of session_games. For a game in the room `id` is its play id, so a report that comes twice counts once. */
 type Game = { id: string; playId: string | null; gameId: string; players: number; atTable: string[]; startedAt: number };
+/** One of a table's rooms, as it last reported itself, and its game being played. */
+type Room = { code: string; report?: RoomReport; game?: Game };
 type Session = {
   id: string;
   since: number;
   openedBy: OpenedBy;
   code: string;
+  /** The newest room, for the record. */
   roomCode: string | null;
+  /** Oldest first. Each has a phone of the table in it; a phone is in one at a time. */
+  rooms: Room[];
+  /** Games finished in any of the rooms; its seats are phones. */
+  night: NightLog;
   phones: Phone[];
   /** Phones that ever joined, the most at once, and the most friends from elsewhere at once. */
   joined: number;
@@ -53,9 +60,6 @@ type Session = {
   bill?: Bill;
   /** How the members here share the points; absent = evenly. */
   share?: LoyaltyShare;
-  /** The room as it last reported itself, and its game being played. */
-  room?: RoomReport;
-  game?: Game;
   /** Games on one phone, by phone id. */
   solo: Record<string, Game>;
   /** Play clock: time so far, and since when it runs (absent = stopped). */
@@ -90,7 +94,7 @@ type GuestAtt = { kind: 'guest'; since?: number; phone?: string; tableId?: strin
 type Att = { kind: 'staff'; since?: number; user?: string } | GuestAtt;
 /** How long a socket has to say hello. */
 const HELLO_MS = 20_000;
-type Gone = { why: EndReason | 'removed' | 'left'; at: number; loyalty?: LoyaltyGain };
+type Gone = { why: EndReason | 'removed' | 'left'; at: number; loyalty?: LoyaltyGain; night?: Night };
 export type StaffAction = { do: 'seat' | 'opening-code' | 'new-code' | 'restart' | 'clear' } | { do: 'remove'; phone: string } | { do: 'party'; size: number | null } | { do: 'bill'; edit: BillEdit; by: string };
 export type Refusal = Fail & { need?: 'presence'; waitSeconds?: number };
 
@@ -118,9 +122,19 @@ const isRejected = (err: unknown) => /^2[23]/.test(String((err as { code?: unkno
 const isLocked = (t: Table) => !t.session && (t.lockedUntil ?? 0) > Date.now();
 const newOpening = () => ({ code: digits(6), until: Date.now() + OPENING_MS, wrong: 0 });
 const newSession = (openedBy: OpenedBy): Session => ({
-  id: crypto.randomUUID(), since: Date.now(), openedBy, code: tableCode(), roomCode: null, phones: [], joined: 0, peak: 0, remote: 0, party: null, solo: {}, playMs: 0, finished: 0, offers: [], checkAt: 0, wrong: 0,
+  id: crypto.randomUUID(), since: Date.now(), openedBy, code: tableCode(), roomCode: null, rooms: [], night: { games: [], names: {} }, phones: [], joined: 0, peak: 0, remote: 0, party: null, solo: {}, playMs: 0, finished: 0, offers: [], checkAt: 0, wrong: 0,
 });
+/** shortcut: stays begun before a table could have several rooms (January 2027); delete once none is open any more. */
+const withRooms = (t: Table): Table => {
+  const s = t.session as (Session & { room?: RoomReport; game?: Game }) | undefined;
+  if (!s || s.rooms) return t;
+  const { room: report, game, ...rest } = s;
+  const code = s.roomCode;
+  return { ...t, session: { ...rest, night: { games: [], names: {} }, rooms: code ? [{ code, report, game }] : [], phones: s.phones.map((p) => ({ ...p, room: code ?? undefined })) } };
+};
 const playedMs = (s: Session, now: number) => s.playMs + (s.playingSince === undefined ? 0 : Math.max(0, now - s.playingSince));
+/** Friends from elsewhere in the table's rooms now. */
+const remoteAt = (s: Session) => s.rooms.reduce((n, r) => n + (r.report?.remote ?? 0), 0);
 /** The last sign of life at a quiet table: its last phone went, or somebody did something about the bill. */
 const lastSeen = (s: Session, quiet: number) => Math.max(quiet, s.bill?.at ?? 0);
 const idleAt = (s: Session) => (s.quietSince === undefined ? s.checkAt : lastSeen(s, s.quietSince) + (s.joined && !s.bill ? IDLE_MS : UNJOINED_MS));
@@ -163,7 +177,7 @@ export class Floor extends DurableObject<Env> {
     // Answered without waking this object: a page that hears nothing knows its line is dead.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     void ctx.blockConcurrencyWhile(async () => {
-      for (const [key, t] of await ctx.storage.list<Table>({ prefix: 't:' })) this.tables.set(key.slice(2), t);
+      for (const [key, t] of await ctx.storage.list<Table>({ prefix: 't:' })) this.tables.set(key.slice(2), withRooms(t));
       this.config = (await ctx.storage.get<Config>('config')) ?? this.config;
       const last = [...(await ctx.storage.list({ prefix: 'q:', reverse: true, limit: 1 })).keys()][0];
       this.waiting = !!last;
@@ -247,20 +261,21 @@ export class Floor extends DurableObject<Env> {
 
   async leave(token: string): Promise<{ ok: true } | Refusal> {
     return this.withPhone(token, async (tableId, t, s, phone) => {
-      if (s.roomCode) await this.room(s.roomCode).forgetPhone(s.id, phone.id);
+      if (phone.room) await this.room(phone.room).forgetPhone(s.id, phone.id);
       await this.takeOut(tableId, t, s, phone, 'left');
       return { ok: true };
     });
   }
 
-  /** A seat in the group's room again: the phone lost it, or the room was replaced. */
-  async seatAgain(token: string): Promise<{ room: TableSeat['room'] } | Refusal> {
+  /** A seat in the phone's room again: it lost it, or the room was replaced. With `to`, in another of the table's rooms, or a new one; 'none' = it leaves its room and any game there. */
+  async seatAgain(token: string, to?: string): Promise<{ room: TableSeat['room'] } | Refusal> {
     return this.withPhone(token, async (tableId, t, s, phone) => {
       const had = s.roomCode;
-      const room = await this.seat(tableId, s, phone);
-      if (isFail(room)) return room;
-      if (s.roomCode !== had) await this.save(tableId, t, [this.sessionRow(tableId, s)]);
-      return { room };
+      const rows: Write[] = [];
+      const room = await this.seat(tableId, s, phone, rows, to);
+      if (s.roomCode !== had) rows.push(this.sessionRow(tableId, s));
+      await this.save(tableId, t, rows); // also when refused: a room may have turned out to be over
+      return room && isFail(room) ? room : { room };
     });
   }
 
@@ -459,7 +474,7 @@ export class Floor extends DurableObject<Env> {
       case 'remove': {
         const phone = s.phones.find((p) => p.id === action.phone);
         if (!phone) return refuse(409, 'That phone has left already.');
-        if (s.roomCode && (await this.room(s.roomCode).kickPhone(s.id, phone.id)) === 'empty') s.roomCode = null; // the next phone gets a new one
+        if (phone.room) await this.room(phone.room).kickPhone(s.id, phone.id);
         this.changeCode(s);
         return this.takeOut(tableId, t, s, phone, 'removed');
       }
@@ -481,21 +496,26 @@ export class Floor extends DurableObject<Env> {
 
   /** What a room's report changes in the session, as rows to write. */
   private take(s: Session, r: RoomReport): Write[] {
-    if (s.room && r.at < s.room.at) return []; // a retry that came late
+    const room = s.rooms.find((x) => x.code === r.code);
+    if (!room || (room.report && r.at < room.report.at)) return []; // no longer the table's, or a retry that came late
     const rows: Write[] = [];
-    s.room = r;
-    s.remote = Math.max(s.remote, r.remote);
+    room.report = r;
+    for (const p of s.phones) if (p.room === r.code && r.out.includes(p.id)) p.room = undefined;
+    s.remote = Math.max(s.remote, remoteAt(s));
     const over = r.game?.state === 'ended';
-    if (s.game && (over || s.game.id !== r.game?.id)) {
-      const finished = over && s.game.id === r.game?.id;
-      rows.push(gameRow(s, s.game, Date.now(), finished));
-      if (finished) s.finished++;
-      s.game = undefined;
+    if (room.game && (over || room.game.id !== r.game?.id)) {
+      const finished = over && room.game.id === r.game?.id;
+      rows.push(gameRow(s, room.game, Date.now(), finished));
+      if (finished) {
+        s.finished++;
+        s.night = addGame(s.night, { name: r.game!.name, startedAt: r.game!.startedAt, players: r.game!.result ?? [] });
+      }
+      room.game = undefined;
     }
-    if (r.game && !over && !s.game) {
+    if (r.game && !over && !room.game) {
       const { id, gameId, players, atTable, startedAt } = r.game;
-      s.game = { id, playId: id, gameId, players, atTable, startedAt };
-      rows.push(gameRow(s, s.game));
+      room.game = { id, playId: id, gameId, players, atTable, startedAt };
+      rows.push(gameRow(s, room.game));
     }
     return rows;
   }
@@ -552,8 +572,8 @@ export class Floor extends DurableObject<Env> {
       s.quietSince = undefined;
       if (s.checkAt <= now) s.checkAt = now + IDLE_MS;
     }
-    // A game runs in the room with a phone of this table in it, or on one phone passed round. Two at once count once.
-    const playing = (s.game && s.room?.game?.state === 'playing' && s.room.phones.length > 0) || Object.keys(s.solo).some((id) => pages.has(id));
+    // A game runs in a room with a phone of this table in it, or on one phone passed round. Two at once count once.
+    const playing = s.rooms.some((r) => r.game && r.report?.game?.state === 'playing' && r.report.phones.length > 0) || Object.keys(s.solo).some((id) => pages.has(id));
     if (playing) s.playingSince ??= now;
     else {
       s.playMs = playedMs(s, now);
@@ -576,32 +596,89 @@ export class Floor extends DurableObject<Env> {
   private async sitDown(tableId: string, t: Table, s: Session, name: string): Promise<TableSeat | Refusal> {
     const token = newToken();
     const phone: Phone = { id: crypto.randomUUID(), hash: await hash(token), name, joinedAt: Date.now() };
-    const room = await this.seat(tableId, s, phone);
-    if (isFail(room)) return room;
+    const rows: Write[] = [];
+    const room = await this.seat(tableId, s, phone, rows);
+    if (room && isFail(room)) return room;
     s.phones.push(phone);
     s.joined++;
     s.peak = Math.max(s.peak, s.phones.length);
     s.quietSince = undefined; // someone is here; the quiet starts over if this phone never connects
-    await this.save(tableId, t, [this.sessionRow(tableId, s), phoneRow(s, phone)]);
+    await this.save(tableId, t, [this.sessionRow(tableId, s), phoneRow(s, phone), ...rows]);
     return { cafeId: this.cafeId, tableId, label: this.label(tableId), phone: token, code: s.code, room };
   }
 
-  /** A seat in the group's room. Without one (nobody came yet, or it is over) this phone hosts a new room. */
-  private async seat(tableId: string, s: Session, phone: Phone): Promise<TableSeat['room'] | Refusal> {
-    if (s.roomCode) {
-      const r = await this.room(s.roomCode).seatFromTable(s.id, phone.id, phone.name);
-      if (r === 'removed') return refuse(410, 'The host took you out of the game. Ask them, or the staff.');
-      if (r !== 'gone') return { code: s.roomCode, seatToken: r.token, host: r.host };
+  /**
+   * A seat in the room asked for (`to`), else in the phone's own, else in the first without a game on. Null = they all have
+   * one on. With no rooms at all (nobody came yet, they are over), or `to` 'new', this phone hosts a new one. What that ends
+   * goes into `rows`.
+   */
+  private async seat(tableId: string, s: Session, phone: Phone, rows: Write[], to?: string): Promise<TableSeat['room'] | Refusal> {
+    const closed = () => refuse(409, 'That room has closed.');
+    const own = phone.room;
+    if (to === 'none') {
+      phone.room = undefined;
+      if (own) await this.vacate(s, phone, own, rows);
+      return null;
     }
+    if (to && to !== 'new' && !s.rooms.some((r) => r.code === to)) return closed();
+    if (to && own && to !== own && (await this.room(own).inGame(s.id, phone.id))) return refuse(409, 'You’re in a game. Leave it first, or wait until it ends.');
+    const codes = s.rooms.map((r) => r.code);
+    const tries = to === 'new' ? [] : to ? [to] : own ? [own, ...codes.filter((c) => c !== own)] : codes;
+    let out = false;
+    let playing = false;
+    for (const at of tries) {
+      const r = await this.room(at).seatFromTable(s.id, phone.id, phone.name);
+      if (r === 'removed') out = true;
+      else if (r === 'playing') playing = true;
+      else if (r === 'gone') {
+        this.dropRoom(s, at, rows);
+        if (to) return closed();
+      } else {
+        await this.move(s, phone, at, rows);
+        return { code: at, seatToken: r.token, host: r.host };
+      }
+    }
+    if (out) return refuse(410, 'The host took you out of the game. Ask them, or the staff.');
+    if (playing) return to ? refuse(409, 'A game is on in that room. You can join once it has ended.') : null;
     for (let i = 0; i < 5; i++) {
       const code = newCode();
       const seatToken = await this.room(code).createForTable(code, { cafeId: this.cafeId, tableId, sessionId: s.id }, phone.id, phone.name);
       if (!seatToken) continue; // taken
       s.roomCode = code;
-      s.room = undefined;
+      s.rooms.push({ code });
+      await this.move(s, phone, code, rows);
       return { code, seatToken, host: true };
     }
     return refuse(503, 'Something went wrong. Try again.');
+  }
+
+  /** The phone is in room `code` now: its seat in the one it was in goes, and that room too if it was the last. */
+  private async move(s: Session, phone: Phone, code: string, rows: Write[]) {
+    const old = phone.room;
+    phone.room = code;
+    if (old && old !== code) await this.vacate(s, phone, old, rows);
+  }
+
+  /** Gives up the phone's seat in room `old`; `phone.room` no longer says that one. */
+  private async vacate(s: Session, phone: Phone, old: string, rows: Write[]) {
+    await this.room(old).kickPhone(s.id, phone.id, true);
+    await this.release(s, phone, rows);
+  }
+
+  /** `phone` has left its room: rooms with no phone of the table any more are not the table's. Friends from elsewhere in one play on. */
+  private async release(s: Session, phone: Phone, rows: Write[]) {
+    for (const r of s.rooms) if (r.report && r.code !== phone.room) r.report = { ...r.report, phones: r.report.phones.filter((id) => id !== phone.id) };
+    for (const { code } of s.rooms.filter((r) => !s.phones.some((p) => p.room === r.code))) {
+      await Promise.resolve(this.room(code).leaveTable(s.id)).catch((err: unknown) => this.report(err, 'floor.release'));
+      this.dropRoom(s, code, rows);
+    }
+  }
+
+  private dropRoom(s: Session, code: string, rows: Write[]) {
+    const game = s.rooms.find((r) => r.code === code)?.game;
+    if (game) rows.push(gameRow(s, game, Date.now()));
+    s.rooms = s.rooms.filter((r) => r.code !== code);
+    for (const p of s.phones) if (p.room === code) p.room = undefined;
   }
 
   /** One phone goes; the others stay. Its room seat has been dealt with. */
@@ -610,33 +687,36 @@ export class Floor extends DurableObject<Env> {
     const solo = s.solo[phone.id];
     delete s.solo[phone.id];
     s.phones = s.phones.filter((p) => p !== phone);
-    if (s.room) s.room = { ...s.room, phones: s.room.phones.filter((id) => id !== phone.id) };
+    phone.room = undefined;
+    const ended: Write[] = [];
+    await this.release(s, phone, ended);
     this.sayOver((att) => att.phone === phone.id, why);
-    const rows = [...(solo ? [gameRow(s, solo, now)] : []), phoneRow(s, phone, now, why === 'removed'), this.sessionRow(tableId, s)];
+    const rows = [...ended, ...(solo ? [gameRow(s, solo, now)] : []), phoneRow(s, phone, now, why === 'removed'), this.sessionRow(tableId, s)];
     await this.save(tableId, t, rows, { [`gone:${phone.hash}`]: { why, at: now } satisfies Gone });
   }
 
   /**
-   * The group's stay is over, for whatever reason. After a restart the room is closed and the table locked; otherwise the
-   * room, and any game in it, goes on without the table. Ended by itself: it ended when its last phone went (estimated).
+   * The group's stay is over, for whatever reason. After a restart its rooms are closed and the table locked; otherwise the
+   * rooms, and any game in them, go on without the table. Ended by itself: it ended when its last phone went (estimated).
    */
   private async end(tableId: string, reason: EndReason, more: Write[] = [], loyalty: Record<string, LoyaltyGain> = {}) {
     const s = this.draft(tableId).session!;
     const now = Date.now();
     const endedAt = reason === 'idle' ? lastSeen(s, s.quietSince ?? now) : now;
-    if (s.roomCode) {
-      const room = this.room(s.roomCode);
+    for (const { code } of s.rooms) {
+      const room = this.room(code);
       if (reason === 'restarted') await room.closeForTable(s.id); // must have worked before staff are told so
       else await Promise.resolve(room.leaveTable(s.id)).catch((err: unknown) => this.report(err, 'floor.end'));
     }
     const rows = [
-      ...[...(s.game ? [s.game] : []), ...Object.values(s.solo)].map((g) => gameRow(s, g, endedAt)),
+      ...[...s.rooms.flatMap((r) => r.game ?? []), ...Object.values(s.solo)].map((g) => gameRow(s, g, endedAt)),
       ...s.phones.map((p) => phoneRow(s, p, endedAt)),
       this.sessionRow(tableId, s, { endedAt, reason }),
       ...more,
     ];
-    const gone = Object.fromEntries(s.phones.map((p) => [`gone:${p.hash}`, { why: reason, at: now, loyalty: loyalty[p.id] } satisfies Gone]));
-    this.sayOver((att) => att.sessionId === s.id, reason, loyalty);
+    const night = s.night.games.length ? nightView({ ...s.night, ended: true }) : undefined;
+    const gone = Object.fromEntries(s.phones.map((p) => [`gone:${p.hash}`, { why: reason, at: now, loyalty: loyalty[p.id], night } satisfies Gone]));
+    this.sayOver((att) => att.sessionId === s.id, reason, loyalty, night);
     await this.save(tableId, reason === 'restarted' ? { lockedUntil: now + LOCK_MS, opening: newOpening() } : {}, rows, gone);
     await this.forgetGone(now);
   }
@@ -721,7 +801,7 @@ export class Floor extends DurableObject<Env> {
     const tableId = this.tableOfPhone(h);
     const s = tableId && this.tables.get(tableId)!.session;
     if (!s) {
-      send(ws, { type: 'over', why: gone?.why ?? 'idle', loyalty: gone?.loyalty });
+      send(ws, { type: 'over', why: gone?.why ?? 'idle', loyalty: gone?.loyalty, night: gone?.night });
       return ws.close(4000, 'over');
     }
     ws.serializeAttachment({ kind: 'guest', phone: s.phones.find((p) => p.hash === h)!.id, tableId, sessionId: s.id } satisfies Att);
@@ -773,18 +853,26 @@ export class Floor extends DurableObject<Env> {
 
   /** The table's phones with the app open or connected to the room. */
   private connected(s: Session, pages: Set<string>): Set<string> {
-    return new Set(s.phones.map((p) => p.id).filter((id) => pages.has(id) || s.room?.phones.includes(id)));
+    return new Set(s.phones.map((p) => p.id).filter((id) => pages.has(id) || s.rooms.some((r) => r.report?.phones.includes(id))));
   }
 
   private tellGuests(tableId: string) {
     const s = this.tables.get(tableId)?.session;
     if (!s) return;
-    const msg: GuestMsg = { type: 'table', label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, roomCode: s.roomCode, wifi: this.config.wifi, bill: billView(s.bill, this.config.showBill), offers: [], loyalty: null };
+    const rooms = s.rooms.map(({ code, report }) => {
+      const people = s.phones.filter((p) => p.room === code).map((p) => p.name);
+      const game = report?.game;
+      return { code, host: report?.host || people[0] || '', people, game: game && game.state !== 'ended' ? game.name : null };
+    });
+    const msg = { type: 'table' as const, label: this.label(tableId), since: iso(s.since), code: s.code, phones: s.phones.length, rooms, night: nightView(s.night), wifi: this.config.wifi, bill: billView(s.bill, this.config.showBill), };
     const { loyalty, currency } = this.config;
     for (const { ws, att } of this.sockets()) if (att.kind === 'guest' && att.sessionId === s.id) {
-      const me = s.phones.find((p) => p.id === att.phone)?.member;
+      const phone = s.phones.find((p) => p.id === att.phone);
+      const me = phone?.member;
       send(ws, {
         ...msg,
+        me: att.phone!,
+        roomCode: phone?.room ?? null,
         offers: offerViews(s.offers, this.config.offers, att.phone!, Date.now()),
         loyalty: loyalty ? { me: me ? { name: me.name, points: me.points } : null, members: membersOf(s.phones).length, share: s.share ?? 'split', spend: loyalty.spend, currency } : null,
       });
@@ -799,10 +887,10 @@ export class Floor extends DurableObject<Env> {
   }
 
   /** The last word to phones that are no longer at the table. */
-  private sayOver(who: (att: GuestAtt) => boolean, why: Gone['why'], loyalty: Record<string, LoyaltyGain> = {}) {
+  private sayOver(who: (att: GuestAtt) => boolean, why: Gone['why'], loyalty: Record<string, LoyaltyGain> = {}, night?: Night) {
     for (const { ws, att } of this.sockets()) {
       if (att.kind !== 'guest' || !att.phone || !who(att)) continue;
-      send(ws, { type: 'over', why, loyalty: loyalty[att.phone] });
+      send(ws, { type: 'over', why, loyalty: loyalty[att.phone], night });
       ws.close(4000, 'over');
     }
   }
@@ -831,8 +919,8 @@ export class Floor extends DurableObject<Env> {
             openedBy: s.openedBy,
             code: s.code,
             phones: s.phones.map((p) => ({ id: p.id, name: p.name, connected: on!.has(p.id) })),
-            remote: s.room?.remote ?? 0,
-            game: s.game?.gameId ?? Object.values(s.solo)[0]?.gameId ?? null,
+            remote: remoteAt(s),
+            game: s.rooms.find((r) => r.game)?.game?.gameId ?? Object.values(s.solo)[0]?.gameId ?? null,
             playSeconds: Math.round(playedMs(s, now) / 1000),
             partySize: s.party,
             bill: billView(s.bill, true),
@@ -938,8 +1026,9 @@ export class Floor extends DurableObject<Env> {
       if (this.config.active && dueOffer(this.config.offers, this.offerFacts(s, now), now, this.config.timezone)) await this.save(tableId, t);
       return;
     }
-    // Only the room says someone is here: ask it, in case its last word got lost.
-    const rows = s.roomCode && s.room?.phones.length ? this.take(s, (await this.room(s.roomCode).reportTo(s.id)) ?? { at: now, phones: [], remote: 0, game: null }) : [];
+    // Only a room says someone is here: ask it, in case its last word got lost.
+    const rows: Write[] = [];
+    for (const { code, report } of s.rooms) if (report?.phones.length) rows.push(...this.take(s, (await this.room(code).reportTo(s.id)) ?? { at: now, code, host: report.host, phones: [], out: [], remote: 0, game: null }));
     await this.save(tableId, t, rows);
     if (idleAt(this.tables.get(tableId)!.session!) <= now) await this.end(tableId, 'idle');
   }
